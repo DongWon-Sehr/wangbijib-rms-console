@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.4  
-**최근작성일:** 2026.11.30 15:44:40  
+**버전:** Draft 0.5  
+**최근작성일:** 2026.11.30 15:54:20  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -286,12 +286,16 @@
   - 치환 변수 빠른 삽입 버튼(`[[guest_name]]`, `[[branch_name_en]]`, `[[reserved_date]]`, `[[slot_time]]`, `[[pax]]`, `[[manage_url]]`, `[[alt_branch_name]]`, `[[alt_address]]`, `[[alt_map_link]]`, `[[duplicate_list]]` 등).
   - 리치 텍스트(WYSIWYG) HTML 에디터(TipTap 등) ↔ 샘플 데이터 적용 **미리보기(Preview)** 토글.
 
-#### 탭 5. 사용자 및 지점 권한 관리 (`tab=users`, `ADMIN` 전용)
-**연동 API:** `GET/POST/PATCH /admin/users`
-- 목록 테이블: 이메일, 이름, 역할 배지(`ADMIN`/`MANAGER`/`VIEWER`), 할당 지점 수/목록, 계정 상태(`활성`/`비활성`).
-- **사용자 등록/수정 모달:**
-  - Google 이메일(수정 시 읽기 전용), 이름, 역할(`ADMIN`/`MANAGER`/`VIEWER`), 계정 상태(`enabled`: 비활성화로 소프트 차단).
-  - 역할이 `ADMIN`이 아닐 때 **지점 접근 권한(`user_branch_permissions`) 체크박스 목록** 표시 (`MANAGER`는 최소 1개 이상 선택 필수 검증).
+#### 탭 5. 사용자 · 가입 승인 및 지점 권한 관리 (`tab=users`, `ADMIN` 전용)
+**연동 API:** `GET/POST/PATCH /admin/users`, `POST /admin/users/:id/approve`, `POST /admin/users/:id/reject`
+- **상단 상태 필터 탭:** `전체` / `승인 대기(PENDING)`(미처리 건수 빨강 배지) / `승인됨(APPROVED)` / `거절(REJECTED)` / `비활성(DISABLED)` + 우측 `[사전 계정 등록]` 버튼.
+- **목록 테이블:** OAuth 배지(`Google`/`Kakao`), 이름, 이메일, 승인 상태 배지(`PENDING` 주황 / `APPROVED` 초록 / `REJECTED` 회색 / `DISABLED` 빨강), 역할 배지(`ADMIN`/`MANAGER`/`VIEWER`), 할당 지점 수/목록, 가입 신청일.
+- **가입 승인 모달 (`PENDING` 행의 `[승인]` 클릭):**
+  - 신청자 이름·이메일·OAuth 제공자 확인 → 역할(`ADMIN`/`MANAGER`/`VIEWER`) 선택 → `ADMIN`이 아닐 때 **지점 접근 권한(`user_branch_permissions`) 체크박스 목록** 지정(`MANAGER`는 최소 1개 이상 필수) → `[승인 확정]` 호출(`POST /admin/users/:id/approve`).
+  - `[거절]` 클릭 시 확인 다이얼로그 후 `POST /admin/users/:id/reject` 호출.
+- **사용자 수정 / 사전 등록 모달:**
+  - 이름, 역할, 할당 지점, 상태(`APPROVED`/`DISABLED`) 수정.
+  - **`DISABLED` 전환 시** 해당 사용자의 모든 활성 `admin_sessions`가 즉시 무효화되어 로그아웃됨을 안내한다.
 
 ---
 
