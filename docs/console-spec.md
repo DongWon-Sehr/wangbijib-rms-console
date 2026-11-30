@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.3  
-**최근작성일:** 2026.11.30 15:23:10  
+**버전:** Draft 0.4  
+**최근작성일:** 2026.11.30 15:44:40  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -39,15 +39,16 @@
 
 ## 2. 인증 및 권한(RBAC) 구조
 
-### 2.1 Google OAuth 로그인 흐름
+### 2.1 Google · Kakao 간편가입 및 승인 로그인 흐름
 
 1. 비로그인 사용자는 `/login`으로 리다이렉트된다.
-2. `Google 계정으로 로그인` 클릭 시 Google OAuth 2.0 인증을 수행하고, 발급된 `code`(또는 ID Token)를 `POST /api/v1/admin/auth/google`로 전송한다.
-3. 백엔드는 Google 계정을 검증하고 `admin_users` 테이블의 활성 계정(`enabled = true`) 여부를 확인한 뒤 `HttpOnly; Secure; SameSite=Lax` 세션 쿠키를 발급한다.
-4. 앱 초기 진입 시 `GET /api/v1/admin/auth/me`로 현재 사용자(`id`, `email`, `name`, `role`, `branchIds`)를 로드한다.
-   - `401 UNAUTHORIZED`: `/login`으로 이동
-   - `403 FORBIDDEN` (미등록 또는 비활성 계정): 접근 거부 화면(`/denied`, 기존 `ViewDenied` 계승 — 현재 이메일 표시, 다른 계정으로 재로그인 버튼) 표시
-5. 명시적 로그아웃 시 `POST /api/v1/admin/auth/logout` 호출 후 TanStack Query 캐시 및 메모리 상태를 초기화하고 `/login`으로 이동한다.
+2. **`Google로 계속하기`** 또는 **`카카오로 계속하기`** 클릭 시 각 OAuth 2.0 인증을 수행하고, 발급된 `code`를 `POST /api/v1/admin/auth/google` 또는 `POST /api/v1/admin/auth/kakao`로 전송한다.
+3. 백엔드는 OAuth 토큰을 검증해 `admin_users`를 조회하며, 미등록 신규 사용자는 `approval_status = 'PENDING'`(승인 대기)으로 자동 가입 신청된다.
+   - `APPROVED`: `admin_sessions` 생성 후 `HttpOnly; Secure; SameSite=Lax` 쿠키 발급 → `/reservations` 진입
+   - `PENDING` (`403 ACCOUNT_PENDING_APPROVAL`): 승인 대기 안내 화면(`/pending`, 가입 신청 정보 표시 + 본사 관리자 승인 안내)으로 이동
+   - `REJECTED` / `DISABLED` (`403 ACCOUNT_REJECTED` / `ACCOUNT_DISABLED`): 접근 거부 화면(`/denied`, 기존 `ViewDenied` 계승 — 다른 계정으로 재로그인 버튼) 표시
+4. `ADMIN`은 상단 알림(Bell)의 **`가입 승인 대기`** 배지 또는 `/settings?tab=users`에서 대기 계정에 역할(`ADMIN`/`MANAGER`/`VIEWER`)과 허용 지점을 지정해 `승인`(`POST /admin/users/:id/approve`) 또는 `거절`(`POST /admin/users/:id/reject`) 처리한다.
+5. 앱 초기 진입 시 `GET /api/v1/admin/auth/me`로 현재 사용자(`id`, `email`, `name`, `role`, `approvalStatus`, `branchIds`)를 로드하고, 명시적 로그아웃 시 `POST /api/v1/admin/auth/logout` 호출 후 캐시를 초기화한다.
 
 ### 2.2 역할별(RBAC) 메뉴 및 액션 매트릭스
 
@@ -91,6 +92,7 @@
        - `결제 대기` (`PENDING_PAYMENT`, 15분 TTL 진행 중)
        - `보증금 만료 임박` (`AUTHORIZED` 상태 중 29일 만료 3일 이내 도래)
        - `방문 임박` (오늘 6시간 이내 미확인/대기 예약)
+       - `가입 승인 대기` (`ADMIN` 전용 — `PENDING` 상태 간편가입 신청 건수, 클릭 시 `/settings?tab=users`로 이동)
        - 클릭 시 해당 예약 상세 모달 오픈 또는 `/duplicates`·필터된 `/reservations`로 이동.
     3. **사용자 프로필 드롭다운:** 이름, 이메일, 역할 배지(`ADMIN`/`MANAGER`/`VIEWER`), 할당 지점 수 요약, `로그아웃` 버튼.
   - **모바일 (`< md`):** 우측 햄버거 버튼 → 슬라이드오버 네비게이션 드로어.
@@ -99,8 +101,9 @@
 
 | 경로 | 화면 컴포넌트 | 접근 권한 | 비고 |
 |---|---|---|---|
-| `/login` | `LoginPage` | 비로그인 | 로그인 상태면 `/reservations`로 리다이렉트 |
-| `/denied` | `DeniedPage` | 인증됨(미승인) | 미등록/비활성 계정 안내 |
+| `/login` | `LoginPage` | 비로그인 | Google / Kakao 간편가입·로그인 (로그인 상태면 `/reservations` 리다이렉트) |
+| `/pending` | `PendingApprovalPage` | 가입 대기 | 간편가입 신청 완료 및 본사 관리자 승인 대기 안내 |
+| `/denied` | `DeniedPage` | 거절/비활성 | 가입 거절(`REJECTED`) 또는 비활성(`DISABLED`) 계정 안내 |
 | `/` | Redirect | 로그인 필수 | `/reservations`로 리다이렉트 |
 | `/reservations` | `ReservationsPage` | `VIEWER+` | 쿼리 파라미터로 필터·페이지 상태 유지 (`?branchIds=&status=&issue=`) |
 | `/reservations/:id` | `ReservationsPage` + Modal | `VIEWER+` | 예약 상세 모달 딥링크 지원 (알림·로그에서 직접 진입) |
