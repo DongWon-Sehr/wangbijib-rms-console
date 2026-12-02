@@ -2,15 +2,15 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.5  
-**최근작성일:** 2026.11.30 15:54:20  
+**버전:** Draft 0.11  
+**최근작성일:** 2026.12.02 17:35:00  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
 
 ## 1. 서비스 개요 및 레거시 계승·전환 범위
 
-`wangbijib-rms-console`은 왕비집 전 지점의 예약·보증금·슬롯·중복예약·이메일·알림톡·감사 로그를 통합 관리하는 관리자 전용 SPA(Single Page Application)이다. Cloudflare Pages(`admin.wangbijib-restaurant.com`)에 배포되며, `wangbijib-rms-api`(`https://api.wangbijib-restaurant.com/api/v1`)와 PostgreSQL을 단일 데이터 원천(Source of Truth)으로 사용한다.
+`wangbijib-rms-console`은 왕비집 전 지점의 예약·보증금·슬롯·중복예약·이메일·텔레그램 직원 알림·감사 로그를 통합 관리하는 관리자 전용 SPA(Single Page Application)이다. Cloudflare Pages(`admin.wangbijib-restaurant.com`)에 배포되며, `wangbijib-rms-api`(`https://api.wangbijib-restaurant.com/api/v1`)와 PostgreSQL을 단일 데이터 원천(Source of Truth)으로 사용한다.
 
 기존 Google Apps Script 기반 어드민(`wangbijib-rms-admin` v2.3.6)의 검증된 현장 운영 UX를 계승하되, Google Workspace 종속 기능(Google Sheets, Google Calendar, Gmail 스레드/라벨)을 제거하고 PayPal 단체 보증금 관리·자체 캘린더·트랜잭션 이메일 바운스 추적·공휴일/지점 정책 관리 기능을 통합한다.
 
@@ -20,7 +20,7 @@
 |---|---|---|
 | **계승** | 예약 통합 리스트 및 다중 필터 | 검색, 지점 멀티셀렉트, 날짜(방문일/요청일), 상태, 예약금, 이슈(중복 의심·이메일 오류) 필터, 인라인 상태 변경, 미열람(`N`) 배지, 모바일 카드 뷰·Pull-to-Refresh |
 | **계승** | GNB 실시간 알림(Bell) & 주기 동기화 | 미결 이슈(중복 의심·이메일 오류·임박·결제대기·만료임박 등) 통합 배지 드롭다운, 60초 자동 갱신 및 수동 새로고침 |
-| **계승** | 예약 상세·수정 및 3종 메모 | 고객 요청(`notes` 읽기 전용), 매장 공유(`internalNotes`, 알림톡 포함), 관리자 전용(`privateNotes`, 알림톡 미공유) 구분 |
+| **계승** | 예약 상세·수정 및 3종 메모 | 고객 요청(`notes` 읽기 전용), 매장 공유(`internalNotes`, 텔레그램 알림 포함), 관리자 전용(`privateNotes`, 텔레그램 미공유) 구분 |
 | **계승** | 중복 예약 그룹 관리 | 자동 감지(`AUTO`) + 체크박스 수동 묶기(`MANUAL`), 그룹 해제(`CLEARED`), 개별 제외, 중복 확인 메일 발송 |
 | **계승** | 이메일 오타 교정 및 템플릿 메일 | 오타 도메인 추천·주소 변경 후 확정메일 재발송, 치환 변수(`[[...]]`) 기반 템플릿 메일 발송(대체 지점 선택 포함) |
 | **계승** | 슬롯 마스터·기본·오버라이드 | 시간대×지점 피벗 테이블, 단일/일괄 오버라이드, 점심(17시 이전)/오후(17시 이후) 마감 프리셋, 기본값 동일 시 오버라이드 자동 삭제 |
@@ -31,7 +31,7 @@
 | **제거** | Squarespace 외부 환불 링크 | 수동 예약금 환불 링크(`refundOrderUrl`) 제거 → PayPal API 직접 제어로 전환 |
 | **신규** | PayPal 단체 보증금 관리 | 9인 이상 가승인(`AUTHORIZED`) 상태, 29일 만료일 카운트다운, 방문 완료 시 `Void`(수수료 0원)·노쇼 시 `Capture` 원클릭 처리 |
 | **신규** | 트랜잭션 이메일 발송·바운스 로그 | `email_logs` 기반 도달(`DELIVERED`)/반송(`BOUNCED`) 이력 조회 및 `/admin/emails/bounced` 전용 연동 |
-| **신규** | 지점 운영 규칙·공휴일 관리 | 기존 Elfsight `CustomJs.js`에 하드코딩되었던 `maxPax`, `cutoffMinutes`, `promoText`, `timeRules`(브레이크타임/미노출) 및 `public_holidays` CRUD 추가 |
+| **신규** | 지점 운영 규칙·공휴일 관리 | 기존 Elfsight `CustomJs.js`에 하드코딩되었던 `maxPax`, `cutoffHours`, `promoText`, `timeRules`(브레이크타임/미노출) 및 `public_holidays` CRUD 추가 |
 | **신규** | 자체 예약 현황 캘린더 & 중복 전용 메뉴 | 일/주/월 예약·잔여 슬롯 시각화 캘린더 및 `/duplicates` 독립 라우트 제공 |
 | **신규** | 예약 통계 대시보드 (`/analytics`) | 기간·지점별 예약율(슬롯 점유율), 노쇼율·취소율, 전화번호 국가코드 기준 국가별 예약 분포 및 시계열 추이 차트 |
 
@@ -60,7 +60,7 @@
 | 예약 수정·상태 변경·읽음 처리 | O | O | X (비활성/숨김) |
 | PayPal 보증금 `Void` / `Capture` | O | O | X |
 | 이메일 오타 수정 재발송 / 템플릿 메일 발송 | O | O | X |
-| 알림톡 전송 / 수동 완료 체크 | O | O | X |
+| 텔레그램 직원 알림 수동 재발송 | O | O | X |
 | **캘린더 (`/calendar`)** 조회 | O | O | O |
 | **통계 (`/analytics`)** 조회 (예약율·노쇼율·국가별) | O (전 지점) | O (할당 지점) | O (할당 지점) |
 | **중복 예약 (`/duplicates`)** 목록 조회 | O | O | O |
@@ -86,7 +86,7 @@
   - **중앙 (데스크톱 `md+`):** 탭 네비게이션 (`예약 목록`, `캘린더`, `중복 예약`, `통계`, `설정`, `활동 로그` — 권한에 따라 노출 제어).
   - **우측 유틸리티:**
     1. **동기화 카운트다운 버튼:** 60초 자동 갱신 타이머(`60s` → `0s`), 클릭 시 즉시 전체 활성 쿼리 리페치(로딩 시 회전 애니메이션). 편집 모달이 열려 있거나 변경 요청 진행 중에는 자동 갱신을 일시 정지해 입력 유실을 방지한다.
-    2. **실시간 알림(Bell) 드롭다운:** 미결 이슈 건수 배지 표시. 항목 구성:
+    2. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/summary` 연동):** 미결 이슈 건수 배지 표시. 항목 구성:
        - `중복 의심` (활성 중복 그룹 건수)
        - `이메일 오류` (바운스 `BOUNCED` 또는 형식 오류 예약)
        - `결제 대기` (`PENDING_PAYMENT`, 15분 TTL 진행 중)
@@ -119,7 +119,7 @@
 
 ### 4.1 예약 목록 뷰 (`/reservations`, `ViewList` 계승)
 
-**연동 API:** `GET /admin/reservations`, `PATCH /admin/reservations/:id/status`, `PATCH /admin/reservations/:id/read`, `POST /admin/duplicates/manual`, `GET /admin/emails/bounced`
+**연동 API:** `GET /admin/reservations`, `PATCH /admin/reservations/:id/status`, `PATCH /admin/reservations/:id/read`, `POST /admin/reservations/:id/notify/telegram`, `POST /admin/duplicates/manual`, `GET /admin/emails/bounced`
 
 #### 필터 및 검색 바 (데스크톱 1행 flex-wrap / 모바일 아코디언)
 1. **통합 검색:** 예약번호(`WBJ-...`), 고객명, 이메일, 전화번호, 메모 부분 일치 (디바운스 300ms).
@@ -146,7 +146,7 @@
 | 보증금 | 상태 배지(`AUTHORIZED` 파랑, `CAPTURED` 보라, `VOIDED` 회색, `EXPIRED` 주황 등) + 금액(`$100`) 표시 |
 | 메모 3종 | 고객 메모(`notes`), 관리자 메모(`internalNotes`), 비공개 메모(`privateNotes`) 각 말줄임 + hover 툴팁 |
 | 예약요청일 | `YYYY-MM-DD` (KST 변환) |
-| 알림톡 | 발송 버튼 + 최종 발송일(`messageSentAt`) 표시 |
+| 텔레그램 알림 | 자동 발송 시각(`messageSentAt`) 표시 + 수동 재발송 버튼 |
 
 - 행(또는 모바일 카드) 클릭 시 예약 상세 모달을 열고, 미열람(`isRead === false`) 상태면 즉시 읽음 처리(Optimistic UI)한다.
 - 모바일 뷰에서는 터치 기반 Pull-to-Refresh를 제공한다.
@@ -155,7 +155,7 @@
 
 ### 4.2 예약 상세·수정 모달 (`ReservationModal`, `ModalReservation` 계승 + 확장)
 
-**연동 API:** `GET /admin/reservations/:id`, `PATCH /admin/reservations/:id`, `PATCH /admin/reservations/:id/status`, `POST /admin/reservations/:id/deposit/void`, `POST /admin/reservations/:id/deposit/capture`, `POST /admin/reservations/:id/email/correct-and-resend`, `POST /admin/reservations/:id/email/send-template`
+**연동 API:** `GET /admin/reservations/:id`, `PATCH /admin/reservations/:id`, `PATCH /admin/reservations/:id/status`, `POST /admin/reservations/:id/notify/telegram`, `POST /admin/reservations/:id/deposit/void`, `POST /admin/reservations/:id/deposit/capture`, `POST /admin/reservations/:id/email/correct-and-resend`, `POST /admin/reservations/:id/email/send-template`
 
 #### 헤더 영역
 - 고객명 + 예약번호(`WBJ-...`, 복사 버튼) + **상태 변경 드롭다운 배지**(`CONFIRMED`/`VISITED`/`CANCELLED`/`NO_SHOW`).
@@ -175,10 +175,10 @@
 - **고객 연락처:** 편집 + 복사 버튼.
 - **메모 3종 구분:**
   - `고객 메모 (notes)`: 읽기 전용(회색 배경).
-  - `관리자 메모 (internalNotes)`: 편집 가능 — `"알림톡에 포함됨"` 안내 라벨.
-  - `비공개 메모 (privateNotes)`: 편집 가능 — `"어드민 전용, 알림톡 미공유"` 안내 라벨.
+  - `관리자 메모 (internalNotes)`: 편집 가능 — `"텔레그램 매장 알림에 포함됨"` 안내 라벨.
+  - `비공개 메모 (privateNotes)`: 편집 가능 — `"어드민 전용, 텔레그램 미공유"` 안내 라벨.
 
-#### 우측 컬럼 — 보증금(PayPal) · 이메일 · 알림톡
+#### 우측 컬럼 — 보증금(PayPal) · 이메일 · 텔레그램 알림
 
 1. **단체 예약 보증금 카드 (PayPal Authorize / Void / Capture — 신규 핵심 영역):**
    - `depositStatus === 'NA'`인 일반 예약(1~8인)은 `"보증금 대상 아님 (1~8인)"` 간략 표시.
@@ -199,9 +199,9 @@
      - 기존 GAS의 `email_thread_id` 제약 및 `신규 스레드 생성` 버튼은 제거하고 언제든 즉시 발송 가능하게 단순화.
    - **발송·바운스 이력 타임라인 (신규):** 해당 예약의 `emailLogs` 목록(발송 시각, 유형/템플릿명, 수신자, 상태 배지 `SENT`/`DELIVERED`/`BOUNCED`/`FAILED`, 에러 사유) 표시.
 
-3. **알림톡 (Kakao) 카드:**
-   - 데스크톱은 우측 하단 카드, 모바일은 모달 하단 고정 액션 바(기존 `ModalReservation` UX 계승).
-   - `[전송]` / `[완료]` 버튼 및 최근 전송 시각(`messageSentAt`) 표시.
+3. **텔레그램 직원 알림 카드 (자동화 전환):**
+   - 신규 예약 확정·변경·취소·보증금 상태 변경 시 백엔드가 해당 지점 채널(`branches.telegramChatId`) + 본사 통합 채널(`TELEGRAM_CHAT_ID_HQ`) 2곳으로 동시 자동 발송한다.
+   - 카드에는 최근 자동/수동 발송 시각(`messageSentAt`) 표시 및 필요 시 `[텔레그램 재발송]` 버튼(`POST /admin/reservations/:id/notify/telegram`) 제공. (기존 GAS의 반자동 카카오톡 팝업 공유 제거)
 
 ---
 
@@ -266,14 +266,14 @@
 
 #### 탭 2. 지점 관리 (`tab=branches`)
 **연동 API:** `GET /admin/branches`, `POST /admin/branches`, `PATCH /admin/branches/:id`
-- **목록 테이블:** 한글명, 영문명, `slug`, `maxPax`, `cutoffMinutes`, 프로모션 배너 여부, 상태(`활성`/`비활성`). 우측 상단 `[지점 추가]`(`ADMIN` 전용).
+- **목록 테이블:** 한글명, 영문명, `slug`, `maxPax`, `cutoffHours`, 프로모션 배너 여부, 상태(`활성`/`비활성`). 우측 상단 `[지점 추가]`(`ADMIN` 전용).
 - **지점 등록/수정 모달 (기존 `calendar_id` 제거, 운영 정책 확장):**
-  - 기본 정보: 한글명(`nameKo`), 영문명(`nameEn`), URL 슬러그(`slug`), 다국어명(`nameI18n`: `ja`/`zh`), 주소(`address`), 구글맵 링크(`googleMapLink`), 활성 여부(`enabled`).
-  - 예약 정책: 최대 인원(`maxPax`, 0~79), 마감 시간(`cutoffMinutes`, 방문 N분 전), 프로모션 문구(`promoText`, 예: `🧀 Free Grilling Cheese on BBQ meat orders`).
+  - 기본 정보: 한글명(`nameKo`), 영문명(`nameEn`), URL 슬러그(`slug`), 노출 순서(`displayOrder`), 신규 오픈 배지(`isNew`), 다국어명(`nameI18n`: `ja`/`zh`), 다국어 소개(`descriptionI18n`), 주소(`address`), 구글맵 링크(`googleMapLink`), 활성 여부(`enabled`).
+  - 예약 정책: 최대 인원(`maxPax`, 0~79), 마감 시간(`cutoffHours`, 기본 6=방문 6시간 전), 최대 사전 예약 일수(`maxAdvanceDays`, 기본 21=3주), 프로모션 문구(`promoText`, 예: `🧀 Free Grilling Cheese on BBQ meat orders`), 텔레그램 지점 채널 ID(`telegramChatId`, 예약 알림 시 본사 통합 채널과 2곳 동시 발송 · 미설정 시 본사 채널만 발송).
   - **시간 규칙 빌더 (`timeRules` JSONB 편집 UI):** 규칙 행 추가/삭제 — 적용 요일 멀티체크(`일~토`, 공휴일은 일요일 규칙 자동 적용 안내), 시작~종료 시간(`HH:mm ~ HH:mm`), 동작(`disable` 브레이크타임 비활성 / `hide` 슬롯 미노출), 라벨(`(Break Time)` 등).
 
 #### 탭 3. 공휴일 관리 (`tab=holidays`, 신규)
-**연동 API:** `GET /admin/holidays`, `POST /admin/holidays`, `DELETE /admin/holidays/:id`
+**연동 API:** `GET /admin/holidays`, `POST /admin/holidays`, `DELETE /admin/holidays/:date`
 - 연도 선택 필터(`2026`, `2027` 등) + 공휴일 목록 테이블(`holidayDate`, 요일, 공휴일명 `name`, 삭제 버튼).
 - 상단 인라인/모달 폼으로 날짜 + 공휴일명(예: `설날`, `대체공휴일`) 즉시 등록.
 - 등록된 공휴일은 지점별 `timeRules` 평가 시 일요일(`0`) 규칙으로 적용됨을 상단 안내 배너로 명시.
@@ -283,7 +283,7 @@
 - 목록 테이블: 템플릿명(`templateName`), 시스템 코드(`code`, 자동 발송용인 경우 배지 표시), 언어(`locale`: `en`/`ko`/`ja`/`zh`), 최종 수정일, 상태(`enabled`), 삭제 버튼.
 - **템플릿 편집 모달:**
   - 필드: 템플릿명, 언어(`locale`), 이메일 제목(`subject`, 치환 변수 지원), 활성 여부.
-  - 치환 변수 빠른 삽입 버튼(`[[guest_name]]`, `[[branch_name_en]]`, `[[reserved_date]]`, `[[slot_time]]`, `[[pax]]`, `[[manage_url]]`, `[[alt_branch_name]]`, `[[alt_address]]`, `[[alt_map_link]]`, `[[duplicate_list]]` 등).
+  - 치환 변수 빠른 삽입 버튼(레거시 이관 템플릿 100% 호환): `[[customer_name]]`, `[[pax]]`, `[[reservation_date]]`, `[[reservation_time]]`, `[[branch_name_en]]`, `[[branch_address]]`, `[[branch_google_link]]`, `[[deposit_amount]]`, `[[reservation_code]]`, `[[manage_url]]`, `[[alt_branch_name_en]]`, `[[alt_branch_address]]`, `[[alt_branch_google_link]]`, `[[duplicate_reservation_list]]`, `[[duplicate_count]]`.
   - 리치 텍스트(WYSIWYG) HTML 에디터(TipTap 등) ↔ 샘플 데이터 적용 **미리보기(Preview)** 토글.
 
 #### 탭 5. 사용자 · 가입 승인 및 지점 권한 관리 (`tab=users`, `ADMIN` 전용)
@@ -370,7 +370,7 @@ wangbijib-rms-console/
 │   │   ├── common/               # StatusBadge, DepositBadge, BranchMultiSelect, ConfirmDialog
 │   │   └── auth/                 # RequireAuth, RequireRole
 │   ├── features/
-│   │   ├── auth/                 # LoginPage, DeniedPage
+│   │   ├── auth/                 # LoginPage, PendingApprovalPage, DeniedPage
 │   │   ├── reservations/         # ReservationsPage, ReservationTable, ReservationCard, ReservationModal, DepositPanel
 │   │   ├── calendar/             # CalendarPage, MonthView, WeekDaySlotGrid
 │   │   ├── duplicates/           # DuplicatesPage, DuplicateGroupCard, DuplicateMailModal
@@ -409,7 +409,7 @@ wangbijib-rms-console/
 | 레거시 GAS 파일 (`wangbijib-rms-admin/src/`) | 신규 Console 위치 (`wangbijib-rms-console`) | 전환 방식 및 주요 변경점 |
 |---|---|---|
 | `LayoutHeader.html` | `components/layout/Header.tsx`, `NotificationBell.tsx`, `MobileDrawer.tsx` | 계승 + 확장 (`중복 예약` 독립 탭 추가, PayPal 만료 임박 알림 배지 추가) |
-| `ViewLogin.html` | `features/auth/LoginPage.tsx` (`/login`) | 계승 (GAS `/exec` 리다이렉트 → `POST /admin/auth/google` 세션 쿠키) |
+| `ViewLogin.html` | `features/auth/LoginPage.tsx` (`/login`) | 계승 + 확장 (Google / Kakao OAuth → `POST /admin/auth/google`, `POST /admin/auth/kakao` 세션 쿠키) |
 | `ViewDenied.html` | `features/auth/DeniedPage.tsx` (`/denied`) | 계승 (미등록/비활성 계정 접근 차단 및 계정 전환 안내) |
 | `ViewList.html` | `features/reservations/ReservationsPage.tsx` (`/reservations`) | 계승 + 확장 (서버 페이지네이션, `VISITED`/`NO_SHOW`/`PENDING_PAYMENT` 상태 및 PayPal 보증금 상태 필터 반영) |
 | `ModalReservation.html` | `features/reservations/ReservationModal.tsx` (`/reservations/:id`) | 계승 + 대폭 확장 (**PayPal Void/Capture 패널**·**이메일 발송/바운스 이력** 추가, Gmail 스레드/Squarespace 환불 링크 제거) |
@@ -417,6 +417,6 @@ wangbijib-rms-console/
 | `ViewList.html` (중복 필터 모드) | `features/duplicates/DuplicatesPage.tsx` (`/duplicates`) | 독립 라우트 승격 (자동/수동 그룹 아코디언, 해제/개별 제외 유지) |
 | `ModalDuplicateMailSelect.html` | `features/duplicates/DuplicateMailModal.tsx` | 계승 + 단순화 (Gmail 스레드 필수 조건 제거, 수신 이메일 선택·미리보기 후 API 직접 발송) |
 | `ViewSettings.html` | `features/settings/SettingsPage.tsx` (`/settings`) | 계승 + 확장 (`공휴일 관리` 탭 신설, `시간대 마스터` 관리 추가) |
-| `ModalSystemSettings.html` | `features/settings/*Modal.tsx` (도메인별 모달 분리) | 계승 + 확장 (지점 `calendar_id` 제거 → `maxPax`/`cutoffMinutes`/`promoText`/`timeRules` 빌더 추가) |
+| `ModalSystemSettings.html` | `features/settings/*Modal.tsx` (도메인별 모달 분리) | 계승 + 확장 (지점 `calendar_id` 제거 → `maxPax`/`cutoffHours`/`promoText`/`timeRules` 빌더 추가) |
 | `ModalMailTemplate.html` | `features/settings/MailTemplateModal.tsx` | 계승 + 교체 (Summernote → TipTap 에디터, `subject`·`locale`·`code` 필드 추가) |
 | `ViewActivityLog.html` | `features/activity-logs/ActivityLogsPage.tsx` (`/activity-logs`) | 계승 + 확장 (`GUEST`/`ADMIN`/`SYSTEM`/`WEBHOOK` 주체 필터, 서버 페이지네이션, `before_json`/`after_json` Diff 표) |
