@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.22  
-**최근작성일:** 2026.12.03 13:58:02  
+**버전:** Draft 0.23  
+**최근작성일:** 2026.12.04 08:34:09  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -418,7 +418,7 @@
 - **본사 채널 카드:** `HQ`(본사 예약 채널 — 전 지점 예약 이벤트)·`ALERT`(본사 알림 채널 — `[업무]`/`[시스템]` 경보) 각각의 Chat ID, 최종 수정 시각, `[수정]` 버튼. 빈 값으로 저장하면 `null`(미설정). 안내 문구: `"알림 채널이 비어 있으면 경보는 본사 예약 채널로 보내집니다. 예약 채널이 비어 있으면 본사 발송이 생략됩니다."`
 - **지점 채널 테이블:** 지점명·`slug`·`telegramChatId`·`[수정]`. 지점 관리 탭 `Dialog`의 같은 필드와 동일 API를 사용한다.
 - **초기값 안내:** 최초 값은 서버 운영자가 작성한 시드 파일(`seed/telegram-channels.local.json`)에서 적재되며, 시드는 비어 있는 값만 채우므로 이 탭에서 수정한 값은 재시드로 덮어써지지 않는다.
-- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `.env.backup`의 `ALERT_TELEGRAM_CHAT_ID`도 운영자가 맞춰야 한다는 경고 문구를 저장 확인 `Dialog`에 표시한다.
+- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `.env.prod`/`.env.dev`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다는 경고 문구를 저장 확인 `Dialog`에 표시한다.
 - 변경은 감사 로그(대상 `TELEGRAM`, 작업 `TELEGRAM_CHANNEL_UPDATE`; 지점 채널은 `BRANCH_UPDATE`)에 기록된다.
 
 ---

@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.11  
-**최근작성일:** 2026.12.03 13:58:02  
+**버전:** Draft 0.12  
+**최근작성일:** 2026.12.04 08:34:09  
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -277,7 +277,7 @@
 ### 3.4 지점 운영 정책(`branches`) 및 요일별 영업시간(`branch_operating_hours`) 변경 절차
 
 - 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 공휴일 일요일 영업시간 적용(`holidayUsesSundayHours`), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다.
-- **텔레그램 채널 ID (`ADMIN` 전용):** 본사 예약 채널(`HQ`)·알림 채널(`ALERT`)은 DB `telegram_channels`, 지점 채널은 `branches.telegram_chat_id`에만 저장되며 환경변수로 관리하지 않는다. 초기값은 서버 운영자가 직접 작성한 시드 파일(`seed/telegram-channels.local.json`, Git 미추적)에서 비어 있는 값만 채워지므로, **오픈 전 `ADMIN`은 설정 `텔레그램` 탭에서 `HQ`·`ALERT`·각 지점 chat ID가 맞게 들어갔는지 확인** 하고, 이후 변경도 이 탭(지점 채널은 지점 설정 `Dialog`에서도 가능)에서 한다. `HQ`가 비어 있으면 본사 발송이 생략되고 `ADMIN` 화면에 "텔레그램 채널 미설정" 배너가 뜬다. `ALERT`를 바꾸면 서버 `.env.backup`의 `ALERT_TELEGRAM_CHAT_ID`(백업·디스크 경보용)도 운영자에게 갱신을 요청한다. `MANAGER`/`VIEWER`에게는 조회·수정 모두 노출되지 않는다(API 응답 제외, 수정 시 `403 FORBIDDEN`).
+- **텔레그램 채널 ID (`ADMIN` 전용):** 본사 예약 채널(`HQ`)·알림 채널(`ALERT`)은 DB `telegram_channels`, 지점 채널은 `branches.telegram_chat_id`에만 저장되며 환경변수로 관리하지 않는다. 초기값은 서버 운영자가 직접 작성한 시드 파일(`seed/telegram-channels.local.json`, Git 미추적)에서 비어 있는 값만 채워지므로, **오픈 전 `ADMIN`은 설정 `텔레그램` 탭에서 `HQ`·`ALERT`·각 지점 chat ID가 맞게 들어갔는지 확인** 하고, 이후 변경도 이 탭(지점 채널은 지점 설정 `Dialog`에서도 가능)에서 한다. `HQ`가 비어 있으면 본사 발송이 생략되고 `ADMIN` 화면에 "텔레그램 채널 미설정" 배너가 뜬다. `ALERT`를 바꾸면 서버 `.env.prod`/`.env.dev`의 `TELEGRAM_CHAT_ID_ALERT`(백업·디스크 경보용)도 운영자에게 갱신을 요청한다. `MANAGER`/`VIEWER`에게는 조회·수정 모두 노출되지 않는다(API 응답 제외, 수정 시 `403 FORBIDDEN`).
 - **3단계 예약 모드 (`bookingMode`) 운영 기준:**
   - **`ONLINE`:** 온라인 예약 정상 오픈(기본값).
   - **`WALK_IN_ONLY`:** 지점 정보는 노출하되 온라인 예약 접수를 중단하고 현장 방문 전용 안내를 표시(긴급 예약 중단·시범 운영 시 사용).
