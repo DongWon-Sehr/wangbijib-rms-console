@@ -1,7 +1,7 @@
 # Wangbijib RMS Console
 
-**버전:** Draft 0.10  
-**최근작성일:** 2026.12.04 10:02:33  
+**버전:** Draft 0.11  
+**최근작성일:** 2026.12.04 10:07:57  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집 본사 관리자 및 매장 직원을 위한 통합 예약 관리 대시보드입니다. 기존 Google Apps Script 어드민(`wangbijib-rms-admin`)을 계승·확장하며, Cloudflare Pages(`https://admin.wangbijib-restaurant.com`)에 배포됩니다. 매장 직원이 텔레그램 자동 알림을 받은 뒤 모바일·태블릿에서도 즉시 예약을 확인하고 응대할 수 있도록 **모바일 반응형 UI** (카드 뷰·반응형 드로어 `Sheet`·터치 친화적 컨트롤)를 기본 제공합니다.
@@ -35,5 +35,6 @@
 - [환경변수 템플릿 (.env.example)](.env.example)
 - [관리자 대시보드 설계서 (console-spec.md)](docs/console-spec.md)
 - [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](docs/policies/console-operations-policy.md)
+- [개발 진행 체크리스트 (dev-checklist.md)](docs/checklists/dev-checklist.md)
 - [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api)
 - [고객용 예약 서비스 (wangbijib-rms-booking)](https://github.com/DongWon-Sehr/wangbijib-rms-booking)
