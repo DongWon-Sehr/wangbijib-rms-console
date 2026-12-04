@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.24  
-**최근작성일:** 2026.12.04 10:02:33  
+**버전:** Draft 0.25  
+**최근작성일:** 2026.12.05 00:29:20  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -352,7 +352,7 @@
     - 통합 다국어 지점명 **`nameI18n`** (`ko` / `en` / `ja` / `zh`)
     - URL 슬러그(`slug`), 노출 순서(`displayOrder`), 신규 오픈 배지(`isNew`)
     - 통합 다국어 소개 **`descriptionI18n`** (`ko` / `en` / `ja` / `zh`)
-    - 주소(`address`), 구글맵 링크(`googleMapLink`)
+    - 주소(`address`), 구글맵 링크(`googleMapLink`, 예약 확정·관리 화면 길찾기용), 구글맵 임베드 URL(`googleMapEmbedUrl`, 예약 1단계 **위치 보기** 지도 임베드용 — 구글 지도 `지도 퍼가기`의 `<iframe src="...">` HTML을 그대로 붙여넣어도 `src` URL(`https://www.google.com/maps/embed?pb=...`)만 자동 추출해 저장하며, 미입력 시 주소 기반 지도로 폴백)
     - **3단계 예약 모드 `bookingMode`:** `ONLINE`(온라인 예약 정상 오픈) / `WALK_IN_ONLY`(온라인 예약 비활성 · 현장 방문 안내 표시) / `HIDDEN`(고객 예약 화면 미노출)
   - 예약 정책:
     - 최대 인원(`maxPax`, 0~79)
