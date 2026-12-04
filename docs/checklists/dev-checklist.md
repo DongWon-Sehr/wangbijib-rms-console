@@ -2,11 +2,14 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.1  
-**최근작성일:** 2026.12.04 10:07:57  
+**버전:** Draft 0.2  
+**최근작성일:** 2026.12.04 11:48:41  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
+>
+> **현재 상태 (2026.12.04):** 이 레포는 아직 0단계 시작 전. API는 0단계 완료 — dev 서버 `https://dev-api.wangbijib-restaurant.com`(`/health`, `/openapi.json`)가 떠 있다. API 타입 생성은 `main`에 아직 `openapi.json`이 없으므로(첫 릴리스 전) `https://dev-api.wangbijib-restaurant.com/openapi.json` 또는 api 레포 `dev` 브랜치의 `openapi.json`(`https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/dev/openapi.json`)을 쓴다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
 
