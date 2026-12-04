@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.2  
-**최근작성일:** 2026.12.04 11:48:41  
+**버전:** Draft 0.3  
+**최근작성일:** 2026.12.05 08:42:00  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -15,21 +15,21 @@
 
 ## 0. 뼈대
 
-- [ ] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([console-spec.md](../console-spec.md) 5.1·5.2절)
+- [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([console-spec.md](../console-spec.md) 5.1·5.2절)
 - [ ] `.env.example` 기준 로컬 `.env` 설정 (5.5절)
-- [ ] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (5.4절)
-- [ ] 전역 레이아웃 `AppShell`, 라우팅 (3절)
-- [ ] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
-- [ ] Cloudflare Pages 프로젝트 생성·GitHub 연결, `dev-admin.` CNAME (setup-checklist)
+- [x] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (5.4절)
+- [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
+- [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
+- [ ] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포, `dev-admin.` CNAME (setup-checklist)
 
 ## 2. 관리자 로그인 · 예약 관리
 
-- [ ] Google · Kakao 가입·승인 대기·로그인 흐름 (2.1절)
-- [ ] 역할별 메뉴·액션 매트릭스 (2.2절)
-- [ ] 예약 목록 뷰 — 검색·필터·개인 읽음 상태 (4.1절)
-- [ ] 예약 상세·수정 드로어 — 관리자 생성·수정(영문 이름 규칙, 정원 초과 허용 + 사유), 상태 변경, 지점 이동 (4.2절)
-- [ ] 캘린더 뷰 월·주·일 (4.3절)
-- [ ] 에러 코드 → 안내 문구 매핑
+- [x] Google · Kakao 가입·승인 대기·로그인 흐름 (2.1절)
+- [x] 역할별 메뉴·액션 매트릭스 (2.2절)
+- [x] 예약 목록 뷰 — 검색·필터·개인 읽음 상태 (4.1절)
+- [x] 예약 상세·수정 드로어 — 관리자 생성·수정(영문 이름 규칙, 정원 초과 허용 + 사유), 상태 변경, 지점 이동 (4.2절)
+- [x] 캘린더 뷰 월·주·일 (4.3절)
+- [x] 에러 코드 → 안내 문구 매핑
 
 ## 3. 알림 · 실시간
 

@@ -1,0 +1,77 @@
+name: Deploy
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build static bundle
+        env:
+          VITE_APP_ENV: ${{ vars.VITE_APP_ENV }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_BOOKING_URL: ${{ vars.VITE_BOOKING_URL }}
+        run: pnpm build
+
+      - name: Ensure Cloudflare Pages project exists
+        uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create ${{ vars.CF_PAGES_PROJECT }} --production-branch=main
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main --commit-dirty=true
+
+  notify:
+    needs: [ci, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+    steps:
+      - name: Telegram deploy result
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_DEPLOY_CHAT_ID }}
+          ENV_NAME: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+          CI_RESULT: ${{ needs.ci.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT: ${{ github.event.head_commit.message || github.sha }}
+        run: |
+          if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then echo "telegram secrets not set: skip"; exit 0; fi
+          if [ "$DEPLOY_RESULT" = success ]; then icon="✅"; summary="배포 성공"
+          elif [ "$CI_RESULT" != success ]; then icon="❌"; summary="테스트 실패 (배포 안 함)"
+          else icon="❌"; summary="배포 실패"; fi
+          text=$(printf '[Github] %s Console %s %s\n커밋: %s (%s)\n실행자: %s\n%s' \
+            "$icon" "$ENV_NAME" "$summary" "$(printf '%s' "$COMMIT" | head -1 | cut -c1-80)" "${GITHUB_SHA::7}" "$GITHUB_ACTOR" "$RUN_URL")
+          curl -fsS -o /dev/null "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${text}" --data "disable_web_page_preview=true"
