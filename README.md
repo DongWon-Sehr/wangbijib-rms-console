@@ -1,7 +1,7 @@
 # Wangbijib RMS Console
 
-**버전:** Draft 0.9  
-**최근작성일:** 2026.12.03 13:58:02  
+**버전:** Draft 0.10  
+**최근작성일:** 2026.12.04 10:02:33  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집 본사 관리자 및 매장 직원을 위한 통합 예약 관리 대시보드입니다. 기존 Google Apps Script 어드민(`wangbijib-rms-admin`)을 계승·확장하며, Cloudflare Pages(`https://admin.wangbijib-restaurant.com`)에 배포됩니다. 매장 직원이 텔레그램 자동 알림을 받은 뒤 모바일·태블릿에서도 즉시 예약을 확인하고 응대할 수 있도록 **모바일 반응형 UI** (카드 뷰·반응형 드로어 `Sheet`·터치 친화적 컨트롤)를 기본 제공합니다.
@@ -19,14 +19,14 @@
 
 ## 기술 스택
 
-- **Frontend:** React + TypeScript + Vite + Tailwind CSS + Radix UI / shadcn (`Sheet` · `Dialog`) + Sonner + TanStack Query + Fastify SSE + TipTap + Recharts
+- **Frontend:** React + TypeScript + Vite + Tailwind CSS + Radix UI / shadcn (`Sheet` · `Dialog`) + Sonner + TanStack Query + SSE 구독(`EventSource`, `GET /admin/events`) + TipTap + Recharts
 - **Hosting:** Cloudflare Pages (`admin.wangbijib-restaurant.com`)
 - **API 연동:** `wangbijib-rms-api` (`https://api.wangbijib-restaurant.com/api/v1`, `wangbijib-rms-api`에 커밋된 `openapi.json` 스냅샷(OpenAPI 3.1) 기반 타입 생성 및 CI 드리프트 검증 — 운영 서버 `/openapi.json`은 비활성화)
 
 ## 환경변수 설정
 
 - Vite 정적 SPA 특성상 모든 `VITE_*` 변수는 런타임 `.env` 배포가 아닌 **빌드 시점(Build Time)** 에 번들에 주입됩니다.
-- **로컬 개발:** [`.env.example`](.env.example)을 `.env.local`(gitignored)로 복사해 `VITE_APP_ENV`, `VITE_API_BASE_URL`, `VITE_BOOKING_URL`을 설정합니다.
+- **로컬 개발:** [`.env.example`](.env.example)을 `.env`(gitignored)로 복사해 `VITE_APP_ENV`, `VITE_API_BASE_URL`, `VITE_BOOKING_URL`을 설정합니다.
 - **`dev` / `prod` 배포:** **Cloudflare Pages → Settings → Environment variables** (`Preview` / `Production`) 또는 GitHub Actions Environments에 `VITE_*` 변수를 등록합니다.
 - **보안 주의:** `VITE_*`에는 시크릿 키를 절대 넣지 않습니다. Google · Kakao OAuth Client ID/Secret 및 Redirect URI는 백엔드(`GET /api/v1/admin/auth/oauth/:provider/start`)에서 전담 처리하므로 프론트엔드에는 OAuth 시크릿이 필요하지 않습니다.
 

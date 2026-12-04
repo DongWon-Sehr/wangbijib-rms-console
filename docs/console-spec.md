@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.23  
-**최근작성일:** 2026.12.04 08:34:09  
+**버전:** Draft 0.24  
+**최근작성일:** 2026.12.04 10:02:33  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -208,7 +208,7 @@
 - **지점 (읽기 전용) + `[지점 이동]` 버튼 (`CONFIRMED` & `MANAGER+`, 원래·대상 지점 모두 권한 보유 시):** 지점 필드 옆 `[지점 이동]` 버튼이 `TransferDialog`를 연다.
   - 입력: 대상 지점(현재 지점 제외, 권한 지점만), 날짜·시간·인원(선택 — 기본값은 현재 값, 대상 지점 잔여 슬롯 표시), `정원/인원 초과 허용` 체크(사유 필요), **이동 사유(`reason`, 5자 이상 필수)**.
   - 안내: `"원래 예약은 취소(지점 이동)되고 대상 지점에 새 예약번호로 새 예약이 생성됩니다. 고객에게는 새 관리 링크가 담긴 이동 안내 메일 1통이 발송됩니다."` 보증금 보유 건은 `"가승인은 새 예약으로 이전됩니다 (해제·재승인·위약금 없음)"` 를 추가 표시.
-  - `POST /admin/reservations/:id/transfer` (`Idempotency-Key` 포함, `retry: false`, Optimistic UI 금지, 요청에 `version`). 성공 시 새 예약 상세로 시트를 전환한다. `409 REAUTHORIZATION_REQUIRED` 시 `"새 날짜가 보증금 승인 유효기간을 넘습니다. 원래 날짜로 이동하거나, 고객이 관리 링크에서 먼저 날짜를 변경(카드 재승인)하도록 안내하세요"`, `409 VERSION_CONFLICT`는 충돌 배너(최신 데이터 불러오기), `409 CONFLICT`(이미 취소·만료되어 `CONFIRMED`가 아님)는 `"이미 처리된 예약입니다. 최신 상태를 확인하세요"` 안내 후 재조회, `409 SLOT_FULL`·`400 MAX_PAX_EXCEEDED`는 `정원/인원 초과 허용` 체크 안내, `403 FORBIDDEN_BRANCH`는 표준 에러 안내.
+  - `POST /admin/reservations/:id/transfer` (`Idempotency-Key` 포함, `retry: false`, Optimistic UI 금지, 요청에 `version`). 성공 시 새 예약 상세로 시트를 전환한다. `409 REAUTHORIZATION_REQUIRED` 시 `"새 날짜가 보증금 승인 유효기간을 넘습니다. 원래 날짜로 이동하거나, 고객이 관리 링크에서 먼저 날짜를 변경(카드 재승인)하도록 안내하세요"`, `409 VERSION_CONFLICT`는 충돌 배너(최신 데이터 불러오기), `409 CONFLICT`(이미 취소·만료되어 `CONFIRMED`가 아님)는 `"이미 처리된 예약입니다. 최신 상태를 확인하세요"` 안내 후 재조회, `409 SLOT_FULL`·`400 MAX_PAX_EXCEEDED`는 `정원/인원 초과 허용` 체크 안내, `409 BRANCH_CLOSED`(대상 지점 워크인 전용)는 지점 선택 안내, `409 IDEMPOTENCY_MISMATCH`/`IDEMPOTENCY_IN_PROGRESS`는 "처리 중이거나 이미 다른 요청으로 처리되었습니다" 안내 후 재조회, `403 FORBIDDEN_BRANCH`는 표준 에러 안내.
 - **연결 예약 표시:** 새 예약은 `이전 예약 WBJ-…` (`transferredFrom`), 원래 예약은 `이동된 예약 WBJ-…` (`transferredTo`) 링크를 헤더 아래에 표시하며, 클릭 시 해당 예약 상세로 전환한다(권한 없는 지점 예약이면 링크 대신 예약번호만 표시).
 - **방문 날짜 / 방문 시간 / 인원:**
   - 방문 시간 드롭다운은 해당 지점·날짜의 잔여 슬롯을 표시하며 마감 슬롯은 `(마감)` 표기.
@@ -253,7 +253,7 @@
        - **미해제 방문 완료 건 자동 해제 안내:** 방문 예정일이 경과했으나 아직 `CONFIRMED` + `AUTHORIZED` 상태인 미해제 건에는 **`"D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)"`** 안내 문구를 표시한다(자동 해제 전까지 현장 즉시 `[보증금 해제(Void)]` 실행 가능).
      - **결제 상세 (활성 결제 건 + 이력 `payments[]`):**
        - 현재 활성 결제 건을 상단에 표시하고, 고객 셀프 증원·날짜 연기 재가승인으로 교체된 이전 가승인은 접힌 이력으로만 표시한다(활성 가승인은 항상 최대 1건). 교체된 이전 가승인은 즉시 `VOIDED`가 되지 않고 PayPal 해제 작업이 끝날 때까지 **`VOID_PENDING`(해제 대기)** 이며, 해제 성공 시 `VOIDED`로 바뀐다.
-       - 각 항목 표시 정보: **구분(`최초(INITIAL)` / `증원 재가승인(INCREMENTAL)`)**, **금액(`authorizedAmountUsd`)**, **상태(`status`)** (`CREATED` / `AUTHORIZED` / `VOID_PENDING` 회색 `해제 대기` / `VOIDED` / `CAPTURED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `EXPIRED` / `FAILED`), **만료일(`expiresAt`, KST)**, **`captureReason`** (`NO_SHOW` / `LATE_CANCEL_50` / `LATE_CANCEL_100` / `ADMIN_MANUAL`), **`penaltyRate`** (`0%` / `50%` / `100%`), 매입·환불 완료 시 **실매입액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 식별자(`orderId` / `authorizationId` / `captureId` / `refundId` 복사 가능), 처리 시각(`authorizedAt` / `voidedAt` / `capturedAt` / `refundedAt`).
+       - 각 항목 표시 정보: **구분(`최초(INITIAL)` / `재가승인(INCREMENTAL — 증원·날짜 연기)`)**, **금액(`authorizedAmountUsd`)**, **상태(`status`)** (`CREATED` / `AUTHORIZED` / `VOID_PENDING` 회색 `해제 대기` / `VOIDED` / `CAPTURED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `EXPIRED` / `FAILED`), **만료일(`expiresAt`, KST)**, **`captureReason`** (`NO_SHOW` / `LATE_CANCEL_50` / `LATE_CANCEL_100` / `ADMIN_MANUAL`), **`penaltyRate`** (`0%` / `50%` / `100%`), 매입·환불 완료 시 **실매입액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 식별자(`orderId` / `authorizationId` / `captureId` / `refundId` 복사 가능), 처리 시각(`authorizedAt` / `voidedAt` / `capturedAt` / `refundedAt`).
      - **금전 액션 버튼 (활성 결제 건 1건 대상 · Optimistic UI 절대 금지 · `retry: false` · `Idempotency-Key` 포함):**
        - **`[보증금 해제 (Void)]`** (`depositStatus === 'AUTHORIZED'` & `MANAGER+`, **인원이 8인 이하로 축소된 예약도 동일 노출** ):
          - 정상 방문 고객 확인 시 현장에서 즉시 실행하는 단독 버튼 (`POST /admin/reservations/:id/deposit/void` — 활성 가승인 해제).
@@ -418,7 +418,7 @@
 - **본사 채널 카드:** `HQ`(본사 예약 채널 — 전 지점 예약 이벤트)·`ALERT`(본사 알림 채널 — `[업무]`/`[시스템]` 경보) 각각의 Chat ID, 최종 수정 시각, `[수정]` 버튼. 빈 값으로 저장하면 `null`(미설정). 안내 문구: `"알림 채널이 비어 있으면 경보는 본사 예약 채널로 보내집니다. 예약 채널이 비어 있으면 본사 발송이 생략됩니다."`
 - **지점 채널 테이블:** 지점명·`slug`·`telegramChatId`·`[수정]`. 지점 관리 탭 `Dialog`의 같은 필드와 동일 API를 사용한다.
 - **초기값 안내:** 최초 값은 서버 운영자가 작성한 시드 파일(`seed/telegram-channels.local.json`)에서 적재되며, 시드는 비어 있는 값만 채우므로 이 탭에서 수정한 값은 재시드로 덮어써지지 않는다.
-- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `.env.prod`/`.env.dev`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다는 경고 문구를 저장 확인 `Dialog`에 표시한다.
+- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `/opt/wangbijib/.env`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다는 경고 문구를 저장 확인 `Dialog`에 표시한다.
 - 변경은 감사 로그(대상 `TELEGRAM`, 작업 `TELEGRAM_CHANNEL_UPDATE`; 지점 채널은 `BRANCH_UPDATE`)에 기록된다.
 
 ---
@@ -515,7 +515,7 @@ wangbijib-rms-console/
 │   ├── msw/                      # OpenAPI 기반 핸들러 및 시나리오 픽스처
 │   ├── unit/                     # Vitest + React Testing Library 테스트
 │   └── e2e/                      # Playwright 핵심 시나리오 테스트
-├── .env.example                  # Vite 빌드타임 환경변수 템플릿 (로컬 .env.local 복사, 배포는 Cloudflare Pages 설정)
+├── .env.example                  # Vite 빌드타임 환경변수 템플릿 (로컬 .env 복사, 배포는 Cloudflare Pages 설정)
 ├── package.json
 └── vite.config.ts
 ```
@@ -615,7 +615,7 @@ export const queryKeys = {
 1. **OpenAPI 타입 생성 및 CI 드리프트 차단:**
    ```bash
    # 타입 생성 스크립트 (package.json) — wangbijib-rms-api에 커밋된 openapi.json 스냅샷 기준
-   npx openapi-typescript https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/main/openapi.json -o src/api/generated/schema.d.ts
+   npx openapi-typescript https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/main/openapi.json -o src/api/generated/schema.d.ts   # openapi.json은 API 구현 후 생성
    # (또는 git submodule / CI checkout 로컬 경로: npx openapi-typescript ../wangbijib-rms-api/openapi.json -o src/api/generated/schema.d.ts)
    ```
    - 운영 서버는 `/openapi.json`을 비활성화하므로 **prod 서버에서 타입을 생성하지 않는다.**
@@ -652,7 +652,7 @@ export const queryKeys = {
 | `VITE_BOOKING_URL` | `http://localhost:5174` | `https://dev-booking.wangbijib-restaurant.com` | `https://booking.wangbijib-restaurant.com` | 고객 예약 앱(`wangbijib-rms-booking`) 참조·미리보기 링크 |
 
 - **환경별 설정 방법:**
-  - **로컬 개발(`local`):** 루트의 [`.env.example`](../.env.example)을 `.env.local`(gitignored)로 복사하여 사용한다.
+  - **로컬 개발(`local`):** 루트의 [`.env.example`](../.env.example)을 `.env`(gitignored)로 복사하여 사용한다.
   - **`dev` / `prod` 배포:** **Cloudflare Pages → Settings → Environment variables** (`Preview` / `Production`)에 `VITE_*` 값을 등록한다(GitHub Actions 워크플로로 직접 빌드·배포하는 경우 **GitHub Actions Environments** 에 등록).
 - **보안 및 OAuth 시크릿 배제 원칙:**
   - `VITE_*` 접두사가 붙은 모든 값은 클라이언트 번들에 평문으로 포함되므로 **API 시크릿 키·비공개 토큰·자격증명을 절대 등록하지 않는다.**
