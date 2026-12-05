@@ -82,6 +82,8 @@ export const DEPOSIT_FILTER_OPTIONS: [string, string][] = [
   ['CAPTURED', '승인 · 부분 승인'],
   ['VOIDED,EXPIRED,TRANSFERRED', '가승인 취소'],
   ['CAPTURE_DECLINED', '승인 거절'],
+  ['PARTIALLY_REFUNDED', '부분 환불'],
+  ['REFUNDED', '전액 환불'],
 ];
 
 export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {

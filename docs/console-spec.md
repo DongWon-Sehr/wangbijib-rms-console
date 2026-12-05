@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.44  
-**최근작성일:** 2026.12.05 19:35:37
+**버전:** Draft 0.45  
+**최근작성일:** 2026.12.05 21:50:17
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -159,7 +159,7 @@
 1. **통합 검색 (`search`):** 예약번호(`WBJ-` + 6자, 예: `WBJ-8K3P2M`), 고객명, 이메일, 전화번호, 메모 부분 일치 (디바운스 300ms 후 URL 쿼리 반영).
 2. **날짜 범위 및 정렬:** 기준 선택(`방문일` 기본 `dateType=reserved` / `생성일` `dateType=created`) + `dateFrom ~ dateTo`, 정렬(`sortBy=reservedAt` 기본 / `createdAt` / `pax`, `sortOrder=asc|desc`).
 3. **상태 필터 (`status`, 5종, 다중/단일):** 전체 / `PENDING_PAYMENT`(결제대기) / `CONFIRMED`(확정) / `NO_SHOW`(노쇼) / `CANCELLED`(취소) / `EXPIRED`(결제만료). *(방문 완료 `VISITED` 상태 없음 — 정상 방문은 `CONFIRMED` 유지. `PENDING_PAYMENT`는 Bell 알림 대신 목록 상태 필터로 조회한다.)*
-4. **보증금 필터 (`depositStatus`):** 전체 / `NA` / `PENDING` / `AUTHORIZED`(가승인) / `CAPTURED`(승인) / `VOIDED`(해제) / `EXPIRED`(만료) / `PARTIALLY_REFUNDED`(부분 환불) / `REFUNDED`(전액 환불) / `CAPTURE_DECLINED`(승인 거절) / `TRANSFERRED`(지점 이동으로 가승인 이전 — 원래 예약).
+4. **보증금 필터 (`depositStatus`):** 전체 / `N/A (8인 이하)` / `가승인`(`AUTHORIZED`) / `승인 · 부분 승인`(`CAPTURED`) / `가승인 취소`(`VOIDED,EXPIRED,TRANSFERRED`) / `승인 거절`(`CAPTURE_DECLINED`) / `부분 환불`(`PARTIALLY_REFUNDED`) / `전액 환불`(`REFUNDED`).
 5. **지점 멀티셀렉트 드롭다운:** `지점 선택 (N/M)`, `전체 선택` / `전체 선택 해제` 토글. 권한 내 지점만 노출.
 6. **빠른 이슈·상태 토글 칩:**
    - `미열람만 보기` (`unreadOnly=true`, 현재 로그인 사용자의 개인 읽음 상태 `reservation_reads` 기준)
@@ -285,7 +285,7 @@
        - 재시도 한도를 넘긴 `DEAD` 작업이 있을 때만 패널 상단에 **`[재시도]`** 버튼(`POST /admin/reservations/:id/deposit/retry`, `MANAGER+`)을 노출한다(`retry: false` · Optimistic UI 금지). 처리 완료는 SSE `PAYMENT_CHANGED` 이벤트로 자동 갱신된다.
        - 네트워크 타임아웃 등으로 응답을 수신하지 못한 경우 `"결제 처리 결과를 확인할 수 없습니다. 중복 클릭하지 말고 상태를 새로고침하세요"` 안내 + `[상태 재조회]` 버튼 제공.
      - **현재 구현 (콘솔 `DepositPanel` · `DepositStatusDialog`):**
-       - **화면 용어 (확정):** 영문 코드(`VOID`/`CAPTURE_50`/`CAPTURE_100`, `INITIAL`/`INCREMENTAL` 등)와 "매입"은 화면에 쓰지 않는다. 보증금 상태는 다섯 가지만 보여 준다(`depositLabel`, 목록·드로어 공통): `가승인 $200.00` / `부분 승인 ($200.00 중 $100.00)` / `승인 $200.00` / `가승인 취소`(무료 취소·방문 후 해제·기한 만료·지점 이동 이전 — 청구 없음) / `승인 거절`. 금액은 API의 `depositAmountUsd`·`depositCapturedAmountUsd` 로 표시한다. 목록 예약금 필터도 같은 다섯 항목(+ `N/A`)이며 `가승인 취소`는 `VOIDED,EXPIRED,TRANSFERRED` 로 조회한다. 처리 옵션은 `가승인 취소`(청구 없음) / `부분 승인 (50%)`(위약금 50% 청구) / `승인 (100%)`(위약금 전액 청구). 관리자 수동 환불 건만 `부분 환불`·`전액 환불` 로 표시한다.
+       - **화면 용어 (확정):** 영문 코드(`VOID`/`CAPTURE_50`/`CAPTURE_100`, `INITIAL`/`INCREMENTAL` 등)와 "매입"은 화면에 쓰지 않는다. 보증금 상태 표시(`depositLabel`, 목록·드로어 공통): `가승인 $200.00` / `부분 승인 ($200.00 중 $100.00)` / `승인 $200.00` / `가승인 취소`(무료 취소·방문 후 해제·기한 만료·지점 이동 이전 — 청구 없음) / `승인 거절`. 금액은 API의 `depositAmountUsd`·`depositCapturedAmountUsd` 로 표시한다. 목록 예약금 필터는 같은 다섯 항목 + `부분 환불` · `전액 환불`(+ `N/A`)이며 `가승인 취소`는 `VOIDED,EXPIRED,TRANSFERRED` 로 조회한다. 처리 옵션은 `가승인 취소`(청구 없음) / `부분 승인 (50%)`(위약금 50% 청구) / `승인 (100%)`(위약금 전액 청구). 관리자 수동 환불(오조작 승인 복구) 건은 `부분 환불`·`전액 환불` 로 따로 표시하며 `부분 승인`·`가승인 취소`와 합치지 않는다.
        - `DepositPanel`은 드로어 본문에 항상 표시되며 `VIEWER`·미할당 지점 `MANAGER`는 읽기 전용(요약·결제 상세·이력만, 금전 버튼 숨김)이다. 발송 이력 타임라인도 같은 기준으로 전 역할에 노출하고, 메일·텔레그램 재발송·이메일 교정 버튼만 `MANAGER+`(할당 지점)에게 보인다. 보증금이 없는 1~8인 예약은 `"보증금 대상 아님 (1~8인)"` 한 줄만 표시한다.
        - 요약: 상태 배지, 가승인액, 가승인 만료(KST + `D-n`), 승인 건이 있으면 실승인액·환불액·PayPal 수수료·지점 정산액. 결제 상세는 최신 결제 건 1건을 펼쳐 보이고(구분·금액·상태·`captureReason`·`penaltyRate`·금액 4종·처리 시각·식별자 복사 버튼) 나머지는 `이전 가승인 이력 (N)`으로 접는다. 방문일이 지난 `CONFIRMED` + `AUTHORIZED` 건은 `"D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)"`을 표시한다.
        - 상태 변경: `AUTHORIZED` 보증금이 있는 `CONFIRMED` 예약은 `[노쇼 확정 + 보증금 승인]`·`[예약 취소 + 보증금 처리]` 버튼이 `DepositStatusDialog`를 연다. 취소는 KST D-Day 정책 기본값을 미리 선택하고 세 옵션의 예상 승인액을 함께 보여 주며, 기본값과 다른 선택 시 예외 경고를 띄운다. 노쇼는 항상 `CAPTURE_100`이며 10분 지각 유예 확인 체크박스가 필요하다. 사유는 두 경우 모두 5자 이상 필수이고, `[다음]` → 요약 문구 확인 → `[실행]` 2단계로 확정한다(요청 본문에 `depositAction`·`reason`·`version`). `[노쇼]` 버튼은 보증금 여부와 무관하게 방문 시각 +10분 ~ 방문일 D+2(KST) 밖에서는 비활성화되며, 이때 버튼 아래에 가능 구간 안내 문구를 항상 표시한다(툴팁만으로 안내하지 않는다). `DepositStatusDialog` 의 `[다음]` 이 비활성인 동안에는 사유 입력란 아래에 충족 조건 목록(`사유 n/5자 이상`, 노쇼는 `지각 유예·연락 두절 확인 체크`)을 미충족·충족 색으로 표시한다.
