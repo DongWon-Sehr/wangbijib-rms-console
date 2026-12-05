@@ -19,6 +19,7 @@ import {
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { STATUS_BADGE_CLASSES, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
+import { NotificationLogTimeline } from './NotificationLogTimeline';
 
 interface ReservationDrawerProps {
   reservationId: string | null;
@@ -800,26 +801,7 @@ export function ReservationDrawer({
                       </button>
                     </div>
 
-                    {(d.emailLogs.length > 0 || d.telegramLogs.length > 0) && (
-                      <div className="space-y-1 border-t border-stone-100 pt-2 text-[11px] text-stone-600">
-                        {d.emailLogs.slice(0, 3).map((l, i) => (
-                          <div key={String(l.id ?? i)} className="flex justify-between gap-2">
-                            <span className="truncate">
-                              [메일] {String(l.systemTemplateCode ?? 'MANUAL')} → {String(l.recipientEmail ?? '')}
-                            </span>
-                            <span className="shrink-0 font-semibold">{String(l.status ?? '')}</span>
-                          </div>
-                        ))}
-                        {d.telegramLogs.slice(0, 3).map((l, i) => (
-                          <div key={String(l.id ?? i)} className="flex justify-between gap-2">
-                            <span className="truncate">
-                              [TG:{String(l.targetType ?? '')}] {String(l.eventType ?? '')}
-                            </span>
-                            <span className="shrink-0 font-semibold">{String(l.status ?? '')}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
                   </div>
 
                   {/* Status actions */}

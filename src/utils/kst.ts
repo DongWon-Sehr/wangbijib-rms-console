@@ -42,3 +42,10 @@ export const STATUS_BADGE_CLASSES: Record<string, string> = {
   CANCELLED: 'bg-stone-100 text-stone-600 border-stone-200',
   EXPIRED: 'bg-stone-100 text-stone-500 border-stone-200',
 };
+
+/** ISO timestamp → `YYYY-MM-DD HH:mm:ss` in KST. */
+export function toKstDateTime(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return iso;
+  return new Date(t + KST_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' ');
+}

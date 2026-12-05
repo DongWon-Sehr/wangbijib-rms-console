@@ -94,12 +94,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden md:inline">통계</span>
               </NavLink>
-              {me.role !== 'VIEWER' && (
-                <NavLink to="/settings" className={navClass} data-testid="nav-settings">
-                  <Settings className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden md:inline">설정</span>
-                </NavLink>
-              )}
+              <NavLink to="/settings" className={navClass} data-testid="nav-settings">
+                <Settings className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden md:inline">설정</span>
+              </NavLink>
               {me.role === 'ADMIN' && (
                 <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs">
                   <ShieldAlert className="h-4 w-4" aria-hidden="true" />
