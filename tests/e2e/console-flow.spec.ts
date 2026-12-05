@@ -285,7 +285,7 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
   await expect(page.getByTestId('login-kakao-btn')).toBeVisible();
 
   // Complete OAuth callback
-  await page.goto('/auth/callback/google?code=ok&state=valid-state');
+  await page.goto('/auth/google/callback?code=ok&state=valid-state');
   await expect(page).toHaveURL(/\/reservations$/);
 
   // Open reservation drawer (desktop row or mobile card)

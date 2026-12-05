@@ -10,7 +10,7 @@ export function LoginPage() {
     setError(null);
     setLoading(provider);
     try {
-      const redirectUri = `${window.location.origin}/auth/callback/${provider}`;
+      const redirectUri = `${window.location.origin}/auth/${provider}/callback`;
       const { authorizeUrl } = await startOAuth(provider, redirectUri);
       window.location.assign(authorizeUrl);
     } catch (err) {
