@@ -1,4 +1,4 @@
-import { Activity, Bell, CalendarDays, ClipboardList, LogOut } from 'lucide-react';
+import { Activity, BarChart3, Bell, CalendarDays, ClipboardList, LogOut, Settings, ShieldAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
@@ -88,6 +88,22 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 <CalendarDays className="h-4 w-4" aria-hidden="true" />
                 <span>캘린더</span>
               </NavLink>
+              <NavLink to="/analytics" className={navClass} data-testid="nav-analytics">
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden md:inline">통계</span>
+              </NavLink>
+              {me.role !== 'VIEWER' && (
+                <NavLink to="/settings" className={navClass} data-testid="nav-settings">
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden md:inline">설정</span>
+                </NavLink>
+              )}
+              {me.role === 'ADMIN' && (
+                <NavLink to="/logs" className={navClass} data-testid="nav-logs">
+                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden md:inline">로그</span>
+                </NavLink>
+              )}
             </nav>
           </div>
 
