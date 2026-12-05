@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.50  
-**최근작성일:** 2026.12.06 02:53:26
+**버전:** Draft 0.51  
+**최근작성일:** 2026.12.06 08:14:19
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -521,7 +521,8 @@
 ```text
 wangbijib-rms-console/
 ├── public/
-│   └── _redirects                # Cloudflare Pages SPA 폴백: /* /index.html 200
+│   ├── _redirects                # Cloudflare Pages SPA 폴백: /* /index.html 200
+│   └── favicon.png, apple-touch-icon.png # 예약 사이트(booking)와 같은 소유주 로고(48px·180px)
 ├── docs/
 │   ├── console-spec.md           # 본 설계서
 │   └── policies/
