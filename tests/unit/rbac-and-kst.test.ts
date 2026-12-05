@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, formatApiError } from '../../src/api/client';
 import { useCan } from '../../src/features/auth/useCan';
-import { addDaysYmd, getMonthRange, shiftMonth } from '../../src/utils/kst';
+import { addDaysYmd, formatKstFeedTime, getMonthRange, shiftMonth } from '../../src/utils/kst';
 
 describe('Console RBAC & KST utilities', () => {
   it('enforces role and branch permissions in useCan', () => {
@@ -47,5 +47,13 @@ describe('Console RBAC & KST utilities', () => {
   it('maps API error codes to Korean messages', () => {
     expect(formatApiError(new ApiError(409, 'VERSION_CONFLICT', 'conflict'))).toContain('먼저 예약을 수정');
     expect(formatApiError(new ApiError(403, 'FORBIDDEN_BRANCH', 'denied'))).toContain('접근 권한');
+  });
+
+  it('formats feed times in KST: HH:mm today, MM/DD HH:mm otherwise', () => {
+    const now = new Date('2026-12-06T03:00:00.000Z'); // 12/06 12:00 KST
+    expect(formatKstFeedTime('2026-12-06T01:05:00.000Z', now)).toBe('10:05');
+    expect(formatKstFeedTime('2026-12-05T16:30:00.000Z', now)).toBe('01:30'); // UTC yesterday, KST today
+    expect(formatKstFeedTime('2026-12-05T14:59:00.000Z', now)).toBe('12/05 23:59');
+    expect(formatKstFeedTime('not-a-date', now)).toBe('not-a-date');
   });
 });

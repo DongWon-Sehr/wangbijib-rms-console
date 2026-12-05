@@ -135,3 +135,35 @@ test('API 429 shows the wait time after one delayed retry', async ({ page }) => 
   await expect(page.getByRole('alert').filter({ hasText: '요청이 너무 많습니다. 1초 후 다시 시도해 주세요.' })).toBeVisible({ timeout: 10_000 });
   expect(calls).toBe(2);
 });
+
+test('activity feed: change-type badge, actor and KST time per item', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-06T03:00:00.000Z')); // 12/06 12:00 KST
+  await mockConsoleApi(page, { authed: true });
+  const item = (id: string, changeType: string, actorType: string, occurredAt: string) => ({
+    id, changeType, actorType, occurredAt, action: 'X', reservationId: RES_1, reservationCode: 'WBJ-8K3P2M',
+    branchId: null, branchNameKo: '왕비집 명동중앙점', summary: `Jane Doe · ${changeType}`,
+  });
+  await page.route('**/api/v1/admin/notifications/activity**', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          unreadCount: 0,
+          items: [
+            item('a1', 'CREATED', 'GUEST', '2026-12-06T01:05:00.000Z'), // 10:05 KST today
+            item('a2', 'UPDATED', 'ADMIN', '2026-12-05T16:30:00.000Z'), // UTC 12/05, KST 12/06 01:30
+            item('a3', 'CANCELLED', 'SYSTEM', '2026-12-04T23:00:00.000Z'), // KST 12/05 08:00
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/reservations');
+  await page.getByTestId('activity-feed-btn').click();
+  const panel = page.getByTestId('activity-panel');
+  await expect(panel.getByTestId('activity-change-badge')).toHaveText(['신규', '변경', '취소']);
+  await expect(panel.getByTestId('activity-time')).toHaveText(['10:05', '01:30', '12/05 08:00']);
+  await expect(panel).toContainText('고객 · 왕비집 명동중앙점');
+  await expect(panel).toContainText('관리자 · 왕비집 명동중앙점');
+  await expect(panel).toContainText('시스템 · 왕비집 명동중앙점');
+  await page.screenshot({ path: test.info().outputPath('activity-feed.png') });
+});

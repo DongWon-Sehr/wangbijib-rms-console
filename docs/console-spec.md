@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.49  
-**최근작성일:** 2026.12.06 02:10:06
+**버전:** Draft 0.50  
+**최근작성일:** 2026.12.06 02:53:26
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -100,7 +100,8 @@
     1. **실시간 연결 상태(SSE) & 수동 새로고침 버튼:** `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태를 새로고침 버튼 우상단 점으로 표시하며(연결됨 초록 / 연결 중·재연결 중 주황 / 연결 제한 빨강 — 스트림이 HTTP 오류(`401`, 세션당 5개 초과 `429 RATE_LIMITED`)로 닫힌 상태. 세션을 재확인(`401`이면 `/login`)하고 60초 뒤 재연결을 시도한다), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). 버튼 클릭 시 `['admin']` 하위 쿼리 전체를 무효화해 즉시 수동 새로고침을 실행하며(리페치 중 회전 애니메이션), `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음).
     2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity` + `POST /admin/notifications/activity/seen`):** 이슈 Bell과 별도의 헤더 아이콘.
        - 할당 지점(`ADMIN`은 전 지점)의 예약 생성·변경·취소 이벤트(고객 셀프 변경, 결제 관련 취소 포함)를 최신순으로 표시한다. 서버는 `activity_logs`의 `RESERVATION_CREATE` / `RESERVATION_UPDATE` / `RESERVATION_STATUS_CHANGE` / `RESERVATION_CANCEL` / `RESERVATION_TRANSFER` 액션을 지점 범위로 조회하며, `?limit=&before=` 커서로 더 불러온다. 지점 이동은 가능하면 보라색 점의 `지점 이동` 1건(`원래 지점 → 새 지점`, 클릭 시 새 예약 상세)으로 표시하고, 서버가 묶지 못하면 취소·생성 2건으로 표시한다.
-       - 각 항목: 변경 유형 색상 점(생성 초록 / 변경 주황 / 취소 빨강), 예약번호·고객명·지점·방문일시 요약, 수행 주체(직원/고객/시스템), 발생 시각. 클릭 시 예약 상세 드로어(`/reservations/:id`)로 이동한다.
+       - 각 항목: 변경 유형 배지(`changeType` — `CREATED` → `신규` 초록 / `UPDATED` → `변경` 주황 / `CANCELLED` → `취소` 빨강), 예약번호·고객명·지점·방문일시 요약, 수행 주체(`actorType` — `GUEST` 고객 / `ADMIN` 관리자 / `SYSTEM` 시스템 / `WEBHOOK` 결제), 발생 시각. 클릭 시 예약 상세 드로어(`/reservations/:id`)로 이동한다.
+       - *(현재 구현: 발생 시각은 KST로 변환해 오늘(KST) 항목은 `HH:mm`, 그 외는 `MM/DD HH:mm`으로 표시한다(`formatKstFeedTime`, UTC 원문 `slice` 금지). 요약은 13px(`sm+` 14px), 주체·지점·시각 메타 줄은 12px.)*
        - **사용자별 미확인 배지:** `admin_users.activity_feed_seen_at` 이후 항목 수를 배지로 표시하며, 피드를 열면 `POST .../activity/seen`(`seen_at = NOW()`)을 호출해 배지를 비운다. SSE `RESERVATION_CHANGED` 수신 시 피드 쿼리를 리페치한다.
     3. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
@@ -130,6 +131,7 @@
        }
        ```
        - 항목 클릭 시 해당 예약 상세 드로어(`/reservations/:id`), `/settings?tab=users`, 또는 이슈 필터가 적용된 `/reservations`로 이동한다.
+    - **헤더 팝오버 배치 (현재 구현, Bell·예약 알림 피드 공통):** 좁은 화면에서는 우측 버튼 묶음이 메뉴 아래 줄로 내려가 왼쪽에 놓이므로, 버튼 기준 `absolute right-0`(폭 320px) 배치는 화면 왼쪽 밖으로 잘리고, sticky 헤더 안 패널은 스크롤로 닿을 수 없어 짧은 가로 화면에서 아래가 잘렸다. 지금은 열 때 버튼 위치를 재서 `position: fixed`로 둔다 — 640px(`sm`) 미만은 좌우 8px 꽉 찬 패널, 그 이상은 버튼 오른쪽 끝에 맞춘 320px 패널(화면 안으로 보정, 데스크톱 모양 동일). 최대 높이는 `calc(100dvh - 패널 top - 8px)`이고 목록만 내부 스크롤(`sm+`는 기존 `max-h-72` 유지). 640px 미만에서 열려 있는 동안 뒤 페이지 스크롤을 잠근다. ESC·바깥 탭으로 닫히고, 화면 회전·크기 변경 시 닫힌다.
   - **텔레그램 채널 미설정 배너 (`ADMIN` 전용):** `ADMIN` 로그인 시 `GET /admin/telegram-channels`를 조회해 `HQ.chatId === null`이면 헤더 아래에 `"텔레그램 채널 미설정 — 본사 예약 채널이 비어 있어 본사 텔레그램 알림이 발송되지 않습니다"` 경고 배너와 `[설정으로 이동]`(`/settings?tab=telegram`) 버튼을 표시한다. `MANAGER`/`VIEWER`에게는 렌더링하지 않는다.
     4. **사용자 프로필 드롭다운:** 이름, 이메일(Kakao `email = null` 시 `Kakao · 이메일 미제공` 표기), 역할 배지(`ADMIN`/`MANAGER`/`VIEWER`), 할당 지점 수 요약, `로그아웃` 버튼.
   - **모바일 (`< md`):** 우측 햄버거 버튼 → shadcn `Sheet` 기반 슬라이드오버 네비게이션 드로어. 매장 직원이 텔레그램 알림 수신 후 스마트폰·태블릿에서 바로 조작할 수 있도록 최소 `44px` 터치 타깃과 반응형 간격을 적용한다.
@@ -201,7 +203,7 @@
 **연동 API:** `GET /admin/reservations/:id`, `PATCH /admin/reservations/:id`, `POST /admin/reservations/:id/transfer`, `PATCH /admin/reservations/:id/status`, `POST /admin/reservations/:id/notify/telegram`, `POST /admin/reservations/:id/deposit/void`, `POST /admin/reservations/:id/deposit/refund`, `POST /admin/reservations/:id/deposit/retry`, `POST /admin/reservations/:id/email/correct-and-resend`, `POST /admin/reservations/:id/email/send-template`
 
 - **반응형 오버레이 구조:** 데스크톱(`md+`)에서는 우측 슬라이드오버 드로어(`Sheet`, 목록 컨텍스트 유지), 모바일(`< md`)에서는 전체 화면/바텀 시트로 표시된다. 보증금 처리 이중 확인, 수동 메일 발송, 미저장 이탈 확인 등 하위 상호작용은 Radix `Dialog`로 계층 렌더링하여 포커스 트랩과 계층형 ESC 닫힘을 네이티브로 보장한다.
-- **ESC·포커스 규칙 (현재 구현, `useDialogLayer` 공용 훅):** 열린 오버레이(예약 드로어, 수동 예약 모달, 헤더 Bell·활동 피드 드롭다운, 지점 멀티셀렉트)를 하나의 스택으로 관리하고 문서 keydown 핸들러 하나가 ESC 시 **최상위 레이어만** 닫는다(레거시 `javascript.html` 순서: 확인/알림 → 하위 모달·드롭다운 → 기본 모달). 확인 창은 브라우저 기본 `confirm`이라 항상 최상위다. 드로어는 요청(상태 변경·메일·텔레그램·보증금 등) 진행 중에는 ESC를 무시하고, 지점 이동 폼이 열려 있으면 그 폼만 닫는다. 수정 폼이 Dirty면 닫기(X/ESC) 전에 확인을 받는다. 모달은 열릴 때 첫 포커스 가능 요소로 포커스를 옮기고 Tab을 내부에 가두며, 닫히면 연 요소로 포커스를 되돌린다. 레거시와 같이 예약 드로어는 배경(오버레이) 클릭으로 닫히지 않는다.
+- **ESC·포커스 규칙 (현재 구현, `useDialogLayer` 공용 훅):** 열린 오버레이(예약 드로어, 수동 예약 모달, 헤더 Bell·활동 피드 드롭다운, 지점 멀티셀렉트)를 하나의 스택으로 관리하고 문서 keydown 핸들러 하나가 ESC 시 **최상위 레이어만** 닫는다(레거시 `javascript.html` 순서: 확인/알림 → 하위 모달·드롭다운 → 기본 모달). 확인 창은 브라우저 기본 `confirm`이라 항상 최상위다. 드로어는 요청(상태 변경·메일·텔레그램·보증금 등) 진행 중에는 ESC를 무시하고, 지점 이동 폼이 열려 있으면 그 폼만 닫는다. 수정 폼이 Dirty면 닫기(X/ESC) 전에 확인을 받는다. 모달은 열릴 때 첫 포커스 가능 요소로 포커스를 옮기고 Tab을 내부에 가두며, 닫히면 연 요소로 포커스를 되돌린다. 모달·드로어(`trap`)가 열려 있는 동안 뒤 페이지 스크롤을 잠근다(`lockScroll`, `html { overflow: hidden }`, 스크롤바 자리는 `scrollbar-gutter: stable`로 유지). 공용 `ModalFrame`(보증금 처리·Void·Refund·메일 발송·사용자 승인/사유 `Dialog`)과 수동 예약 모달은 화면 높이를 넘지 않고(`max-h-full`) 본문만 내부 스크롤한다 — 짧은 가로 화면(예: 740×360)에서 상단이 화면 밖으로 잘리던 문제 수정. 레거시와 같이 예약 드로어는 배경(오버레이) 클릭으로 닫히지 않는다.
 - **드로어 보강 (현재 구현):**
   - `409 VERSION_CONFLICT`(수정·상태 변경·지점 이동·메일·텔레그램 등 드로어 요청)는 일반 오류 대신 상단 충돌 배너 + `[최신 데이터 불러오기]`(상세 재조회 후 폼을 최신 값으로 다시 채움)로 표시한다. 수정 `PATCH`의 `version`은 **편집을 시작한 시점** 의 값을 보내며(편집 중 SSE·포커스 재조회로 받은 새 `version`을 쓰지 않음), 편집 중 재조회는 입력 중인 폼 값을 덮어쓰지 않는다. `[최신 데이터 불러오기]` 를 누르면 폼을 최신 값으로 다시 채우고 그 `version`으로 다시 저장할 수 있다. 보증금 `Dialog` 안의 충돌은 `Dialog` 안에 표시한다.
   - 헤더에 예약번호 복사, 메타 줄에 `version`·생성일시(KST)·고객 언어를 표시하고, 이메일·연락처 옆에 복사 버튼을 둔다.

@@ -28,7 +28,7 @@ export function ModalFrame({
         aria-modal="true"
         aria-labelledby={`${testId}-title`}
         data-testid={testId}
-        className="w-full max-w-md rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="flex max-h-full w-full max-w-md flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id={`${testId}-title`} className="text-sm font-bold text-stone-900">
@@ -44,7 +44,7 @@ export function ModalFrame({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="space-y-3 p-5">{children}</div>
+        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-5">{children}</div>
       </div>
     </div>
   );

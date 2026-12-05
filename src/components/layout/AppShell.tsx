@@ -1,6 +1,6 @@
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, BarChart3, Bell, CalendarDays, ClipboardList, LogOut, RefreshCw, Settings, ShieldAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   useActivityFeed,
@@ -13,6 +13,7 @@ import {
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { apiJson } from '../../features/settings/api';
+import { formatKstFeedTime } from '../../utils/kst';
 import { useDialogLayer } from '../ui/useDialogLayer';
 
 const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
@@ -21,6 +22,30 @@ const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
   reconnecting: { text: '실시간 재연결 중', dot: 'bg-amber-500' },
   limited: { text: '실시간 연결 대기 — 탭이 너무 많거나 세션 확인 중입니다. 수동 새로고침을 사용하세요', dot: 'bg-red-500' },
 };
+
+// Header popups use fixed coordinates: the right-hand button cluster wraps under the nav on narrow
+// screens, so `absolute right-0` under the button pushed the 320px panel off the left edge, and a
+// panel inside the sticky header can never be scrolled into view, so it must fit the viewport height.
+const MENU_W = 320;
+const NARROW = 640; // Tailwind `sm`
+function menuPosition(anchor: HTMLElement): CSSProperties {
+  const r = anchor.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const top = r.bottom + 8;
+  const maxHeight = `calc(100dvh - ${top + 8}px)`;
+  // Narrow: full-width panel 8px from each edge. Otherwise right-aligned to the button, clamped into view.
+  if (vw < NARROW) return { top, left: 8, right: 8, maxHeight };
+  return { top, left: Math.min(Math.max(8, r.right - MENU_W), vw - 8 - MENU_W), width: MENU_W, maxHeight };
+}
+
+const CHANGE_BADGE: Record<'CREATED' | 'UPDATED' | 'CANCELLED', { text: string; cls: string }> = {
+  CREATED: { text: '신규', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+  UPDATED: { text: '변경', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+  CANCELLED: { text: '취소', cls: 'border-rose-200 bg-rose-50 text-rose-800' },
+};
+// An unexpected changeType from a newer API must not crash the whole header.
+const changeBadge = (t: string) => CHANGE_BADGE[t as keyof typeof CHANGE_BADGE] ?? CHANGE_BADGE.UPDATED;
+const ACTOR_LABEL: Record<string, string> = { GUEST: '고객', ADMIN: '관리자', SYSTEM: '시스템', WEBHOOK: '결제' };
 
 const ROLE_LABEL: Record<AdminMe['role'], string> = {
   ADMIN: '최고관리자',
@@ -55,8 +80,22 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const hqChannelMissing = tgChannelsQuery.data?.some((c) => c.code === 'HQ' && !c.chatId) ?? false;
 
   const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const menuRef = useRef<HTMLDivElement>(null);
-  useDialogLayer(openMenu !== null, () => setOpenMenu(null), { trap: false });
+  useDialogLayer(openMenu !== null, () => setOpenMenu(null), {
+    trap: false,
+    // The narrow panel covers the page, so the page behind must not scroll.
+    lockScroll: openMenu !== null && document.documentElement.clientWidth < NARROW,
+  });
+
+  function toggleMenu(menu: 'bell' | 'activity', anchor: HTMLElement) {
+    if (openMenu === menu) {
+      setOpenMenu(null);
+      return;
+    }
+    setMenuStyle(menuPosition(anchor));
+    setOpenMenu(menu);
+  }
 
   const countsQuery = useNotificationCounts(true);
   const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
@@ -70,8 +109,14 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         setOpenMenu(null);
       }
     };
+    // Coordinates are measured once on open; rotation/resize would leave the panel misplaced.
+    const onResize = () => setOpenMenu(null);
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', onResize);
+    };
   }, [openMenu]);
 
   async function handleLogout() {
@@ -80,10 +125,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     navigate('/login', { replace: true });
   }
 
-  function toggleActivity() {
-    const next = openMenu === 'activity' ? null : 'activity';
-    setOpenMenu(next);
-    if (next === 'activity' && (activityQuery.data?.unreadCount ?? 0) > 0) {
+  function toggleActivity(anchor: HTMLElement) {
+    const opening = openMenu !== 'activity';
+    toggleMenu('activity', anchor);
+    if (opening && (activityQuery.data?.unreadCount ?? 0) > 0) {
       markSeen.mutate();
     }
   }
@@ -159,7 +204,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <div className="relative">
               <button
                 type="button"
-                onClick={toggleActivity}
+                onClick={(e) => toggleActivity(e.currentTarget)}
                 aria-label="예약 알림 피드"
                 data-testid="activity-feed-btn"
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
@@ -173,12 +218,16 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               </button>
 
               {openMenu === 'activity' && (
-                <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl">
-                  <div className="mb-2 flex items-center justify-between border-b border-stone-100 pb-2">
-                    <span className="text-xs font-bold text-stone-900">예약 알림</span>
-                    <span className="text-[11px] text-stone-500">최근 20건</span>
+                <div
+                  data-testid="activity-panel"
+                  style={menuStyle}
+                  className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
+                    <span className="text-sm font-bold text-stone-900">예약 알림</span>
+                    <span className="text-xs text-stone-500">최근 20건</span>
                   </div>
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
+                  <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {!activityQuery.data?.items.length ? (
                       <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
                     ) : (
@@ -194,19 +243,25 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           }}
                           className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-stone-900 truncate">
+                          <div className="flex items-start gap-2">
+                            <span
+                              data-testid="activity-change-badge"
+                              className={`mt-0.5 shrink-0 rounded-md border px-1.5 py-px text-xs font-bold ${changeBadge(item.changeType).cls}`}
+                            >
+                              {changeBadge(item.changeType).text}
+                            </span>
+                            <span className="min-w-0 flex-1 text-[13px] font-semibold break-words text-stone-900 sm:text-sm">
                               {item.summary}
                             </span>
-                            <span className="shrink-0 text-[10px] text-stone-400">
-                              {item.occurredAt.slice(11, 16)}
-                            </span>
                           </div>
-                          {item.branchNameKo && (
-                            <div className="mt-0.5 text-[11px] text-stone-500">
-                              {item.branchNameKo}
-                            </div>
-                          )}
+                          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-stone-500">
+                            <span className="truncate">
+                              {[ACTOR_LABEL[item.actorType] ?? item.actorType, item.branchNameKo].filter(Boolean).join(' · ')}
+                            </span>
+                            <time dateTime={item.occurredAt} data-testid="activity-time" className="shrink-0 tabular-nums">
+                              {formatKstFeedTime(item.occurredAt)}
+                            </time>
+                          </div>
                         </button>
                       ))
                     )}
@@ -219,7 +274,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setOpenMenu((m) => (m === 'bell' ? null : 'bell'))}
+                onClick={(e) => toggleMenu('bell', e.currentTarget)}
                 aria-label="이슈 알림"
                 data-testid="notification-bell-btn"
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
@@ -233,18 +288,22 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               </button>
 
               {openMenu === 'bell' && (
-                <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl">
-                  <div className="mb-2 flex items-center justify-between border-b border-stone-100 pb-2">
-                    <span className="text-xs font-bold text-stone-900">이슈 알림</span>
+                <div
+                  data-testid="notification-panel"
+                  style={menuStyle}
+                  className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
+                    <span className="text-sm font-bold text-stone-900">이슈 알림</span>
                     {countsQuery.data && (
-                      <span className="text-[11px] text-stone-500">
+                      <span className="text-right text-xs text-stone-500">
                         반송 {countsQuery.data.counts.bouncedEmails} · 텔레그램{' '}
                         {countsQuery.data.counts.failedTelegram} · 임박{' '}
                         {countsQuery.data.counts.upcomingVisits}
                       </span>
                     )}
                   </div>
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
+                  <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
                       <p className="py-6 text-center text-stone-400">불러오는 중...</p>
                     ) : !itemsQuery.data?.length ? (
@@ -262,9 +321,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           }}
                           className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
                         >
-                          <div className="font-semibold text-stone-900">{item.summary}</div>
+                          <div className="text-[13px] font-semibold break-words text-stone-900 sm:text-sm">{item.summary}</div>
                           {item.branchNameKo && (
-                            <div className="mt-0.5 text-[11px] text-stone-500">
+                            <div className="mt-1 text-xs text-stone-500">
                               {item.branchNameKo}
                             </div>
                           )}

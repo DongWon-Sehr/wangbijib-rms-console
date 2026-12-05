@@ -28,3 +28,8 @@
     outline-offset: -2px;
   }
 }
+
+/* Dialogs lock page scroll (useDialogLayer); keep the scrollbar gutter so the page does not shift. */
+html {
+  scrollbar-gutter: stable;
+}
