@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.18  
-**최근작성일:** 2026.12.05 17:39:29  
+**버전:** Draft 0.19  
+**최근작성일:** 2026.12.05 17:44:20  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -42,6 +42,7 @@
 - [x] 드로어 보강 — `409 VERSION_CONFLICT` 충돌 배너 + `[최신 데이터 불러오기]`, 예약번호·이메일·연락처 복사, 잔여 슬롯 드롭다운(`/admin/slots/effective`, 마감은 초과 허용 시만), 고객명 영문 규칙(변경 시만 전송), 수동 템플릿 메일 `Dialog`(활성 템플릿·대체 지점 필수), 텔레그램 대상 체크박스·지점 채널 미설정 처리·60초 쿨다운·`429` 동기화, 이메일 교정 토큰 회전 확인, SSE 시 열린 상세·잔여 슬롯 재조회 (4.2절)
 - [x] 수동 예약 모달 — 잔여 슬롯 드롭다운, 고객 언어 선택, 영문 이름 인라인 검증, 보증금 미적용 안내 (4.1절)
 - [x] 에러 코드 → 안내 문구 매핑
+- [x] 실서버 QA(로컬 실스택 Playwright) 발견 버그 수정 — ① 수정 폼 열린 동안 SSE·포커스 재조회가 입력값을 덮어쓰고 `PATCH`가 재조회된 최신 `version`을 보내 다른 직원 변경을 조용히 덮어쓰던 문제(편집 시작 시점 `version` 고정, 편집 중 재조회는 폼 유지, `[최신 데이터 불러오기]`는 폼을 최신 값으로 다시 채우고 새 `version` 고정), ② 발송 이력 타임라인 시각이 UTC 원문으로 표시되던 문제(KST 변환), ③ 설정 `apiJson`이 본문 없는 `DELETE`에도 `content-type: application/json`을 보내 Fastify `400`으로 공휴일·메일 템플릿 삭제가 실패하던 문제, ④ 활동 로그 필터 연속 변경 시 직전 필터(`search`)가 URL에서 사라지던 경합(함수형 `setSearchParams`). 회귀: `tests/e2e/drawer-gaps.spec.ts`·`tests/unit/live-qa-regressions.test.tsx` (4.2·4.4·4.5절)
 
 ## 3. 알림 · 실시간
 
