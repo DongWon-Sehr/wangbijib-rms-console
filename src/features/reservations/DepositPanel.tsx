@@ -14,7 +14,7 @@ import { getTodayKst, toKstDateTime } from '../../utils/kst';
 import {
   CAPTURE_REASON_LABELS,
   DEPOSIT_BADGE_CLASSES,
-  DEPOSIT_LABELS,
+  depositLabel,
   dDayLabel,
   formatUsd,
   PAYMENT_STATUS_LABELS,
@@ -155,7 +155,7 @@ export function DepositPanel({
               DEPOSIT_BADGE_CLASSES[d.depositStatus] ?? 'bg-stone-100 text-stone-700 border-stone-200'
             }`}
           >
-            {DEPOSIT_LABELS[d.depositStatus] ?? d.depositStatus}
+            {depositLabel(d.depositStatus, d.depositAmountUsd, d.depositCapturedAmountUsd)}
           </span>
           {pending && (
             <span data-testid="deposit-retrying-badge" className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
@@ -361,7 +361,7 @@ function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
     [
       ['가승인', 'authorizedAt'],
       ['만료', 'expiresAt'],
-      ['해제', 'voidedAt'],
+      ['취소', 'voidedAt'],
       ['승인', 'capturedAt'],
       ['환불', 'refundedAt'],
     ] as const

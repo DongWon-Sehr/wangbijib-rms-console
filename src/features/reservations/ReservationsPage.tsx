@@ -26,7 +26,7 @@ import { addDaysYmd, getTodayKst, STATUS_BADGE_CLASSES, STATUS_LABELS, toKstDate
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
 import { CreateReservationModal } from './CreateReservationModal';
-import { DEPOSIT_LABELS } from './deposit';
+import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 
 
 const TELEGRAM_FAILED = 'FAILED,PARTIAL_FAILED';
@@ -240,9 +240,9 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 outline-none focus:border-[#8B2635]"
         >
           <option value="">예약금 전체</option>
-          {Object.entries(DEPOSIT_LABELS).map(([k, label]) => (
+          {DEPOSIT_FILTER_OPTIONS.map(([k, label]) => (
             <option key={k} value={k}>
-              {k === 'NA' ? 'N/A (8인 이하)' : label}
+              {label}
             </option>
           ))}
         </select>
@@ -500,7 +500,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5">
                     <span className="inline-block rounded-lg border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
-                      {DEPOSIT_LABELS[r.depositStatus] ?? r.depositStatus}
+                      {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5">
@@ -569,7 +569,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
               <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600">
-                예약금 {DEPOSIT_LABELS[r.depositStatus] ?? r.depositStatus}
+                예약금 {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
               </span>
               {r.emailBounceStatus === 'BOUNCED' && (
                 <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">메일 반송</span>

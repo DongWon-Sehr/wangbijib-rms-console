@@ -72,7 +72,7 @@ describe('DepositStatusDialog', () => {
     expect(q('deposit-status-hint')!.textContent).toContain('사유 2/5자 이상');
     type('deposit-status-reason', '고객 항공편 결항 확인');
     click('deposit-status-next');
-    expect(q('deposit-status-summary')!.textContent).toContain('가승인 $200.00을 전액 해제');
+    expect(q('deposit-status-summary')!.textContent).toContain('가승인 $200.00을 청구 없이 취소');
     expect(onConfirm).not.toHaveBeenCalled();
     click('deposit-status-confirm');
     expect(onConfirm).toHaveBeenCalledWith('VOID', '고객 항공편 결항 확인');

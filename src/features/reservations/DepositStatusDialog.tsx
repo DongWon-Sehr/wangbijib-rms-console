@@ -13,9 +13,9 @@ import {
 const MIN_REASON = 5;
 
 const ACTION_COPY: Record<DepositAction, { label: string; detail: string }> = {
-  VOID: { label: '전액 해제', detail: '청구 없음 · 가승인 전액 해제' },
-  CAPTURE_50: { label: '50% 승인', detail: '위약금 50% 청구 · 나머지 50% 자동 해제' },
-  CAPTURE_100: { label: '100% 승인', detail: '위약금 전액 청구' },
+  VOID: { label: '가승인 취소', detail: '청구 없음' },
+  CAPTURE_50: { label: '부분 승인 (50%)', detail: '위약금 50% 청구' },
+  CAPTURE_100: { label: '승인 (100%)', detail: '위약금 전액 청구' },
 };
 
 /** NO_SHOW / CANCELLED on a reservation holding an AUTHORIZED deposit: pick depositAction, reason, then confirm twice. */
@@ -142,7 +142,7 @@ export function DepositStatusDialog({
         <>
           <p data-testid="deposit-status-summary" className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-900">
             {kind === 'NO_SHOW' ? '노쇼로 확정하고' : '예약을 취소하고'}{' '}
-            {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 전액 해제합니다.` : `보증금 ${formatUsd(amount)}을 승인(청구)합니다.`} 이 작업은
+            {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 청구 없이 취소합니다.` : `보증금 ${formatUsd(amount)}을 승인(청구)합니다.`} 이 작업은
             되돌릴 수 없습니다.
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>

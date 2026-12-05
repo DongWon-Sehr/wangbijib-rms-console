@@ -1101,6 +1101,8 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1191,6 +1193,8 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1322,6 +1326,8 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1463,6 +1469,8 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1653,6 +1661,8 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;
@@ -1798,6 +1808,8 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
                                 isDuplicateSuspect: boolean;

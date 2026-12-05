@@ -221,7 +221,7 @@ test('cancel dialog maps VERSION_CONFLICT and CONFLICT inside the dialog', async
   await expect(page.getByTestId('deposit-action-VOID')).toBeChecked();
   await page.getByTestId('deposit-status-reason').fill('고객 요청 취소 (D-9)');
   await page.getByTestId('deposit-status-next').click();
-  await expect(page.getByTestId('deposit-status-summary')).toContainText('가승인 $200.00을 전액 해제');
+  await expect(page.getByTestId('deposit-status-summary')).toContainText('가승인 $200.00을 청구 없이 취소');
   await page.getByTestId('deposit-status-confirm').click();
   await expect(page.getByTestId('deposit-dialog-error')).toContainText('다른 직원이 먼저 예약을 수정했습니다');
   await page.getByTestId('deposit-status-confirm').click();

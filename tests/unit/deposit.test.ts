@@ -3,6 +3,7 @@ import { ApiError, formatApiError, isNetworkError } from '../../src/api/client';
 import { createIdempotencyKeys } from '../../src/api/idempotency';
 import {
   captureAmountUsd,
+  depositLabel,
   dDayLabel,
   daysUntilVisit,
   isNoShowWindowOpen,
@@ -112,5 +113,16 @@ describe('deposit error messages', () => {
     expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(true);
     expect(isNetworkError(new ApiError(504, 'TIMEOUT', 'timeout'))).toBe(false);
     expect(isNetworkError(new Error('boom'))).toBe(false);
+  });
+});
+
+describe('depositLabel (staff-visible deposit states)', () => {
+  it('shows 가승인 / 부분 승인 / 승인 with amounts, every no-charge end as 가승인 취소', () => {
+    expect(depositLabel('AUTHORIZED', 100)).toBe('가승인 $100.00');
+    expect(depositLabel('CAPTURED', 100, 50)).toBe('부분 승인 ($100.00 중 $50.00)');
+    expect(depositLabel('CAPTURED', 100, 100)).toBe('승인 $100.00');
+    expect(depositLabel('CAPTURED')).toBe('승인');
+    for (const s of ['VOIDED', 'EXPIRED', 'TRANSFERRED']) expect(depositLabel(s, 100)).toBe('가승인 취소');
+    expect(depositLabel('CAPTURE_DECLINED', 100)).toBe('승인 거절');
   });
 });
