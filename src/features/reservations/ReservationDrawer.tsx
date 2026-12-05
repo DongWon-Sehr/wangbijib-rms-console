@@ -1,6 +1,7 @@
 import { ArrowRightLeft, Mail, Send, X } from 'lucide-react';
 import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { useBlocker } from 'react-router-dom';
 import { ApiError, formatApiError, isNetworkError } from '../../api/client';
 import { CopyButton } from '../../components/ui/CopyButton';
 import {
@@ -33,6 +34,8 @@ import { guestNameError, normalizeGuestName } from './guestName';
 import { SendTemplateDialog } from './SendTemplateDialog';
 import { SlotSelect } from './SlotSelect';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
+
+const UNSAVED_MESSAGE = '저장하지 않은 변경 사항이 있습니다. 닫으시겠습니까?';
 
 interface ReservationDrawerProps {
   reservationId: string | null;
@@ -167,8 +170,36 @@ export function ReservationDrawer({
       allowOverbooking ||
       editReason !== '');
 
+  // Unsaved edit: block in-app navigation (menu, back, links) and tab close/reload. requestClose already asked.
+  const leaveConfirmedRef = useRef(false);
+  // The drawer stays mounted on the list route, so a new/closed reservation drops any discarded edit.
+  useEffect(() => {
+    leaveConfirmedRef.current = false;
+    setEditing(false);
+    setTransferring(false);
+  }, [reservationId]);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && !leaveConfirmedRef.current && currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (window.confirm(UNSAVED_MESSAGE)) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
   function requestClose() {
-    if (dirty && !window.confirm('저장하지 않은 변경 사항이 있습니다. 닫으시겠습니까?')) return;
+    if (dirty && !window.confirm(UNSAVED_MESSAGE)) return;
+    leaveConfirmedRef.current = true;
     setEditing(false);
     setTransferring(false);
     onClose();

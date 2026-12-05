@@ -1,6 +1,7 @@
-import { Activity, BarChart3, Bell, CalendarDays, ClipboardList, LogOut, Settings, ShieldAlert } from 'lucide-react';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Activity, BarChart3, Bell, CalendarDays, ClipboardList, LogOut, RefreshCw, Settings, ShieldAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   useActivityFeed,
   useLogout,
@@ -9,8 +10,17 @@ import {
   useNotificationItems,
   type AdminMe,
 } from '../../api/queries';
-import { useAdminEvents } from '../../features/notifications/useAdminEvents';
+import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
+import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
+import { apiJson } from '../../features/settings/api';
 import { useDialogLayer } from '../ui/useDialogLayer';
+
+const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
+  connecting: { text: '실시간 연결 중', dot: 'bg-amber-400' },
+  connected: { text: '실시간 연결됨', dot: 'bg-emerald-500' },
+  reconnecting: { text: '실시간 재연결 중', dot: 'bg-amber-500' },
+  limited: { text: '실시간 연결 대기 — 탭이 너무 많거나 세션 확인 중입니다. 수동 새로고침을 사용하세요', dot: 'bg-red-500' },
+};
 
 const ROLE_LABEL: Record<AdminMe['role'], string> = {
   ADMIN: '최고관리자',
@@ -21,7 +31,28 @@ const ROLE_LABEL: Record<AdminMe['role'], string> = {
 export function AppShell({ me, children }: { me: AdminMe; children: ReactNode }) {
   const navigate = useNavigate();
   const logout = useLogout();
-  useAdminEvents(true);
+  const qc = useQueryClient();
+  const sseStatus = useAdminEvents(true);
+  const fetching = useIsFetching({ queryKey: ['admin'] }) > 0;
+
+  // Another tab logged out (or got 401): drop this tab's cache and go to login.
+  useEffect(
+    () =>
+      onLogoutBroadcast(() => {
+        qc.clear();
+        navigate('/login', { replace: true });
+      }),
+    [qc, navigate],
+  );
+
+  // ADMIN only: warn when the HQ reservation channel has no chat id (no HQ Telegram alerts are sent).
+  const tgChannelsQuery = useQuery({
+    queryKey: ['admin', 'ops', 'telegram-channels'],
+    enabled: me.role === 'ADMIN',
+    queryFn: () =>
+      apiJson<Array<{ code: 'HQ' | 'ALERT'; chatId: string | null }>>('/admin/telegram-channels'),
+  });
+  const hqChannelMissing = tgChannelsQuery.data?.some((c) => c.code === 'HQ' && !c.chatId) ?? false;
 
   const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,6 +76,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
 
   async function handleLogout() {
     await logout.mutateAsync();
+    broadcastLogout();
     navigate('/login', { replace: true });
   }
 
@@ -108,6 +140,21 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => void qc.invalidateQueries({ queryKey: ['admin'] })}
+              title={`${SSE_LABEL[sseStatus].text} · 새로고침`}
+              aria-label={`새로고침 (${SSE_LABEL[sseStatus].text})`}
+              data-testid="global-refresh-btn"
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${fetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+              <span
+                data-testid="sse-status-dot"
+                data-status={sseStatus}
+                className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${SSE_LABEL[sseStatus].dot}`}
+              />
+            </button>
             {/* Activity feed button */}
             <div className="relative">
               <button
@@ -253,6 +300,17 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           </div>
         </div>
       </header>
+
+      {hqChannelMissing && (
+        <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-900">
+            <span>텔레그램 채널 미설정 — 본사 예약 채널이 비어 있어 본사 텔레그램 알림이 발송되지 않습니다</span>
+            <Link to="/settings?tab=telegram" className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold">
+              설정으로 이동
+            </Link>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
     </div>

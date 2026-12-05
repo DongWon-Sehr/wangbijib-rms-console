@@ -58,6 +58,10 @@ export function isNetworkError(err: unknown): boolean {
 export function formatApiError(err: unknown): string {
   if (err instanceof ApiError) {
     const reason = err.code === 'CONFLICT' ? String(err.details?.reason ?? '') : '';
+    if (err.code === 'RATE_LIMITED') {
+      const sec = Number(err.details?.retryAfter ?? err.details?.retryAfterSec);
+      return sec > 0 ? `요청이 너무 많습니다. ${sec}초 후 다시 시도해 주세요.` : ERROR_MESSAGES_KO.RATE_LIMITED!;
+    }
     return CONFLICT_REASON_MESSAGES_KO[reason] ?? ERROR_MESSAGES_KO[err.code] ?? err.message;
   }
   if (isNetworkError(err)) {
