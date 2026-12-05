@@ -1,10 +1,13 @@
-import { ArrowRightLeft, X } from 'lucide-react';
+import { ArrowRightLeft, Mail, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatApiError } from '../../api/client';
 import {
   useAdminReservationDetail,
   useChangeReservationStatus,
+  useCorrectEmailAndResend,
   useMarkReservationRead,
+  useResendTelegram,
+  useSendTemplateEmail,
   useTransferReservation,
   useUpdateAdminReservation,
   type AdminMe,
@@ -34,9 +37,14 @@ export function ReservationDrawer({
   const updateMut = useUpdateAdminReservation();
   const statusMut = useChangeReservationStatus();
   const transferMut = useTransferReservation();
+  const resendTgMut = useResendTelegram();
+  const correctEmailMut = useCorrectEmailAndResend();
+  const sendTplMut = useSendTemplateEmail();
 
   const markedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [correctEmailInput, setCorrectEmailInput] = useState('');
   const [editing, setEditing] = useState(false);
   const [transferring, setTransferring] = useState(false);
 
@@ -495,6 +503,148 @@ export function ReservationDrawer({
                       </div>
                     </form>
                   )}
+
+                  {/* Notifications & Logs (Stage 3) */}
+                  <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold text-stone-800">이메일 · 텔레그램 알림</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600">
+                          TG: {d.telegramStatus}
+                        </span>
+                        {d.emailBounceStatus !== 'NONE' && (
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                              d.emailBounceStatus === 'BOUNCED'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            메일: {d.emailBounceStatus}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {notice && (
+                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-emerald-800">
+                        {notice}
+                      </div>
+                    )}
+
+                    {/* Email bounce / typo correction */}
+                    {(d.emailBounceStatus === 'BOUNCED' || d.suggestedEmail) && (
+                      <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50/70 p-2.5">
+                        <div className="font-semibold text-rose-800">
+                          {d.emailBounceStatus === 'BOUNCED'
+                            ? '이메일 반송이 감지되었습니다.'
+                            : '이메일 도메인 오타가 의심됩니다.'}
+                          {d.suggestedEmail && (
+                            <button
+                              type="button"
+                              onClick={() => setCorrectEmailInput(d.suggestedEmail!)}
+                              className="ml-1.5 underline"
+                            >
+                              추천: {d.suggestedEmail}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="email"
+                            placeholder={d.suggestedEmail ?? '교정할 이메일 주소'}
+                            value={correctEmailInput}
+                            onChange={(e) => setCorrectEmailInput(e.target.value)}
+                            className="flex-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={correctEmailMut.isPending || !correctEmailInput.trim()}
+                            onClick={async () => {
+                              setError(null);
+                              setNotice(null);
+                              try {
+                                await correctEmailMut.mutateAsync({
+                                  id: d.id,
+                                  newEmail: correctEmailInput.trim(),
+                                });
+                                setCorrectEmailInput('');
+                                setNotice('이메일 교정 및 확인 메일 재발송 완료 (기존 관리 링크 무효화됨)');
+                              } catch (e) {
+                                setError(formatApiError(e));
+                              }
+                            }}
+                            className="rounded-lg bg-rose-700 px-2.5 py-1.5 font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+                          >
+                            교정·재발송
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={sendTplMut.isPending}
+                        onClick={async () => {
+                          setError(null);
+                          setNotice(null);
+                          try {
+                            await sendTplMut.mutateAsync({
+                              id: d.id,
+                              body: { systemTemplate: 'BOOKING_CONFIRMED' },
+                            });
+                            setNotice('확인 메일을 재발송했습니다.');
+                          } catch (e) {
+                            setError(formatApiError(e));
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        확인 메일 재발송
+                      </button>
+                      <button
+                        type="button"
+                        disabled={resendTgMut.isPending}
+                        onClick={async () => {
+                          setError(null);
+                          setNotice(null);
+                          try {
+                            const res = await resendTgMut.mutateAsync({ id: d.id });
+                            setNotice(`텔레그램 재발송 완료 (상태: ${res.telegramStatus})`);
+                          } catch (e) {
+                            setError(formatApiError(e));
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        텔레그램 재발송
+                      </button>
+                    </div>
+
+                    {(d.emailLogs.length > 0 || d.telegramLogs.length > 0) && (
+                      <div className="space-y-1 border-t border-stone-100 pt-2 text-[11px] text-stone-600">
+                        {d.emailLogs.slice(0, 3).map((l, i) => (
+                          <div key={String(l.id ?? i)} className="flex justify-between gap-2">
+                            <span className="truncate">
+                              [메일] {String(l.systemTemplateCode ?? 'MANUAL')} → {String(l.recipientEmail ?? '')}
+                            </span>
+                            <span className="shrink-0 font-semibold">{String(l.status ?? '')}</span>
+                          </div>
+                        ))}
+                        {d.telegramLogs.slice(0, 3).map((l, i) => (
+                          <div key={String(l.id ?? i)} className="flex justify-between gap-2">
+                            <span className="truncate">
+                              [TG:{String(l.targetType ?? '')}] {String(l.eventType ?? '')}
+                            </span>
+                            <span className="shrink-0 font-semibold">{String(l.status ?? '')}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Status actions */}
                   <div className="space-y-2 rounded-xl border border-stone-200 p-3.5 text-xs">
