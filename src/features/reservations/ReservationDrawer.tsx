@@ -1,24 +1,33 @@
-import { ArrowRightLeft, CreditCard, Mail, Send, X } from 'lucide-react';
+import { ArrowRightLeft, Mail, Send, X } from 'lucide-react';
+import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { formatApiError } from '../../api/client';
+import { formatApiError, isNetworkError } from '../../api/client';
 import {
+  DEPOSIT_MUTATION_KEY,
   useAdminReservationDetail,
   useChangeReservationStatus,
   useCorrectEmailAndResend,
   useMarkReservationRead,
-  useRefundDeposit,
   useResendTelegram,
-  useRetryDeposit,
   useSendTemplateEmail,
   useTransferReservation,
   useUpdateAdminReservation,
-  useVoidDeposit,
   type AdminMe,
   type PublicBranch,
 } from '../../api/queries';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { STATUS_BADGE_CLASSES, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
+import { isNoShowWindowOpen, requiresReauthorization, type DepositAction } from './deposit';
+import {
+  DepositPanel,
+  depositResultNotice,
+  DialogError,
+  dialogErrorMessage,
+  UNCERTAIN_PAYMENT_MESSAGE,
+  type DepositProcessing,
+} from './DepositPanel';
+import { DepositStatusDialog } from './DepositStatusDialog';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
 
 interface ReservationDrawerProps {
@@ -45,15 +54,17 @@ export function ReservationDrawer({
   const resendTgMut = useResendTelegram();
   const correctEmailMut = useCorrectEmailAndResend();
   const sendTplMut = useSendTemplateEmail();
-  const voidDepositMut = useVoidDeposit();
-  const refundDepositMut = useRefundDeposit();
-  const retryDepositMut = useRetryDeposit();
+  const depositMutating = useIsMutating({ mutationKey: DEPOSIT_MUTATION_KEY }) > 0;
 
   const markedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [correctEmailInput, setCorrectEmailInput] = useState('');
-  const [depositReason, setDepositReason] = useState('');
+  // Money actions: RETRYING response for this reservation id, lost response, NO_SHOW/CANCELLED deposit dialog.
+  const [depositRetryingId, setDepositRetryingId] = useState<string | null>(null);
+  const [paymentUncertain, setPaymentUncertain] = useState(false);
+  const [statusDialog, setStatusDialog] = useState<'NO_SHOW' | 'CANCELLED' | null>(null);
+  const [statusDialogError, setStatusDialogError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [transferring, setTransferring] = useState(false);
 
@@ -105,6 +116,12 @@ export function ReservationDrawer({
     setError(null);
   }, [d]);
 
+  // The RETRYING marker lasts until the deposit status moves (SSE PAYMENT_CHANGED refetch) or another reservation opens.
+  useEffect(() => {
+    setDepositRetryingId(null);
+    setPaymentUncertain(false);
+  }, [d?.id, d?.depositStatus]);
+
   const busy = [
     updateMut,
     statusMut,
@@ -112,10 +129,7 @@ export function ReservationDrawer({
     resendTgMut,
     correctEmailMut,
     sendTplMut,
-    voidDepositMut,
-    refundDepositMut,
-    retryDepositMut,
-  ].some((m) => m.isPending);
+  ].some((m) => m.isPending) || depositMutating;
   const dirty =
     editing &&
     !!d &&
@@ -146,6 +160,13 @@ export function ReservationDrawer({
   if (!reservationId) return null;
 
   const canEdit = d ? can.canEditReservation(d.branchId) : false;
+  const depositHeld = d?.depositStatus === 'AUTHORIZED';
+  // Admin date changes cannot re-authorize the card (payment-and-deposit-policy.md 5.2): warn and block before the server's 409.
+  const editNeedsReauth =
+    !!d && depositHeld && reservedDate !== d.reservedDate && requiresReauthorization(reservedDate, d.depositExpiresAt);
+  const transferNeedsReauth =
+    !!d && depositHeld && transferDate !== d.reservedDate && requiresReauthorization(transferDate, d.depositExpiresAt);
+  const noShowOpen = d ? isNoShowWindowOpen(d.reservedDate, d.slotTime) : false;
   const transferableBranches = d
     ? branches.filter((b) => can.canTransferToBranch(d.branchId, b.id))
     : [];
@@ -191,6 +212,38 @@ export function ReservationDrawer({
       setStatusReason('');
     } catch (err) {
       setError(formatApiError(err));
+    }
+  }
+
+  function handleDepositResult(message: string, processing?: DepositProcessing) {
+    setError(null);
+    setPaymentUncertain(false);
+    setNotice(message);
+    if (processing === 'RETRYING' && d) setDepositRetryingId(d.id);
+  }
+
+  function handleDepositFailure(err: unknown, message?: string) {
+    if (isNetworkError(err)) setPaymentUncertain(true);
+    else setError(message ?? formatApiError(err));
+  }
+
+  async function handleDepositStatus(kind: 'NO_SHOW' | 'CANCELLED', depositAction: DepositAction, reason: string) {
+    if (!d) return;
+    setStatusDialogError(null);
+    try {
+      const res = await statusMut.mutateAsync({
+        id: d.id,
+        body: { version: d.version, status: kind, depositAction, reason },
+      });
+      setStatusDialog(null);
+      const processing = res.depositProcessing ?? 'COMPLETED';
+      handleDepositResult(
+        depositResultNotice(kind === 'NO_SHOW' ? '노쇼 확정·보증금 매입' : '예약 취소·보증금 처리', processing),
+        processing,
+      );
+    } catch (err) {
+      setStatusDialogError(dialogErrorMessage(err));
+      if (isNetworkError(err)) setPaymentUncertain(true);
     }
   }
 
@@ -258,6 +311,27 @@ export function ReservationDrawer({
           {error && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
               {error}
+            </div>
+          )}
+          {paymentUncertain && (
+            <div role="alert" data-testid="payment-uncertain-banner" className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <span>{UNCERTAIN_PAYMENT_MESSAGE}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPaymentUncertain(false);
+                  void detailQuery.refetch();
+                }}
+                data-testid="payment-refetch-btn"
+                className="shrink-0 rounded-lg border border-amber-400 bg-white px-2.5 py-1 font-semibold"
+              >
+                상태 재조회
+              </button>
+            </div>
+          )}
+          {notice && (
+            <div data-testid="drawer-notice" className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              {notice}
             </div>
           )}
 
@@ -413,6 +487,7 @@ export function ReservationDrawer({
                       className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
                     />
                   </label>
+                  {editNeedsReauth && <ReauthWarning />}
                   <label className="flex items-center gap-2 text-stone-700">
                     <input
                       type="checkbox"
@@ -441,7 +516,7 @@ export function ReservationDrawer({
                     </button>
                     <button
                       type="submit"
-                      disabled={updateMut.isPending}
+                      disabled={updateMut.isPending || editNeedsReauth}
                       data-testid="save-edit-btn"
                       className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
                     >
@@ -524,6 +599,10 @@ export function ReservationDrawer({
                         data-testid="transfer-reason-input"
                         className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2"
                       />
+                      {transferNeedsReauth && <ReauthWarning />}
+                      {depositHeld && (
+                        <p className="text-stone-600">가승인은 새 예약으로 이전됩니다 (해제·재승인·위약금 없음)</p>
+                      )}
                       <label className="flex items-center gap-2 text-stone-700">
                         <input
                           type="checkbox"
@@ -542,7 +621,7 @@ export function ReservationDrawer({
                         </button>
                         <button
                           type="submit"
-                          disabled={transferMut.isPending}
+                          disabled={transferMut.isPending || transferNeedsReauth}
                           data-testid="confirm-transfer-btn"
                           className="rounded-lg bg-[#8B2635] px-3.5 py-1.5 font-semibold text-white"
                         >
@@ -552,134 +631,18 @@ export function ReservationDrawer({
                     </form>
                   )}
 
-                  {/* Deposit Management (Stage 4) */}
-                  {d.depositStatus !== 'NA' && (
-                    <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-stone-900">
-                          <CreditCard className="h-3.5 w-3.5 text-amber-700" />
-                          보증금 관리 ({d.depositStatus})
-                        </span>
-                        <span className="font-mono font-bold text-stone-900">
-                          ${d.totalAuthorizedAmountUsd} USD
-                        </span>
-                      </div>
-                      {d.depositExpiresAt && (
-                        <div className="text-[11px] text-stone-600">
-                          가승인 만료: {d.depositExpiresAt.slice(0, 10)}
-                        </div>
-                      )}
-                      <input
-                        type="text"
-                        placeholder="보증금 처리 사유 (환불 시 필수)"
-                        value={depositReason}
-                        onChange={(e) => setDepositReason(e.target.value)}
-                        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5"
-                      />
-                      <div className="flex flex-wrap gap-1.5">
-                        {d.depositStatus === 'AUTHORIZED' && (
-                          <button
-                            type="button"
-                            disabled={voidDepositMut.isPending}
-                            onClick={async () => {
-                              setError(null);
-                              setNotice(null);
-                              try {
-                                const res = await voidDepositMut.mutateAsync({
-                                  id: d.id,
-                                  ...(depositReason.trim() ? { reason: depositReason.trim() } : {}),
-                                });
-                                setDepositReason('');
-                                setNotice(`보증금 해제(Void) 처리: ${res.depositProcessing}`);
-                              } catch (e) {
-                                setError(formatApiError(e));
-                              }
-                            }}
-                            className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100"
-                          >
-                            보증금 해제 (Void)
-                          </button>
-                        )}
-                        {d.depositStatus === 'CAPTURED' && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={refundDepositMut.isPending || depositReason.trim().length < 3}
-                              onClick={async () => {
-                                setError(null);
-                                setNotice(null);
-                                try {
-                                  const res = await refundDepositMut.mutateAsync({
-                                    id: d.id,
-                                    refundRate: 50,
-                                    reason: depositReason.trim(),
-                                  });
-                                  setDepositReason('');
-                                  setNotice(`50% 환불 ($${res.refundAmountUsd}) 처리: ${res.depositProcessing}`);
-                                } catch (e) {
-                                  setError(formatApiError(e));
-                                }
-                              }}
-                              className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
-                            >
-                              50% 부분 환불
-                            </button>
-                            <button
-                              type="button"
-                              disabled={refundDepositMut.isPending || depositReason.trim().length < 3}
-                              onClick={async () => {
-                                setError(null);
-                                setNotice(null);
-                                try {
-                                  const res = await refundDepositMut.mutateAsync({
-                                    id: d.id,
-                                    refundRate: 100,
-                                    reason: depositReason.trim(),
-                                  });
-                                  setDepositReason('');
-                                  setNotice(`100% 전액 환불 ($${res.refundAmountUsd}) 처리: ${res.depositProcessing}`);
-                                } catch (e) {
-                                  setError(formatApiError(e));
-                                }
-                              }}
-                              className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-                            >
-                              100% 전액 환불
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          disabled={retryDepositMut.isPending}
-                          onClick={async () => {
-                            setError(null);
-                            setNotice(null);
-                            try {
-                              await retryDepositMut.mutateAsync(d.id);
-                              setNotice('실패한 보증금 작업을 재시도 큐에 등록했습니다.');
-                            } catch (e) {
-                              setError(formatApiError(e));
-                            }
-                          }}
-                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
-                        >
-                          실패 작업 재시도
-                        </button>
-                      </div>
-                      {d.payments.length > 0 && (
-                        <div className="space-y-1 border-t border-amber-200/70 pt-2 text-[11px] text-stone-600">
-                          {d.payments.map((p, i) => (
-                            <div key={String(p.id ?? i)} className="flex justify-between gap-2">
-                              <span className="font-mono">
-                                {String(p.paymentKind ?? 'INITIAL')} · ${String(p.authorizedAmountUsd ?? 0)}
-                              </span>
-                              <span className="font-semibold">{String(p.status ?? '')}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                </div>
+              )}
+
+              <DepositPanel
+                d={d}
+                canAct={canEdit}
+                retrying={depositRetryingId === d.id}
+                onSelectReservation={onSelectReservation}
+                onResult={handleDepositResult}
+                onFailure={handleDepositFailure}
+                onRefresh={() => void detailQuery.refetch()}
+              />
 
                   {/* Notifications & Logs (Stage 3) */}
                   <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 text-xs">
@@ -703,14 +666,8 @@ export function ReservationDrawer({
                       </div>
                     </div>
 
-                    {notice && (
-                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-emerald-800">
-                        {notice}
-                      </div>
-                    )}
-
                     {/* Email bounce / typo correction */}
-                    {(d.emailBounceStatus === 'BOUNCED' || d.suggestedEmail) && (
+                    {canEdit && (d.emailBounceStatus === 'BOUNCED' || d.suggestedEmail) && (
                       <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50/70 p-2.5">
                         <div className="font-semibold text-rose-800">
                           {d.emailBounceStatus === 'BOUNCED'
@@ -759,6 +716,7 @@ export function ReservationDrawer({
                       </div>
                     )}
 
+                    {canEdit && (
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -800,41 +758,55 @@ export function ReservationDrawer({
                         텔레그램 재발송
                       </button>
                     </div>
+                    )}
 
                     <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
                   </div>
 
+              {canEdit && (
+                <div className="space-y-3">
                   {/* Status actions */}
                   <div className="space-y-2 rounded-xl border border-stone-200 p-3.5 text-xs">
                     <p className="font-bold text-stone-800">상태 변경</p>
-                    <input
-                      type="text"
-                      placeholder="사유 (노쇼 복구 시 필수, 취소/노쇼 시 권장)"
-                      value={statusReason}
-                      onChange={(e) => setStatusReason(e.target.value)}
-                      data-testid="status-reason-input"
-                      className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
-                    />
+                    {!(depositHeld && d.status === 'CONFIRMED') && (
+                      <input
+                        type="text"
+                        placeholder="사유 (노쇼 복구 시 필수, 취소/노쇼 시 권장)"
+                        value={statusReason}
+                        onChange={(e) => setStatusReason(e.target.value)}
+                        data-testid="status-reason-input"
+                        className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
+                      />
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {d.status === 'CONFIRMED' && (
                         <>
                           <button
                             type="button"
-                            disabled={statusMut.isPending}
-                            onClick={() => void handleStatusChange('NO_SHOW')}
+                            disabled={statusMut.isPending || !noShowOpen}
+                            title={noShowOpen ? undefined : '노쇼 처리는 방문 시각 10분 후부터 방문일+2일까지만 가능합니다'}
+                            onClick={() => {
+                              if (!depositHeld) return void handleStatusChange('NO_SHOW');
+                              setStatusDialogError(null);
+                              setStatusDialog('NO_SHOW');
+                            }}
                             data-testid="mark-noshow-btn"
-                            className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-semibold text-rose-800 hover:bg-rose-100"
+                            className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
                           >
-                            노쇼 처리
+                            {depositHeld ? '노쇼 확정 + 보증금 매입' : '노쇼 처리'}
                           </button>
                           <button
                             type="button"
                             disabled={statusMut.isPending}
-                            onClick={() => void handleStatusChange('CANCELLED')}
+                            onClick={() => {
+                              if (!depositHeld) return void handleStatusChange('CANCELLED');
+                              setStatusDialogError(null);
+                              setStatusDialog('CANCELLED');
+                            }}
                             data-testid="mark-cancelled-btn"
                             className="rounded-lg border border-stone-300 bg-stone-100 px-3 py-1.5 font-semibold text-stone-800 hover:bg-stone-200"
                           >
-                            예약 취소
+                            {depositHeld ? '예약 취소 + 보증금 처리' : '예약 취소'}
                           </button>
                         </>
                       )}
@@ -853,10 +825,30 @@ export function ReservationDrawer({
                   </div>
                 </div>
               )}
+
+              {statusDialog && (
+                <DepositStatusDialog
+                  d={d}
+                  kind={statusDialog}
+                  error={<DialogError message={statusDialogError} onRefresh={() => void detailQuery.refetch()} />}
+                  busy={statusMut.isPending}
+                  onClose={() => setStatusDialog(null)}
+                  onConfirm={(action, reason) => void handleDepositStatus(statusDialog, action, reason)}
+                />
+              )}
             </>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+function ReauthWarning() {
+  return (
+    <p role="alert" data-testid="reauth-warning" className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-red-800">
+      새 날짜가 보증금 승인 유효기간(새 방문일 + 3일)을 넘어 저장할 수 없습니다. 고객이 관리 링크에서 직접 날짜를 변경(카드
+      재승인)하도록 안내하세요.
+    </p>
   );
 }

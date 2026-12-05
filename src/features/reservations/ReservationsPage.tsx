@@ -22,19 +22,8 @@ import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { addDaysYmd, getTodayKst, STATUS_BADGE_CLASSES, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { CreateReservationModal } from './CreateReservationModal';
+import { DEPOSIT_LABELS } from './deposit';
 
-const DEPOSIT_LABELS: Record<string, string> = {
-  NA: 'N/A',
-  PENDING: '결제 대기',
-  AUTHORIZED: '가승인',
-  CAPTURED: '매입',
-  VOIDED: '해제',
-  EXPIRED: '만료',
-  PARTIALLY_REFUNDED: '부분환불',
-  REFUNDED: '환불',
-  CAPTURE_DECLINED: '매입거절',
-  TRANSFERRED: '이전됨',
-};
 
 export function ReservationsPage({ me }: { me: AdminMe }) {
   const can = useCan(me);

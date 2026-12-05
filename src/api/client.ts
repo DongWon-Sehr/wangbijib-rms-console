@@ -34,16 +34,33 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   VALIDATION_ERROR: '입력값을 다시 확인해 주세요.',
   RATE_LIMITED: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
   LAST_ADMIN_PROTECTED: '최소 1명의 활성 ADMIN 계정이 유지되어야 합니다.',
+  REAUTHORIZATION_REQUIRED:
+    '새 날짜가 보증금 승인 유효기간을 넘습니다. 원래 날짜로 두거나, 고객이 관리 링크에서 직접 날짜를 변경(카드 재승인)하도록 안내하세요.',
+  IDEMPOTENCY_MISMATCH: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
+  IDEMPOTENCY_IN_PROGRESS: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
+  PAYMENT_PROVIDER_ERROR: '결제사(PayPal) 응답 오류입니다. 잠시 후 다시 시도해 주세요.',
 };
+
+// `409 CONFLICT` carries the deposit reason in details.reason (reservation-api.md 6.9).
+const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
+  ALREADY_PROCESSED: '이미 처리된 보증금입니다. 최신 상태를 확인하세요.',
+  INVALID_DEPOSIT_STATE: '현재 보증금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
+};
+
+/** True when no HTTP response arrived (offline, timeout, CORS) — the server may or may not have acted. */
+export function isNetworkError(err: unknown): boolean {
+  return (
+    err instanceof TypeError ||
+    (err instanceof Error && !(err instanceof ApiError) && /failed to fetch|networkerror|load failed|timeout/i.test(err.message))
+  );
+}
 
 export function formatApiError(err: unknown): string {
   if (err instanceof ApiError) {
-    return ERROR_MESSAGES_KO[err.code] ?? err.message;
+    const reason = err.code === 'CONFLICT' ? String(err.details?.reason ?? '') : '';
+    return CONFLICT_REASON_MESSAGES_KO[reason] ?? ERROR_MESSAGES_KO[err.code] ?? err.message;
   }
-  if (
-    err instanceof TypeError ||
-    (err instanceof Error && /failed to fetch|networkerror|load failed/i.test(err.message))
-  ) {
+  if (isNetworkError(err)) {
     return '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
   }
   if (err instanceof Error) return err.message;
