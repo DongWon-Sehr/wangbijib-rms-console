@@ -1097,7 +1097,7 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
@@ -1189,7 +1189,7 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
@@ -1322,7 +1322,7 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
@@ -1465,7 +1465,7 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
@@ -1657,7 +1657,7 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
@@ -1804,7 +1804,7 @@ export interface paths {
                                 guestCountryCode: string;
                                 locale: string;
                                 /** @enum {string} */
-                                status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
                                 totalAuthorizedAmountUsd: number;
@@ -3664,10 +3664,8 @@ export interface paths {
                         /** @enum {string} */
                         role?: "ADMIN" | "MANAGER" | "VIEWER";
                         /** @enum {string} */
-                        approvalStatus?: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                        approvalStatus?: "APPROVED" | "DISABLED";
                         reason?: string | null;
-                        /** @description Deprecated: use reason */
-                        rejectedReason?: string | null;
                         branchIds?: string[];
                         allBranches?: boolean;
                     };
@@ -3739,49 +3737,6 @@ export interface paths {
             cookie?: never;
         };
         /** Reservation analytics overview: booking/no-show/cancel rates, trend (max 366 days) */
-        get: {
-            parameters: {
-                query: {
-                    branchIds?: string;
-                    branchId?: string;
-                    dateFrom: string;
-                    dateTo: string;
-                    groupBy?: "day" | "week" | "month";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/analytics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Deprecated alias of /admin/analytics/overview
-         * @deprecated
-         */
         get: {
             parameters: {
                 query: {
