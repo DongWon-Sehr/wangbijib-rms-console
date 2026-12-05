@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.20  
-**최근작성일:** 2026.12.05 17:47:40  
+**버전:** Draft 0.21  
+**최근작성일:** 2026.12.05 17:49:35  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -103,7 +103,7 @@
 - [x] 예약 상세 `emailLogs[].providerMessageId`·전체 오류(최대 8KB, api #48) 반영 — 발송 이력 타임라인은 오류 3줄 요약(툴팁 전문), 항목 상세 `Dialog`에서 전문. 공휴일 탭 `adminOverride` `관리자 지정` 배지, `[동기화]` 결과(추가·갱신·비활성화 건수), `502 HOLIDAY_SYNC_FAILED` 안내 (4.2·4.4절)
 - [x] 슬롯 탭 `전체 지점` 시간대 × 지점 피벗 표(`/admin/slots/effective`, 셀 클릭 오버라이드), 기본 슬롯 `선택 지점에 일괄 적용`(지점별 순차 `PUT`·결과), 임시 마감 시 기존 예약 건수 확인 창 (4.4절 탭 1)
 - [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 5종(비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
-- [ ] 보류: 통계 차트 라이브러리(Recharts) 도입 — 현재 CSS 막대 + 표
+- [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대 + 예약율 선)·지점별·시간대별·국가별(상위 10 가로 막대) 차트 + 상세 표 (4.6절)
 
 ## 6. 전환
 

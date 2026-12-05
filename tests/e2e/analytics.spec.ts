@@ -30,6 +30,11 @@ test('overview: default 30 days by day, KPIs, null rates, tables', async ({ page
   await expect(page.getByTestId('analytics-by-slot')).toContainText('90.7%');
   await expect(page.getByTestId('analytics-by-country')).toContainText('미국');
   await expect(page.getByTestId('analytics-by-country')).toContainText('미식별 (UNKNOWN)');
+  // Recharts panels (lazy analytics chunk) render SVG bars above the tables.
+  for (const id of ['analytics-trend-chart', 'analytics-branch-chart', 'analytics-slot-chart', 'analytics-country-chart']) {
+    await expect(page.getByTestId(id).locator('.recharts-bar-rectangle').first()).toBeVisible();
+  }
+  await expect(page.getByTestId('analytics-trend-chart').locator('.recharts-line')).toHaveCount(1);
   const u = urls.at(-1)!;
   expect(Object.fromEntries(u.searchParams)).toEqual({ dateFrom: '2026-11-06', dateTo: '2026-12-05', groupBy: 'day' });
   await page.screenshot({ path: test.info().outputPath('analytics.png'), fullPage: true });
