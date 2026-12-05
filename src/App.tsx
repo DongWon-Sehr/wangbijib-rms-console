@@ -1,17 +1,22 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { useAdminMe } from './api/queries';
 import { AppShell } from './components/layout/AppShell';
 import { AuthStatusPage } from './features/auth/AuthStatusPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { OAuthCallbackPage } from './features/auth/OAuthCallbackPage';
+import { saveReturnTo } from './features/auth/returnTo';
 import { AnalyticsPage } from './features/analytics/AnalyticsPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ActivityLogsPage } from './features/logs/ActivityLogsPage';
+import { ReservationRouteDrawer } from './features/reservations/ReservationRouteDrawer';
 import { ReservationsPage } from './features/reservations/ReservationsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 
 function ProtectedConsole() {
   const meQuery = useAdminMe();
+  const location = useLocation();
+  // Drawer opened over another page (e.g. calendar) keeps that page rendered behind it.
+  const background = (location.state as { background?: Location } | null)?.background;
 
   if (meQuery.isLoading) {
     return (
@@ -22,20 +27,23 @@ function ProtectedConsole() {
   }
 
   if (meQuery.error || !meQuery.data) {
+    saveReturnTo(location.pathname + location.search);
     return <Navigate to="/login" replace />;
   }
 
   const me = meQuery.data;
   return (
     <AppShell me={me}>
-      <Routes>
-        <Route path="/reservations" element={<ReservationsPage me={me} />} />
+      <Routes location={background ?? location}>
+        <Route path="/reservations/:id?" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
         <Route path="/analytics" element={<AnalyticsPage me={me} />} />
         {me.role !== 'VIEWER' && <Route path="/settings" element={<SettingsPage me={me} />} />}
-        {me.role === 'ADMIN' && <Route path="/logs" element={<ActivityLogsPage />} />}
+        {me.role === 'ADMIN' && <Route path="/activity-logs" element={<ActivityLogsPage />} />}
+        <Route path="/logs" element={<Navigate to="/activity-logs" replace />} />
         <Route path="*" element={<Navigate to="/reservations" replace />} />
       </Routes>
+      <ReservationRouteDrawer me={me} />
     </AppShell>
   );
 }

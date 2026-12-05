@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, formatApiError } from '../../api/client';
 import { completeOAuth, queryKeys } from '../../api/queries';
+import { consumeReturnTo } from './returnTo';
 
 export function OAuthCallbackPage() {
   const { provider } = useParams<{ provider: string }>();
@@ -27,7 +28,7 @@ export function OAuthCallbackPage() {
     void completeOAuth(provider, { code, redirectUri, state })
       .then((me) => {
         qc.setQueryData(queryKeys.me, me);
-        navigate('/reservations', { replace: true });
+        navigate(consumeReturnTo(), { replace: true });
       })
       .catch((err) => {
         if (err instanceof ApiError) {

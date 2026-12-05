@@ -1,5 +1,6 @@
 import { ChevronDown, Search, Store, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogLayer } from './useDialogLayer';
 import type { PublicBranch } from '../../api/queries';
 
 interface BranchMultiSelectProps {
@@ -24,16 +25,10 @@ export function BranchMultiSelect({
         setOpen(false);
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+  useDialogLayer(open, () => setOpen(false), { trap: false });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

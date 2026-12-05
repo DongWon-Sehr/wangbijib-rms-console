@@ -5,8 +5,8 @@ const BRANCH_2 = '11111111-1111-4111-8111-111111111105';
 const RES_1 = '33333333-3333-4333-8333-333333333301';
 const RES_2 = '33333333-3333-4333-8333-333333333302';
 
-async function mockConsoleApi(page: Page) {
-  let authed = false;
+async function mockConsoleApi(page: Page, { authed: startAuthed = false } = {}) {
+  let authed = startAuthed;
   let version = 1;
   let status: 'CONFIRMED' | 'NO_SHOW' | 'CANCELLED' = 'CONFIRMED';
   let isRead = false;
@@ -332,4 +332,220 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
   // Logout
   await page.getByTestId('logout-btn').click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+// ---------- Modal ESC / focus / deep link (PR feat/console-modal-esc-deeplink) ----------
+
+const openTrigger = (page: Page) =>
+  page.locator('[data-testid="res-row-WBJ-8K3P2M"]:visible, [data-testid="res-card-WBJ-8K3P2M"]:visible').first();
+
+test('unauthenticated deep link -> login -> returns to the reservation drawer', async ({ page }) => {
+  await mockConsoleApi(page);
+
+  await page.goto(`/reservations/${RES_1}`);
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto('/auth/google/callback?code=ok&state=valid-state');
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}$`));
+  await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('reservation-drawer')).toBeHidden();
+  await expect(page).toHaveURL(/\/reservations$/);
+});
+
+test('list row pushes /reservations/:id, focus is trapped, ESC closes and keeps list filters', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+
+  await page.getByTestId('search-input').fill('Jane');
+  await openTrigger(page).click();
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}$`));
+  const drawer = page.getByTestId('reservation-drawer');
+  await expect(drawer).toContainText('WBJ-8K3P2M');
+
+  // Initial focus on the close button, Tab stays inside the drawer
+  await expect(drawer.getByRole('button', { name: '닫기' })).toBeFocused();
+  for (let i = 0; i < 25; i++) await page.keyboard.press('Tab');
+  expect(await drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  expect(await drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+  // Backdrop click does not close (legacy behaviour)
+  await page.mouse.click(5, 300);
+  await expect(drawer).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/reservations$/);
+  await expect(page.getByTestId('search-input')).toHaveValue('Jane');
+
+  // Browser back re-opens, forward closes
+  await page.goBack();
+  await expect(drawer).toBeVisible();
+});
+
+test('ESC closes the transfer sub-form first, asks before discarding a dirty edit', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto(`/reservations/${RES_1}`);
+  const drawer = page.getByTestId('reservation-drawer');
+  await expect(drawer).toContainText('WBJ-8K3P2M');
+
+  await page.getByTestId('open-transfer-btn').click();
+  await expect(page.getByTestId('confirm-transfer-btn')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('confirm-transfer-btn')).toBeHidden();
+  await expect(drawer).toBeVisible();
+
+  // Clean edit form closes without asking
+  await page.getByTestId('open-edit-btn').click();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+
+  // Dirty edit form asks; dismiss keeps it open, accept closes
+  await page.goto(`/reservations/${RES_1}`);
+  await page.getByTestId('open-edit-btn').click();
+  await drawer.locator('input[type="number"]').fill('6');
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('저장하지 않은 변경 사항');
+    void d.dismiss();
+  });
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
+  await expect(page.getByTestId('save-edit-btn')).toBeVisible();
+
+  page.once('dialog', (d) => void d.accept());
+  await drawer.getByRole('button', { name: '닫기' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/reservations$/);
+});
+
+test('ESC is ignored while a drawer request is in flight', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/admin/reservations/*/status', async (route) => {
+    await gate;
+    await route.fallback();
+  });
+
+  await page.goto(`/reservations/${RES_1}`);
+  const drawer = page.getByTestId('reservation-drawer');
+  await page.getByTestId('mark-cancelled-btn').click();
+  await expect(page.getByTestId('mark-cancelled-btn')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
+  release();
+  await expect(page.getByTestId('drawer-status-badge')).toHaveText('취소');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+});
+
+test('unknown reservation deep link shows a toast and returns to the list', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const missing = '33333333-3333-4333-8333-333333333399';
+  await page.route(`**/api/v1/admin/reservations/${missing}`, (route) =>
+    route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'not found' } } }),
+  );
+
+  await page.goto(`/reservations/${missing}`);
+  await expect(page.getByTestId('toast')).toHaveText('요청한 대상을 찾을 수 없습니다.');
+  await expect(page).toHaveURL(/\/reservations$/);
+  await expect(page.getByTestId('reservation-drawer')).toBeHidden();
+});
+
+test('bell and activity feed items open the specific reservation', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/notifications/activity**', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          unreadCount: 0,
+          items: [
+            {
+              id: 'a1',
+              type: 'RESERVATION_CREATED',
+              reservationId: RES_1,
+              branchId: BRANCH_1,
+              branchNameKo: '왕비집 명동중앙점',
+              summary: '신규 예약 WBJ-8K3P2M',
+              occurredAt: '2026-12-05T09:00:00.000Z',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/admin/notifications/items**', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          items: [
+            {
+              id: 'n1',
+              category: 'bouncedEmails',
+              reservationId: RES_2,
+              branchId: BRANCH_2,
+              branchNameKo: '왕비집 종로점',
+              summary: '메일 반송 WBJ-9NEW22',
+              occurredAt: '2026-12-05T09:00:00.000Z',
+            },
+          ],
+        },
+      },
+    }),
+  );
+
+  await page.goto('/analytics');
+  await page.getByTestId('activity-feed-btn').click();
+  await page.getByRole('button', { name: /신규 예약 WBJ-8K3P2M/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}$`));
+  await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
+  await page.keyboard.press('Escape');
+
+  // Bell dropdown closes on ESC, then its item opens the other reservation
+  await page.getByTestId('notification-bell-btn').click();
+  await expect(page.getByText('메일 반송 WBJ-9NEW22')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('메일 반송 WBJ-9NEW22')).toBeHidden();
+  await page.getByTestId('notification-bell-btn').click();
+  await page.getByText('메일 반송 WBJ-9NEW22').click();
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_2}$`));
+  await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-9NEW22');
+});
+
+test('calendar chip opens /reservations/:id over the calendar and closing returns to it', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/calendar');
+  await page.getByTestId('cal-day-2026-12-24').click();
+  await page.getByTestId('cal-chip-WBJ-8K3P2M').click();
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}$`));
+  await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
+
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/calendar$/);
+  // week view (state) survived because the calendar stayed mounted behind the drawer
+  await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+});
+
+test('create reservation modal closes on ESC and restores focus', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  await page.getByTestId('open-create-btn').click();
+  const modal = page.getByTestId('create-reservation-modal');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('button', { name: '닫기' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(page.getByTestId('open-create-btn')).toBeFocused();
+});
+
+test('/logs redirects to /activity-logs', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/activity-logs**', (route) =>
+    route.fulfill({ json: { data: [], meta: { page: 1, total: 0, totalPages: 1 } } }),
+  );
+  await page.goto('/logs');
+  await expect(page).toHaveURL(/\/activity-logs$/);
+  await expect(page.getByTestId('nav-logs')).toHaveAttribute('href', '/activity-logs');
 });

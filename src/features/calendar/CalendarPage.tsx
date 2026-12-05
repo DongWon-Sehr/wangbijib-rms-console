@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
 import { useAdminCalendar, useBranches, type AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
@@ -11,7 +12,6 @@ import {
   STATUS_BADGE_CLASSES,
 } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
-import { ReservationDrawer } from '../reservations/ReservationDrawer';
 
 interface MonthDayRow {
   date: string;
@@ -67,7 +67,8 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   const [view, setView] = useState<'month' | 'week'>('month');
   const [anchorDate, setAnchorDate] = useState(() => todayKst);
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const permittedBranches = useMemo(
     () => (branchesQuery.data ?? []).filter((b) => can.canAccessBranch(b.id)),
@@ -299,7 +300,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                         <button
                           key={r.id}
                           type="button"
-                          onClick={() => setSelectedId(r.id)}
+                          onClick={() => navigate(`/reservations/${r.id}`, { state: { background: location } })}
                           data-testid={`cal-chip-${r.reservationCode}`}
                           className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 ${
                             STATUS_BADGE_CLASSES[r.status] ?? 'bg-stone-100 text-stone-700'
@@ -316,14 +317,6 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           ))}
         </div>
       )}
-
-      <ReservationDrawer
-        reservationId={selectedId}
-        me={me}
-        branches={permittedBranches}
-        onClose={() => setSelectedId(null)}
-        onSelectReservation={(id) => setSelectedId(id)}
-      />
     </section>
   );
 }

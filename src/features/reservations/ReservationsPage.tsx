@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
 import {
   useAdminReservations,
@@ -21,7 +22,6 @@ import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { addDaysYmd, getTodayKst, STATUS_BADGE_CLASSES, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { CreateReservationModal } from './CreateReservationModal';
-import { ReservationDrawer } from './ReservationDrawer';
 
 const DEPOSIT_LABELS: Record<string, string> = {
   NA: 'N/A',
@@ -54,7 +54,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const openReservation = (id: string) => navigate(`/reservations/${id}`);
   const [createOpen, setCreateOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -405,7 +406,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
               rows.map((r, idx) => (
                 <tr
                   key={r.id}
-                  onClick={() => setSelectedId(r.id)}
+                  onClick={() => openReservation(r.id)}
                   data-testid={`res-row-${r.reservationCode}`}
                   className={`cursor-pointer transition hover:bg-stone-50 ${
                     !r.isRead ? 'bg-amber-50/35' : ''
@@ -510,7 +511,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <button
             key={r.id}
             type="button"
-            onClick={() => setSelectedId(r.id)}
+            onClick={() => openReservation(r.id)}
             data-testid={`res-card-${r.reservationCode}`}
             className={`block w-full rounded-2xl border border-[#E7E2DA] bg-white p-4 text-left ${
               !r.isRead ? 'ring-1 ring-[#8B2635]/40' : ''
@@ -573,19 +574,11 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
-      <ReservationDrawer
-        reservationId={selectedId}
-        me={me}
-        branches={permittedBranches}
-        onClose={() => setSelectedId(null)}
-        onSelectReservation={(id) => setSelectedId(id)}
-      />
-
       <CreateReservationModal
         open={createOpen}
         branches={permittedBranches}
         onClose={() => setCreateOpen(false)}
-        onCreated={(id) => setSelectedId(id)}
+        onCreated={openReservation}
       />
     </section>
   );
