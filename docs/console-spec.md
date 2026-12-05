@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.32  
-**최근작성일:** 2026.12.05 16:43:18  
+**버전:** Draft 0.33  
+**최근작성일:** 2026.12.05 16:55:01  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -95,7 +95,7 @@
   - **좌측:** 왕비집 로고·타이틀(클릭 시 `/reservations` 이동) 및 앱 버전 표기.
   - **중앙 (데스크톱 `md+`):** 탭 네비게이션 (`예약 목록`, `캘린더`, `통계`, `설정`, `활동 로그` — 권한에 따라 노출 제어).
   - **우측 유틸리티:**
-    1. **실시간 연결 상태(SSE) & 수동 새로고침 버튼:** `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태를 표시하며(연결됨 초록 점 / 재연결 중 주황 점), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). 버튼 클릭 시 즉시 수동 새로고침을 실행하며(로딩 시 회전 애니메이션), `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음).
+    1. **실시간 연결 상태(SSE) & 수동 새로고침 버튼:** `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태를 새로고침 버튼 우상단 점으로 표시하며(연결됨 초록 / 연결 중·재연결 중 주황 / 연결 제한 빨강 — 스트림이 HTTP 오류(`401`, 세션당 5개 초과 `429 RATE_LIMITED`)로 닫힌 상태. 세션을 재확인(`401`이면 `/login`)하고 60초 뒤 재연결을 시도한다), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). 버튼 클릭 시 `['admin']` 하위 쿼리 전체를 무효화해 즉시 수동 새로고침을 실행하며(리페치 중 회전 애니메이션), `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음).
     2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity` + `POST /admin/notifications/activity/seen`):** 이슈 Bell과 별도의 헤더 아이콘.
        - 할당 지점(`ADMIN`은 전 지점)의 예약 생성·변경·취소 이벤트(고객 셀프 변경, 결제 관련 취소 포함)를 최신순으로 표시한다. 서버는 `activity_logs`의 `RESERVATION_CREATE` / `RESERVATION_UPDATE` / `RESERVATION_STATUS_CHANGE` / `RESERVATION_CANCEL` / `RESERVATION_TRANSFER` 액션을 지점 범위로 조회하며, `?limit=&before=` 커서로 더 불러온다. 지점 이동은 가능하면 보라색 점의 `지점 이동` 1건(`원래 지점 → 새 지점`, 클릭 시 새 예약 상세)으로 표시하고, 서버가 묶지 못하면 취소·생성 2건으로 표시한다.
        - 각 항목: 변경 유형 색상 점(생성 초록 / 변경 주황 / 취소 빨강), 예약번호·고객명·지점·방문일시 요약, 수행 주체(직원/고객/시스템), 발생 시각. 클릭 시 예약 상세 드로어(`/reservations/:id`)로 이동한다.
@@ -610,11 +610,13 @@ export const queryKeys = {
 
 #### 3) Mutation `retry: false` 및 금전 액션 안전 원칙
 - `QueryClient` 전역 기본 설정에 **`mutations: { retry: false }`** 를 고정한다(네트워크 지연·타임아웃 시 자동 재시도로 인한 중복 결제·중복 메일 발송 원천 차단).
+- 조회(Query)는 네트워크 오류·`5xx`·`429`에 한해 **1회만** 재시도하며, `429`는 `details.retryAfter`(또는 노출 시 `Retry-After` 헤더) 초만큼 기다린다(최대 30초). 재시도 후에도 `429`이면 `"요청이 너무 많습니다. N초 후 다시 시도해 주세요."`를 표시한다(관리자 API 세션당 300회/분 제한).
 - **Optimistic UI 허용 범위:** 개인 예약 읽음 표시(`isRead`, `POST /admin/reservations/:id/read`)처럼 멱등하고 비파괴적인 액션에만 제한적으로 적용(실패 시 롤백).
 - **Optimistic UI 절대 금지:** **PayPal `Void` / `Capture` / `Refund`**, 이메일 오타 교정(토큰 회전), 슬롯 임시 마감 저장은 반드시 서버 확정 응답 후 UI를 갱신하며, 타임아웃·5xx 발생 시 전체 재시도 대신 **상태 재조회(Reconciliation)** 를 안내하고, 결제 처리 실패(`depositProcessing: "RETRYING"`)는 서버 자동 재시도에 맡기며 `DEAD` 건만 `[재시도]`로 다시 대기열에 넣는다.
 
 #### 4) 액션·지점·필드 단위 권한 가드 (`<Can>` / `useCan`)
 - 라우트 가드(`RequireAuth`, `RequireRole`) 외에 컴포넌트 내부에서 일관되게 권한을 평가하는 `useCan()` 훅과 `<Can>` 래퍼를 제공한다.
+- 구현: `src/features/auth/useCan.tsx`의 순수 함수 `canDo(me, action, { branchId?, targetBranchId? })`가 아래 매트릭스를 판정하고, `useCan(me).can(action, ctx)`과 `<Can me action branchId fallback>`이 이를 감싼다. 기존 화면별 헬퍼(`canEditReservation` 등)도 `canDo`에 위임한다. 단위 테스트(`tests/unit/can-matrix.test.ts`)가 역할×액션 매트릭스를 고정한다.
 - 판정 입력: `user.role`, `user.branchIds`, `action`(예: `reservation.create`, `reservation.edit`, `reservation.transfer`, `reservation.restoreNoShow`, `reservation.readMark`, `deposit.void`, `deposit.refund`, `deposit.retry`, `email.sendTemplate`, `telegram.resend`, `slot.edit`, `branch.edit`, `branch.create`, `mailTemplate.create`, `mailTemplate.edit`, `mailTemplate.delete`, `holiday.manage`, `telegramChannel.manage`, `user.manage`, `activityLog.view`), 리소스 컨텍스트(`branchId?: string`).
   - `role === 'VIEWER'` → **`reservation.readMark`는 `true`** (본인 개인 읽음 상태 `POST .../read` 허용), `privateNotes` 열람 `true`, 그 외 모든 공유 데이터 쓰기·발송·보증금 액션 `false`
   - `action === 'reservation.transfer'` → `role === 'ADMIN'`, 또는 `role === 'MANAGER'`이면서 **원래 예약 `branchId`와 대상 `targetBranchId`가 모두** `user.branchIds`에 포함될 때만 `true` (리소스 컨텍스트에 `targetBranchId` 추가, 버튼 노출은 원래 지점 + 대상 후보 1개 이상 권한 기준)
@@ -632,12 +634,13 @@ export const queryKeys = {
   - 서버로부터 `RESERVATION_CHANGED`(예약 생성·수정·상태 변경·취소·만료, `changeType: CREATED | UPDATED | CANCELLED` 포함), `PAYMENT_CHANGED`(보증금 상태 변경), `NOTIFICATION_CHANGED`(이메일 바운스·교정, 텔레그램 발송 결과), `SLOT_CHANGED`(슬롯·영업시간·공휴일 변경 — `holidays.all`도 무효화), `USER_APPROVAL_CHANGED`(가입 승인 대기·처리, `ADMIN` 전용) 이벤트가 도착하면 **1초 이내** 관련 TanStack Query 키(`reservations.all`, `calendar.all`, `notifications.counts`, `notifications.activity` 등)를 선택적으로 리페치한다.
   - `notifications.items`는 드롭다운이 열려 있을 때만 즉시 리페치하고, 닫혀 있을 때는 캐시만 무효화해 다음 클릭 시 최신 목록을 로드한다.
   - 서버는 30초마다 `: keep-alive` 주석 프레임을 보내며, 네트워크 단절 시 지수 백오프로 자동 재연결한다. 안전망은 `refetchOnWindowFocus: true`와 헤더의 수동 새로고침 버튼이며, 주기 폴링 리페치는 두지 않는다.
-- **변경 하이라이트 (`useRowHighlight`):** `RESERVATION_CHANGED` 리페치 후 해당 예약의 목록 행·모바일 카드·캘린더 칩에 2~3초 배경 플래시를 적용한다(`changeType` 기준 생성 초록 / 변경 주황 / 취소 빨강). `prefers-reduced-motion: reduce` 환경에서는 애니메이션 없이 정적 테두리 강조만 잠시 표시한다.
-- **`BroadcastChannel('wbj-console-sync')` 로그아웃 전파 (`useLogoutSync`):** 한 탭에서 로그아웃하거나 `401 UNAUTHORIZED`를 수신하면 즉시 전 탭에 브로드캐스트하여 SSE 연결을 닫고 캐시를 비운 뒤 `/login`으로 이동한다. 데이터 캐시는 탭 간에 브로드캐스트하지 않으며, 각 탭이 자체 SSE 구독으로 갱신한다.
+- **변경 하이라이트 (`useRowHighlight`):** *(미구현 — 후속 PR. 현재는 리페치만 수행)* `RESERVATION_CHANGED` 리페치 후 해당 예약의 목록 행·모바일 카드·캘린더 칩에 2~3초 배경 플래시를 적용한다(`changeType` 기준 생성 초록 / 변경 주황 / 취소 빨강). `prefers-reduced-motion: reduce` 환경에서는 애니메이션 없이 정적 테두리 강조만 잠시 표시한다.
+- **`BroadcastChannel('wbj-console-sync')` 로그아웃 전파 (`logoutSync.ts`):** 한 탭에서 로그아웃하거나, 로그인 상태(`['admin','me']` 캐시 존재)에서 조회·변경이 `401 UNAUTHORIZED`를 받으면 즉시 전 탭에 브로드캐스트하여 SSE 연결을 닫고 캐시를 비운 뒤 `/login`으로 이동한다. 데이터 캐시는 탭 간에 브로드캐스트하지 않으며, 각 탭이 자체 SSE 구독으로 갱신한다.
 
 #### 6) 코드 스플리팅 및 미저장 이탈 경고
 - **라우트·탭 코드 스플리팅:** `AnalyticsPage`(Recharts 포함)와 `MailTemplateTab`/`MailTemplateDialog`(TipTap 포함)은 `React.lazy` + `Suspense`로 분리하여 기본 예약 관리 화면(`/reservations`)의 초기 번들 크기를 최소화한다.
-- **미저장 이탈 경고 (`useUnsavedChangesGuard`):** `ReservationSheet`, `SlotBatchDialog`, 지점 설정 `Dialog`, 메일 템플릿 편집 `Dialog`에서 폼이 Dirty 상태일 때 닫기(X/ESC/오버레이 클릭), React Router 이동(`useBlocker`), 브라우저 새로고침·탭 닫기(`beforeunload`) 시 확인 경고를 표시한다.
+- **미저장 이탈 경고:** 라우터는 Data Router(`createBrowserRouter` + `RouterProvider`)를 사용해 `useBlocker`를 쓴다. 현재 예약 드로어에 적용되어 있으며, 편집 폼이 Dirty일 때 닫기(X/ESC/오버레이)·경로가 바뀌는 이동(뒤로 가기·링크, 같은 경로의 쿼리 변경은 제외)은 `window.confirm`으로, 새로고침·탭 닫기는 `beforeunload`로 확인한다. 이동을 확인하면 편집 내용은 버리고 드로어가 닫힌다. 설정 탭 다이얼로그(`SlotBatchDialog`, 지점·메일 템플릿 편집)는 후속 PR에서 같은 패턴을 적용한다.
+- *(원 설계)* `ReservationSheet`, `SlotBatchDialog`, 지점 설정 `Dialog`, 메일 템플릿 편집 `Dialog`에서 폼이 Dirty 상태일 때 닫기(X/ESC/오버레이 클릭), React Router 이동(`useBlocker`), 브라우저 새로고침·탭 닫기(`beforeunload`) 시 확인 경고를 표시한다.
 
 ### 5.4 OpenAPI CI 드리프트 검증 및 테스트 전략
 

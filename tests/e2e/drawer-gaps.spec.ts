@@ -212,6 +212,8 @@ test('create modal: slot dropdown, locale select, English-only name validation',
   await page.getByTestId('open-create-btn').click();
   const modal = page.getByTestId('create-reservation-modal');
   await expect(modal).toContainText('보증금(PayPal)이 적용되지 않습니다');
+  // Text-input fallback renders until effective slots load.
+  await expect(page.getByTestId('create-slot-select').locator('option[value="18:00"]')).toBeAttached();
   await page.getByTestId('create-slot-select').selectOption('18:00');
   await expect(page.getByTestId('create-slot-select').locator('option[value="17:00"]')).toBeDisabled();
   await page.getByTestId('create-guest-name').fill('김철수');
