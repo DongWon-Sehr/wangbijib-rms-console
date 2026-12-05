@@ -61,13 +61,16 @@ export function ActivityLogsPage() {
   const [selected, setSelected] = useState<ActivityLogRow | null>(null);
 
   function setFilter(next: Record<string, string>) {
-    const p = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(next)) {
-      if (v) p.set(k, v);
-      else p.delete(k);
-    }
-    if (!('page' in next)) p.delete('page');
-    setParams(p);
+    // Functional update: router state commits in a transition, so `params` can lag the URL right after a change.
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(next)) {
+        if (v) p.set(k, v);
+        else p.delete(k);
+      }
+      if (!('page' in next)) p.delete('page');
+      return p;
+    });
   }
 
   const q = useQuery({

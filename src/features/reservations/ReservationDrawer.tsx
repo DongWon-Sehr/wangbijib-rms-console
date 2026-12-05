@@ -72,6 +72,8 @@ export function ReservationDrawer({
   const [statusDialog, setStatusDialog] = useState<'NO_SHOW' | 'CANCELLED' | null>(null);
   const [statusDialogError, setStatusDialogError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // Optimistic lock: PATCH with the version the edit form was opened on, not a newer refetched one.
+  const [editVersion, setEditVersion] = useState<number | null>(null);
   // 409 VERSION_CONFLICT: show the reload banner instead of a generic error.
   const [versionConflict, setVersionConflict] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -109,18 +111,26 @@ export function ReservationDrawer({
     markRead.mutate(d.id);
   }, [d, markRead]);
 
-  // Sync edit form whenever detail loads
-  useEffect(() => {
-    if (!d) return;
-    setReservedDate(d.reservedDate);
-    setSlotTime(d.slotTime);
-    setPax(d.pax);
-    setGuestName(d.guestName);
-    setGuestPhone(d.guestPhone);
-    setInternalNotes(d.internalNotes ?? '');
-    setPrivateNotes(d.privateNotes ?? '');
+  function syncEditForm(src: NonNullable<typeof d>) {
+    setReservedDate(src.reservedDate);
+    setSlotTime(src.slotTime);
+    setPax(src.pax);
+    setGuestName(src.guestName);
+    setGuestPhone(src.guestPhone);
+    setInternalNotes(src.internalNotes ?? '');
+    setPrivateNotes(src.privateNotes ?? '');
     setAllowOverbooking(false);
     setEditReason('');
+  }
+
+  // Background refetches (SSE, focus) must not overwrite an open edit form; it re-syncs when editing ends.
+  useEffect(() => {
+    if (d && !editing) syncEditForm(d);
+  }, [d, editing]);
+
+  // Sync the other forms whenever detail loads
+  useEffect(() => {
+    if (!d) return;
     setTransferDate(d.reservedDate);
     setTransferTime(d.slotTime);
     setTransferReason('');
@@ -227,7 +237,7 @@ export function ReservationDrawer({
       await updateMut.mutateAsync({
         id: d.id,
         body: {
-          version: d.version,
+          version: editVersion ?? d.version,
           reservedDate,
           slotTime,
           pax,
@@ -368,9 +378,14 @@ export function ReservationDrawer({
               <span>다른 담당자 또는 고객이 예약을 먼저 수정했습니다. 최신 데이터를 불러온 뒤 다시 적용하세요.</span>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setVersionConflict(false);
-                  void detailQuery.refetch();
+                  const fresh = (await detailQuery.refetch()).data;
+                  // console-spec 3.3: refill the open form with the latest values and lock to the new version.
+                  if (fresh && editing) {
+                    syncEditForm(fresh);
+                    setEditVersion(fresh.version);
+                  }
                 }}
                 data-testid="version-conflict-reload"
                 className="shrink-0 rounded-lg border border-amber-400 bg-white px-2.5 py-1 font-semibold"
@@ -611,7 +626,10 @@ export function ReservationDrawer({
                     {!editing && (
                       <button
                         type="button"
-                        onClick={() => setEditing(true)}
+                        onClick={() => {
+                          setEditVersion(d.version);
+                          setEditing(true);
+                        }}
                         data-testid="open-edit-btn"
                         className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
                       >

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DetailDialog, recordRows } from '../../components/ui/DetailDialog';
+import { toKstDateTime } from '../../utils/kst';
 
 type LogRecord = Record<string, unknown>;
 interface Entry {
@@ -51,7 +52,7 @@ export function NotificationLogTimeline({ emailLogs, telegramLogs }: { emailLogs
           className="flex w-full items-start justify-between gap-2 rounded px-1 py-0.5 text-left hover:bg-stone-50"
         >
           <span className="min-w-0 break-words">
-            <span className="font-mono text-stone-400">{str(e.log.createdAt).slice(0, 16).replace('T', ' ')} </span>
+            <span className="font-mono text-stone-400">{toKstDateTime(str(e.log.createdAt)).slice(0, 16)} </span>
             {e.kind === 'mail'
               ? `[메일] ${str(e.log.systemTemplateCode) || 'MANUAL'} → ${str(e.log.recipientEmail)}`
               : `[TG:${str(e.log.targetType)}] ${str(e.log.eventType)}`}

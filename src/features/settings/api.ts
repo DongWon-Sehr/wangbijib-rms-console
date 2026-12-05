@@ -4,9 +4,10 @@ import { API_BASE_URL } from '../../config/env';
 // Settings endpoints have untyped responses in openapi.json, so they use plain fetch.
 export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
-    credentials: 'include',
-    headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
+    credentials: 'include',
+    // Fastify rejects an empty body sent as application/json (bodiless DELETE -> 400).
+    headers: { ...(init?.body != null ? { 'content-type': 'application/json' } : {}), ...(init?.headers ?? {}) },
   });
   if (res.status === 204) return undefined as T;
   const body = (await res.json().catch(() => ({}))) as {

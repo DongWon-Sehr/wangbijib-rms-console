@@ -226,3 +226,48 @@ test('create modal: slot dropdown, locale select, English-only name validation',
   await expect(modal).toBeHidden();
   expect(body).toMatchObject({ branchId: BRANCH_1, slotTime: '18:00', locale: 'ja', guestName: "Mary-Jane O'Brien" });
 });
+
+test('a background refetch keeps the open edit form and its lock version (no silent overwrite)', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  // After the first load another staff member's save is visible: version bumped, memo changed.
+  let otherSaved = false;
+  const patches: Array<{ version: number; internalNotes: string | null }> = [];
+  await page.route(`**/api/v1/admin/reservations/${RES_1}`, async (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches.push(route.request().postDataJSON());
+      return route.fulfill({ status: 409, json: { error: { code: 'VERSION_CONFLICT', message: 'v' } } });
+    }
+    if (!otherSaved || !first) return route.fallback();
+    return route.fulfill({ json: { data: { ...first, version: first.version + 5, internalNotes: 'other staff memo' } } });
+  });
+  let first: { version: number } | null = null;
+  page.on('response', async (res) => {
+    if (!first && res.request().method() === 'GET' && res.url().endsWith(`/admin/reservations/${RES_1}`)) first = (await res.json()).data;
+  });
+  await page.route('**/api/v1/admin/reservations/*/email/send-template', (route) =>
+    route.fulfill({ json: { data: { reservationId: RES_1, emailLogId: 'e1', recipientEmail: 'jane@example.com', status: 'SENT' } } }),
+  );
+  await page.goto(`/reservations/${RES_1}`);
+  await page.getByTestId('open-edit-btn').click();
+  const memo = drawer(page).getByLabel('내부 메모');
+  await memo.fill('my unsaved memo');
+  const openedVersion = Number((await drawer(page).getByText(/^v\d+ · /).textContent())!.match(/^v(\d+)/)![1]);
+
+  // Sending a mail invalidates the detail query -> refetch returns the other staff's version.
+  otherSaved = true;
+  await page.getByTestId('open-template-btn').click();
+  await page.getByTestId('send-template-confirm').click();
+  await expect(drawer(page).getByText(/^v\d+ · /)).toContainText(`v${openedVersion + 5}`);
+  await expect(memo).toHaveValue('my unsaved memo');
+
+  await page.getByTestId('save-edit-btn').click();
+  await expect(page.getByTestId('version-conflict-banner')).toBeVisible();
+  expect(patches[0]).toMatchObject({ version: openedVersion, internalNotes: 'my unsaved memo' });
+
+  // Reload refills the form with the latest values and locks to the new version.
+  await page.getByTestId('version-conflict-reload').click();
+  await expect(memo).toHaveValue('other staff memo');
+  await page.getByTestId('save-edit-btn').click();
+  await expect.poll(() => patches.length).toBe(2);
+  expect(patches[1]!.version).toBe(openedVersion + 5);
+});
