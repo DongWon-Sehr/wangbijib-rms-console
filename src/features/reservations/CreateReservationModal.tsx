@@ -4,6 +4,8 @@ import { formatApiError } from '../../api/client';
 import { useCreateAdminReservation, type PublicBranch } from '../../api/queries';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
+import { guestNameError, normalizeGuestName } from './guestName';
+import { SlotSelect } from './SlotSelect';
 
 interface CreateReservationModalProps {
   open: boolean;
@@ -21,7 +23,8 @@ export function CreateReservationModal({
   const createMut = useCreateAdminReservation();
   const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
   const [reservedDate, setReservedDate] = useState(() => addDaysYmd(getTodayKst(), 1));
-  const [slotTime, setSlotTime] = useState('18:00');
+  const [slotTime, setSlotTime] = useState('');
+  const [locale, setLocale] = useState<'en' | 'ko' | 'ja' | 'zh'>('en');
   const [pax, setPax] = useState(4);
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
@@ -36,12 +39,13 @@ export function CreateReservationModal({
   });
 
   if (!open) return null;
+  const nameError = guestName ? guestNameError(guestName) : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const chosenBranchId = branchId || branches[0]?.id;
-    if (!chosenBranchId) return;
+    if (!chosenBranchId || nameError) return;
 
     try {
       const created = await createMut.mutateAsync({
@@ -51,10 +55,10 @@ export function CreateReservationModal({
           reservedDate,
           slotTime,
           pax,
-          guestName,
+          guestName: normalizeGuestName(guestName),
           guestEmail,
           guestPhone,
-          locale: 'en',
+          locale,
           internalNotes: internalNotes.trim() || null,
           allowOverbooking,
           reason: reason.trim() || null,
@@ -118,14 +122,14 @@ export function CreateReservationModal({
               />
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-stone-700">시간</span>
-              <input
-                type="text"
+              <span className="font-semibold text-stone-700">시간 (잔여)</span>
+              <SlotSelect
+                branchId={branchId || branches[0]?.id || ''}
+                date={reservedDate}
                 value={slotTime}
-                onChange={(e) => setSlotTime(e.target.value)}
-                pattern="\d{2}:\d{2}"
-                className="w-full rounded-lg border border-stone-300 px-2.5 py-2 font-mono"
-                required
+                onChange={setSlotTime}
+                allowFull={allowOverbooking}
+                testId="create-slot-select"
               />
             </label>
             <label className="space-y-1">
@@ -150,9 +154,15 @@ export function CreateReservationModal({
               onChange={(e) => setGuestName(e.target.value)}
               placeholder="예: Jane Doe"
               data-testid="create-guest-name"
+              aria-invalid={Boolean(nameError)}
               className="w-full rounded-lg border border-stone-300 px-3 py-2"
               required
             />
+            {nameError && (
+              <span role="alert" data-testid="create-guest-name-error" className="block text-red-700">
+                {nameError}
+              </span>
+            )}
           </label>
 
           <div className="grid grid-cols-2 gap-2">
@@ -180,6 +190,21 @@ export function CreateReservationModal({
               />
             </label>
           </div>
+
+          <label className="block space-y-1">
+            <span className="font-semibold text-stone-700">고객 언어 (메일 발송 언어)</span>
+            <select
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as typeof locale)}
+              data-testid="create-locale-select"
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
+            >
+              <option value="en">English (en)</option>
+              <option value="ko">한국어 (ko)</option>
+              <option value="ja">日本語 (ja)</option>
+              <option value="zh">中文 (zh)</option>
+            </select>
+          </label>
 
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">내부 메모</span>
@@ -210,6 +235,10 @@ export function CreateReservationModal({
             />
           )}
 
+          <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600">
+            관리자 생성 예약은 즉시 확정되며 보증금(PayPal)이 적용되지 않습니다. 고객 이메일로 확정 메일과 관리 링크가 발송됩니다.
+          </p>
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -220,7 +249,7 @@ export function CreateReservationModal({
             </button>
             <button
               type="submit"
-              disabled={createMut.isPending}
+              disabled={createMut.isPending || Boolean(nameError)}
               data-testid="submit-create-btn"
               className="rounded-xl bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
             >

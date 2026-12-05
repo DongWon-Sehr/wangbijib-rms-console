@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.10  
-**최근작성일:** 2026.12.05 16:25:59  
+**버전:** Draft 0.11  
+**최근작성일:** 2026.12.05 16:36:20  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.05 16:25):** 0·2·3·4·5단계 구현 완료(보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 매입·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05 16:36):** 0·2·3·4·5단계 구현 완료(드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·언어·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 매입·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -34,6 +34,8 @@
 - [x] 예약 상세 딥링크 `/reservations/:id` — 목록·캘린더·Bell·활동 피드에서 push, 닫기 시 복귀, `4xx` 토스트 후 목록, 비로그인 진입 시 로그인 후 원래 경로 복귀 (3.2절)
 - [x] 활동 로그 경로 `/activity-logs` (구 `/logs` 리다이렉트) (3.2절)
 - [ ] 블로커/보류: 미저장 이탈 경고 중 React Router 이동 차단(`useBlocker`)·`beforeunload`는 미구현 — 앱이 data router가 아닌 `BrowserRouter`라 `useBlocker`를 쓸 수 없음(데이터 라우터 전환 시 함께 처리). 현재는 드로어 닫기(X/ESC)만 확인. 설정 화면의 오버라이드 `Dialog`·상세 `Dialog`도 같은 `useDialogLayer`를 쓴다
+- [x] 드로어 보강 — `409 VERSION_CONFLICT` 충돌 배너 + `[최신 데이터 불러오기]`, 예약번호·이메일·연락처 복사, 잔여 슬롯 드롭다운(`/admin/slots/effective`, 마감은 초과 허용 시만), 고객명 영문 규칙(변경 시만 전송), 수동 템플릿 메일 `Dialog`(활성 템플릿·대체 지점 필수), 텔레그램 대상 체크박스·지점 채널 미설정 처리·60초 쿨다운·`429` 동기화, 이메일 교정 토큰 회전 확인, SSE 시 열린 상세·잔여 슬롯 재조회 (4.2절)
+- [x] 수동 예약 모달 — 잔여 슬롯 드롭다운, 고객 언어 선택, 영문 이름 인라인 검증, 보증금 미적용 안내 (4.1절)
 - [x] 에러 코드 → 안내 문구 매핑
 
 ## 3. 알림 · 실시간

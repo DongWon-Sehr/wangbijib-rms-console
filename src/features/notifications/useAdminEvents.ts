@@ -13,6 +13,9 @@ export function useAdminEvents(enabled = true) {
 
     const onReservation = () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      // Open drawer detail (PAYMENT_CHANGED settles RETRYING deposits) and slot remaining seats.
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservation'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'slots'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
     };

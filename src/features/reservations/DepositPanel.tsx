@@ -1,4 +1,4 @@
-import { Check, Copy, CreditCard, RotateCw } from 'lucide-react';
+import { CreditCard, RotateCw } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { ApiError, formatApiError, isNetworkError } from '../../api/client';
 import { createIdempotencyKeys } from '../../api/idempotency';
@@ -8,6 +8,7 @@ import {
   useVoidDeposit,
   type AdminReservationDetail,
 } from '../../api/queries';
+import { CopyButton } from '../../components/ui/CopyButton';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { getTodayKst, toKstDateTime } from '../../utils/kst';
 import {
@@ -303,23 +304,6 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-function CopyId({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      title={`${label} 복사`}
-      onClick={() => {
-        void navigator.clipboard?.writeText(value).then(() => setCopied(true));
-      }}
-      className="inline-flex items-center gap-1 rounded border border-stone-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-stone-600 hover:bg-stone-50"
-    >
-      {label}: {value}
-      {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-    </button>
-  );
-}
-
 function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
   const status = String(p.status ?? '');
   const kind = p.paymentKind === 'INCREMENTAL' ? '재가승인(INCREMENTAL — 증원·날짜 연기)' : '최초(INITIAL)';
@@ -369,7 +353,7 @@ function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
       {ids.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {ids.map(([k, v]) => (
-            <CopyId key={k} label={k} value={v} />
+            <CopyButton key={k} label={k} value={v} />
           ))}
         </div>
       )}
