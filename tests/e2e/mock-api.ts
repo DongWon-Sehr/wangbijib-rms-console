@@ -5,6 +5,36 @@ export const BRANCH_2 = '11111111-1111-4111-8111-111111111105';
 export const RES_1 = '33333333-3333-4333-8333-333333333301';
 export const RES_2 = '33333333-3333-4333-8333-333333333302';
 
+export const ANALYTICS_OVERVIEW = {
+  period: { dateFrom: '2026-11-06', dateTo: '2026-12-05', groupBy: 'day' },
+  summary: {
+    totalReservations: 1420,
+    totalPax: 5180,
+    totalSlotCapacity: 2100,
+    bookedTeams: 1242,
+    bookingRate: 0.591,
+    confirmedCount: 1180,
+    noShowCount: 62,
+    cancelledCount: 178,
+    noShowRate: null,
+    cancelRate: 0.125,
+    depositCapturedUsd: 400,
+    depositNetSettlementUsd: 384.5,
+  },
+  byBranch: [
+    { branchId: BRANCH_2, branchNameKo: '왕비집 종로점', bookedTeams: 310, slotCapacity: 420, bookingRate: 0.738, noShowRate: 0.042, depositCapturedUsd: 200, depositNetSettlementUsd: 192.25 },
+  ],
+  bySlotTime: [{ slotTime: '18:00', bookedTeams: 245, slotCapacity: 270, bookingRate: 0.907 }],
+  byCountry: [
+    { countryCode: 'US', reservations: 380, pax: 1420, share: 0.268 },
+    { countryCode: 'UNKNOWN', reservations: 45, pax: 150, share: 0.032 },
+  ],
+  trend: [
+    { bucket: '2026-12-04', reservations: 48, pax: 176, confirmed: 41, noShow: 2, cancelled: 5, slotCapacity: 63, bookingRate: 0.683 },
+    { bucket: '2026-12-05', reservations: 24, pax: 80, confirmed: 20, noShow: 0, cancelled: 4, slotCapacity: 63, bookingRate: null },
+  ],
+};
+
 export async function mockConsoleApi(
   page: Page,
   { authed: startAuthed = false, role = 'ADMIN' as 'ADMIN' | 'MANAGER' | 'VIEWER', branchIds = [BRANCH_1, BRANCH_2], reservationExtra = {} as Record<string, unknown> } = {},
@@ -234,6 +264,7 @@ export async function mockConsoleApi(
   await page.route('**/api/v1/admin/slots/effective**', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/mail-templates', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/emails/bounced**', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/admin/analytics/overview**', (route) => route.fulfill({ json: { data: ANALYTICS_OVERVIEW } }));
 
   await page.route('**/api/v1/admin/calendar**', (route) => {
     const url = new URL(route.request().url());
