@@ -55,7 +55,7 @@ export function NotificationLogTimeline({ emailLogs, telegramLogs }: { emailLogs
             {e.kind === 'mail'
               ? `[메일] ${str(e.log.systemTemplateCode) || 'MANUAL'} → ${str(e.log.recipientEmail)}`
               : `[TG:${str(e.log.targetType)}] ${str(e.log.eventType)}`}
-            {e.log.errorMessage ? <span className="block text-rose-700">{str(e.log.errorMessage)}</span> : null}
+            {e.log.errorMessage ? <span data-testid="timeline-error" title={str(e.log.errorMessage)} className="line-clamp-3 text-rose-700 [overflow-wrap:anywhere]">{str(e.log.errorMessage)}</span> : null}
           </span>
           <span className="shrink-0 font-semibold">{str(e.log.status)}</span>
         </button>

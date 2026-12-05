@@ -192,6 +192,35 @@ test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch',
   await expect(page.getByRole('button', { name: '공휴일 API 동기화' })).toHaveCount(0);
 });
 
+test('holidays tab: admin override badge, sync result counts, sync failure message', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.route('**/api/v1/admin/holidays?year=*', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: false, adminOverride: true },
+          { holidayDate: '2026-10-03', name: '개천절', source: 'API', isActive: true, adminOverride: false },
+        ],
+      },
+    }),
+  );
+  const syncResponses = [
+    { status: 200, json: { data: { syncedCount: 15, deactivatedCount: 1 } } },
+    { status: 502, json: { error: { code: 'HOLIDAY_SYNC_FAILED', message: 'upstream' } } },
+  ];
+  await page.route('**/api/v1/admin/holidays/sync', (route) => route.fulfill(syncResponses.shift()!));
+  await page.goto('/settings?tab=holidays');
+  await expect(page.getByTestId('holiday-admin-override')).toHaveCount(1);
+  await expect(page.getByTestId('holiday-admin-override')).toHaveText('관리자 지정');
+  const sync = page.getByRole('button', { name: '공휴일 API 동기화' });
+  await sync.click();
+  await expect(page.getByText('추가·갱신 15건, 비활성화 1건')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('holidays.png') });
+  await sync.click();
+  await expect(page.getByText('다음 정기 실행에서 자동으로 재시도')).toBeVisible();
+});
+
 test('MANAGER: only assigned branch is editable', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1] });
   await mockSettingsApi(page);

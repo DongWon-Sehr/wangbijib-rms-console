@@ -54,6 +54,21 @@ export function dialogErrorMessage(err: unknown): string {
   return isNetworkError(err) ? UNCERTAIN_PAYMENT_MESSAGE : formatApiError(err);
 }
 
+const JOB_TYPE_LABELS: Record<string, string> = {
+  PAYPAL_VOID: '보증금 해제',
+  PAYPAL_CAPTURE: '보증금 매입',
+  PAYPAL_REFUND: '보증금 환불',
+};
+
+/** Provider errors can be ~8KB: clamp to 3 lines, full text on hover. */
+function JobError({ text }: { text: string }) {
+  return (
+    <span data-testid="deposit-job-error" title={text} className="mt-0.5 line-clamp-3 break-all font-mono text-[11px]">
+      오류: {text}
+    </span>
+  );
+}
+
 export function DepositPanel({
   d,
   canAct,
@@ -101,11 +116,17 @@ export function DepositPanel({
   // Payments arrive newest first; the first one is the active/latest record, the rest are replaced holds.
   const [active, ...history] = payments;
   const captured = payments.find((p) => num(p, 'capturedAmountUsd') != null);
+  // Server outbox state (newest first): DEAD = retries exhausted → [재시도]; PENDING/RUNNING = auto retry in progress.
+  const jobs = d.depositJobs ?? [];
+  const deadJob = jobs.find((j) => j.status === 'DEAD');
+  const activeJob = jobs.find((j) => j.status === 'PENDING' || j.status === 'RUNNING');
   // A cancelled/no-show reservation still holding AUTHORIZED means its capture/void job has not finished.
-  const pending = retrying || (d.depositStatus === 'AUTHORIZED' && d.status !== 'CONFIRMED');
-  const showRetry = canAct && (pending || payments.some((p) => p.status === 'VOID_PENDING'));
-  const canVoid = canAct && !pending && d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED';
-  const canRefund = canAct && !pending && d.depositStatus === 'CAPTURED' && captured != null;
+  const pending =
+    !deadJob && (retrying || !!activeJob || (d.depositStatus === 'AUTHORIZED' && d.status !== 'CONFIRMED'));
+  const showRetry = canAct && !!deadJob;
+  const blocked = pending || !!deadJob;
+  const canVoid = canAct && !blocked && d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED';
+  const canRefund = canAct && !blocked && d.depositStatus === 'CAPTURED' && captured != null;
   const visitPassed = d.reservedDate < getTodayKst();
   const busy = voidMut.isPending || refundMut.isPending || retryMut.isPending;
 
@@ -139,6 +160,11 @@ export function DepositPanel({
           {pending && (
             <span data-testid="deposit-retrying-badge" className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
               재시도 중
+            </span>
+          )}
+          {deadJob && (
+            <span data-testid="deposit-dead-badge" className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+              결제 처리 실패
             </span>
           )}
         </span>
@@ -175,8 +201,22 @@ export function DepositPanel({
       </dl>
 
       {pending && (
-        <p className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-amber-900">
+        <p data-testid="deposit-retrying-notice" className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-amber-900">
           결제 처리를 서버가 자동 재시도하고 있습니다. 완료되면 자동으로 갱신됩니다.
+          {activeJob && activeJob.attempts > 0 && (
+            <span className="mt-1 block break-words">
+              {JOB_TYPE_LABELS[activeJob.jobType]} {activeJob.attempts}회 시도 · 다음 시도{' '}
+              {toKstDateTime(activeJob.nextAttemptAt).slice(0, 16)}
+              {activeJob.lastError && <JobError text={activeJob.lastError} />}
+            </span>
+          )}
+        </p>
+      )}
+      {deadJob && (
+        <p data-testid="deposit-dead-notice" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800 break-words">
+          {JOB_TYPE_LABELS[deadJob.jobType]} 작업이 재시도 한도({deadJob.attempts}회)를 넘겨 중단되었습니다.
+          {deadJob.lastError && <JobError text={deadJob.lastError} />}
+          {canAct ? ' [재시도]로 다시 대기열에 넣을 수 있습니다.' : ''}
         </p>
       )}
       {d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED' && visitPassed && (

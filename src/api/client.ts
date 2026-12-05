@@ -39,6 +39,7 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   IDEMPOTENCY_MISMATCH: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
   IDEMPOTENCY_IN_PROGRESS: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
   PAYMENT_PROVIDER_ERROR: '결제사(PayPal) 응답 오류입니다. 잠시 후 다시 시도해 주세요.',
+  HOLIDAY_SYNC_FAILED: '공휴일 동기화에 실패했습니다. 다음 정기 실행에서 자동으로 재시도됩니다.',
 };
 
 // `409 CONFLICT` carries the reason in details.reason (reservation-api.md 6.9 deposits, 8.3 users).

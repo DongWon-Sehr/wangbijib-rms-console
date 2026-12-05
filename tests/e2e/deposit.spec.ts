@@ -120,19 +120,31 @@ function detail(extra: Record<string, unknown>) {
   };
 }
 
-test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 needs reason, RETRYING then retry', async ({ page }) => {
+const job = (status: string, attempts: number, lastError: string | null) => ({
+  id: '66666666-6666-4666-8666-666666666601',
+  paymentId: authorizedPayment.id,
+  jobType: 'PAYPAL_CAPTURE',
+  status,
+  attempts,
+  nextAttemptAt: '2026-12-23T03:04:00.000Z',
+  lastError,
+  createdAt: '2026-12-23T03:00:00.000Z',
+  updatedAt: '2026-12-23T03:00:00.000Z',
+});
+
+test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 needs reason, RETRYING shows next attempt', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
   let statusBody: Record<string, unknown> | undefined;
   await page.route('**/api/v1/admin/reservations/*/status', (route) => {
     statusBody = route.request().postDataJSON();
     return route.fulfill({
-      json: { data: { ...detail({ status: 'CANCELLED', version: 2 }), depositProcessing: 'RETRYING' } },
+      json: {
+        data: {
+          ...detail({ status: 'CANCELLED', version: 2, depositJobs: [job('PENDING', 1, 'PAYPAL 503 Service Unavailable')] }),
+          depositProcessing: 'RETRYING',
+        },
+      },
     });
-  });
-  const retryReqs: Request[] = [];
-  await page.route('**/api/v1/admin/reservations/*/deposit/retry', (route) => {
-    retryReqs.push(route.request());
-    return route.fulfill({ json: { data: { reservationId: RES_1, retriedCount: 1 } } });
   });
 
   await openDrawer(page, D_MINUS_1);
@@ -165,8 +177,32 @@ test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 nee
   });
   await expect(page.getByTestId('drawer-notice')).toContainText('자동 재시도 중');
   await expect(page.getByTestId('deposit-retrying-badge')).toBeVisible();
+  await expect(page.getByTestId('deposit-retrying-notice')).toContainText('보증금 매입 1회 시도 · 다음 시도 2026-12-23 12:04');
+  await expect(page.getByTestId('deposit-job-error')).toContainText('PAYPAL 503');
   await expect(page.getByTestId('deposit-void-btn')).toBeHidden();
+  // Auto retry still running: no manual [재시도] (spec: DEAD jobs only).
+  await expect(page.getByTestId('deposit-retry-btn')).toBeHidden();
+});
 
+test('deposit retry: [재시도] only for a DEAD job, long error clamped', async ({ page }) => {
+  const longError = `PAYPAL 422 UNPROCESSABLE_ENTITY ${'x'.repeat(8000)}`;
+  await mockConsoleApi(page, {
+    authed: true,
+    reservationExtra: { ...AUTHORIZED, status: 'CANCELLED', depositJobs: [job('DEAD', 8, longError)] },
+  });
+  const retryReqs: Request[] = [];
+  await page.route('**/api/v1/admin/reservations/*/deposit/retry', (route) => {
+    retryReqs.push(route.request());
+    return route.fulfill({ json: { data: { reservationId: RES_1, retriedCount: 1 } } });
+  });
+  await openDrawer(page, D_MINUS_1);
+  await expect(page.getByTestId('deposit-dead-badge')).toHaveText('결제 처리 실패');
+  await expect(page.getByTestId('deposit-retrying-badge')).toBeHidden();
+  await expect(page.getByTestId('deposit-dead-notice')).toContainText('재시도 한도(8회)');
+  const err = page.getByTestId('deposit-job-error');
+  await expect(err).toHaveAttribute('title', longError);
+  expect((await err.boundingBox())!.height).toBeLessThan(60);
+  await page.screenshot({ path: test.info().outputPath('deposit-dead-retry.png') });
   await page.getByTestId('deposit-retry-btn').click();
   await expect(page.getByTestId('drawer-notice')).toContainText('1건을 다시 대기열');
   expect(retryReqs[0]!.headers()['idempotency-key']).toMatch(UUID);
@@ -329,8 +365,14 @@ test('date change past the hold validity is blocked client-side; server 409 REAU
 });
 
 test('VIEWER sees the deposit panel and send-log timeline read-only', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true, role: 'VIEWER', branchIds: [BRANCH_1], reservationExtra: AUTHORIZED });
+  await mockConsoleApi(page, {
+    authed: true,
+    role: 'VIEWER',
+    branchIds: [BRANCH_1],
+    reservationExtra: { ...AUTHORIZED, depositJobs: [job('DEAD', 8, 'PAYPAL 500')] },
+  });
   await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
+  await expect(page.getByTestId('deposit-dead-badge')).toBeVisible();
   await expect(page.getByTestId('deposit-panel')).toBeVisible();
   await expect(page.getByTestId('payment-active')).toContainText('AUTH-2');
   await expect(page.getByTestId('notification-log-timeline')).toContainText('jane@example.com');
@@ -339,6 +381,23 @@ test('VIEWER sees the deposit panel and send-log timeline read-only', async ({ p
   }
   await expect(page.getByRole('button', { name: '텔레그램 재발송' })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('deposit-viewer.png'), fullPage: true });
+});
+
+test('send-log timeline clamps an ~8KB provider error; the detail dialog shows it in full', async ({ page }) => {
+  const longError = `Brevo 400 invalid_parameter ${'y'.repeat(8000)}`;
+  await mockConsoleApi(page, {
+    authed: true,
+    reservationExtra: {
+      ...AUTHORIZED,
+      emailLogs: [{ ...AUTHORIZED.emailLogs[0], status: 'FAILED', errorMessage: longError, providerMessageId: null }],
+    },
+  });
+  await openDrawer(page, D_MINUS_1);
+  const err = page.getByTestId('timeline-error');
+  await expect(err).toHaveAttribute('title', longError);
+  expect((await err.boundingBox())!.height).toBeLessThan(60);
+  await page.getByTestId('notification-log-item').first().click();
+  await expect(page.getByTestId('notification-log-detail')).toContainText(longError.slice(-40));
 });
 
 test('MANAGER without the branch is read-only; non-deposit reservation shows the N/A line', async ({ page }) => {

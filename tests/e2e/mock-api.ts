@@ -116,6 +116,7 @@ export async function mockConsoleApi(
     transferredFrom: null,
     transferredTo: null,
     payments: [],
+    depositJobs: [],
     emailLogs: [],
     telegramLogs: [],
     ...reservationExtra,
