@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.19  
-**최근작성일:** 2026.12.05 17:44:20  
+**버전:** Draft 0.20  
+**최근작성일:** 2026.12.05 17:47:40  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -12,6 +12,33 @@
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
+
+## QA 실스택 (로컬, `pnpm test:e2e:live`)
+
+로컬 API(`dev` 최신)·Postgres·콘솔/booking dev 서버에 모킹 없이 실행한 결과(2026.12.05 17:44 KST, desktop + mobile 스모크 38 통과·1 skip). 실행 방법은 [README 테스트](../../README.md#테스트) 절.
+
+| 시나리오 | 결과 | 비고 |
+|---|---|---|
+| 비로그인 → `/login`, 딥링크 return-to 저장 | 통과 | 실제 OAuth 왕복 후 복귀는 수동 확인(dev) |
+| `ADMIN`/`MANAGER`(지점 1개)/`VIEWER` 메뉴·액션·지점 범위, 로그아웃 | 통과 | |
+| 목록 검색·상태/지점/기간 필터·페이지 크기 URL 유지·새로고침, 행 → `/reservations/:id` → ESC 복귀 | 통과 | |
+| 드로어 수정(날짜·슬롯·인원·메모) 저장, 두 직원 동시 수정 `VERSION_CONFLICT` 배너·재조회 | 통과 | 버그 ① 수정 후 (#28) |
+| 수동 예약 생성(언어·확정 메일 기록), ESC | 통과 | |
+| 취소(보증금 없음)·취소 메일, 수동 메일(자동 템플릿)·타임라인 KST 시각, 이메일 오타 교정·토큰 회전 | 통과 | 버그 ② 수정 후 (#28) |
+| 텔레그램 재발송 | 통과(제한) | 로컬은 chat ID 없음 → 발송 skip, 상태 `PENDING` 유지. 실제 발송은 dev 수동 확인 |
+| 9인+ D-3 취소 `VOID`·고객 `/r/:token` 취소 표시 | 통과 | `FakePaymentAdapter` |
+| 9인+ D-2 취소 `CAPTURE_50` → 100% 환불 `REFUNDED`, `DEPOSIT_CAPTURED` 메일 | 통과 | |
+| 9인+ D-1 `MANAGER` 예외 `VOID`(사유) | 통과 | |
+| 방문 해제(Void, `CONFIRMED` 유지), 지점 이동 시 가승인 이전(`TRANSFERRED`·`BOOKING_TRANSFERRED`) | 통과 | |
+| 노쇼(DB로 방문 시각 과거 이동) `CAPTURE_100` → 50% 환불, 보증금 없는 노쇼 → `ADMIN` 확정 복구 | 통과 | |
+| 캘린더 월 → 일, 주, 칩 → 드로어 → ESC 복귀, 취소 표시 토글 | 통과 | |
+| 설정: 영업시간·기본 슬롯·날짜 오버라이드(+ESC)·수동 공휴일 추가/삭제·메일 템플릿 등록/삭제·텔레그램 HQ | 통과 | 버그 ③ 수정 후 (#28). 공휴일 API 동기화는 `DATA_GO_KR_SERVICE_KEY` 없음 → `400` 안내만 확인(실동기화 dev 수동) |
+| 사용자: 사전 등록(지점 멀티셀렉트) → 역할·지점 수정 시 세션 즉시 무효화 → 비활성화(로그인 거부) → 재활성화, `PENDING` 거절·재심사·승인(+ESC) | 통과 | |
+| 마지막 `ADMIN` 보호 | skip | 공유 로컬 DB에 활성 `ADMIN` 다수 — API 통합·모킹 E2E로 검증 |
+| 활동 로그 검색·대상 필터 URL·새로고침, 상세 Diff(긴 텍스트)·예약 링크 | 통과 | 버그 ④ 수정 후 (#28) |
+| 통계 개요 KPI(프리셋·직접 기간·집계 단위) | 통과 | |
+| SSE: 새 공개 예약이 열린 목록·활동 피드에 실시간 표시, 다른 직원 수정이 열린 드로어에 반영 | 통과 | |
+| 교차 앱: booking UI 예약 → 콘솔 실시간 표시, 관리자 취소·날짜/인원 변경 → 고객 `/r/:token` 반영 | 통과 | |
 
 ## 0. 뼈대
 

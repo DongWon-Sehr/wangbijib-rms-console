@@ -1,7 +1,7 @@
 # Wangbijib RMS Console
 
-**버전:** Draft 0.11  
-**최근작성일:** 2026.12.04 10:07:57  
+**버전:** Draft 0.12  
+**최근작성일:** 2026.12.05 17:45:00  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집 본사 관리자 및 매장 직원을 위한 통합 예약 관리 대시보드입니다. 기존 Google Apps Script 어드민(`wangbijib-rms-admin`)을 계승·확장하며, Cloudflare Pages(`https://admin.wangbijib-restaurant.com`)에 배포됩니다. 매장 직원이 텔레그램 자동 알림을 받은 뒤 모바일·태블릿에서도 즉시 예약을 확인하고 응대할 수 있도록 **모바일 반응형 UI** (카드 뷰·반응형 드로어 `Sheet`·터치 친화적 컨트롤)를 기본 제공합니다.
@@ -29,6 +29,14 @@
 - **로컬 개발:** [`.env.example`](.env.example)을 `.env`(gitignored)로 복사해 `VITE_APP_ENV`, `VITE_API_BASE_URL`, `VITE_BOOKING_URL`을 설정합니다.
 - **`dev` / `prod` 배포:** **Cloudflare Pages → Settings → Environment variables** (`Preview` / `Production`) 또는 GitHub Actions Environments에 `VITE_*` 변수를 등록합니다.
 - **보안 주의:** `VITE_*`에는 시크릿 키를 절대 넣지 않습니다. Google · Kakao OAuth Client ID/Secret 및 Redirect URI는 백엔드(`GET /api/v1/admin/auth/oauth/:provider/start`)에서 전담 처리하므로 프론트엔드에는 OAuth 시크릿이 필요하지 않습니다.
+
+## 테스트
+
+- `pnpm test` (Vitest 단위), `pnpm test:e2e` (Playwright, API 응답 모킹 — CI 실행)
+- **실스택 E2E (`pnpm test:e2e:live`, CI 제외):** `tests/e2e-live/` + `playwright.live.config.ts`. 모킹 없이 실제 로컬 API·Postgres·콘솔 `pnpm dev`(http://localhost:5173)·booking `pnpm dev`(http://localhost:5174)에 붙어 실행한다.
+  - api `.env`: `APP_ENV=local`, `DEV_LOGIN_ENABLED=true`(로그인은 `POST /admin/auth/dev-login`), Turnstile·PayPal 키 비움(우회 토큰·`FakePaymentAdapter`), `EMAIL_DRY_RUN=true`, **`TRUST_PROXY=true`**. 공개 API Rate Limit이 IP 기준이라 각 브라우저 컨텍스트는 API 요청에 고유 `x-forwarded-for`를 덧붙이는 통과(pass-through) 라우트를 쓴다(응답은 실제 API, `extraHTTPHeaders`는 CORS 사전 요청에 걸려 사용하지 않음).
+  - 선택: `LIVE_PG_CONTAINER=<postgres 컨테이너명>` — DB 검증·시간 이동(노쇼 창 진입), `PENDING` 가입 신청 생성에 사용(없으면 해당 테스트 skip). `LIVE_API_URL`·`LIVE_CONSOLE_URL`·`LIVE_BOOKING_URL`로 주소 변경.
+  - 데이터: 실행마다 고유 이메일(`qa+<id>@example.com`)·전화번호, KST 오늘 기준 날짜. 예약은 `hansik-euljiro`·`jongno`·`city-hall`, 설정 변경은 `myeongdong-2nd`·`hansik-myeongdong`에서만 하고 원복한다.
 
 ## 관련 문서
 
