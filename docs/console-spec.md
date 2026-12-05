@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.41  
-**최근작성일:** 2026.12.05 18:04:24  
+**버전:** Draft 0.42  
+**최근작성일:** 2026.12.05 18:25:46
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -287,7 +287,7 @@
      - **현재 구현 (콘솔 `DepositPanel` · `DepositStatusDialog`):**
        - `DepositPanel`은 드로어 본문에 항상 표시되며 `VIEWER`·미할당 지점 `MANAGER`는 읽기 전용(요약·결제 상세·이력만, 금전 버튼 숨김)이다. 발송 이력 타임라인도 같은 기준으로 전 역할에 노출하고, 메일·텔레그램 재발송·이메일 교정 버튼만 `MANAGER+`(할당 지점)에게 보인다. 보증금이 없는 1~8인 예약은 `"보증금 대상 아님 (1~8인)"` 한 줄만 표시한다.
        - 요약: 상태 배지, 가승인액, 가승인 만료(KST + `D-n`), 매입 건이 있으면 실매입액·환불액·PayPal 수수료·지점 정산액. 결제 상세는 최신 결제 건 1건을 펼쳐 보이고(구분·금액·상태·`captureReason`·`penaltyRate`·금액 4종·처리 시각·식별자 복사 버튼) 나머지는 `이전 가승인 이력 (N)`으로 접는다. 방문일이 지난 `CONFIRMED` + `AUTHORIZED` 건은 `"D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)"`을 표시한다.
-       - 상태 변경: `AUTHORIZED` 보증금이 있는 `CONFIRMED` 예약은 `[노쇼 확정 + 보증금 매입]`·`[예약 취소 + 보증금 처리]` 버튼이 `DepositStatusDialog`를 연다. 취소는 KST D-Day 정책 기본값을 미리 선택하고 세 옵션의 예상 매입액을 함께 보여 주며, 기본값과 다른 선택 시 예외 경고를 띄운다. 노쇼는 항상 `CAPTURE_100`이며 10분 지각 유예 확인 체크박스가 필요하다. 사유는 두 경우 모두 5자 이상 필수이고, `[다음]` → 요약 문구 확인 → `[실행]` 2단계로 확정한다(요청 본문에 `depositAction`·`reason`·`version`). `[노쇼]` 버튼은 보증금 여부와 무관하게 방문 시각 +10분 ~ 방문일 D+2(KST) 밖에서는 비활성화된다.
+       - 상태 변경: `AUTHORIZED` 보증금이 있는 `CONFIRMED` 예약은 `[노쇼 확정 + 보증금 매입]`·`[예약 취소 + 보증금 처리]` 버튼이 `DepositStatusDialog`를 연다. 취소는 KST D-Day 정책 기본값을 미리 선택하고 세 옵션의 예상 매입액을 함께 보여 주며, 기본값과 다른 선택 시 예외 경고를 띄운다. 노쇼는 항상 `CAPTURE_100`이며 10분 지각 유예 확인 체크박스가 필요하다. 사유는 두 경우 모두 5자 이상 필수이고, `[다음]` → 요약 문구 확인 → `[실행]` 2단계로 확정한다(요청 본문에 `depositAction`·`reason`·`version`). `[노쇼]` 버튼은 보증금 여부와 무관하게 방문 시각 +10분 ~ 방문일 D+2(KST) 밖에서는 비활성화되며, 이때 버튼 아래에 가능 구간 안내 문구를 항상 표시한다(툴팁만으로 안내하지 않는다). `DepositStatusDialog` 의 `[다음]` 이 비활성인 동안에는 사유 입력란 아래에 충족 조건 목록(`사유 n/5자 이상`, 노쇼는 `지각 유예·연락 두절 확인 체크`)을 미충족·충족 색으로 표시한다.
        - Void 확인 `Dialog`(가승인액·수수료 $0·`CONFIRMED` 유지 안내, 메모 선택)와 Refund `Dialog`(100%/50% 라디오 + 예상 환불액, 사유 5자 이상, 2단계 확인). 요청 오류는 `Dialog` 안에 표시한다(`409 CONFLICT`의 `details.reason` `ALREADY_PROCESSED`/`INVALID_DEPOSIT_STATE`, `IDEMPOTENCY_MISMATCH`/`IN_PROGRESS`, `VERSION_CONFLICT` 등 문구 매핑).
        - `Idempotency-Key`(void·refund·retry): 사용자 동작(버튼 종류)별로 키 1개를 유지한다. 같은 내용으로 다시 보내면(타임아웃 후 재시도·연속 클릭) 같은 키를 재사용해 서버가 최초 결과를 돌려주고, 성공 또는 `409 IDEMPOTENCY_MISMATCH` 시 새 키로 바꾸며, 내용(비율·사유)이 바뀌면 새 키를 쓴다.
        - 응답이 `depositProcessing: "RETRYING"`이면 안내 문구와 `재시도 중` 배지를 띄우고 같은 금전 버튼을 비활성화한다. 보증금 상태가 바뀌면(SSE `PAYMENT_CHANGED` 재조회) 해제된다. 새로고침 후에도 `CANCELLED`/`NO_SHOW`인데 `AUTHORIZED`가 남은 예약은 처리 대기로 보고 같은 배지를 표시한다.

@@ -949,6 +949,11 @@ export function ReservationDrawer({
                           </button>
                         </>
                       )}
+                      {d.status === 'CONFIRMED' && !noShowOpen && (
+                        <p data-testid="noshow-window-hint" className="basis-full text-stone-500">
+                          노쇼 처리는 방문 시각 10분 후부터 방문일+2일(KST)까지만 가능합니다.
+                        </p>
+                      )}
                       {d.status === 'NO_SHOW' && can.canRestoreNoShow && (
                         <button
                           type="button"
