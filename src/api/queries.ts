@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient, unwrap } from './client';
+import { apiJson } from '../features/settings/api';
 import type { paths } from './schema';
 
 export type AdminMe =
@@ -387,5 +388,46 @@ export function useRetryDeposit() {
       void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
       void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
     },
+  });
+}
+
+export interface EffectiveSlot {
+  slotTime: string;
+  effectiveCapacity: number;
+  bookedTeams: number;
+  source: 'OVERRIDE' | 'DEFAULT' | 'OPERATING_HOURS';
+  reason?: string | null;
+}
+
+/** Effective capacity + booked teams for one branch/date (`GET /admin/slots/effective`, untyped in openapi). */
+export function useEffectiveSlots(branchId: string, date: string) {
+  return useQuery({
+    queryKey: ['admin', 'slots', 'effective', branchId, date],
+    enabled: Boolean(branchId) && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    queryFn: async () => {
+      const qs = new URLSearchParams({ branchId, dateFrom: date, dateTo: date });
+      const rows = await apiJson<Array<{ branchId: string; date: string; slots: EffectiveSlot[] }>>(
+        `/admin/slots/effective?${qs}`,
+      );
+      return rows.find((r) => r.branchId === branchId && r.date === date)?.slots ?? [];
+    },
+  });
+}
+
+export interface MailTemplate {
+  id: string;
+  name: string;
+  locale: string;
+  subject: string;
+  requiresAltBranch: boolean;
+  isActive: boolean;
+}
+
+export function useMailTemplates(enabled = true) {
+  return useQuery({
+    // Same key as the settings mail tab so edits there refresh the drawer picker.
+    queryKey: ['admin', 'ops', 'templates'],
+    enabled,
+    queryFn: () => apiJson<MailTemplate[]>('/admin/mail-templates'),
   });
 }

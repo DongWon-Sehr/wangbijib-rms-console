@@ -1,7 +1,8 @@
 import { ArrowRightLeft, Mail, Send, X } from 'lucide-react';
 import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { formatApiError, isNetworkError } from '../../api/client';
+import { ApiError, formatApiError, isNetworkError } from '../../api/client';
+import { CopyButton } from '../../components/ui/CopyButton';
 import {
   DEPOSIT_MUTATION_KEY,
   useAdminReservationDetail,
@@ -16,7 +17,7 @@ import {
   type PublicBranch,
 } from '../../api/queries';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
-import { STATUS_BADGE_CLASSES, STATUS_LABELS } from '../../utils/kst';
+import { STATUS_BADGE_CLASSES, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { isNoShowWindowOpen, requiresReauthorization, type DepositAction } from './deposit';
 import {
@@ -28,6 +29,9 @@ import {
   type DepositProcessing,
 } from './DepositPanel';
 import { DepositStatusDialog } from './DepositStatusDialog';
+import { guestNameError, normalizeGuestName } from './guestName';
+import { SendTemplateDialog } from './SendTemplateDialog';
+import { SlotSelect } from './SlotSelect';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
 
 interface ReservationDrawerProps {
@@ -66,6 +70,13 @@ export function ReservationDrawer({
   const [statusDialog, setStatusDialog] = useState<'NO_SHOW' | 'CANCELLED' | null>(null);
   const [statusDialogError, setStatusDialogError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // 409 VERSION_CONFLICT: show the reload banner instead of a generic error.
+  const [versionConflict, setVersionConflict] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateError, setTemplateError] = useState<string | null>(null);
+  const [tgTargets, setTgTargets] = useState<{ BRANCH: boolean; HQ: boolean }>({ BRANCH: true, HQ: true });
+  const [tgCooldownUntil, setTgCooldownUntil] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [transferring, setTransferring] = useState(false);
 
   // Edit form state
@@ -122,6 +133,19 @@ export function ReservationDrawer({
     setPaymentUncertain(false);
   }, [d?.id, d?.depositStatus]);
 
+  useEffect(() => {
+    setVersionConflict(false);
+    setTgCooldownUntil(0);
+    setTgTargets({ BRANCH: true, HQ: true });
+  }, [d?.id]);
+
+  // 60s telegram resend cooldown countdown.
+  useEffect(() => {
+    if (tgCooldownUntil <= Date.now()) return;
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [tgCooldownUntil]);
+
   const busy = [
     updateMut,
     statusMut,
@@ -171,9 +195,21 @@ export function ReservationDrawer({
     ? branches.filter((b) => can.canTransferToBranch(d.branchId, b.id))
     : [];
 
+  function fail(err: unknown) {
+    if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') setVersionConflict(true);
+    else setError(formatApiError(err));
+  }
+
+  const nameChanged = !!d && guestName !== d.guestName;
+  const nameError = nameChanged ? guestNameError(guestName) : null;
+  // Legacy names are kept as-is; the BRANCH channel counts as unset when its latest log was SKIPPED.
+  const latestBranchTg = d?.telegramLogs.find((l) => (l.targetType ?? l.target) === 'BRANCH');
+  const branchChannelUnset = latestBranchTg?.status === 'SKIPPED';
+  const tgCooldownLeft = Math.max(0, Math.ceil((tgCooldownUntil - nowMs) / 1000));
+
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!d) return;
+    if (!d || nameError) return;
     setError(null);
     try {
       await updateMut.mutateAsync({
@@ -183,7 +219,7 @@ export function ReservationDrawer({
           reservedDate,
           slotTime,
           pax,
-          guestName,
+          ...(nameChanged ? { guestName: normalizeGuestName(guestName) } : {}),
           guestPhone,
           internalNotes: internalNotes || null,
           privateNotes: privateNotes || null,
@@ -193,7 +229,7 @@ export function ReservationDrawer({
       });
       setEditing(false);
     } catch (err) {
-      setError(formatApiError(err));
+      fail(err);
     }
   }
 
@@ -211,7 +247,7 @@ export function ReservationDrawer({
       });
       setStatusReason('');
     } catch (err) {
-      setError(formatApiError(err));
+      fail(err);
     }
   }
 
@@ -224,7 +260,8 @@ export function ReservationDrawer({
 
   function handleDepositFailure(err: unknown, message?: string) {
     if (isNetworkError(err)) setPaymentUncertain(true);
-    else setError(message ?? formatApiError(err));
+    else if (message) setError(message);
+    else fail(err);
   }
 
   async function handleDepositStatus(kind: 'NO_SHOW' | 'CANCELLED', depositAction: DepositAction, reason: string) {
@@ -267,7 +304,7 @@ export function ReservationDrawer({
       setTransferring(false);
       onSelectReservation(moved.id);
     } catch (err) {
-      setError(formatApiError(err));
+      fail(err);
     }
   }
 
@@ -282,8 +319,9 @@ export function ReservationDrawer({
       <div ref={panelRef} tabIndex={-1} className="flex h-full w-full max-w-xl flex-col bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div>
-            <p className="font-mono text-xs font-semibold text-stone-500">
+            <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-stone-500">
               {d?.reservationCode ?? '불러오는 중...'}
+              {d && <CopyButton value={d.reservationCode} testId="copy-code" />}
             </p>
             <h2 id="reservation-drawer-title" className="text-base font-bold text-stone-900">
               {d ? `${d.guestName} · ${d.pax}명` : '예약 상세'}
@@ -311,6 +349,22 @@ export function ReservationDrawer({
           {error && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
               {error}
+            </div>
+          )}
+          {versionConflict && (
+            <div role="alert" data-testid="version-conflict-banner" className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <span>다른 담당자 또는 고객이 예약을 먼저 수정했습니다. 최신 데이터를 불러온 뒤 다시 적용하세요.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setVersionConflict(false);
+                  void detailQuery.refetch();
+                }}
+                data-testid="version-conflict-reload"
+                className="shrink-0 rounded-lg border border-amber-400 bg-white px-2.5 py-1 font-semibold"
+              >
+                최신 데이터 불러오기
+              </button>
             </div>
           )}
           {paymentUncertain && (
@@ -349,7 +403,9 @@ export function ReservationDrawer({
                 <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                   {d.branchNameKo}
                 </span>
-                <span className="text-xs text-stone-500">v{d.version}</span>
+                <span className="text-xs text-stone-500">
+                  v{d.version} · 생성 {toKstDateTime(d.createdAt).slice(0, 16)} · 언어 {d.locale}
+                </span>
               </div>
 
               {(d.transferredFrom || d.transferredTo) && (
@@ -389,11 +445,15 @@ export function ReservationDrawer({
                   </div>
                   <div>
                     <dt className="text-stone-500">이메일</dt>
-                    <dd className="mt-0.5 break-all font-medium text-stone-900">{d.guestEmail}</dd>
+                    <dd className="mt-0.5 flex items-center gap-1 break-all font-medium text-stone-900">
+                      {d.guestEmail} <CopyButton value={d.guestEmail} testId="copy-email" />
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-stone-500">연락처 ({d.guestCountryCode})</dt>
-                    <dd className="mt-0.5 font-mono font-medium text-stone-900">{d.guestPhone}</dd>
+                    <dd className="mt-0.5 flex items-center gap-1 font-mono font-medium text-stone-900">
+                      {d.guestPhone} <CopyButton value={d.guestPhone} testId="copy-phone" />
+                    </dd>
                   </div>
                   <div className="col-span-2">
                     <dt className="text-stone-500">고객 요청사항 (읽기 전용)</dt>
@@ -426,14 +486,14 @@ export function ReservationDrawer({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-semibold text-stone-700">시간 (HH:MM)</span>
-                      <input
-                        type="text"
+                      <span className="font-semibold text-stone-700">시간 (잔여)</span>
+                      <SlotSelect
+                        branchId={d.branchId}
+                        date={reservedDate}
                         value={slotTime}
-                        onChange={(e) => setSlotTime(e.target.value)}
-                        pattern="\d{2}:\d{2}"
-                        className="w-full rounded-lg border border-stone-300 px-2.5 py-2 font-mono"
-                        required
+                        onChange={setSlotTime}
+                        allowFull={allowOverbooking}
+                        testId="edit-slot-select"
                       />
                     </label>
                     <label className="space-y-1">
@@ -465,9 +525,16 @@ export function ReservationDrawer({
                       type="text"
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
+                      aria-invalid={Boolean(nameError)}
+                      data-testid="edit-guest-name"
                       className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
                       required
                     />
+                    {nameError && (
+                      <span role="alert" data-testid="edit-guest-name-error" className="block text-red-700">
+                        {nameError}
+                      </span>
+                    )}
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold text-stone-700">내부 메모</span>
@@ -516,7 +583,7 @@ export function ReservationDrawer({
                     </button>
                     <button
                       type="submit"
-                      disabled={updateMut.isPending || editNeedsReauth}
+                      disabled={updateMut.isPending || editNeedsReauth || Boolean(nameError)}
                       data-testid="save-edit-btn"
                       className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
                     >
@@ -581,12 +648,14 @@ export function ReservationDrawer({
                           onChange={(e) => setTransferDate(e.target.value)}
                           className="rounded-lg border border-stone-300 bg-white px-2.5 py-2"
                         />
-                        <input
-                          type="text"
+                        <SlotSelect
+                          branchId={targetBranchId}
+                          date={transferDate}
                           value={transferTime}
-                          onChange={(e) => setTransferTime(e.target.value)}
-                          pattern="\d{2}:\d{2}"
-                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-2 font-mono"
+                          onChange={setTransferTime}
+                          allowFull={transferOverbooking}
+                          testId="transfer-slot-select"
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 font-mono"
                         />
                       </div>
                       <input
@@ -649,7 +718,16 @@ export function ReservationDrawer({
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-bold text-stone-800">이메일 · 텔레그램 알림</p>
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600">
+                        <span
+                          data-testid="drawer-tg-status"
+                          className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                            d.telegramStatus === 'FAILED'
+                              ? 'bg-red-100 text-red-700'
+                              : d.telegramStatus === 'PARTIAL_FAILED'
+                                ? 'bg-orange-100 text-orange-700'
+                                : 'bg-stone-100 text-stone-600'
+                          }`}
+                        >
                           TG: {d.telegramStatus}
                         </span>
                         {d.emailBounceStatus !== 'NONE' && (
@@ -694,7 +772,14 @@ export function ReservationDrawer({
                           <button
                             type="button"
                             disabled={correctEmailMut.isPending || !correctEmailInput.trim()}
+                            data-testid="correct-email-btn"
                             onClick={async () => {
+                              if (
+                                !window.confirm(
+                                  '기존 예약 관리 링크는 보안상 즉시 무효화되며 새 링크가 발송됩니다. 주소를 변경하고 확정 메일을 재발송할까요?',
+                                )
+                              )
+                                return;
                               setError(null);
                               setNotice(null);
                               try {
@@ -705,7 +790,7 @@ export function ReservationDrawer({
                                 setCorrectEmailInput('');
                                 setNotice('이메일 교정 및 확인 메일 재발송 완료 (기존 관리 링크 무효화됨)');
                               } catch (e) {
-                                setError(formatApiError(e));
+                                fail(e);
                               }
                             }}
                             className="rounded-lg bg-rose-700 px-2.5 py-1.5 font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
@@ -717,47 +802,71 @@ export function ReservationDrawer({
                     )}
 
                     {canEdit && (
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={sendTplMut.isPending}
-                        onClick={async () => {
-                          setError(null);
-                          setNotice(null);
-                          try {
-                            await sendTplMut.mutateAsync({
-                              id: d.id,
-                              body: { systemTemplate: 'BOOKING_CONFIRMED' },
-                            });
-                            setNotice('확인 메일을 재발송했습니다.');
-                          } catch (e) {
-                            setError(formatApiError(e));
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
-                      >
-                        <Mail className="h-3.5 w-3.5" />
-                        확인 메일 재발송
-                      </button>
-                      <button
-                        type="button"
-                        disabled={resendTgMut.isPending}
-                        onClick={async () => {
-                          setError(null);
-                          setNotice(null);
-                          try {
-                            const res = await resendTgMut.mutateAsync({ id: d.id });
-                            setNotice(`텔레그램 재발송 완료 (상태: ${res.telegramStatus})`);
-                          } catch (e) {
-                            setError(formatApiError(e));
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        텔레그램 재발송
-                      </button>
-                    </div>
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTemplateError(null);
+                              setTemplateOpen(true);
+                            }}
+                            data-testid="open-template-btn"
+                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            메일 발송
+                          </button>
+                          <span className="text-stone-500">텔레그램 재발송 대상:</span>
+                          {(['BRANCH', 'HQ'] as const).map((t) => (
+                            <label key={t} className="inline-flex items-center gap-1">
+                              <input
+                                type="checkbox"
+                                checked={tgTargets[t] && !(t === 'BRANCH' && branchChannelUnset)}
+                                disabled={t === 'BRANCH' && branchChannelUnset}
+                                onChange={(e) => setTgTargets((v) => ({ ...v, [t]: e.target.checked }))}
+                                data-testid={`tg-target-${t}`}
+                              />
+                              {t === 'BRANCH' ? '지점' : '본사'}
+                            </label>
+                          ))}
+                          <button
+                            type="button"
+                            disabled={
+                              resendTgMut.isPending ||
+                              tgCooldownLeft > 0 ||
+                              !((tgTargets.BRANCH && !branchChannelUnset) || tgTargets.HQ)
+                            }
+                            onClick={async () => {
+                              setError(null);
+                              setNotice(null);
+                              const targets = (['BRANCH', 'HQ'] as const).filter(
+                                (t) => tgTargets[t] && !(t === 'BRANCH' && branchChannelUnset),
+                              );
+                              try {
+                                const res = await resendTgMut.mutateAsync({ id: d.id, targets });
+                                setTgCooldownUntil(Date.now() + 60_000);
+                                setNowMs(Date.now());
+                                setNotice(`텔레그램 재발송 완료 (상태: ${res.telegramStatus})`);
+                              } catch (e) {
+                                // 429: sync the countdown with the server (details.retryAfter; Retry-After header if CORS exposes it).
+                                if (e instanceof ApiError && e.status === 429) {
+                                  setTgCooldownUntil(Date.now() + Number(e.details?.retryAfter ?? e.details?.retryAfterSec ?? 60) * 1000);
+                                  setNowMs(Date.now());
+                                }
+                                fail(e);
+                              }
+                            }}
+                            data-testid="tg-resend-btn"
+                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            {tgCooldownLeft > 0 ? `재발송 대기 ${tgCooldownLeft}s...` : '텔레그램 재발송'}
+                          </button>
+                        </div>
+                        {branchChannelUnset && (
+                          <p className="text-amber-800">지점 채널 미설정 — 본사 예약 채널만 재발송됩니다</p>
+                        )}
+                      </div>
                     )}
 
                     <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
@@ -824,6 +933,26 @@ export function ReservationDrawer({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {templateOpen && (
+                <SendTemplateDialog
+                  d={d}
+                  branches={branches}
+                  busy={sendTplMut.isPending}
+                  error={templateError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-800">{templateError}</p>}
+                  onClose={() => setTemplateOpen(false)}
+                  onSend={async (body) => {
+                    setTemplateError(null);
+                    try {
+                      const res = await sendTplMut.mutateAsync({ id: d.id, body });
+                      setTemplateOpen(false);
+                      setNotice(`메일을 발송했습니다 (${res.recipientEmail}).`);
+                    } catch (e) {
+                      setTemplateError(formatApiError(e));
+                    }
+                  }}
+                />
               )}
 
               {statusDialog && (
