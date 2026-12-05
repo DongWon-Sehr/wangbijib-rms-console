@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.7  
-**최근작성일:** 2026.12.05 16:01:24  
+**버전:** Draft 0.8  
+**최근작성일:** 2026.12.05 16:05:56  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -18,6 +18,7 @@
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([console-spec.md](../console-spec.md) 5.1·5.2절)
 - [ ] `.env.example` 기준 로컬 `.env` 설정 (5.5절)
 - [x] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (5.4절)
+- [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 데스크톱·모바일 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
 - [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
 - [x] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포 (`dev-admin.` CNAME 전환 대기)
