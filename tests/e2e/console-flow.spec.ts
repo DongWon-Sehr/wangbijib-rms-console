@@ -68,8 +68,9 @@ test('list row pushes /reservations/:id, focus is trapped, ESC closes and keeps 
   await page.goto('/reservations');
 
   await page.getByTestId('search-input').fill('Jane');
+  await expect(page).toHaveURL(/\/reservations\?search=Jane$/);
   await openTrigger(page).click();
-  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}$`));
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}\\?search=Jane$`));
   const drawer = page.getByTestId('reservation-drawer');
   await expect(drawer).toContainText('WBJ-8K3P2M');
 
@@ -86,7 +87,7 @@ test('list row pushes /reservations/:id, focus is trapped, ESC closes and keeps 
 
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/\/reservations$/);
+  await expect(page).toHaveURL(/\/reservations\?search=Jane$/);
   await expect(page.getByTestId('search-input')).toHaveValue('Jane');
 
   // Browser back re-opens, forward closes
@@ -232,7 +233,7 @@ test('calendar chip opens /reservations/:id over the calendar and closing return
   await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
 
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(page).toHaveURL(/\/calendar\?view=day&date=2026-12-24$/);
   // week view (state) survived because the calendar stayed mounted behind the drawer
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
 });

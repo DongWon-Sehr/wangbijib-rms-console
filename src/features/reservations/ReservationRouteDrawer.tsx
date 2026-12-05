@@ -23,7 +23,8 @@ export function ReservationRouteDrawer({ me }: { me: AdminMe }) {
   );
 
   function close() {
-    navigate(background ?? '/reservations');
+    // List filters live in the query string; carry it back when the drawer was opened from the list.
+    navigate(background ?? { pathname: '/reservations', search: location.search });
   }
 
   // Unknown / forbidden id from a deep link: toast and fall back to the list.
@@ -47,7 +48,9 @@ export function ReservationRouteDrawer({ me }: { me: AdminMe }) {
         me={me}
         branches={permittedBranches}
         onClose={close}
-        onSelectReservation={(next) => navigate(`/reservations/${next}`, { state: location.state })}
+        onSelectReservation={(next) =>
+          navigate({ pathname: `/reservations/${next}`, search: location.search }, { state: location.state })
+        }
       />
       {toast && (
         <div
