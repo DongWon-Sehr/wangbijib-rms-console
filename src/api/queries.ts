@@ -328,3 +328,53 @@ export function useSendTemplateEmail() {
     },
   });
 }
+
+export function useVoidDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id: string; reason?: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/void', {
+        params: { path: { id: params.id } },
+        body: params.reason ? { reason: params.reason } : {},
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
+
+export function useRefundDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id: string; refundRate: 50 | 100; reason: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/refund', {
+        params: { path: { id: params.id } },
+        body: { refundRate: params.refundRate, reason: params.reason },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
+
+export function useRetryDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/retry', {
+        params: { path: { id } },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, id) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
