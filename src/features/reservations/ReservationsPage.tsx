@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -48,6 +49,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const [search, setSearch] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  const [bouncedOnly, setBouncedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'reservedAt' | 'createdAt'>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
@@ -72,6 +74,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
       ...(search.trim() ? { search: search.trim() } : {}),
       ...(unreadOnly ? { unreadOnly: 'true' } : {}),
       ...(duplicatesOnly ? { duplicatesOnly: 'true' } : {}),
+      ...(bouncedOnly ? { emailBounceStatus: 'BOUNCED' as const } : {}),
       sortBy,
       sortOrder,
       page,
@@ -87,6 +90,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
       search,
       unreadOnly,
       duplicatesOnly,
+      bouncedOnly,
       sortBy,
       sortOrder,
       page,
@@ -277,6 +281,24 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           중복 의심 ({meta?.duplicateCount ?? 0})
         </button>
 
+        {/* Bounced email filter chip */}
+        <button
+          type="button"
+          onClick={() => {
+            setBouncedOnly((v) => !v);
+            setPage(1);
+          }}
+          data-testid="bounced-only-btn"
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+            bouncedOnly
+              ? 'border-rose-400 bg-rose-100 text-rose-900'
+              : 'border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100/70'
+          }`}
+        >
+          <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          이메일 오류 ({meta?.bouncedCount ?? 0})
+        </button>
+
         {/* Unread filter chip */}
         <label
           className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
@@ -423,6 +445,11 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                       <span className="max-w-[155px] truncate" title={r.guestEmail}>
                         {r.guestEmail}
                       </span>
+                      {r.emailBounceStatus === 'BOUNCED' && (
+                        <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                          반송
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => handleCopyEmail(e, r.id, r.guestEmail)}

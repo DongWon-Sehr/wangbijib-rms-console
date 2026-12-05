@@ -220,3 +220,111 @@ export function useTransferReservation() {
     },
   });
 }
+
+export function useNotificationCounts(enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'notifications', 'counts'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/notifications/counts');
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useNotificationItems(
+  category?: 'bouncedEmails' | 'failedTelegram' | 'upcomingVisits' | 'pendingApprovalUsers',
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['admin', 'notifications', 'items', category ?? 'all'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/notifications/items', {
+        params: { query: { ...(category ? { category } : {}), limit: 20 } },
+      });
+      return unwrap(res).data.items;
+    },
+  });
+}
+
+export function useActivityFeed(enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'notifications', 'activity'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/notifications/activity', {
+        params: { query: { limit: 20 } },
+      });
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useMarkActivitySeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.POST('/api/v1/admin/notifications/activity/seen');
+      if (!res.response.ok) throw new Error('활동 피드 확인 처리에 실패했습니다.');
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
+    },
+  });
+}
+
+export function useResendTelegram() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id: string; targets?: ('BRANCH' | 'HQ')[] }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/notify/telegram', {
+        params: { path: { id: params.id } },
+        body: { targets: params.targets ?? ['BRANCH', 'HQ'] },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
+    },
+  });
+}
+
+export function useCorrectEmailAndResend() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id: string; newEmail: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/email/correct-and-resend', {
+        params: { path: { id: params.id } },
+        body: { newEmail: params.newEmail },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
+    },
+  });
+}
+
+export function useSendTemplateEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      id: string;
+      body: paths['/api/v1/admin/reservations/{id}/email/send-template']['post']['requestBody']['content']['application/json'];
+    }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/email/send-template', {
+        params: { path: { id: params.id } },
+        body: params.body,
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+    },
+  });
+}

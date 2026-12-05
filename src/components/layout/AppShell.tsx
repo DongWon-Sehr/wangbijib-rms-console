@@ -1,7 +1,15 @@
-import { CalendarDays, ClipboardList, LogOut } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Activity, Bell, CalendarDays, ClipboardList, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useLogout, type AdminMe } from '../../api/queries';
+import {
+  useActivityFeed,
+  useLogout,
+  useMarkActivitySeen,
+  useNotificationCounts,
+  useNotificationItems,
+  type AdminMe,
+} from '../../api/queries';
+import { useAdminEvents } from '../../features/notifications/useAdminEvents';
 
 const ROLE_LABEL: Record<AdminMe['role'], string> = {
   ADMIN: '최고관리자',
@@ -12,10 +20,38 @@ const ROLE_LABEL: Record<AdminMe['role'], string> = {
 export function AppShell({ me, children }: { me: AdminMe; children: ReactNode }) {
   const navigate = useNavigate();
   const logout = useLogout();
+  useAdminEvents(true);
+
+  const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const countsQuery = useNotificationCounts(true);
+  const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
+  const activityQuery = useActivityFeed(true);
+  const markSeen = useMarkActivitySeen();
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [openMenu]);
 
   async function handleLogout() {
     await logout.mutateAsync();
     navigate('/login', { replace: true });
+  }
+
+  function toggleActivity() {
+    const next = openMenu === 'activity' ? null : 'activity';
+    setOpenMenu(next);
+    if (next === 'activity' && (activityQuery.data?.unreadCount ?? 0) > 0) {
+      markSeen.mutate();
+    }
   }
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -24,6 +60,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         ? 'bg-[#8B2635] text-white'
         : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
     }`;
+
+  const bellBadge = countsQuery.data?.totalBadgeCount ?? 0;
+  const activityBadge = activityQuery.data?.unreadCount ?? 0;
 
   return (
     <div className="min-h-screen bg-[#F8F7F4]">
@@ -52,7 +91,124 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3" ref={menuRef}>
+            {/* Activity feed button */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={toggleActivity}
+                aria-label="예약 알림 피드"
+                data-testid="activity-feed-btn"
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+              >
+                <Activity className="h-4 w-4" />
+                {activityBadge > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
+                    {activityBadge > 99 ? '99+' : activityBadge}
+                  </span>
+                )}
+              </button>
+
+              {openMenu === 'activity' && (
+                <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl">
+                  <div className="mb-2 flex items-center justify-between border-b border-stone-100 pb-2">
+                    <span className="text-xs font-bold text-stone-900">예약 알림</span>
+                    <span className="text-[11px] text-stone-500">최근 20건</span>
+                  </div>
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
+                    {!activityQuery.data?.items.length ? (
+                      <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
+                    ) : (
+                      activityQuery.data.items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            navigate('/reservations');
+                          }}
+                          className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-stone-900 truncate">
+                              {item.summary}
+                            </span>
+                            <span className="shrink-0 text-[10px] text-stone-400">
+                              {item.occurredAt.slice(11, 16)}
+                            </span>
+                          </div>
+                          {item.branchNameKo && (
+                            <div className="mt-0.5 text-[11px] text-stone-500">
+                              {item.branchNameKo}
+                            </div>
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* GNB Issue Bell button */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenMenu((m) => (m === 'bell' ? null : 'bell'))}
+                aria-label="이슈 알림"
+                data-testid="notification-bell-btn"
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+              >
+                <Bell className="h-4 w-4" />
+                {bellBadge > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#8B2635] px-1 text-[10px] font-bold text-white">
+                    {bellBadge > 99 ? '99+' : bellBadge}
+                  </span>
+                )}
+              </button>
+
+              {openMenu === 'bell' && (
+                <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl">
+                  <div className="mb-2 flex items-center justify-between border-b border-stone-100 pb-2">
+                    <span className="text-xs font-bold text-stone-900">이슈 알림</span>
+                    {countsQuery.data && (
+                      <span className="text-[11px] text-stone-500">
+                        반송 {countsQuery.data.counts.bouncedEmails} · 텔레그램{' '}
+                        {countsQuery.data.counts.failedTelegram} · 임박{' '}
+                        {countsQuery.data.counts.upcomingVisits}
+                      </span>
+                    )}
+                  </div>
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
+                    {itemsQuery.isLoading ? (
+                      <p className="py-6 text-center text-stone-400">불러오는 중...</p>
+                    ) : !itemsQuery.data?.length ? (
+                      <p className="py-6 text-center text-stone-400">확인할 이슈가 없습니다.</p>
+                    ) : (
+                      itemsQuery.data.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            navigate('/reservations');
+                          }}
+                          className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                        >
+                          <div className="font-semibold text-stone-900">{item.summary}</div>
+                          {item.branchNameKo && (
+                            <div className="mt-0.5 text-[11px] text-stone-500">
+                              {item.branchNameKo}
+                            </div>
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="hidden text-right sm:block">
               <div className="text-xs font-bold text-stone-900" data-testid="admin-user-name">
                 {me.name}

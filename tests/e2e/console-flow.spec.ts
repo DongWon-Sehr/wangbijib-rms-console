@@ -136,6 +136,25 @@ async function mockConsoleApi(page: Page) {
     return route.fulfill({ json: { data: { loggedOut: true } } });
   });
 
+  await page.route('**/api/v1/admin/notifications/counts', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          totalBadgeCount: 0,
+          counts: { bouncedEmails: 0, failedTelegram: 0, upcomingVisits: 0, pendingApprovalUsers: 0 },
+        },
+      },
+    }),
+  );
+
+  await page.route('**/api/v1/admin/notifications/activity**', (route) =>
+    route.fulfill({ json: { data: { unreadCount: 0, items: [] } } }),
+  );
+
+  await page.route('**/api/v1/admin/events', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': ok\n\n' }),
+  );
+
   await page.route('**/api/v1/admin/reservations**', (route) => {
     if (route.request().method() === 'POST') {
       return route.fulfill({
@@ -146,7 +165,7 @@ async function mockConsoleApi(page: Page) {
     return route.fulfill({
       json: {
         data: [makeReservation()],
-        meta: { page: 1, pageSize: 50, total: 1, totalPages: 1, duplicateCount: 0 },
+        meta: { page: 1, pageSize: 50, total: 1, totalPages: 1, duplicateCount: 0, bouncedCount: 0 },
       },
     });
   });
