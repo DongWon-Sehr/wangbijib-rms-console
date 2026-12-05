@@ -233,6 +233,7 @@ export async function mockConsoleApi(
 
   await page.route('**/api/v1/admin/slots/effective**', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/mail-templates', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/admin/emails/bounced**', (route) => route.fulfill({ json: { data: [] } }));
 
   await page.route('**/api/v1/admin/calendar**', (route) => {
     const url = new URL(route.request().url());

@@ -431,3 +431,20 @@ export function useMailTemplates(enabled = true) {
     queryFn: () => apiJson<MailTemplate[]>('/admin/mail-templates'),
   });
 }
+
+export interface BouncedEmail {
+  reservationId: string;
+  reservationCode: string;
+  branchId: string;
+  reservedDate: string;
+  emailBounceStatus: 'BOUNCED' | 'FAILED' | 'CORRECTED';
+}
+
+/** Unresolved bounced/failed emails (`GET /admin/emails/bounced`, untyped) for the list chip count. */
+export function useBouncedEmails(branchIds: string[]) {
+  return useQuery({
+    queryKey: ['admin', 'reservations', 'bounced', branchIds.join(',')],
+    queryFn: () =>
+      apiJson<BouncedEmail[]>(`/admin/emails/bounced${branchIds.length ? `?branchIds=${branchIds.join(',')}` : ''}`),
+  });
+}

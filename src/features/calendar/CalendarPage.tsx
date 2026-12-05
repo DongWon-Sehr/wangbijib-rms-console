@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
 import { useAdminCalendar, useBranches, type AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
@@ -64,9 +64,30 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   const branchesQuery = useBranches();
   const todayKst = getTodayKst();
 
-  const [view, setView] = useState<'month' | 'week'>('month');
-  const [anchorDate, setAnchorDate] = useState(() => todayKst);
-  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
+  // `?view=month|week|day&date=&branchIds=&showCancelled=` keeps the view shareable and survives the drawer.
+  const [params, setSearchParams] = useSearchParams();
+  const rawView = params.get('view');
+  const view: 'month' | 'week' | 'day' = rawView === 'week' || rawView === 'day' ? rawView : 'month';
+  const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : todayKst;
+  const selectedBranchIds = useMemo(() => (params.get('branchIds') ?? '').split(',').filter(Boolean), [params]);
+  const showCancelled = params.get('showCancelled') === 'true';
+  function setParams(patch: Record<string, string | null>) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(patch)) {
+          if (v) next.set(k, v);
+          else next.delete(k);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }
+  const setView = (v: 'month' | 'week' | 'day') => setParams({ view: v === 'month' ? null : v });
+  const setAnchorDate = (d: string) => setParams({ date: d === todayKst ? null : d });
+  const step = (dir: 1 | -1) =>
+    setAnchorDate(view === 'month' ? shiftMonth(anchorDate, dir) : addDaysYmd(anchorDate, (view === 'week' ? 7 : 1) * dir));
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -77,6 +98,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 
   const range = useMemo(() => {
     if (view === 'month') return getMonthRange(anchorDate);
+    if (view === 'day') return { from: anchorDate, to: anchorDate, label: anchorDate };
     return {
       from: anchorDate,
       to: addDaysYmd(anchorDate, 6),
@@ -89,6 +111,8 @@ export function CalendarPage({ me }: { me: AdminMe }) {
     dateFrom: range.from,
     dateTo: range.to,
     ...(selectedBranchIds.length > 0 ? { branchIds: selectedBranchIds.join(',') } : {}),
+    // Spec default hides cancelled/expired; the toggle adds them.
+    status: showCancelled ? 'CONFIRMED,PENDING_PAYMENT,NO_SHOW,CANCELLED,EXPIRED' : 'CONFIRMED,PENDING_PAYMENT,NO_SHOW',
   });
 
   const days = calQuery.data?.days ?? [];
@@ -123,7 +147,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             <BranchMultiSelect
               branches={permittedBranches}
               selectedIds={selectedBranchIds}
-              onChange={setSelectedBranchIds}
+              onChange={(next) => setParams({ branchIds: next.join(',') || null })}
             />
           </div>
 
@@ -148,15 +172,32 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             >
               주간
             </button>
+            <button
+              type="button"
+              onClick={() => setView('day')}
+              data-testid="cal-view-day"
+              className={`rounded-lg px-3 py-1.5 ${view === 'day' ? 'bg-[#8B2635] text-white' : 'text-stone-600'}`}
+            >
+              일간
+            </button>
           </div>
+
+          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
+            <input
+              type="checkbox"
+              checked={showCancelled}
+              onChange={(e) => setParams({ showCancelled: e.target.checked ? 'true' : null })}
+              data-testid="cal-show-cancelled"
+              className="h-3.5 w-3.5 accent-[#8B2635]"
+            />
+            취소·만료 표시
+          </label>
 
           <div className="inline-flex items-center gap-1">
             <button
               type="button"
               aria-label="이전 기간"
-              onClick={() =>
-                setAnchorDate((d) => (view === 'month' ? shiftMonth(d, -1) : addDaysYmd(d, -7)))
-              }
+              onClick={() => step(-1)}
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white hover:bg-stone-50"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -171,9 +212,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             <button
               type="button"
               aria-label="다음 기간"
-              onClick={() =>
-                setAnchorDate((d) => (view === 'month' ? shiftMonth(d, 1) : addDaysYmd(d, 7)))
-              }
+              onClick={() => step(1)}
               className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white hover:bg-stone-50"
             >
               <ChevronRight className="h-4 w-4" />
@@ -221,10 +260,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                   key={dateStr}
                   type="button"
                   data-testid={`cal-day-${dateStr}`}
-                  onClick={() => {
-                    setAnchorDate(dateStr);
-                    setView('week');
-                  }}
+                  onClick={() => setParams({ view: 'day', date: dateStr === todayKst ? null : dateStr })}
                   className={`flex min-h-[108px] flex-col justify-between p-2 text-left transition hover:bg-amber-50/40 ${
                     isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-[#8B2635]/40' : 'bg-white'
                   }`}
@@ -274,7 +310,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
         </div>
       ) : days.length === 0 ? (
         <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
-          선택한 주간에 예약이 없습니다.
+          {view === 'day' ? '선택한 날짜에 예약이 없습니다.' : '선택한 주간에 예약이 없습니다.'}
         </div>
       ) : (
         <div className="space-y-3">
