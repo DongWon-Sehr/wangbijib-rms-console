@@ -55,7 +55,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   }
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+    `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-3.5 sm:text-sm ${
       isActive
         ? 'bg-[#8B2635] text-white'
         : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
@@ -65,11 +65,11 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const activityBadge = activityQuery.data?.unreadCount ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4]">
+    <div className="min-h-screen overflow-x-clip bg-[#F8F7F4]">
       <header className="sticky top-0 z-30 border-b border-[#E7E2DA] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
+            <div className="flex shrink-0 items-center gap-2">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#8B2635] text-sm font-bold text-white">
                 W
               </span>
@@ -79,7 +79,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               </div>
             </div>
 
-            <nav className="flex items-center gap-1" aria-label="주 메뉴">
+            <nav className="flex flex-wrap items-center gap-1" aria-label="주 메뉴">
               <NavLink to="/reservations" className={navClass} data-testid="nav-reservations">
                 <ClipboardList className="h-4 w-4" aria-hidden="true" />
                 <span>예약 목록</span>
