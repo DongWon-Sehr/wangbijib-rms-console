@@ -278,6 +278,24 @@ export async function mockConsoleApi(
             dateFrom: '2026-12-01',
             dateTo: '2026-12-31',
             days: [
+              // api returns every day x branch: an empty open day and a closed day (slotCapacity 0).
+              ...(['2026-12-23', '2026-12-27'] as const).map((date) => ({
+                date,
+                totalReservations: 0,
+                totalPax: 0,
+                byBranch: [
+                  {
+                    branchId: BRANCH_1,
+                    branchNameKo: '왕비집 명동중앙점',
+                    confirmedCount: 0,
+                    totalPax: 0,
+                    authorizedDepositCount: 0,
+                    bookedTeams: 0,
+                    slotCapacity: date === '2026-12-23' ? 40 : 0,
+                    hasSlotOverride: false,
+                  },
+                ],
+              })),
               {
                 date: '2026-12-24',
                 totalReservations: 1,

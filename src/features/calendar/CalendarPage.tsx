@@ -292,7 +292,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                   type="button"
                   data-testid={`cal-day-${dateStr}`}
                   onClick={() => setParams({ view: 'day', date: dateStr === todayKst ? null : dateStr })}
-                  className={`flex min-h-[108px] flex-col justify-between p-2 text-left transition hover:bg-amber-50/40 ${
+                  className={`flex min-h-[108px] flex-col justify-start p-2 text-left transition hover:bg-amber-50/40 ${
                     isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-[#8B2635]/40' : 'bg-white'
                   }`}
                 >
@@ -310,7 +310,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                     >
                       {dayNum}
                     </span>
-                    {day && (
+                    {day && day.totalReservations > 0 && (
                       <span className="rounded-md bg-[#8B2635]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#8B2635]">
                         {day.totalReservations}팀 · {day.totalPax}명
                       </span>
@@ -318,9 +318,9 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                   </div>
 
                   {day && <MonthBadges day={day} />}
-                  {day && (
+                  {day && day.totalReservations > 0 && (
                     <ul className="mt-1.5 space-y-0.5 text-[11px] text-stone-600">
-                      {day.byBranch.slice(0, 3).map((b) => (
+                      {bookedBranches(day).slice(0, 3).map((b) => (
                         <li key={b.branchId} className="flex items-center justify-between gap-1">
                           <span className="truncate">{b.branchNameKo.replace(/^왕비집\s*/, '')}</span>
                           <span className="shrink-0 font-mono text-[10px] font-semibold text-stone-800">
@@ -328,9 +328,9 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                           </span>
                         </li>
                       ))}
-                      {day.byBranch.length > 3 && (
+                      {bookedBranches(day).length > 3 && (
                         <li className="text-[10px] font-medium text-stone-400">
-                          +{day.byBranch.length - 3}개 지점
+                          +{bookedBranches(day).length - 3}개 지점
                         </li>
                       )}
                     </ul>
@@ -431,15 +431,21 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   );
 }
 
-/** Month cell badges: occupancy, group deposits, date overrides (console-spec 4.3). */
+/** api returns every branch per day (console-spec 4.3); the cell lists only branches with reservations. */
+const bookedBranches = (day: MonthDayRow) => day.byBranch.filter((b) => b.totalPax > 0);
+
+/** Month cell badges: occupancy, group deposits, date overrides, closed day (console-spec 4.3). */
 function MonthBadges({ day }: { day: MonthDayRow }) {
   const booked = day.byBranch.reduce((n, b) => n + (b.bookedTeams ?? 0), 0);
   const capacity = day.byBranch.reduce((n, b) => n + (b.slotCapacity ?? 0), 0);
   const deposits = day.byBranch.reduce((n, b) => n + (b.authorizedDepositCount ?? 0), 0);
   const override = day.byBranch.some((b) => b.hasSlotOverride);
-  if (!capacity && !deposits && !override) return null;
+  // Effective capacity 0 across all branches = closed (operating hours, holiday or full-day override).
+  const closed = day.byBranch.length > 0 && capacity === 0 && booked === 0;
+  if (!capacity && !deposits && !override && !closed) return null;
   return (
     <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold" data-testid={`cal-badges-${day.date}`}>
+      {closed && <span className="rounded bg-stone-100 px-1 text-stone-500">휴무</span>}
       {capacity > 0 && (
         <span className={`rounded px-1 ${booked >= capacity ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
           점유 {booked}/{capacity}

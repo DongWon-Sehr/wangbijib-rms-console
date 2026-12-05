@@ -146,6 +146,12 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('점유 1/40');
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('보증금 1');
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('날짜 지정');
+  // Days without reservations still get capacity badges; no "0팀" count or zero branch rows.
+  await expect(page.getByTestId('cal-badges-2026-12-23')).toHaveText('점유 0/40');
+  await expect(page.getByTestId('cal-day-2026-12-23')).not.toContainText('0팀');
+  await expect(page.getByTestId('cal-day-2026-12-23')).not.toContainText('명동중앙점');
+  await expect(page.getByTestId('cal-badges-2026-12-27')).toHaveText('휴무');
+  await page.screenshot({ path: test.info().outputPath('calendar-month.png'), fullPage: true });
 
   await page.goto('/calendar?view=day&date=2026-12-24');
   const grid = page.getByTestId('cal-day-grid');

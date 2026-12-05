@@ -73,3 +73,23 @@ export function countryLabel(code: string): string {
     return code;
   }
 }
+
+/** Emoji flag from regional-indicator letters (no image assets); UNKNOWN/invalid codes get a neutral globe. */
+export function countryFlag(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code)) return '🌐';
+  return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
+/** Donut slices: top `n` countries by reservations, the rest folded into one "기타" slice. */
+export function countrySlices(
+  byCountry: AnalyticsOverview['byCountry'],
+  n = 5,
+): Array<{ code: string; name: string; reservations: number }> {
+  const sorted = [...byCountry].sort((a, b) => b.reservations - a.reservations);
+  const slices = sorted
+    .slice(0, n)
+    .map((c) => ({ code: c.countryCode, name: countryLabel(c.countryCode), reservations: c.reservations }));
+  const rest = sorted.slice(n).reduce((s, c) => s + c.reservations, 0);
+  if (rest > 0) slices.push({ code: 'OTHER', name: '기타', reservations: rest });
+  return slices;
+}
