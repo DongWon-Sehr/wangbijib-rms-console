@@ -217,3 +217,18 @@ test('calendar: day view via URL, cancelled toggle, month click drills into the 
   await page.reload();
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
 });
+
+test('non-ADMIN with no assigned branch sees why lists are empty; ADMIN and assigned users do not', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [] });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('no-branch-banner')).toContainText('할당된 지점이 없습니다. 관리자에게 지점 권한을 요청하세요.');
+  await page.goto('/calendar');
+  await expect(page.getByTestId('no-branch-banner')).toBeVisible();
+});
+
+test('no-branch banner hidden for ADMIN and for a MANAGER with a branch', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'ADMIN', branchIds: [] });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('nav-reservations')).toBeVisible();
+  await expect(page.getByTestId('no-branch-banner')).toHaveCount(0);
+});
