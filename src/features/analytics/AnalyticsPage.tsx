@@ -6,9 +6,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Legend,
   Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -21,7 +24,7 @@ import { getTodayKst } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { formatUsd } from '../reservations/deposit';
 import { apiJson } from '../settings/api';
-import { countryLabel, formatRate, presetRange, rangeError, type AnalyticsOverview, type GroupBy, type Preset } from './analytics';
+import { countryFlag, countryLabel, countrySlices, formatRate, presetRange, rangeError, type AnalyticsOverview, type GroupBy, type Preset } from './analytics';
 
 const PRESETS: Array<{ id: Preset; label: string }> = [
   { id: '7d', label: '최근 7일' },
@@ -38,6 +41,9 @@ const GROUPS: Array<{ id: GroupBy; label: string }> = [
 const card = 'rounded-2xl border border-[#E7E2DA] bg-white p-4';
 
 const BRAND = '#8B2635';
+// Donut slots in fixed order (palette validator: CVD/normal-vision pass; low contrast relieved by legend + table); gray = 기타.
+const DONUT = ['#8B2635', '#257de0', '#f47230', '#00b894', '#f2a600'];
+const DONUT_OTHER = '#a8a29e';
 // null (zero denominator) stays a gap, not 0%.
 const pct = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 10);
 const pctTick = (v: number) => `${v}%`;
@@ -321,6 +327,31 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
           <div className={card}>
             <h2 className="mb-3 text-sm font-bold text-stone-900">전화번호 기준 국가별 분포</h2>
             {d.byCountry.length > 0 && (
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <ChartBox testId="analytics-country-donut" label="국가별 예약 점유율 (상위 5개국 + 기타)" height={240}>
+                <PieChart>
+                  <Pie
+                    data={countrySlices(d.byCountry)}
+                    dataKey="reservations"
+                    nameKey="name"
+                    innerRadius="55%"
+                    outerRadius="80%"
+                    stroke="#fff"
+                    strokeWidth={2}
+                    isAnimationActive={false}
+                  >
+                    {countrySlices(d.byCountry).map((sl, i) => (
+                      <Cell key={sl.code} fill={sl.code === 'OTHER' ? DONUT_OTHER : DONUT[i]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend
+                    iconType="circle"
+                    wrapperStyle={{ fontSize: 11 }}
+                    formatter={(v: string) => <span className="text-stone-600">{v}</span>}
+                  />
+                </PieChart>
+              </ChartBox>
               <ChartBox
                 testId="analytics-country-chart"
                 label="국가별 예약 건수 (상위 10)"
@@ -337,12 +368,13 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
                   <Bar dataKey="reservations" name="예약" fill={BRAND} maxBarSize={48} isAnimationActive={false} />
                 </BarChart>
               </ChartBox>
+              </div>
             )}
             <Table testId="analytics-by-country" head={['국가', '예약', '인원', '점유율']}>
               {d.byCountry.map((c) => (
                 <tr key={c.countryCode}>
                   <td className="py-2 pr-2 font-medium text-stone-800">
-                    {countryLabel(c.countryCode)} <span className="font-mono text-stone-400">{c.countryCode !== 'UNKNOWN' && c.countryCode}</span>
+                    <span aria-hidden="true">{countryFlag(c.countryCode)}</span> {countryLabel(c.countryCode)} <span className="font-mono text-stone-400">{c.countryCode !== 'UNKNOWN' && c.countryCode}</span>
                   </td>
                   <td className="py-2 pr-2 text-right font-mono">{c.reservations}</td>
                   <td className="py-2 pr-2 text-right font-mono">{c.pax}</td>

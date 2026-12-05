@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.40  
-**최근작성일:** 2026.12.05 17:49:35  
+**버전:** Draft 0.41  
+**최근작성일:** 2026.12.05 18:04:24  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -316,7 +316,7 @@
 **연동 API:** `GET /admin/calendar` (`view=month|week|day`, `dateFrom`, `dateTo`, `branchIds`, `status`), `GET /admin/branches`, `PATCH /admin/slots/overrides`
 
 - **전용 API(`GET /admin/calendar`) 응답 구조:**
-  - **월간(`view=month`):** 페이지네이션 없이 `days[]`(`date`, `totalReservations`, `totalPax`)와 지점별 집계 `byBranch[]`(`confirmedCount`, `pendingPaymentCount`, `noShowCount`, `cancelledCount`, `totalPax`, `authorizedDepositCount`, `bookedTeams`, `slotCapacity`, `hasSlotOverride`)를 경량 반환.
+  - **월간(`view=month`):** 페이지네이션 없이 범위 내 모든 날짜의 `days[]`(`date`, `totalReservations`, `totalPax`)와 권한(필터) 내 모든 지점의 지점별 집계 `byBranch[]`(`confirmedCount`, `pendingPaymentCount`, `noShowCount`, `cancelledCount`, `totalPax`, `authorizedDepositCount`, `bookedTeams`, `slotCapacity`, `hasSlotOverride`)를 경량 반환.
   - **주간/일간(`view=week|day`):** 날짜별 `slots[]` — `slotTime`, 유효 정원(`effectiveCapacity`), 점유 팀 수(`bookedTeams`), 정원 출처(`source`: `OVERRIDE` / `DEFAULT` / `OPERATING_HOURS`), 해당 슬롯의 예약 칩 목록 `reservations[]`(`id`, `reservationCode`, `branchId`, `branchNameKo`, `guestName`, `pax`, `status`, `depositStatus`, `isRead`)를 한 번에 반환.
 - **상단 컨트롤 바:**
   - 뷰 모드 전환: **월간(Month)** / **주간(Week)** / **일간(Day)** (URL Search Params 유지)
@@ -330,7 +330,7 @@
   - 각 시간대 셀에 **점유/정원 현황** (`bookedTeams` / `effectiveCapacity`) 표시: 예) `1 / 1팀` (현재 기본 1팀 운영, 여유 초록, 마감 빨강, 브레이크타임/휴무(`source = OPERATING_HOURS`) 회색, 날짜 지정 오버라이드 적용(`source = OVERRIDE`) 시 주황 점 표시).
   - 셀 내부 예약 칩 클릭 시 `ReservationSheet` 오픈 (`/reservations/:id` 딥링크 연동).
   - 일간 뷰에서 슬롯 헤더/빈 영역 클릭 시 해당 지점·날짜·시간대의 **날짜 지정 오버라이드 빠른 수정 `Dialog`** 연동(`MANAGER+`, `PATCH /admin/slots/overrides`).
-- **현재 구현 (콘솔):** `?view=month|week|day&date=&branchIds=&showCancelled=` URL 동기화(기본 `month`·오늘은 생략). 상태는 기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`, `취소·만료 표시` 체크 시 `CANCELLED,EXPIRED`를 더해 조회한다. 월간 날짜 클릭은 그 날짜의 일간 뷰로 이동하고, `◀ ▶`는 월·주(7일)·일(1일) 단위로 이동한다. 일간 뷰는 가로축 = 지점(선택 지점, 없으면 권한 내 전 지점), 세로축 = 시간대(`GET /admin/slots/effective`의 지점 슬롯 합집합 + 예약 칩 시간대, 정각 행 굵은 구분선) 표다. 셀은 `점유/정원팀`(여유 초록, 마감 빨강, `source = OPERATING_HOURS`는 회색 `영업 외`, `OVERRIDE`는 주황 점)과 그 지점·시간대의 예약 칩을 보여 주며, `MANAGER+`(할당 지점)는 정원 표시를 눌러 단일 날짜 오버라이드 `Dialog`(설정 슬롯 탭과 같은 컴포넌트 — 임시 마감 시 기존 예약 건수 확인 포함)를 연다. 월간 셀에는 지점 합계 `점유 bookedTeams/slotCapacity`, `보증금 N`(`authorizedDepositCount`), `날짜 지정`(`hasSlotOverride`) 배지를 표시한다 — api 월간 `byBranch[]`는 예약이 있는 지점·날짜만 담으므로 예약이 없는 날에는 배지가 없고, `slotCapacity`는 기본 슬롯 정원 합계(오버라이드·영업시간 미반영)다.
+- **현재 구현 (콘솔):** `?view=month|week|day&date=&branchIds=&showCancelled=` URL 동기화(기본 `month`·오늘은 생략). 상태는 기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`, `취소·만료 표시` 체크 시 `CANCELLED,EXPIRED`를 더해 조회한다. 월간 날짜 클릭은 그 날짜의 일간 뷰로 이동하고, `◀ ▶`는 월·주(7일)·일(1일) 단위로 이동한다. 일간 뷰는 가로축 = 지점(선택 지점, 없으면 권한 내 전 지점), 세로축 = 시간대(`GET /admin/slots/effective`의 지점 슬롯 합집합 + 예약 칩 시간대, 정각 행 굵은 구분선) 표다. 셀은 `점유/정원팀`(여유 초록, 마감 빨강, `source = OPERATING_HOURS`는 회색 `영업 외`, `OVERRIDE`는 주황 점)과 그 지점·시간대의 예약 칩을 보여 주며, `MANAGER+`(할당 지점)는 정원 표시를 눌러 단일 날짜 오버라이드 `Dialog`(설정 슬롯 탭과 같은 컴포넌트 — 임시 마감 시 기존 예약 건수 확인 포함)를 연다. 월간 셀에는 지점 합계 `점유 bookedTeams/slotCapacity`, `보증금 N`(`authorizedDepositCount`), `날짜 지정`(`hasSlotOverride`) 배지를 표시한다. api 월간 응답은 예약이 없는 날도 포함해 모든 날짜 × 지점을 담고 `slotCapacity`는 유효 정원(영업시간·공휴일·날짜 지정·기본 슬롯 반영, `GET /admin/slots/effective`와 동일) 합계이므로, 예약이 없는 날에도 `점유 0/N` 배지가 보이고 모든 지점의 유효 정원이 0인 날은 회색 `휴무` 배지를 표시한다. 팀·인원 합계와 지점 목록은 예약이 있는 날·지점만 표시한다.
 
 ---
 
@@ -484,7 +484,7 @@
   3. **노쇼율 (`noShowRate`):** **방문 예정 일시가 이미 도래(경과)한 과거 예약** 기준 `NO_SHOW` ÷ (`CONFIRMED` + `NO_SHOW`) × 100 (%) *(별도 `VISITED` 마킹 없음 — 과거 도래 `CONFIRMED`를 정상 방문으로 집계)*
   4. **취소율 (`cancelRate`):** `CANCELLED` ÷ (`CONFIRMED` + `NO_SHOW` + `CANCELLED`) × 100 (%) *(`EXPIRED`, `PENDING_PAYMENT` 및 지점 이동 원래 예약(`cancel_reason = 'BRANCH_TRANSFER'`) 제외 — 이동된 새 예약은 정상 집계)*
   5. **보증금 순매입액 (`depositCapturedUsd`) & 수수료 차감 순정산액 (`depositNetSettlementUsd`):** 기간 내 노쇼 + 늦은 취소 위약금 매입 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`)의 **순매입액 (`depositCapturedUsd` = `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))`)** 과 지점 정산 기준 **수수료 차감 순정산액 (`depositNetSettlementUsd` = `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − paypalFeeUsd`)** 을 병기 표시 (USD, 수수료 지점 부담). 전액 환불(`REFUNDED`) 건도 포함되어 `−paypalFeeUsd`(지점 부담 수수료 손실)로 반영되며, `CAPTURE_DECLINED` 건과 이관 레거시 결제(`legacy_squarespace`, 모두 `VOIDED`) 건은 제외
-- **차트 및 분석 패널 (`Recharts` 동적 청크 로드):** *(현재 구현: `AnalyticsPage`를 `React.lazy`로 분리해 Recharts는 통계 청크에만 포함된다. 각 패널은 차트 + 상세 표 — 추이(확정/노쇼/취소 누적 막대 + 예약율 선, 오른쪽 % 축), 지점별(예약율·노쇼율 묶음 막대, 표: 예약/정원·예약율·노쇼율·순매입·순정산), 시간대별(예약율 막대, 표: 예약/정원·예약율), 국가별(상위 10개국 예약 건수 가로 막대, 표: `Intl.DisplayNames` 한국어 국가명·코드, 예약·인원·점유율). 분모 0(`null`) 비율은 차트에서 빈칸, 표에서 `—`. 도넛·국기 아이콘은 쓰지 않는다)*
+- **차트 및 분석 패널 (`Recharts` 동적 청크 로드):** *(현재 구현: `AnalyticsPage`를 `React.lazy`로 분리해 Recharts는 통계 청크에만 포함된다. 각 패널은 차트 + 상세 표 — 추이(확정/노쇼/취소 누적 막대 + 예약율 선, 오른쪽 % 축), 지점별(예약율·노쇼율 묶음 막대, 표: 예약/정원·예약율·노쇼율·순매입·순정산), 시간대별(예약율 막대, 표: 예약/정원·예약율), 국가별(예약 점유율 도넛 — 상위 5개국 + 나머지 `기타`, 고정 색 순서·범례·툴팁 — 와 상위 10개국 예약 건수 가로 막대, 표: 이모지 국기(국가 코드의 지역 표시 문자, 이미지·추가 의존성 없음, `UNKNOWN`은 🌐)·`Intl.DisplayNames` 한국어 국가명·코드, 예약·인원·점유율). 분모 0(`null`) 비율은 차트에서 빈칸, 표에서 `—`)*
   - **시계열 추이 차트:** 일/주/월별 확정·노쇼·취소 건수 및 예약율 추이
   - **지점별·시간대별 예약율 바 차트:** 지점별 예약율/노쇼율 비교 및 피크 시간대(`11:30`~`21:00`) 슬롯 점유율 시각화
   - **전화번호 기준 국가별 예약 분포:** `guestCountryCode`(ISO 3166-1 alpha-2) 기준 상위 국가 도넛/가로 바 차트 + 상세 테이블(국가명·국기, 예약 건수, 총 인원, 점유율 `%`, 파싱 불가 번호는 `미식별(UNKNOWN)`으로 별도 표기)

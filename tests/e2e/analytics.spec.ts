@@ -35,6 +35,8 @@ test('overview: default 30 days by day, KPIs, null rates, tables', async ({ page
     await expect(page.getByTestId(id).locator('.recharts-bar-rectangle').first()).toBeVisible();
   }
   await expect(page.getByTestId('analytics-trend-chart').locator('.recharts-line')).toHaveCount(1);
+  await expect(page.getByTestId('analytics-country-donut').locator('.recharts-pie-sector').first()).toBeVisible();
+  await expect(page.getByTestId('analytics-by-country')).toContainText('🇺🇸');
   const u = urls.at(-1)!;
   expect(Object.fromEntries(u.searchParams)).toEqual({ dateFrom: '2026-11-06', dateTo: '2026-12-05', groupBy: 'day' });
   await page.screenshot({ path: test.info().outputPath('analytics.png'), fullPage: true });
