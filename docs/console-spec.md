@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.26  
-**최근작성일:** 2026.12.05 15:50:32  
+**버전:** Draft 0.27  
+**최근작성일:** 2026.12.05 16:01:24  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -285,6 +285,7 @@
 3. **텔레그램 직원 알림 카드 (`telegram_logs` 채널별 추적 + 60초 쿨다운):**
    - 신규 예약 확정·변경·취소·정상 보증금 해제·매입 시 백엔드가 해당 지점 채널(`BRANCH`, `branches.telegramChatId`) + 본사 예약 채널(`HQ`, `telegram_channels`) 2곳으로 동시 자동 발송한다. 조치가 필요한 건은 본사 알림 채널(`ALERT`, `telegram_channels`)로 발송된다 — 직원 조치가 필요한 **`[업무]`** (가입 승인 대기·7일 리마인더, 이메일 반송, 위약금 매입 거절 `CAPTURE_DECLINED`, 환불 실행, 지연 승인 자동 해제)와 개발·인프라 조치가 필요한 **`[시스템]`** (outbox `DEAD`, PG-DB 불일치, 백업 실패, 공휴일 동기화 실패, 헬스체크·디스크·컨테이너 경고, 배치 실패, 이상 상황 가승인 만료)([notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). (`privateNotes`는 페이로드에서 제외)
    - **요약 상태 및 최근 시각:** API가 `telegram_logs`에서 조회 시 산출하는 예약 요약 **`telegramStatus`** (`PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`) 배지와 **`telegramLastSentAt`** (KST)을 표시한다.
+   - **발송 이력 타임라인 (현재 구현):** 이메일(`emailLogs[]`)·텔레그램(`telegramLogs[]`) 기록을 최신순 한 목록으로 최근 5건 표시하고 `[전체 보기 (N)]` 로 펼친다. 항목은 잘리지 않고 줄바꿈되며 오류 메시지를 함께 보여 주고, 클릭 시 API가 준 모든 필드(상태·템플릿·수신자·제목·발송 업체·오류/응답·발송/반송/기록 시각 등)와 원본 JSON을 상세 `Dialog`로 연다(ESC는 상세 → 드로어 순으로 닫힘).
    - **채널별 발송 이력 (`telegramLogs[]`):** `BRANCH`(지점 채널)·`HQ`(본사 예약 채널)·`ALERT`(본사 알림 채널, 해당 시) 각각의 발송 상태, 발송 시각, 실패 시 오류 메시지를 분리 표시하여 부분 실패(`PARTIAL_FAILED`) 시 어느 채널이 실패했는지 즉시 식별할 수 있다(`ADMIN`과 할당 지점 `MANAGER`·`VIEWER` 모두 노출, `VIEWER`는 조회만).
    - **`[텔레그램 재발송]` 버튼 (`POST /admin/reservations/:id/notify/telegram`, `MANAGER+`):** 요청 본문에 **`targets: ["BRANCH", "HQ"]`** (필요 시 실패 채널만 체크박스로 선택 가능, `ALERT`는 재발송 대상 아님)를 전달하며, 지점 채널(`telegramChatId`)이 미설정이면 기본 대상의 `BRANCH`는 `SKIPPED`로 처리되고 `BRANCH`만 단독 선택하면 서버가 `400 VALIDATION_ERROR`를 반환하므로 `BRANCH` 체크박스를 비활성화하고 `"지점 채널 미설정 — 본사 예약 채널만 재발송됩니다"`를 표시한다. 버튼은 `MANAGER+`에게만 렌더링하며, 클릭 후 **60초 쿨다운 타이머** (`재발송 대기 59s...`)를 표시하고 서버 `429` 응답 시 잔여 대기 시간을 동기화한다.
 
@@ -318,8 +319,11 @@
 
 탭 기반 레이아웃(`?tab=slots|branches|mail|users|holidays|telegram`). `users`·`telegram` 탭은 `ADMIN`에게만 노출한다. `holidays`(공휴일) 탭은 전 역할에 노출하되 변경 컨트롤은 `ADMIN`에게만 렌더링한다. *(공휴일 자체의 영업 적용 여부는 지점별 `holidayUsesSundayHours`로 정하며, 특정 날짜 휴무·단축은 `slots` 탭의 다중 날짜 지정 오버라이드를 사용한다.)*
 
+- **현재 구현 (콘솔):** 탭은 `?tab=` URL로 동기화하며 기본 탭은 `slots`다. `VIEWER`도 `/settings`에 진입해 `slots`·`branches`·`mail`·`holidays` 탭을 **읽기 전용** 으로 본다(입력 비활성, 저장·추가·삭제 버튼 미렌더링). 지점 저장·영업시간 저장·슬롯 수정은 `MANAGER+` 이면서 해당 지점 권한이 있을 때만 렌더링하고, 저장 직전에도 지점 권한을 다시 확인한다. 공휴일 탭 변경 컨트롤과 `telegram`·`users` 탭은 `ADMIN` 전용.
+
 #### 탭 1. 슬롯 관리 (`tab=slots`)
 **연동 API:** `GET/PUT /admin/slots/defaults`, `GET/PATCH /admin/slots/overrides`
+- **현재 구현 (콘솔, 단일 지점 기준):** 지점 선택 + 날짜(`◀ [date] ▶`)로 `시간대 | 기본 정원 | 그 날짜 적용 정원` 표를 보여 준다(오버라이드 행은 `날짜 지정` 배지, 정원 0은 `마감`/`임시 마감`). `[기본 슬롯 편집]` 은 정원 수정·10분 단위 시간대 추가·삭제 후 지점 전체 목록을 `PUT`으로 교체하며, 삭제되는 시간대가 있으면 오버라이드도 함께 삭제됨을 확인받는다. 적용 정원 셀 클릭 시 단일 날짜 오버라이드 `Dialog`(정원 입력 / `[임시 마감(0)]` / `[기본값 복귀(해제)]` = `capacity: null`, 사유), `[날짜 지정 오버라이드 일괄 설정]` 은 날짜 범위(최대 31일, API 제한) + 시간대 체크(점심 17:00 이전 / 오후 17:00 이후 / 종일 프리셋)로 한 번에 `PATCH`한다. 다지점 피벗 표, 기본 슬롯 다지점 일괄 적용, 임시 마감 시 기존 확정 예약 건수 경고는 보류(dev-checklist).
 - **상단 바:** 날짜 네비게이션(`◀ [date] ▶`), 지점 선택 드롭다운(`전체 지점` / 개별 지점), `[날짜 지정 오버라이드 일괄 설정]`, `[기본 슬롯 일괄 설정]`.
 - **시간대 × 지점 피벗 테이블:**
   - 행: 선택 지점들의 슬롯 목록(`slot_defaults`) 시간대(`slotTime`, 예: `"11:30"`)의 합집합, 열: 선택 지점. 해당 지점 슬롯 목록에 없는 시간대 셀은 비워 둔다(오버라이드 불가).
@@ -346,6 +350,7 @@
 - **슬롯 평가 우선순위 (4단계):** (1) `branches.bookingMode` (`ONLINE`인 지점만 온라인 예약 가능) → (2) `branch_operating_hours` (정기 휴무 / 영업시간 외 미노출 / 브레이크타임 `BREAK_TIME`; 활성 공휴일(`public_holidays.is_active`)이면서 지점 `holidayUsesSundayHours = true`이면 일요일(`dayOfWeek = 0`) 행을 적용하고, 그 외에는 공휴일을 무시) → (3) `slot_overrides` (행 존재 시 `capacity >= 0` 우선, `capacity: null` 해제 시 행 삭제 후 기본값 복귀) → (4) `slot_defaults` (`capacity >= 0`, 기본 `1`, `0` = 마감). `slot_defaults`에 없는 시간대는 해당 지점에 존재하지 않는다.
 
 #### 탭 2. 지점 관리 (`tab=branches`, `BranchTab`)
+- **현재 구현 (콘솔):** 지점 카드마다 정책 폼 아래에 7요일 영업시간 편집기(휴무 토글, 영업·브레이크 시간, 기준 요일 `[전요일 동일 적용]`·`[평일·주말 분리]`(월→월~금, 토→토·일), 아래 검증 규칙 실시간 표시, `PUT /admin/branches/:id/operating-hours`)를 둔다.
 **연동 API:** `GET /admin/branches`, `POST /admin/branches`, `PATCH /admin/branches/:id`, `PUT /admin/branches/:id/operating-hours`
 - **목록 테이블:** 지점명(`nameI18n.ko` / `nameI18n.en`), `slug`, **예약 모드(`bookingMode`: `ONLINE` 온라인 예약 / `WALK_IN_ONLY` 현장 방문 전용 / `HIDDEN` 숨김)**, `maxPax`, 마감 정책(`bookingCutoffHours` / `modifyCutoffMinutes` / `cancelCutoffMinutes`), 프로모션 배너 여부(`promoTextI18n`). 우측 상단 `[지점 추가]`(`ADMIN` 전용). 신규 지점 등록(`POST /admin/branches`) 시 서버가 요일별 영업시간의 가장 이른 `openTime` ~ 가장 늦은 `closeTime` 구간을 10분 간격으로 나눈 슬롯 목록(`slot_defaults`, 정원 `1`)을 자동 생성하며, 이후 슬롯 관리 탭에서 시간대를 추가·삭제한다.
 - **지점 등록/수정 `Dialog`:**
@@ -427,6 +432,8 @@
 ### 4.5 활동 로그 뷰 (`/activity-logs`, `ViewActivityLog` 계승, `ADMIN` 전용)
 
 **연동 API:** `GET /admin/activity-logs`
+
+- **현재 구현 (콘솔):** 현재 API가 받는 필터만 제공한다 — 수행 주체(`actorType`)·작업 코드(`action`, 정확히 일치)·페이지(`page`)를 URL Search Params로 동기화(새로고침·공유 시 유지). 기간·대상 유형·결과·검색어 필터와 응답의 `ip`·`changesJson`은 API 구현 대기(dev-checklist 블로커). 목록 `상세` 칸은 2줄 미리보기이며, 행 클릭 시 상세 `Dialog`(ESC 닫힘)가 발생 일시(KST)·주체·담당자·IP·작업·대상(예약이면 `[예약 상세 열기]` — 로그 화면을 배경으로 `/reservations/:id` 드로어)·결과·전체 `details`(줄바꿈 유지, 잘림 없음)·`changesJson` `구분 | 변경 전 | 변경 후` 표(민감 키 제외)·원본 JSON(스크롤, 복사)을 보여 준다. 대상 칸의 예약 링크도 같은 방식으로 드로어를 연다.
 
 - **필터 바 (URL Search Params 동기화):**
   - 기간 선택 (`dateFrom` ~ `dateTo`, 기본 최근 7일)

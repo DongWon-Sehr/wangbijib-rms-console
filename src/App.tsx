@@ -38,7 +38,7 @@ function ProtectedConsole() {
         <Route path="/reservations/:id?" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
         <Route path="/analytics" element={<AnalyticsPage me={me} />} />
-        {me.role !== 'VIEWER' && <Route path="/settings" element={<SettingsPage me={me} />} />}
+        <Route path="/settings" element={<SettingsPage me={me} />} />
         {me.role === 'ADMIN' && <Route path="/activity-logs" element={<ActivityLogsPage />} />}
         <Route path="/logs" element={<Navigate to="/activity-logs" replace />} />
         <Route path="*" element={<Navigate to="/reservations" replace />} />

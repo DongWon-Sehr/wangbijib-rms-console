@@ -1,34 +1,41 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
-import { API_BASE_URL } from '../../config/env';
+import { useCan } from '../auth/useCan';
+import { apiJson } from './api';
+import { OperatingHoursEditor } from './OperatingHoursEditor';
+import type { OperatingHour } from './operatingHours';
+import { SlotsTab } from './SlotsTab';
 
-type Tab = 'branches' | 'holidays' | 'templates' | 'telegram' | 'users';
-
-async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    credentials: 'include',
-    headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
-    ...init,
-  });
-  if (res.status === 204) return undefined as T;
-  const body = (await res.json().catch(() => ({}))) as { data?: T; error?: { message?: string } };
-  if (!res.ok) throw new Error(body.error?.message ?? '요청 처리에 실패했습니다.');
-  return (body.data ?? body) as T;
-}
+type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'users';
+const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean }> = [
+  { id: 'slots', label: '슬롯 관리' },
+  { id: 'branches', label: '지점 · 영업시간' },
+  { id: 'mail', label: '메일 템플릿' },
+  { id: 'holidays', label: '공휴일' },
+  { id: 'telegram', label: '텔레그램 채널', adminOnly: true },
+  { id: 'users', label: '사용자 승인', adminOnly: true },
+];
 
 export function SettingsPage({ me }: { me: AdminMe }) {
   const isAdmin = me.role === 'ADMIN';
+  const can = useCan(me);
+  // VIEWER sees every non-admin tab read-only; edits need MANAGER+ on that branch (console-spec 2.2).
+  const canEditBranch = (branchId: string) => can.isManagerOrAbove && can.canAccessBranch(branchId);
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>('branches');
+  const [params, setParams] = useSearchParams();
+  const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
+  const tab: Tab = visibleTabs.find((t) => t.id === params.get('tab'))?.id ?? 'slots';
+  const setTab = (next: Tab) => setParams({ tab: next });
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   // Branch edit state
   const branchesQ = useQuery({
     queryKey: ['admin', 'ops', 'branches'],
-    enabled: tab === 'branches' || tab === 'users',
+    enabled: tab === 'branches' || tab === 'users' || tab === 'slots',
     queryFn: () =>
       apiJson<
         Array<{
@@ -43,6 +50,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
           googleMapLink: string | null;
           googleMapEmbedUrl: string | null;
           telegramChatId?: string | null;
+          operatingHours?: OperatingHour[];
         }>
       >('/admin/branches'),
   });
@@ -67,7 +75,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const [tplAlt, setTplAlt] = useState(false);
   const templatesQ = useQuery({
     queryKey: ['admin', 'ops', 'templates'],
-    enabled: tab === 'templates',
+    enabled: tab === 'mail',
     queryFn: () =>
       apiJson<
         Array<{
@@ -108,14 +116,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       >('/admin/users'),
   });
 
-  const tabs: Array<{ id: Tab; label: string; adminOnly?: boolean }> = [
-    { id: 'branches', label: '지점 · 정책' },
-    { id: 'templates', label: '메일 템플릿' },
-    { id: 'holidays', label: '공휴일', adminOnly: true },
-    { id: 'telegram', label: '텔레그램 채널', adminOnly: true },
-    { id: 'users', label: '사용자 승인', adminOnly: true },
-  ];
-
   async function runAction(fn: () => Promise<void>, successMsg: string) {
     setErr(null);
     setMsg(null);
@@ -135,12 +135,11 @@ export function SettingsPage({ me }: { me: AdminMe }) {
           <h1 className="text-base font-bold text-stone-900">운영 설정</h1>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {tabs
-            .filter((t) => !t.adminOnly || isAdmin)
-            .map((t) => (
+          {visibleTabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
+                data-testid={`settings-tab-${t.id}`}
                 onClick={() => {
                   setTab(t.id);
                   setErr(null);
@@ -169,14 +168,27 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
+      {tab === 'slots' && (
+        <SlotsTab
+          me={me}
+          branches={branchesQ.data ?? []}
+          onResult={(m, e) => {
+            setMsg(m);
+            setErr(e);
+          }}
+        />
+      )}
+
       {/* Branches tab */}
       {tab === 'branches' && (
         <div className="space-y-3">
           {(branchesQ.data ?? []).map((b) => (
             <form
               key={b.id}
+              data-testid={`branch-form-${b.id}`}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!canEditBranch(b.id)) return setErr('이 지점을 수정할 권한이 없습니다.');
                 const fd = new FormData(e.currentTarget);
                 void runAction(async () => {
                   await apiJson(`/admin/branches/${b.id}`, {
@@ -203,14 +215,18 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   <span className="text-sm font-bold text-stone-900">{b.nameI18n.ko}</span>
                   <span className="ml-2 font-mono text-stone-400">{b.slug}</span>
                 </div>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#731F2B]"
-                >
-                  저장
-                </button>
+                {canEditBranch(b.id) ? (
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#731F2B]"
+                  >
+                    저장
+                  </button>
+                ) : (
+                  <span className="rounded bg-stone-100 px-2 py-1 text-[11px] text-stone-500">읽기 전용</span>
+                )}
               </div>
-              <div className="grid gap-3 sm:grid-cols-4">
+              <fieldset disabled={!canEditBranch(b.id)} className="grid gap-3 disabled:opacity-80 sm:grid-cols-4">
                 <label className="space-y-1">
                   <span className="text-stone-500">운영 모드</span>
                   <select
@@ -280,15 +296,26 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   />
                   <span>공휴일 일요일 영업시간 적용</span>
                 </label>
-              </div>
+              </fieldset>
+              <OperatingHoursEditor
+                branchId={b.id}
+                branchName={b.nameI18n.ko}
+                hours={b.operatingHours}
+                canEdit={canEditBranch(b.id)}
+                onResult={(m, e) => {
+                  setMsg(m);
+                  setErr(e);
+                }}
+              />
             </form>
           ))}
         </div>
       )}
 
       {/* Templates tab */}
-      {tab === 'templates' && (
+      {tab === 'mail' && (
         <div className="space-y-4">
+          {can.isManagerOrAbove && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -355,6 +382,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               </button>
             </div>
           </form>
+          )}
 
           <div className="space-y-2">
             {(templatesQ.data ?? []).map((t) => (
@@ -369,6 +397,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   </div>
                   <div className="text-stone-500">{t.subject}</div>
                 </div>
+                {can.isManagerOrAbove && (
                 <button
                   type="button"
                   onClick={() =>
@@ -381,6 +410,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 >
                   삭제
                 </button>
+                )}
               </div>
             ))}
           </div>
@@ -388,7 +418,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       )}
 
       {/* Holidays tab */}
-      {tab === 'holidays' && isAdmin && (
+      {tab === 'holidays' && (
         <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -396,8 +426,10 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 type="number"
                 value={holidayYear}
                 onChange={(e) => setHolidayYear(Number(e.target.value))}
+                aria-label="연도"
                 className="w-24 rounded-lg border border-stone-200 px-2.5 py-1.5 font-mono"
               />
+              {isAdmin && (
               <button
                 type="button"
                 onClick={() =>
@@ -414,7 +446,9 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               >
                 공휴일 API 동기화
               </button>
+              )}
             </div>
+            {isAdmin && (
             <div className="flex items-center gap-2">
               <input
                 type="date"
@@ -451,6 +485,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 추가
               </button>
             </div>
+            )}
           </div>
 
           <div className="divide-y divide-stone-100">
@@ -466,6 +501,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={!isAdmin}
                     onClick={() =>
                       void runAction(async () => {
                         await apiJson(`/admin/holidays/${h.holidayDate}`, {
@@ -481,7 +517,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   >
                     {h.isActive ? '활성' : '비활성'}
                   </button>
-                  {h.source === 'MANUAL' && (
+                  {isAdmin && h.source === 'MANUAL' && (
                     <button
                       type="button"
                       onClick={() =>
