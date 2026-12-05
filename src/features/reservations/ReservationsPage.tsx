@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -14,6 +15,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
 import {
   useAdminReservations,
+  useNotificationCounts,
   useBouncedEmails,
   useBranches,
   type AdminMe,
@@ -25,6 +27,8 @@ import { useCan } from '../auth/useCan';
 import { CreateReservationModal } from './CreateReservationModal';
 import { DEPOSIT_LABELS } from './deposit';
 
+
+const TELEGRAM_FAILED = 'FAILED,PARTIAL_FAILED';
 
 export function ReservationsPage({ me }: { me: AdminMe }) {
   const can = useCan(me);
@@ -42,6 +46,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const unreadOnly = params.get('unreadOnly') === 'true';
   const duplicatesOnly = params.get('duplicatesOnly') === 'true';
   const bouncedOnly = params.get('emailBounceStatus') === 'BOUNCED';
+  const telegramFailedOnly = params.get('telegramStatus') === TELEGRAM_FAILED;
+  const issueOnly = bouncedOnly || telegramFailedOnly;
   const includePast = params.get('includePast') === 'true';
   const sortBy = (params.get('sortBy') as 'reservedAt' | 'createdAt' | null) ?? 'createdAt';
   const sortOrder = params.get('sortOrder') === 'asc' ? 'asc' : 'desc';
@@ -87,10 +93,10 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   );
 
   const todayKst = getTodayKst();
-  // The bounced-email issue filter ignores the date range; without "지난 건 포함" it shows today onward.
+  // Issue filters (email bounce / telegram failure) ignore the date range; without "지난 건 포함" they show today onward.
   const queryParams: ListReservationsQuery = {
     ...(selectedBranchIds.length > 0 ? { branchIds: selectedBranchIds.join(',') } : {}),
-    ...(bouncedOnly
+    ...(issueOnly
       ? { dateType: 'reserved' as const, ...(includePast ? {} : { dateFrom: todayKst }) }
       : { dateType, ...(dateFrom ? { dateFrom } : {}), ...(dateTo ? { dateTo } : {}) }),
     ...(status ? { status } : {}),
@@ -99,6 +105,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     ...(unreadOnly ? { unreadOnly: 'true' as const } : {}),
     ...(duplicatesOnly ? { duplicatesOnly: 'true' as const } : {}),
     ...(bouncedOnly ? { emailBounceStatus: 'BOUNCED' as const } : {}),
+    ...(telegramFailedOnly ? { telegramStatus: TELEGRAM_FAILED } : {}),
     sortBy,
     sortOrder,
     page,
@@ -109,6 +116,9 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const bouncedCount = (bouncedQuery.data ?? []).filter(
     (b) => b.emailBounceStatus === 'BOUNCED' && (includePast || b.reservedDate >= todayKst),
   ).length;
+
+  // Chip count = header Bell's failedTelegram (upcoming CONFIRMED/PENDING_PAYMENT, all permitted branches; shared query).
+  const telegramFailedCount = useNotificationCounts(true).data?.counts.failedTelegram ?? 0;
 
   const listQuery = useAdminReservations(queryParams);
   const rows = listQuery.data?.data ?? [];
@@ -165,8 +175,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             type="date"
             value={dateFrom}
             onChange={(e) => setParams({ dateFrom: e.target.value })}
-            disabled={bouncedOnly}
-            title={bouncedOnly ? '이메일 오류 필터는 날짜 범위를 무시합니다' : undefined}
+            disabled={issueOnly}
+            title={issueOnly ? '이메일 오류·텔레그램 실패 필터는 날짜 범위를 무시합니다' : undefined}
             aria-label="시작 날짜"
             className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
           />
@@ -175,7 +185,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             type="date"
             value={dateTo}
             onChange={(e) => setParams({ dateTo: e.target.value })}
-            disabled={bouncedOnly}
+            disabled={issueOnly}
             aria-label="종료 날짜"
             className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
           />
@@ -273,7 +283,22 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
           이메일 오류 ({bouncedCount})
         </button>
-        {bouncedOnly && (
+        {/* Telegram failure filter chip (all roles) */}
+        <button
+          type="button"
+          onClick={() => setParams({ telegramStatus: telegramFailedOnly ? null : TELEGRAM_FAILED, includePast: null })}
+          data-testid="telegram-failed-btn"
+          aria-pressed={telegramFailedOnly}
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+            telegramFailedOnly
+              ? 'border-orange-400 bg-orange-100 text-orange-900'
+              : 'border-orange-200 bg-orange-50/70 text-orange-700 hover:bg-orange-100/70'
+          }`}
+        >
+          <Send className="h-3.5 w-3.5" aria-hidden="true" />
+          텔레그램 실패 ({telegramFailedCount})
+        </button>
+        {issueOnly && (
           <label className="inline-flex h-10 shrink-0 items-center gap-1.5 text-xs font-semibold text-rose-800">
             <input
               type="checkbox"

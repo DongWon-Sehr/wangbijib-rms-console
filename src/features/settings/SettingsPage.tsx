@@ -65,7 +65,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
     queryKey: ['admin', 'ops', 'holidays', holidayYear],
     enabled: tab === 'holidays',
     queryFn: () =>
-      apiJson<Array<{ holidayDate: string; name: string; source: string; isActive: boolean }>>(
+      apiJson<Array<{ holidayDate: string; name: string; source: string; isActive: boolean; adminOverride: boolean }>>(
         `/admin/holidays?year=${holidayYear}`,
       ),
   });
@@ -101,12 +101,11 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       ),
   });
 
-  async function runAction(fn: () => Promise<void>, successMsg: string) {
+  async function runAction(fn: () => Promise<string | void>, successMsg: string) {
     setErr(null);
     setMsg(null);
     try {
-      await fn();
-      setMsg(successMsg);
+      setMsg((await fn()) || successMsg);
     } catch (e) {
       setErr(formatApiError(e));
     }
@@ -419,12 +418,12 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 type="button"
                 onClick={() =>
                   void runAction(async () => {
-                    const res = await apiJson<{ syncedCount: number }>('/admin/holidays/sync', {
+                    const res = await apiJson<{ syncedCount: number; deactivatedCount: number }>('/admin/holidays/sync', {
                       method: 'POST',
                       body: JSON.stringify({ year: holidayYear }),
                     });
                     await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'holidays'] });
-                    setMsg(`${holidayYear}년 공휴일 ${res.syncedCount}건을 동기화했습니다.`);
+                    return `${holidayYear}년 공휴일 동기화 완료 — 추가·갱신 ${res.syncedCount}건, 비활성화 ${res.deactivatedCount}건`;
                   }, `${holidayYear}년 공휴일을 동기화했습니다.`)
                 }
                 className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white"
@@ -482,6 +481,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">
                     {h.source}
                   </span>
+                  {h.adminOverride && (
+                    <span
+                      data-testid="holiday-admin-override"
+                      title="관리자가 활성 여부를 직접 바꾼 API 공휴일 — 자동 동기화가 이 상태를 유지합니다"
+                      className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                    >
+                      관리자 지정
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <button

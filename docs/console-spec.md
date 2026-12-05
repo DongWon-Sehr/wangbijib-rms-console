@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.34  
-**최근작성일:** 2026.12.05 17:02:44  
+**버전:** Draft 0.35  
+**최근작성일:** 2026.12.05 17:21:08  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -166,7 +166,7 @@
    - `이메일 오류 (N)` (`emailBounceStatus=BOUNCED` 건 필터, `지난 건 포함` 체크박스 제공 — 이슈 필터 시 상단 날짜 범위 무시)
    - `텔레그램 실패 (N)` (`telegramStatus=FAILED,PARTIAL_FAILED` 필터 — 전 역할 노출, `VIEWER`는 조회만)
 7. **총 건수 표시** 및 서버 페이지네이션(`pageSize`: 50 기본, 100/200 선택).
-   - *(현재 구현: 필터·검색·정렬·`page`·`pageSize`는 모두 URL 쿼리(API 쿼리명 그대로, 기본값은 생략)에 두고 바꿀 때 `replace`로 갱신하며 필터 변경 시 `page`를 1로 되돌린다. 검색은 300ms 디바운스. 목록에서 드로어를 열고 닫아도 쿼리 문자열을 유지한다. 정렬 기본값은 `createdAt desc`. `이메일 오류` 칩 건수는 `GET /admin/emails/bounced`의 `BOUNCED` 건(지점 필터 반영, `지난 건 포함`이 꺼져 있으면 오늘 이후 방문 건만)이고, 칩을 켜면 상단 날짜 입력을 비활성화하고 `dateFrom=오늘`(지난 건 포함 시 날짜 조건 없음)로 조회한다(URL `includePast=true`). 데스크톱 표에 `텔레그램` 열(`FAILED` 빨강·`PARTIAL_FAILED` 주황, 툴팁에 최근 발송 시각)을, 모바일 카드에 예약금·메일 반송·텔레그램 실패 배지를 표시한다. `텔레그램 실패 (N)` 칩은 api 목록에 `telegramStatus` 필터가 없어 보류(dev-checklist 블로커).)*
+   - *(현재 구현: 필터·검색·정렬·`page`·`pageSize`는 모두 URL 쿼리(API 쿼리명 그대로, 기본값은 생략)에 두고 바꿀 때 `replace`로 갱신하며 필터 변경 시 `page`를 1로 되돌린다. 검색은 300ms 디바운스. 목록에서 드로어를 열고 닫아도 쿼리 문자열을 유지한다. 정렬 기본값은 `createdAt desc`. `이메일 오류` 칩 건수는 `GET /admin/emails/bounced`의 `BOUNCED` 건(지점 필터 반영, `지난 건 포함`이 꺼져 있으면 오늘 이후 방문 건만)이고, 칩을 켜면 상단 날짜 입력을 비활성화하고 `dateFrom=오늘`(지난 건 포함 시 날짜 조건 없음)로 조회한다(URL `includePast=true`). 데스크톱 표에 `텔레그램` 열(`FAILED` 빨강·`PARTIAL_FAILED` 주황, 툴팁에 최근 발송 시각)을, 모바일 카드에 예약금·메일 반송·텔레그램 실패 배지를 표시한다. `텔레그램 실패 (N)` 칩은 `telegramStatus=FAILED,PARTIAL_FAILED`로 조회하며 이메일 오류 칩과 같이 날짜 입력을 비활성화하고 `dateFrom=오늘`(`지난 건 포함` 시 날짜 조건 없음)을 쓴다. 칩 건수 `N`은 헤더 Bell과 같은 `GET /admin/notifications/counts`의 `failedTelegram`(권한 내 전 지점·오늘 이후 방문·`CONFIRMED`/`PENDING_PAYMENT`)이라 지점 필터·`지난 건 포함`과 무관하다.)*
 8. **`[예약 추가]` 버튼 (`MANAGER+`):** 전화·현장·80인 이상 대형 단체 예약을 직접 입력하는 `ReservationCreateDialog`를 연다.
    - 입력: 지점(권한 지점), 날짜, 시간(10분 단위 슬롯, 잔여 정원 표시), 인원, 고객명, 이메일, 전화(E.164), 언어, 관리자 메모.
    - **고객명은 영문만** (고객 예약과 동일 규칙 — 2~50자, 영문·공백·`.`·`-`·`'`, 첫 글자 영문, API 1.2절). 한글 등 허용 외 문자는 인라인 에러로 저장을 막는다. 예약 상세의 고객명 편집(4.2절, API 6.6절 `PATCH /admin/reservations/:id`)도 같은 규칙이며, 레거시 이관 예약의 기존 이름은 그대로 표시하고 이름을 고칠 때만 검증한다.
@@ -291,7 +291,7 @@
        - Void 확인 `Dialog`(가승인액·수수료 $0·`CONFIRMED` 유지 안내, 메모 선택)와 Refund `Dialog`(100%/50% 라디오 + 예상 환불액, 사유 5자 이상, 2단계 확인). 요청 오류는 `Dialog` 안에 표시한다(`409 CONFLICT`의 `details.reason` `ALREADY_PROCESSED`/`INVALID_DEPOSIT_STATE`, `IDEMPOTENCY_MISMATCH`/`IN_PROGRESS`, `VERSION_CONFLICT` 등 문구 매핑).
        - `Idempotency-Key`(void·refund·retry): 사용자 동작(버튼 종류)별로 키 1개를 유지한다. 같은 내용으로 다시 보내면(타임아웃 후 재시도·연속 클릭) 같은 키를 재사용해 서버가 최초 결과를 돌려주고, 성공 또는 `409 IDEMPOTENCY_MISMATCH` 시 새 키로 바꾸며, 내용(비율·사유)이 바뀌면 새 키를 쓴다.
        - 응답이 `depositProcessing: "RETRYING"`이면 안내 문구와 `재시도 중` 배지를 띄우고 같은 금전 버튼을 비활성화한다. 보증금 상태가 바뀌면(SSE `PAYMENT_CHANGED` 재조회) 해제된다. 새로고침 후에도 `CANCELLED`/`NO_SHOW`인데 `AUTHORIZED`가 남은 예약은 처리 대기로 보고 같은 배지를 표시한다.
-       - `[재시도]` 버튼: api 상세 응답에 outbox 작업 상태(`DEAD` 여부)가 없어 `재시도 중`(위 조건)이거나 `VOID_PENDING` 결제 건이 있을 때만 `MANAGER+`에게 노출한다. 실패 작업이 없으면(`400 VALIDATION_ERROR`) `"재시도할 실패(DEAD) 작업이 없습니다"`를 안내한다. 응답을 받지 못하면 `Dialog`와 드로어 상단에 위 타임아웃 문구 + `[상태 재조회]`를 표시한다.
+       - `[재시도]` 버튼: 상세 응답 `depositJobs[]`(보증금 `PAYPAL_*` outbox 작업, 최신순)에 `status = "DEAD"`인 작업이 있을 때만 `MANAGER+`에게 노출하고, 같은 조건에서 `결제 처리 실패` 경고 배지와 작업 종류·시도 횟수·`lastError`(3줄 요약, 전문은 툴팁)를 표시한다(이때 다른 금전 버튼은 비활성). `PENDING`/`RUNNING` 작업이 있으면 `재시도 중` 배지와 시도 횟수·다음 시도 시각(`nextAttemptAt`, KST)·오류를 표시하고 `[재시도]`는 숨긴다. 실패 작업이 없으면(`400 VALIDATION_ERROR`) `"재시도할 실패(DEAD) 작업이 없습니다"`를 안내한다. 응답을 받지 못하면 `Dialog`와 드로어 상단에 위 타임아웃 문구 + `[상태 재조회]`를 표시한다.
 
 2. **고객 응대 이메일 카드 (`emailLogs` 통합):**
    - **수동 템플릿 메일 발송 `Dialog` (`POST .../email/send-template`):**
@@ -303,7 +303,7 @@
 3. **텔레그램 직원 알림 카드 (`telegram_logs` 채널별 추적 + 60초 쿨다운):**
    - 신규 예약 확정·변경·취소·정상 보증금 해제·매입 시 백엔드가 해당 지점 채널(`BRANCH`, `branches.telegramChatId`) + 본사 예약 채널(`HQ`, `telegram_channels`) 2곳으로 동시 자동 발송한다. 조치가 필요한 건은 본사 알림 채널(`ALERT`, `telegram_channels`)로 발송된다 — 직원 조치가 필요한 **`[업무]`** (가입 승인 대기·7일 리마인더, 이메일 반송, 위약금 매입 거절 `CAPTURE_DECLINED`, 환불 실행, 지연 승인 자동 해제)와 개발·인프라 조치가 필요한 **`[시스템]`** (outbox `DEAD`, PG-DB 불일치, 백업 실패, 공휴일 동기화 실패, 헬스체크·디스크·컨테이너 경고, 배치 실패, 이상 상황 가승인 만료)([notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). (`privateNotes`는 페이로드에서 제외)
    - **요약 상태 및 최근 시각:** API가 `telegram_logs`에서 조회 시 산출하는 예약 요약 **`telegramStatus`** (`PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`) 배지와 **`telegramLastSentAt`** (KST)을 표시한다.
-   - **발송 이력 타임라인 (현재 구현):** 이메일(`emailLogs[]`)·텔레그램(`telegramLogs[]`) 기록을 최신순 한 목록으로 최근 5건 표시하고 `[전체 보기 (N)]` 로 펼친다. 항목은 잘리지 않고 줄바꿈되며 오류 메시지를 함께 보여 주고, 클릭 시 API가 준 모든 필드(상태·템플릿·수신자·제목·발송 업체·오류/응답·발송/반송/기록 시각 등)와 원본 JSON을 상세 `Dialog`로 연다(ESC는 상세 → 드로어 순으로 닫힘).
+   - **발송 이력 타임라인 (현재 구현):** 이메일(`emailLogs[]`)·텔레그램(`telegramLogs[]`) 기록을 최신순 한 목록으로 최근 5건 표시하고 `[전체 보기 (N)]` 로 펼친다. 항목은 줄바꿈되며 오류 메시지를 함께 보여 주되 제공사 전체 응답(최대 8KB)은 3줄로 요약하고(마우스 오버 시 전문), 클릭 시 API가 준 모든 필드(상태·템플릿·수신자·제목·발송 업체·오류/응답·발송/반송/기록 시각 등)와 원본 JSON을 상세 `Dialog`로 연다(ESC는 상세 → 드로어 순으로 닫힘).
    - **채널별 발송 이력 (`telegramLogs[]`):** `BRANCH`(지점 채널)·`HQ`(본사 예약 채널)·`ALERT`(본사 알림 채널, 해당 시) 각각의 발송 상태, 발송 시각, 실패 시 오류 메시지를 분리 표시하여 부분 실패(`PARTIAL_FAILED`) 시 어느 채널이 실패했는지 즉시 식별할 수 있다(`ADMIN`과 할당 지점 `MANAGER`·`VIEWER` 모두 노출, `VIEWER`는 조회만).
    - **`[텔레그램 재발송]` 버튼 (`POST /admin/reservations/:id/notify/telegram`, `MANAGER+`):** 요청 본문에 **`targets: ["BRANCH", "HQ"]`** (필요 시 실패 채널만 체크박스로 선택 가능, `ALERT`는 재발송 대상 아님)를 전달하며, 지점 채널(`telegramChatId`)이 미설정이면 기본 대상의 `BRANCH`는 `SKIPPED`로 처리되고 `BRANCH`만 단독 선택하면 서버가 `400 VALIDATION_ERROR`를 반환하므로 `BRANCH` 체크박스를 비활성화하고 `"지점 채널 미설정 — 본사 예약 채널만 재발송됩니다"`를 표시한다. 버튼은 `MANAGER+`에게만 렌더링하며, 클릭 후 **60초 쿨다운 타이머** (`재발송 대기 59s...`)를 표시하고 서버 `429` 응답 시 잔여 대기 시간을 동기화한다.
 
@@ -429,14 +429,14 @@
   - **마지막 활성 `ADMIN` 보호:** 현재 `APPROVED` 상태의 `ADMIN`이 1명뿐인 경우, 해당 계정의 역할 변경(`MANAGER`/`VIEWER`) 및 상태 `DISABLED` 전환 컨트롤을 비활성화하고 `"최소 1명의 활성 ADMIN 계정이 유지되어야 합니다"` 툴팁을 표시한다(백엔드 검증과 이중 방어).
 
 #### 탭 5. 공휴일 관리 (`tab=holidays`, `HolidayTab` — 조회 `VIEWER+`, 변경 `ADMIN` 전용)
-**연동 API:** `GET /admin/holidays?year=` (`VIEWER+`), `POST /admin/holidays`, `PATCH /admin/holidays/:date`, `DELETE /admin/holidays/:date` (`MANUAL`만), `POST /admin/holidays/sync?year=` (변경·동기화는 모두 `ADMIN`)
+**연동 API:** `GET /admin/holidays?year=` (`VIEWER+`), `POST /admin/holidays`, `PATCH /admin/holidays/:date`, `DELETE /admin/holidays/:date` (`MANUAL`만), `POST /admin/holidays/sync` (본문 `{ year }`, 변경·동기화는 모두 `ADMIN`)
 - **상단 바:** 연도 선택(`◀ [year] ▶`, 기본 올해), `[공휴일 추가]`·`[지금 동기화]` 버튼(`ADMIN`만 렌더링). 안내 문구: `"공휴일은 매년 12월 1일(다음 해)과 매월 1일(올해·다음 해) 05:00 KST에 공공데이터포털 특일정보로 자동 동기화됩니다. 공휴일에 일요일 영업시간을 적용할지는 지점 관리 탭의 '공휴일 일요일 영업시간 적용'에서 지점별로 정합니다."`
-- **목록 테이블 (`public_holidays`):** 날짜(`date`, KST·요일), 이름(`name`), 출처 배지(`API` 자동 / `MANUAL` 수동), 상태(`isActive` — 비활성 행은 흐리게 표시), 최종 수정일. 비활성 `API` 행은 원천에서 사라졌거나 `ADMIN`이 끈 공휴일이며 슬롯 평가에서 무시된다.
+- **목록 테이블 (`public_holidays`):** 날짜(`date`, KST·요일), 이름(`name`), 출처 배지(`API` 자동 / `MANUAL` 수동), `adminOverride = true`인 `API` 행의 `관리자 지정` 배지(관리자가 활성 여부를 바꿔 자동 동기화가 그 상태를 유지함), 상태(`isActive` — 비활성 행은 흐리게 표시), 최종 수정일. 비활성 `API` 행은 원천에서 사라졌거나 `ADMIN`이 끈 공휴일이며 슬롯 평가에서 무시된다.
 - **행 액션 (`ADMIN`):**
   - `MANUAL` 행: 이름·활성 여부 수정(`PATCH /admin/holidays/:date`), 삭제(`DELETE /admin/holidays/:date`, 확인 `Dialog`).
   - `API` 행: `[비활성화]` / `[재활성화]` 토글만 제공(`PATCH`, `isActive`). 이름 수정·삭제 버튼은 렌더링하지 않는다(다음 동기화가 `API` 행을 다시 갱신하므로 바꾸려면 비활성화 후 `MANUAL`로 관리).
 - **`[공휴일 추가]` `Dialog` (`POST /admin/holidays`):** 날짜 + 이름 입력, `source = MANUAL`로 저장. 자동 동기화는 `MANUAL` 행을 덮어쓰거나 삭제하지 않는다.
-- **`[지금 동기화]` (`POST /admin/holidays/sync?year=`):** 선택 연도를 즉시 재동기화하고 결과(추가·갱신·비활성화 건수)를 토스트로 표시한다. 실패 시 오류 토스트와 함께 다음 정기 실행에서 재시도됨을 안내한다(본사 알림 채널 `[시스템]` 실패 알림은 서버가 발송).
+- **`[지금 동기화]` (`POST /admin/holidays/sync`, 본문 `{ year }`):** 선택 연도를 즉시 재동기화하고 결과(`syncedCount` 추가·갱신 · `deactivatedCount` 비활성화 건수)를 표시한다. 실패(`502 HOLIDAY_SYNC_FAILED`) 시 다음 정기 실행에서 재시도됨을 안내한다(본사 알림 채널 `[시스템]` 실패 알림은 서버가 발송).
 - 모든 변경은 감사 로그(대상 `HOLIDAY`, 작업 `HOLIDAY_UPSERT` / `HOLIDAY_DELETE` / `HOLIDAY_SYNC`)에 기록되며 서버가 SSE `SLOT_CHANGED`를 발행해 캘린더·슬롯 화면이 갱신된다.
 
 #### 탭 6. 텔레그램 채널 (`tab=telegram`, `TelegramTab` — `ADMIN` 전용)

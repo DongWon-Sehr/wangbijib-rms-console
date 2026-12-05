@@ -234,7 +234,7 @@ export function ReservationDrawer({
   const nameChanged = !!d && guestName !== d.guestName;
   const nameError = nameChanged ? guestNameError(guestName) : null;
   // Legacy names are kept as-is; the BRANCH channel counts as unset when its latest log was SKIPPED.
-  const latestBranchTg = d?.telegramLogs.find((l) => (l.targetType ?? l.target) === 'BRANCH');
+  const latestBranchTg = d?.telegramLogs.find((l) => l.targetType === 'BRANCH');
   const branchChannelUnset = latestBranchTg?.status === 'SKIPPED';
   const tgCooldownLeft = Math.max(0, Math.ceil((tgCooldownUntil - nowMs) / 1000));
 

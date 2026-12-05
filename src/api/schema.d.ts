@@ -1062,6 +1062,7 @@ export interface paths {
                     unreadOnly?: "true" | "false";
                     duplicatesOnly?: "true" | "false";
                     emailBounceStatus?: "BOUNCED" | "CORRECTED" | "NONE";
+                    telegramStatus?: string;
                     sortBy?: "reservedAt" | "createdAt" | "pax";
                     sortOrder?: "asc" | "desc";
                     page?: number;
@@ -1224,11 +1225,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -1322,11 +1356,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -1430,11 +1497,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };
@@ -1587,11 +1687,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 /** @enum {string} */
                                 depositProcessing?: "COMPLETED" | "RETRYING";
@@ -1699,11 +1832,44 @@ export interface paths {
                                 payments: {
                                     [key: string]: unknown;
                                 }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
                                 emailLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail: string;
+                                    subject: string;
+                                    provider: string;
+                                    providerMessageId: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
                                 }[];
                                 telegramLogs: {
-                                    [key: string]: unknown;
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
                                 }[];
                             };
                         };

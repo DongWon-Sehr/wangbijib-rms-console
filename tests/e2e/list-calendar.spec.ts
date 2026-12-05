@@ -75,6 +75,36 @@ test('bounced chip: count from /admin/emails/bounced, ignores date range, "지�
   await expect.poll(() => reqs.at(-1)!.searchParams.get('dateFrom')).toBeNull();
 });
 
+test('telegram failure chip: Bell count, telegramStatus=FAILED,PARTIAL_FAILED, ignores date range', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/notifications/counts', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          totalBadgeCount: 2,
+          counts: { bouncedEmails: 0, failedTelegram: 2, upcomingVisits: 0, pendingApprovalUsers: 0 },
+        },
+      },
+    }),
+  );
+  const reqs = listRequests(page);
+  await page.clock.setFixedTime(NOW);
+  await page.goto('/reservations?dateFrom=2026-11-01&dateTo=2026-11-30');
+  const chip = page.getByTestId('telegram-failed-btn');
+  await expect(chip).toHaveText('텔레그램 실패 (2)');
+  await chip.click();
+  await expect(page).toHaveURL(/telegramStatus=FAILED%2CPARTIAL_FAILED/);
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('시작 날짜')).toBeDisabled();
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('telegramStatus')).toBe('FAILED,PARTIAL_FAILED');
+  expect(reqs.at(-1)!.searchParams.get('dateFrom')).toBe('2026-12-20');
+  await page.getByTestId('bounced-include-past').click();
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('dateFrom')).toBeNull();
+  await chip.click();
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('telegramStatus')).toBeNull();
+  expect(reqs.at(-1)!.searchParams.get('dateFrom')).toBe('2026-11-01');
+});
+
 test('telegram failure badge in the list (desktop column / mobile card)', async ({ page }) => {
   await mockConsoleApi(page, {
     authed: true,
