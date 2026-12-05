@@ -33,6 +33,7 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   CONFLICT: '현재 상태에서는 처리할 수 없는 요청입니다.',
   VALIDATION_ERROR: '입력값을 다시 확인해 주세요.',
   RATE_LIMITED: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+  LAST_ADMIN_PROTECTED: '최소 1명의 활성 ADMIN 계정이 유지되어야 합니다.',
 };
 
 export function formatApiError(err: unknown): string {

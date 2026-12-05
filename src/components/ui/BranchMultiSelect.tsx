@@ -1,18 +1,20 @@
 import { ChevronDown, Search, Store, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogLayer } from './useDialogLayer';
-import type { PublicBranch } from '../../api/queries';
 
 interface BranchMultiSelectProps {
-  branches: PublicBranch[];
+  branches: Array<{ id: string; slug: string; nameI18n: { ko: string; en: string } }>;
   selectedIds: string[];
   onChange: (nextIds: string[]) => void;
+  /** Label when nothing is selected. Default treats "none" as "all" (list filters). */
+  emptyLabel?: string;
 }
 
 export function BranchMultiSelect({
   branches,
   selectedIds,
   onChange,
+  emptyLabel,
 }: BranchMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -45,6 +47,7 @@ export function BranchMultiSelect({
 
   const summaryLabel = useMemo(() => {
     const total = branches.length;
+    if (selectedIds.length === 0 && emptyLabel) return emptyLabel;
     if (selectedIds.length === 0 || selectedIds.length === total) {
       return `지점 선택 (${total}/${total})`;
     }
@@ -53,7 +56,7 @@ export function BranchMultiSelect({
       return first?.nameI18n.ko ?? `지점 선택 (1/${total})`;
     }
     return `지점 선택 (${selectedIds.length}/${total})`;
-  }, [branches, selectedIds]);
+  }, [branches, selectedIds, emptyLabel]);
 
   function toggle(id: string) {
     if (selectedSet.has(id)) {

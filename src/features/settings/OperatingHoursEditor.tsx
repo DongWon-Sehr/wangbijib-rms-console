@@ -1,3 +1,4 @@
+import { formatApiError } from '../../api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { apiJson } from './api';
@@ -41,7 +42,7 @@ export function OperatingHoursEditor({ branchId, branchName, hours, canEdit, onR
       await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'branches'] });
       onResult(`${branchName} 영업시간을 저장했습니다.`, null);
     } catch (e) {
-      onResult(null, e instanceof Error ? e.message : '요청 실패');
+      onResult(null, formatApiError(e));
     } finally {
       setSaving(false);
     }

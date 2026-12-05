@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.27  
-**최근작성일:** 2026.12.05 16:01:24  
+**버전:** Draft 0.28  
+**최근작성일:** 2026.12.05 16:09:03  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -394,8 +394,10 @@
 - **상단 상태 필터 탭:** `전체` / `승인 대기(PENDING)`(미처리 건수 빨강 배지) / `승인됨(APPROVED)` / `거절(REJECTED)` / `비활성(DISABLED)` + 우측 `[사전 계정 등록]` 버튼.
 - **목록 테이블:** OAuth 배지(`Google`/`Kakao`), 이름, 이메일(`email === null`인 Kakao 계정은 `Kakao · 이메일 미제공` 표시), 승인 상태 배지(`PENDING` 주황 / `APPROVED` 초록 / `REJECTED` 회색 / `DISABLED` 빨강), 역할 배지(`ADMIN`/`MANAGER`/`VIEWER`), 할당 지점 수/목록, 가입 신청일. `REJECTED` 행은 거절 사유(`rejectedReason`, 내부 전용)·거절일(`rejectedAt`)과 "거절 후 90일 경과 시 자동 삭제" 안내를 함께 표시한다.
 - **가입 승인 `Dialog` (`PENDING` 행의 `[승인]` 클릭):**
-  - 신청자 이름·이메일·OAuth 제공자 확인 → 역할(`ADMIN`/`MANAGER`/`VIEWER`) 선택 → `ADMIN`이 아닐 때 **지점 접근 권한(`user_branch_permissions`) 체크박스 목록** 지정(`MANAGER`는 최소 1개 이상 필수) → `[승인 확정]` 호출(`POST /admin/users/:id/approve`).
+  - 신청자 이름·이메일 확인 → 역할(`VIEWER`/`MANAGER`/`ADMIN` 라디오, **기본 `VIEWER`** ) 선택 → `ADMIN`이 아닐 때 **지점 접근 권한** 지정: `전체 지점` 체크(→ `allBranches: true`, 승인 시점에 존재하는 모든 지점, 이후 신설 지점은 자동 포함되지 않음) 또는 검색 가능한 지점 멀티셀렉트 드롭다운(선택 지점은 아래 칩으로 표시·개별 제거, → `branchIds`). `MANAGER`/`VIEWER`는 둘 중 하나가 필수이며 비어 있으면 요청 없이 인라인 오류를 표시한다. `ADMIN`을 고르면 지점 선택을 숨기고 `ADMIN은 항상 전 지점에 접근합니다` 안내만 표시한다(요청 본문은 `{ role: "ADMIN" }`). → `[승인 확정]` 호출(`POST /admin/users/:id/approve`). ESC·X로 닫히며(요청 중 제외), 지점 드롭다운이 열려 있으면 ESC는 드롭다운만 닫는다.
+  - 승인 후 `[역할·지점 수정]` `Dialog`는 같은 역할·지점 선택 UI를 재사용해 현재 값(보유 지점이 전 지점이면 `전체 지점` 체크)으로 열고 `PATCH /admin/users/:id`(`role` + `branchIds` 또는 `allBranches`)로 저장하며, 저장 시 해당 사용자가 전 기기에서 즉시 로그아웃됨을 안내한다.
   - `[거절]` 클릭 시 거절 사유 입력 `Dialog`(필수, 5자 이상 — 미달 시 확정 버튼 비활성, "신청자에게는 공개되지 않는 내부 기록" 안내) 후 `POST /admin/users/:id/reject`(`{ reason }`) 호출.
+- **확인 `Dialog` (현재 구현):** `[거절]`(사유 5자 이상, 미달 시 확정 비활성)·`[재심사]`·`[재활성화]`(사유 필수)·`[비활성화]`(전 기기 즉시 로그아웃 안내) 모두 ESC로 닫히는 확인 `Dialog`를 거치며, API 오류(예: `409 LAST_ADMIN_PROTECTED`)는 `Dialog` 안에 한국어로 표시한다. `REJECTED` 행의 `[직접 승인]` 은 가입 승인 `Dialog` + 사유 입력 필수. 사전 계정 등록(`POST /admin/users`)은 보류(dev-checklist).
 - **상태별 행 액션 (허용 전이만 노출, 서버는 그 외 전이를 `409 CONFLICT`로 거부):**
   - `PENDING`: `[승인]` / `[거절]`
   - `APPROVED`: `[수정]`(역할·지점·`DISABLED` 전환)
@@ -433,7 +435,7 @@
 
 **연동 API:** `GET /admin/activity-logs`
 
-- **현재 구현 (콘솔):** 현재 API가 받는 필터만 제공한다 — 수행 주체(`actorType`)·작업 코드(`action`, 정확히 일치)·페이지(`page`)를 URL Search Params로 동기화(새로고침·공유 시 유지). 기간·대상 유형·결과·검색어 필터와 응답의 `ip`·`changesJson`은 API 구현 대기(dev-checklist 블로커). 목록 `상세` 칸은 2줄 미리보기이며, 행 클릭 시 상세 `Dialog`(ESC 닫힘)가 발생 일시(KST)·주체·담당자·IP·작업·대상(예약이면 `[예약 상세 열기]` — 로그 화면을 배경으로 `/reservations/:id` 드로어)·결과·전체 `details`(줄바꿈 유지, 잘림 없음)·`changesJson` `구분 | 변경 전 | 변경 후` 표(민감 키 제외)·원본 JSON(스크롤, 복사)을 보여 준다. 대상 칸의 예약 링크도 같은 방식으로 드로어를 연다.
+- **현재 구현 (콘솔):** 기간(`dateFrom`~`dateTo`, URL에 없으면 최근 7일, `[전체 기간]` = `period=all`)·수행 주체(`actorType`)·대상 유형(`targetType`)·결과(`status`)·검색어(`search`)·작업 코드(`action`, 정확히 일치)·페이지(`page`)를 URL Search Params로 동기화한다(새로고침·공유 시 유지, 텍스트 필터는 Enter로 적용). 목록 `상세` 칸은 2줄 미리보기이며, 행 클릭 시 상세 `Dialog`(ESC 닫힘)가 발생 일시(KST)·주체·담당자·IP·작업·대상(예약이면 `[예약 상세 열기]` — 로그 화면을 배경으로 `/reservations/:id` 드로어)·결과·전체 `details`(줄바꿈 유지, 잘림 없음)·`changesJson` `구분 | 변경 전 | 변경 후` 표(민감 키 제외)·원본 JSON(스크롤, 복사)을 보여 준다. 대상 칸의 예약 링크도 같은 방식으로 드로어를 연다.
 
 - **필터 바 (URL Search Params 동기화):**
   - 기간 선택 (`dateFrom` ~ `dateTo`, 기본 최근 7일)
