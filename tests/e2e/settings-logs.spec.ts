@@ -221,6 +221,75 @@ test('holidays tab: admin override badge, sync result counts, sync failure messa
   await expect(page.getByText('다음 정기 실행에서 자동으로 재시도')).toBeVisible();
 });
 
+test('slots tab: branch × time pivot, close warning with booked count, apply defaults to several branches', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  const eff = (branchId: string, date: string, booked: number) => ({
+    branchId,
+    date,
+    slots: [
+      { slotTime: '12:00', effectiveCapacity: 1, bookedTeams: 0, source: 'DEFAULT', reason: null },
+      { slotTime: '15:30', effectiveCapacity: 0, bookedTeams: 0, source: 'OPERATING_HOURS', reason: null },
+      { slotTime: '18:00', effectiveCapacity: 2, bookedTeams: booked, source: branchId === BRANCH_2 ? 'OVERRIDE' : 'DEFAULT', reason: '단체' },
+    ],
+  });
+  await page.route('**/api/v1/admin/slots/effective**', (route) => {
+    const u = new URL(route.request().url());
+    const ids = (u.searchParams.get('branchIds') ?? '').split(',');
+    const date = u.searchParams.get('dateFrom')!;
+    return route.fulfill({ json: { data: ids.map((id) => eff(id, date, id === BRANCH_1 ? 2 : 1)) } });
+  });
+  await page.goto('/settings?tab=slots');
+
+  // Close warning: 18:00 holds 2 bookings at 명동중앙점; dismiss keeps the dialog and sends nothing.
+  await page.getByTestId('slot-cell-18:00').click();
+  const patchesBefore = calls.filter((c) => c.method === 'PATCH').length;
+  let warning = '';
+  page.once('dialog', (d) => {
+    warning = d.message();
+    void d.dismiss();
+  });
+  await page.getByTestId('override-close-btn').click();
+  await expect.poll(() => warning).toContain('기존 예약(확정·결제 대기) 2건');
+  expect(warning).toContain('18:00 — 2팀');
+  expect(warning).toContain('자동 취소되지 않으며');
+  await expect(page.getByTestId('override-dialog')).toBeVisible();
+  expect(calls.filter((c) => c.method === 'PATCH').length).toBe(patchesBefore);
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('override-close-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  expect(calls.filter((c) => c.method === 'PATCH').length).toBe(patchesBefore + 1);
+
+  // Defaults applied to the other branch too: one PUT per branch.
+  await page.getByTestId('edit-defaults-btn').click();
+  await page.getByTestId('apply-to-branches').getByLabel('왕비집 종로점').check();
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('왕비집 종로점');
+    void d.accept();
+  });
+  await page.getByTestId('save-defaults-btn').click();
+  await expect(page.getByText('기본 슬롯을 저장했습니다 (2개 지점).')).toBeVisible();
+  const puts = calls.filter((c) => c.method === 'PUT' && c.url.includes('/slots/defaults'));
+  expect(puts.map((c) => new URL(c.url).searchParams.get('branchId'))).toEqual([BRANCH_1, BRANCH_2]);
+  expect(puts[0]!.body).toEqual(puts[1]!.body);
+
+  // Pivot: all branches as columns, union of times as rows.
+  await page.getByTestId('slots-branch-select').selectOption('__all__');
+  const pivot = page.getByTestId('slots-pivot');
+  await expect(pivot).toBeVisible();
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-18:00`)).toHaveText('2/2');
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).toContainText('날짜 지정');
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-15:30`)).toContainText('영업 외');
+  await expect(page.getByTestId('edit-defaults-btn')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('slots-pivot.png') });
+  await page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`).click();
+  await expect(page.getByTestId('override-dialog')).toContainText('18:00 오버라이드');
+  await expect(page.getByTestId('override-capacity')).toHaveValue('2');
+  await page.getByTestId('override-save-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  expect(calls.filter((c) => c.method === 'PATCH').at(-1)!.body).toMatchObject({ branchId: BRANCH_2, slotTimes: ['18:00'], capacity: 2 });
+});
+
 test('MANAGER: only assigned branch is editable', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1] });
   await mockSettingsApi(page);

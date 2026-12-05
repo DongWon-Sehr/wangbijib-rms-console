@@ -399,6 +399,27 @@ export interface EffectiveSlot {
   reason?: string | null;
 }
 
+export interface EffectiveBranchDay {
+  branchId: string;
+  date: string;
+  slots: EffectiveSlot[];
+}
+
+/** `GET /admin/slots/effective` (max 42 days, permitted branches only). */
+export function fetchEffectiveSlots(branchIds: string[], dateFrom: string, dateTo: string) {
+  const qs = new URLSearchParams({ branchIds: branchIds.join(','), dateFrom, dateTo });
+  return apiJson<EffectiveBranchDay[]>(`/admin/slots/effective?${qs}`);
+}
+
+/** Effective slots of several branches on one date (slots pivot, calendar day view). */
+export function useEffectiveSlotsByBranch(branchIds: string[], date: string, enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'slots', 'effective', branchIds.join(','), date],
+    enabled: enabled && branchIds.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    queryFn: () => fetchEffectiveSlots(branchIds, date, date),
+  });
+}
+
 /** Effective capacity + booked teams for one branch/date (`GET /admin/slots/effective`, untyped in openapi). */
 export function useEffectiveSlots(branchId: string, date: string) {
   return useQuery({
