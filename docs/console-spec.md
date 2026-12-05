@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.47  
-**최근작성일:** 2026.12.05 22:38:40
+**버전:** Draft 0.48  
+**최근작성일:** 2026.12.05 22:41:52
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -104,7 +104,7 @@
        - **사용자별 미확인 배지:** `admin_users.activity_feed_seen_at` 이후 항목 수를 배지로 표시하며, 피드를 열면 `POST .../activity/seen`(`seen_at = NOW()`)을 호출해 배지를 비운다. SSE `RESERVATION_CHANGED` 수신 시 피드 쿼리를 리페치한다.
     3. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
-       - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 4종 미결 이슈 요약 리스트를 표시한다. *(`PENDING_PAYMENT`는 15분 TTL 임시 상태이므로 Bell 배지·드롭다운에서 제외하며 예약 목록 상태 필터로만 조회한다.)*
+       - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 4종 미결 이슈 요약 리스트를 표시한다. *(`PENDING_PAYMENT`는 10분 TTL 임시 상태이므로 Bell 배지·드롭다운에서 제외하며 예약 목록 상태 필터로만 조회한다.)*
        ```ts
        interface NotificationCountsResponse {
          totalBadgeCount: number;
