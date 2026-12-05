@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Mail, Send, X } from 'lucide-react';
+import { ArrowRightLeft, CreditCard, Mail, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatApiError } from '../../api/client';
 import {
@@ -6,10 +6,13 @@ import {
   useChangeReservationStatus,
   useCorrectEmailAndResend,
   useMarkReservationRead,
+  useRefundDeposit,
   useResendTelegram,
+  useRetryDeposit,
   useSendTemplateEmail,
   useTransferReservation,
   useUpdateAdminReservation,
+  useVoidDeposit,
   type AdminMe,
   type PublicBranch,
 } from '../../api/queries';
@@ -40,11 +43,15 @@ export function ReservationDrawer({
   const resendTgMut = useResendTelegram();
   const correctEmailMut = useCorrectEmailAndResend();
   const sendTplMut = useSendTemplateEmail();
+  const voidDepositMut = useVoidDeposit();
+  const refundDepositMut = useRefundDeposit();
+  const retryDepositMut = useRetryDeposit();
 
   const markedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [correctEmailInput, setCorrectEmailInput] = useState('');
+  const [depositReason, setDepositReason] = useState('');
   const [editing, setEditing] = useState(false);
   const [transferring, setTransferring] = useState(false);
 
@@ -502,6 +509,135 @@ export function ReservationDrawer({
                         </button>
                       </div>
                     </form>
+                  )}
+
+                  {/* Deposit Management (Stage 4) */}
+                  {d.depositStatus !== 'NA' && (
+                    <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-stone-900">
+                          <CreditCard className="h-3.5 w-3.5 text-amber-700" />
+                          보증금 관리 ({d.depositStatus})
+                        </span>
+                        <span className="font-mono font-bold text-stone-900">
+                          ${d.totalAuthorizedAmountUsd} USD
+                        </span>
+                      </div>
+                      {d.depositExpiresAt && (
+                        <div className="text-[11px] text-stone-600">
+                          가승인 만료: {d.depositExpiresAt.slice(0, 10)}
+                        </div>
+                      )}
+                      <input
+                        type="text"
+                        placeholder="보증금 처리 사유 (환불 시 필수)"
+                        value={depositReason}
+                        onChange={(e) => setDepositReason(e.target.value)}
+                        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {d.depositStatus === 'AUTHORIZED' && (
+                          <button
+                            type="button"
+                            disabled={voidDepositMut.isPending}
+                            onClick={async () => {
+                              setError(null);
+                              setNotice(null);
+                              try {
+                                const res = await voidDepositMut.mutateAsync({
+                                  id: d.id,
+                                  ...(depositReason.trim() ? { reason: depositReason.trim() } : {}),
+                                });
+                                setDepositReason('');
+                                setNotice(`보증금 해제(Void) 처리: ${res.depositProcessing}`);
+                              } catch (e) {
+                                setError(formatApiError(e));
+                              }
+                            }}
+                            className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            보증금 해제 (Void)
+                          </button>
+                        )}
+                        {d.depositStatus === 'CAPTURED' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={refundDepositMut.isPending || depositReason.trim().length < 3}
+                              onClick={async () => {
+                                setError(null);
+                                setNotice(null);
+                                try {
+                                  const res = await refundDepositMut.mutateAsync({
+                                    id: d.id,
+                                    refundRate: 50,
+                                    reason: depositReason.trim(),
+                                  });
+                                  setDepositReason('');
+                                  setNotice(`50% 환불 ($${res.refundAmountUsd}) 처리: ${res.depositProcessing}`);
+                                } catch (e) {
+                                  setError(formatApiError(e));
+                                }
+                              }}
+                              className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+                            >
+                              50% 부분 환불
+                            </button>
+                            <button
+                              type="button"
+                              disabled={refundDepositMut.isPending || depositReason.trim().length < 3}
+                              onClick={async () => {
+                                setError(null);
+                                setNotice(null);
+                                try {
+                                  const res = await refundDepositMut.mutateAsync({
+                                    id: d.id,
+                                    refundRate: 100,
+                                    reason: depositReason.trim(),
+                                  });
+                                  setDepositReason('');
+                                  setNotice(`100% 전액 환불 ($${res.refundAmountUsd}) 처리: ${res.depositProcessing}`);
+                                } catch (e) {
+                                  setError(formatApiError(e));
+                                }
+                              }}
+                              className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              100% 전액 환불
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          disabled={retryDepositMut.isPending}
+                          onClick={async () => {
+                            setError(null);
+                            setNotice(null);
+                            try {
+                              await retryDepositMut.mutateAsync(d.id);
+                              setNotice('실패한 보증금 작업을 재시도 큐에 등록했습니다.');
+                            } catch (e) {
+                              setError(formatApiError(e));
+                            }
+                          }}
+                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+                        >
+                          실패 작업 재시도
+                        </button>
+                      </div>
+                      {d.payments.length > 0 && (
+                        <div className="space-y-1 border-t border-amber-200/70 pt-2 text-[11px] text-stone-600">
+                          {d.payments.map((p, i) => (
+                            <div key={String(p.id ?? i)} className="flex justify-between gap-2">
+                              <span className="font-mono">
+                                {String(p.paymentKind ?? 'INITIAL')} · ${String(p.authorizedAmountUsd ?? 0)}
+                              </span>
+                              <span className="font-semibold">{String(p.status ?? '')}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* Notifications & Logs (Stage 3) */}
