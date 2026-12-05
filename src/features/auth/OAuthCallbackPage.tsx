@@ -23,7 +23,7 @@ export function OAuthCallbackPage() {
       return;
     }
 
-    const redirectUri = `${window.location.origin}/auth/callback/${provider}`;
+    const redirectUri = `${window.location.origin}/auth/${provider}/callback`;
     void completeOAuth(provider, { code, redirectUri, state })
       .then((me) => {
         qc.setQueryData(queryKeys.me, me);

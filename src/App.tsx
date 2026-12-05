@@ -38,7 +38,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/auth/callback/:provider" element={<OAuthCallbackPage />} />
+      <Route path="/auth/:provider/callback" element={<OAuthCallbackPage />} />
       <Route path="/pending" element={<AuthStatusPage mode="pending" />} />
       <Route path="/denied" element={<AuthStatusPage mode="denied" />} />
       <Route path="/*" element={<ProtectedConsole />} />
