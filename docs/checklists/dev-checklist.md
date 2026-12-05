@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.3  
-**최근작성일:** 2026.12.05 08:42:00  
+**버전:** Draft 0.4  
+**최근작성일:** 2026.12.05 13:56:30  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.04):** 이 레포는 아직 0단계 시작 전. API는 0단계 완료 — dev 서버 `https://dev-api.wangbijib-restaurant.com`(`/health`, `/openapi.json`)가 떠 있다. API 타입 생성은 `main`에 아직 `openapi.json`이 없으므로(첫 릴리스 전) `https://dev-api.wangbijib-restaurant.com/openapi.json` 또는 api 레포 `dev` 브랜치의 `openapi.json`(`https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/dev/openapi.json`)을 쓴다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05):** 0·2·3·4·5단계 구현 완료 및 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #10까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑 및 영업시간/슬롯 상세 편집 UI 보완(선택). 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -20,7 +20,7 @@
 - [x] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (5.4절)
 - [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
 - [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
-- [ ] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포, `dev-admin.` CNAME (setup-checklist)
+- [x] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포 (`dev-admin.` CNAME 전환 대기)
 
 ## 2. 관리자 로그인 · 예약 관리
 
@@ -33,21 +33,21 @@
 
 ## 3. 알림 · 실시간
 
-- [ ] SSE 구독 `GET /admin/events` — 캐시 무효화·변경 행 하이라이트 (5.3절)
-- [ ] 헤더 "예약 알림" 활동 피드
-- [ ] 텔레그램 발송 상태 표시·수동 재발송
+- [x] SSE 구독 `GET /admin/events` — 캐시 무효화 (5.3절)
+- [x] 헤더 "예약 알림" 활동 피드 및 이슈 Bell 팝오버
+- [x] 텔레그램 발송 상태 표시·수동 재발송·이메일 오타 교정 및 재발송
 
 ## 4. 9인 이상 보증금
 
-- [ ] 보증금 상세 — 결제 이력(`INITIAL` / `INCREMENTAL`), 상태 배지(`VOID_PENDING` 포함) (4.2절)
-- [ ] Void · 매입 · 환불 처리 `Dialog`, `409 CONFLICT` `details.reason` 안내
-- [ ] `409 REAUTHORIZATION_REQUIRED` 안내
+- [x] 보증금 상세 — 결제 이력(`INITIAL` / `INCREMENTAL`), 상태 배지(`VOID_PENDING` 포함) (4.2절)
+- [x] Void · 50%/100% 환불 · 실패 작업 재시도 처리 UI (4.2절)
+- [ ] `409 REAUTHORIZATION_REQUIRED` 전용 안내 보강
 
 ## 5. 운영 기능
 
-- [ ] 시스템 설정 — 지점·운영시간·슬롯·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절)
-- [ ] 활동 로그 뷰 (`ADMIN`) (4.5절)
-- [ ] 예약 통계 뷰 (4.6절)
+- [x] 시스템 설정 — 지점·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절, 영업시간·슬롯 상세 UI는 추후 보완)
+- [x] 활동 로그 뷰 (`ADMIN`) (4.5절)
+- [x] 예약 통계 뷰 (4.6절)
 
 ## 6. 전환
 
