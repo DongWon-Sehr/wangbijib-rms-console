@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.15  
-**최근작성일:** 2026.12.05 17:21:08  
+**버전:** Draft 0.16  
+**최근작성일:** 2026.12.05 17:31:06  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -38,7 +38,7 @@
 - [x] 예약 상세 딥링크 `/reservations/:id` — 목록·캘린더·Bell·활동 피드에서 push, 닫기 시 복귀, `4xx` 토스트 후 목록, 비로그인 진입 시 로그인 후 원래 경로 복귀 (3.2절)
 - [x] 활동 로그 경로 `/activity-logs` (구 `/logs` 리다이렉트) (3.2절)
 - [x] 미저장 이탈 경고 — Data Router(`createBrowserRouter`) 전환, 예약 드로어 Dirty 시 경로 이동(`useBlocker`, 뒤로 가기·링크)·새로고침/탭 닫기(`beforeunload`) 확인, 확인 시 편집 폐기 (5.3절 6항)
-- [ ] 보류: 설정 탭 다이얼로그(슬롯 일괄·지점·메일 템플릿 편집)의 `useBlocker`·`beforeunload` 적용
+- [x] 설정 탭 미저장 경고 — 슬롯 기본값 초안·오버라이드 `Dialog`·지점 폼·메일 템플릿 입력, 경로 이동·새로고침·설정 탭 전환·`Dialog` 닫기 확인. 드로어와 함께 단일 `UnsavedChangesBlocker` + `useUnsavedChangesGuard` 레지스트리로 통합(React Router blocker 1개 제한) (5.3절 6항)
 - [x] 드로어 보강 — `409 VERSION_CONFLICT` 충돌 배너 + `[최신 데이터 불러오기]`, 예약번호·이메일·연락처 복사, 잔여 슬롯 드롭다운(`/admin/slots/effective`, 마감은 초과 허용 시만), 고객명 영문 규칙(변경 시만 전송), 수동 템플릿 메일 `Dialog`(활성 템플릿·대체 지점 필수), 텔레그램 대상 체크박스·지점 채널 미설정 처리·60초 쿨다운·`429` 동기화, 이메일 교정 토큰 회전 확인, SSE 시 열린 상세·잔여 슬롯 재조회 (4.2절)
 - [x] 수동 예약 모달 — 잔여 슬롯 드롭다운, 고객 언어 선택, 영문 이름 인라인 검증, 보증금 미적용 안내 (4.1절)
 - [x] 에러 코드 → 안내 문구 매핑
@@ -48,7 +48,7 @@
 - [x] SSE 구독 `GET /admin/events` — 캐시 무효화 (5.3절)
 - [x] 헤더 SSE 상태 점(연결됨/재연결 중/연결 제한 — `401`·`429` 스트림 수 초과 시 세션 재확인·60초 후 재연결)·전역 새로고침 버튼, `ADMIN` 본사 텔레그램 채널 미설정 배너, `BroadcastChannel` 로그아웃·`401` 탭 전파, 조회 `429` 1회 지연 재시도·대기 시간 안내 (3.1절, 5.3절 3·5항)
 - [x] 권한 가드 `canDo`/`useCan().can`/`<Can>` 액션 매트릭스 + 단위 테스트 (5.3절 4항)
-- [ ] 보류: 변경 하이라이트(`useRowHighlight`), 탭 간 SSE 스트림 공유(현재 탭마다 1개, 세션당 5개 초과 시 `limited`)
+- [x] 변경 하이라이트(목록 행·모바일 카드·캘린더 칩 3초 플래시, `changeType` 색상, `prefers-reduced-motion` 시 테두리), 탭 간 SSE 스트림 공유(Web Locks 리더 탭 1개만 스트림 + `BroadcastChannel` 이벤트·상태 전달, 리더 종료 시 다음 탭 승계) (5.3절 5항)
 - [x] 헤더 "예약 알림" 활동 피드 및 이슈 Bell 팝오버
 - [x] 텔레그램 발송 상태 표시·수동 재발송·이메일 오타 교정 및 재발송
 

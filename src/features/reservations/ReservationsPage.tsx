@@ -24,6 +24,7 @@ import {
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { addDaysYmd, getTodayKst, STATUS_BADGE_CLASSES, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
+import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
 import { CreateReservationModal } from './CreateReservationModal';
 import { DEPOSIT_LABELS } from './deposit';
 
@@ -121,6 +122,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const telegramFailedCount = useNotificationCounts(true).data?.counts.failedTelegram ?? 0;
 
   const listQuery = useAdminReservations(queryParams);
+  const highlights = useRowHighlights();
   const rows = listQuery.data?.data ?? [];
   const meta = listQuery.data?.meta;
 
@@ -428,9 +430,10 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   key={r.id}
                   onClick={() => openReservation(r.id)}
                   data-testid={`res-row-${r.reservationCode}`}
+                  data-highlight={highlightProps(highlights[r.id])['data-highlight']}
                   className={`cursor-pointer transition hover:bg-stone-50 ${
                     !r.isRead ? 'bg-amber-50/35' : ''
-                  }`}
+                  } ${highlightProps(highlights[r.id]).className}`}
                 >
                   <td className="px-3 py-3.5 text-center font-mono text-stone-500">
                     <span className="inline-flex items-center gap-1">
@@ -536,9 +539,10 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             type="button"
             onClick={() => openReservation(r.id)}
             data-testid={`res-card-${r.reservationCode}`}
+            data-highlight={highlightProps(highlights[r.id])['data-highlight']}
             className={`block w-full rounded-2xl border border-[#E7E2DA] bg-white p-4 text-left ${
               !r.isRead ? 'ring-1 ring-[#8B2635]/40' : ''
-            }`}
+            } ${highlightProps(highlights[r.id]).className}`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>

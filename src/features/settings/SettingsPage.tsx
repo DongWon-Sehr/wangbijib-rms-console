@@ -1,9 +1,10 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
+import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
@@ -30,7 +31,26 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const [params, setParams] = useSearchParams();
   const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
   const tab: Tab = visibleTabs.find((t) => t.id === params.get('tab'))?.id ?? 'slots';
-  const setTab = (next: Tab) => setParams({ tab: next });
+  // Unsaved edits per form (branch-<id>, mail, slots); one route-level guard covers them all.
+  const [dirtyForms, setDirtyForms] = useState<Record<string, boolean>>({});
+  const markDirty = useCallback(
+    (key: string, dirty: boolean) => setDirtyForms((m) => (!!m[key] === dirty ? m : { ...m, [key]: dirty })),
+    [],
+  );
+  const markSlotsDirty = useCallback((dirty: boolean) => markDirty('slots', dirty), [markDirty]);
+  const anyDirty = Object.values(dirtyForms).some(Boolean);
+  useUnsavedChangesGuard(anyDirty);
+  const setTab = (next: Tab) => {
+    if (!confirmDiscard(anyDirty)) return false;
+    setDirtyForms({});
+    // Discard the mail draft too (its state outlives the tab).
+    setTplName('');
+    setTplSubject('');
+    setTplBody('');
+    setTplAlt(false);
+    setParams({ tab: next });
+    return true;
+  };
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -75,6 +95,8 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const [tplSubject, setTplSubject] = useState('');
   const [tplBody, setTplBody] = useState('');
   const [tplAlt, setTplAlt] = useState(false);
+  const mailDirty = !!(tplName || tplSubject || tplBody || tplAlt);
+  useEffect(() => markDirty('mail', mailDirty), [mailDirty, markDirty]);
   const templatesQ = useQuery({
     queryKey: ['admin', 'ops', 'templates'],
     enabled: tab === 'mail',
@@ -112,7 +134,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" data-testid="settings-page" data-dirty={anyDirty || undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4">
         <div className="flex items-center gap-2">
           <Settings className="h-5 w-5 text-[#8B2635]" />
@@ -125,7 +147,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 type="button"
                 data-testid={`settings-tab-${t.id}`}
                 onClick={() => {
-                  setTab(t.id);
+                  if (t.id === tab || !setTab(t.id)) return;
                   setErr(null);
                   setMsg(null);
                 }}
@@ -156,6 +178,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         <SlotsTab
           me={me}
           branches={branchesQ.data ?? []}
+          onDirtyChange={markSlotsDirty}
           onResult={(m, e) => {
             setMsg(m);
             setErr(e);
@@ -190,6 +213,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                     }),
                   });
                   await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'branches'] });
+                  markDirty(`branch-${b.id}`, false);
                 }, `${b.nameI18n.ko} 설정을 저장했습니다.`);
               }}
               className="rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs"
@@ -210,7 +234,11 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   <span className="rounded bg-stone-100 px-2 py-1 text-[11px] text-stone-500">읽기 전용</span>
                 )}
               </div>
-              <fieldset disabled={!canEditBranch(b.id)} className="grid gap-3 disabled:opacity-80 sm:grid-cols-4">
+              <fieldset
+                disabled={!canEditBranch(b.id)}
+                onChange={() => markDirty(`branch-${b.id}`, true)}
+                className="grid gap-3 disabled:opacity-80 sm:grid-cols-4"
+              >
                 <label className="space-y-1">
                   <span className="text-stone-500">운영 모드</span>
                   <select

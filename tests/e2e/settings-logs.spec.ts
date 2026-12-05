@@ -378,3 +378,63 @@ test('activity logs: default last-7-days period, target/status/search/date filte
   await expect(page).toHaveURL(/period=all/);
   await expect.poll(() => requests.at(-1)!.searchParams.has('dateFrom')).toBe(false);
 });
+
+test('settings: unsaved branch edit confirms before leaving; dismiss stays, accept leaves', async ({ page }) => {
+  test.skip(test.info().project.name.startsWith('mobile'), 'top nav links are desktop-only');
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=branches');
+  const form = page.getByTestId(`branch-form-${BRANCH_1}`);
+  await form.locator('input[name="maxPax"]').fill('40');
+  await expect(page.getByTestId('settings-page')).toHaveAttribute('data-dirty', 'true');
+
+  const dialogs: string[] = [];
+  page.once('dialog', (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  await page.getByTestId('nav-calendar').click();
+  await expect.poll(() => dialogs.length).toBe(1);
+  expect(dialogs[0]).toContain('저장하지 않은 변경 사항');
+  await expect(page).toHaveURL(/\/settings/);
+
+  // Switching settings tabs asks too.
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByTestId('settings-tab-mail').click();
+  await expect(page).toHaveURL(/tab=branches/);
+
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('nav-calendar').click();
+  await expect(page).toHaveURL(/\/calendar/);
+});
+
+test('settings: dirty override dialog confirms on ESC; mail draft confirms on tab switch', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=slots');
+  await page.getByTestId('open-batch-override-btn').click();
+  const dialog = page.getByTestId('override-dialog');
+  // Untouched dialog closes without asking.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId('open-batch-override-btn').click();
+  await page.getByTestId('override-capacity').fill('3');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: '닫기' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId('settings-tab-mail').click();
+  await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('초안');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/tab=mail/);
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/tab=holidays/);
+  await page.getByTestId('settings-tab-mail').click();
+  await expect(page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)')).toHaveValue('');
+});

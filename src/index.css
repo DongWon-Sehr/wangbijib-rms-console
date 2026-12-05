@@ -1,1 +1,30 @@
 @import "tailwindcss";
+
+/* SSE change highlight (rowHighlight.ts): 3s background flash; static outline when motion is reduced. */
+@keyframes row-flash-bg {
+  from {
+    background-color: var(--flash);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.row-flash {
+  animation: row-flash-bg 3s ease-out;
+}
+.row-flash-created {
+  --flash: rgb(187 247 208);
+}
+.row-flash-updated {
+  --flash: rgb(254 215 170);
+}
+.row-flash-cancelled {
+  --flash: rgb(254 202 202);
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-flash {
+    animation: none;
+    outline: 2px solid var(--flash);
+    outline-offset: -2px;
+  }
+}
