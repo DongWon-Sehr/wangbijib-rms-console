@@ -1,0 +1,98 @@
+import { addDaysYmd, getTodayKst } from '../../utils/kst';
+
+// Deposit rules mirrored from the API (payment-and-deposit-policy.md 4.1, 5.2) so the console can
+// pre-select the policy default and block saves the server would reject.
+
+export type DepositAction = 'VOID' | 'CAPTURE_50' | 'CAPTURE_100';
+
+export const DEPOSIT_ACTION_RATE: Record<DepositAction, 0 | 50 | 100> = {
+  VOID: 0,
+  CAPTURE_50: 50,
+  CAPTURE_100: 100,
+};
+
+/** KST calendar days from today to the visit date (0 = today, negative = past). */
+export function daysUntilVisit(reservedDate: string, now = new Date()): number {
+  const a = new Date(`${reservedDate}T00:00:00Z`).getTime();
+  const b = new Date(`${getTodayKst(now)}T00:00:00Z`).getTime();
+  return Math.round((a - b) / 86_400_000);
+}
+
+/** 4-tier cancellation policy: D-3+ VOID, D-2 CAPTURE_50, D-1/same day CAPTURE_100. */
+export function policyDepositAction(days: number): DepositAction {
+  if (days >= 3) return 'VOID';
+  if (days === 2) return 'CAPTURE_50';
+  return 'CAPTURE_100';
+}
+
+export function captureAmountUsd(authorizedUsd: number, action: DepositAction): number {
+  return Math.round(authorizedUsd * DEPOSIT_ACTION_RATE[action]) / 100;
+}
+
+/** The hold must outlive the D+3 04:00 KST auto-void of the new visit date, else the card needs re-authorization. */
+export function requiresReauthorization(nextReservedDate: string, depositExpiresAt: string | null | undefined): boolean {
+  // Empty/partial date input (form not synced yet or cleared) cannot be judged; the server re-checks on save.
+  if (!depositExpiresAt || !/^\d{4}-\d{2}-\d{2}$/.test(nextReservedDate)) return false;
+  const autoVoidAt = new Date(`${addDaysYmd(nextReservedDate, 3)}T04:00:00+09:00`).getTime();
+  return autoVoidAt > new Date(depositExpiresAt).getTime();
+}
+
+/** NO_SHOW is allowed from visit time + 10 min through visit date + 2 days (KST), same as the server. */
+export function isNoShowWindowOpen(reservedDate: string, slotTime: string, now = new Date()): boolean {
+  const visitAt = new Date(`${reservedDate}T${slotTime}:00+09:00`).getTime();
+  return now.getTime() >= visitAt + 10 * 60_000 && getTodayKst(now) <= addDaysYmd(reservedDate, 2);
+}
+
+/** `D-12`, `D-day`, `D+1` relative to today (KST) for an ISO timestamp. */
+export function dDayLabel(iso: string, now = new Date()): string {
+  const days = daysUntilVisit(getTodayKst(new Date(iso)), now);
+  if (days === 0) return 'D-day';
+  return days > 0 ? `D-${days}` : `D+${-days}`;
+}
+
+export const DEPOSIT_LABELS: Record<string, string> = {
+  NA: 'N/A',
+  PENDING: '결제 대기',
+  AUTHORIZED: '가승인',
+  CAPTURED: '매입',
+  VOIDED: '해제',
+  EXPIRED: '만료',
+  PARTIALLY_REFUNDED: '부분환불',
+  REFUNDED: '환불',
+  CAPTURE_DECLINED: '매입거절',
+  TRANSFERRED: '이전됨',
+};
+
+export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {
+  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
+  AUTHORIZED: 'bg-blue-50 text-blue-800 border-blue-200',
+  CAPTURED: 'bg-purple-50 text-purple-800 border-purple-200',
+  VOIDED: 'bg-stone-100 text-stone-600 border-stone-200',
+  EXPIRED: 'bg-red-50 text-red-700 border-red-200',
+  PARTIALLY_REFUNDED: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  REFUNDED: 'bg-teal-50 text-teal-800 border-teal-200',
+  CAPTURE_DECLINED: 'bg-red-50 text-red-800 border-red-200',
+  TRANSFERRED: 'bg-stone-100 text-stone-600 border-stone-200',
+};
+
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  CREATED: '생성',
+  AUTHORIZED: '가승인',
+  VOID_PENDING: '해제 대기',
+  VOIDED: '해제',
+  CAPTURED: '매입',
+  PARTIALLY_REFUNDED: '부분환불',
+  REFUNDED: '환불',
+  CAPTURE_DECLINED: '매입거절',
+  EXPIRED: '만료',
+  FAILED: '실패',
+};
+
+export const CAPTURE_REASON_LABELS: Record<string, string> = {
+  NO_SHOW: '노쇼',
+  LATE_CANCEL_50: '늦은 취소 50%',
+  LATE_CANCEL_100: '늦은 취소 100%',
+  ADMIN_MANUAL: '관리자 예외',
+};
+
+export const formatUsd = (v: number) => `$${v.toFixed(2)}`;

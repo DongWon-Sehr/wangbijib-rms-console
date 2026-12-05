@@ -331,12 +331,17 @@ export function useSendTemplateEmail() {
   });
 }
 
+// Deposit mutations share a key so the drawer can ignore ESC while any of them is in flight.
+export const DEPOSIT_MUTATION_KEY = ['admin', 'deposit'] as const;
+
 export function useVoidDeposit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { id: string; reason?: string }) => {
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string; reason?: string }) => {
       const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/void', {
         params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
         body: params.reason ? { reason: params.reason } : {},
       });
       return unwrap(res).data;
@@ -351,9 +356,11 @@ export function useVoidDeposit() {
 export function useRefundDeposit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { id: string; refundRate: 50 | 100; reason: string }) => {
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string; refundRate: 50 | 100; reason: string }) => {
       const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/refund', {
         params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
         body: { refundRate: params.refundRate, reason: params.reason },
       });
       return unwrap(res).data;
@@ -368,14 +375,16 @@ export function useRefundDeposit() {
 export function useRetryDeposit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string }) => {
       const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/retry', {
-        params: { path: { id } },
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
       });
       return unwrap(res).data;
     },
-    onSuccess: (_, id) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.reservation(id) });
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
       void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
     },
   });
