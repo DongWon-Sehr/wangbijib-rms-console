@@ -54,14 +54,35 @@ export const DEPOSIT_LABELS: Record<string, string> = {
   NA: 'N/A',
   PENDING: '결제 대기',
   AUTHORIZED: '가승인',
-  CAPTURED: '매입',
-  VOIDED: '해제',
-  EXPIRED: '만료',
-  PARTIALLY_REFUNDED: '부분환불',
-  REFUNDED: '환불',
-  CAPTURE_DECLINED: '매입거절',
-  TRANSFERRED: '이전됨',
+  CAPTURED: '승인',
+  VOIDED: '가승인 취소',
+  EXPIRED: '가승인 취소',
+  PARTIALLY_REFUNDED: '부분 환불',
+  REFUNDED: '전액 환불',
+  CAPTURE_DECLINED: '승인 거절',
+  TRANSFERRED: '가승인 취소',
 };
+
+// Staff sees five states: 가승인 / 부분 승인 / 승인 / 가승인 취소 / 승인 거절 (with amounts when known).
+export function depositLabel(status: string, depositUsd?: number, capturedUsd?: number | null): string {
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+  if (status === 'AUTHORIZED' && depositUsd) return `가승인 ${usd(depositUsd)}`;
+  if (status === 'CAPTURED' && capturedUsd != null) {
+    return depositUsd && capturedUsd < depositUsd
+      ? `부분 승인 (${usd(depositUsd)} 중 ${usd(capturedUsd)})`
+      : `승인 ${usd(capturedUsd)}`;
+  }
+  return DEPOSIT_LABELS[status] ?? status;
+}
+
+// List filter: one option per staff-visible state (가승인 취소 covers three DB statuses; API takes CSV).
+export const DEPOSIT_FILTER_OPTIONS: [string, string][] = [
+  ['NA', 'N/A (8인 이하)'],
+  ['AUTHORIZED', '가승인'],
+  ['CAPTURED', '승인 · 부분 승인'],
+  ['VOIDED,EXPIRED,TRANSFERRED', '가승인 취소'],
+  ['CAPTURE_DECLINED', '승인 거절'],
+];
 
 export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {
   PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -78,13 +99,13 @@ export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   CREATED: '생성',
   AUTHORIZED: '가승인',
-  VOID_PENDING: '해제 대기',
-  VOIDED: '해제',
-  CAPTURED: '매입',
-  PARTIALLY_REFUNDED: '부분환불',
-  REFUNDED: '환불',
-  CAPTURE_DECLINED: '매입거절',
-  EXPIRED: '만료',
+  VOID_PENDING: '취소 대기',
+  VOIDED: '가승인 취소',
+  CAPTURED: '승인',
+  PARTIALLY_REFUNDED: '부분 환불',
+  REFUNDED: '전액 환불',
+  CAPTURE_DECLINED: '승인 거절',
+  EXPIRED: '가승인 취소',
   FAILED: '실패',
 };
 

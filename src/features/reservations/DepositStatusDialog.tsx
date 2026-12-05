@@ -13,9 +13,9 @@ import {
 const MIN_REASON = 5;
 
 const ACTION_COPY: Record<DepositAction, { label: string; detail: string }> = {
-  VOID: { label: '전체 해제 (VOID)', detail: '100% 환불 · 수수료 $0' },
-  CAPTURE_50: { label: '50% 매입 (CAPTURE_50)', detail: '50% 환불 · 잔여 자동 해제' },
-  CAPTURE_100: { label: '100% 매입 (CAPTURE_100)', detail: '환불 불가' },
+  VOID: { label: '가승인 취소', detail: '청구 없음' },
+  CAPTURE_50: { label: '부분 승인 (50%)', detail: '위약금 50% 청구' },
+  CAPTURE_100: { label: '승인 (100%)', detail: '위약금 전액 청구' },
 };
 
 /** NO_SHOW / CANCELLED on a reservation holding an AUTHORIZED deposit: pick depositAction, reason, then confirm twice. */
@@ -46,7 +46,7 @@ export function DepositStatusDialog({
   const reasonOk = reasonLen >= MIN_REASON;
   const graceOk = kind === 'CANCELLED' || graceChecked;
   const valid = reasonOk && graceOk;
-  const title = kind === 'NO_SHOW' ? '노쇼 확정 + 보증금 매입' : '예약 취소 + 보증금 처리';
+  const title = kind === 'NO_SHOW' ? '노쇼 확정 + 보증금 승인' : '예약 취소 + 보증금 처리';
   const dayLabel = days > 0 ? `D-${days}` : days === 0 ? '당일' : `D+${-days}`;
 
   return (
@@ -76,7 +76,7 @@ export function DepositStatusDialog({
           {kind === 'NO_SHOW' ? (
             <>
               <p data-testid="noshow-capture-amount" className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-900">
-                가승인액 {formatUsd(authorized)} 100% 전액을 매입합니다(환불 불가).
+                가승인액 {formatUsd(authorized)} 100% 전액을 승인(청구)합니다.
               </p>
               <label className="flex items-center gap-2 text-stone-700">
                 <input
@@ -106,7 +106,7 @@ export function DepositStatusDialog({
                     <span className="font-semibold">{ACTION_COPY[a].label}</span>
                     <span className="ml-1 text-stone-500">{ACTION_COPY[a].detail}</span>
                   </span>
-                  <span className="ml-auto font-mono">매입 {formatUsd(captureAmountUsd(authorized, a))}</span>
+                  <span className="ml-auto font-mono">승인 {formatUsd(captureAmountUsd(authorized, a))}</span>
                 </label>
               ))}
               {action !== policy && (
@@ -142,7 +142,7 @@ export function DepositStatusDialog({
         <>
           <p data-testid="deposit-status-summary" className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-900">
             {kind === 'NO_SHOW' ? '노쇼로 확정하고' : '예약을 취소하고'}{' '}
-            {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 전액 해제합니다.` : `보증금 ${formatUsd(amount)}을 매입합니다.`} 이 작업은
+            {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 청구 없이 취소합니다.` : `보증금 ${formatUsd(amount)}을 승인(청구)합니다.`} 이 작업은
             되돌릴 수 없습니다.
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>

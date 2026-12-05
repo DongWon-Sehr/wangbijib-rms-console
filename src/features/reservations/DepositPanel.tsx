@@ -14,7 +14,7 @@ import { getTodayKst, toKstDateTime } from '../../utils/kst';
 import {
   CAPTURE_REASON_LABELS,
   DEPOSIT_BADGE_CLASSES,
-  DEPOSIT_LABELS,
+  depositLabel,
   dDayLabel,
   formatUsd,
   PAYMENT_STATUS_LABELS,
@@ -56,7 +56,7 @@ export function dialogErrorMessage(err: unknown): string {
 
 const JOB_TYPE_LABELS: Record<string, string> = {
   PAYPAL_VOID: '보증금 해제',
-  PAYPAL_CAPTURE: '보증금 매입',
+  PAYPAL_CAPTURE: '보증금 승인',
   PAYPAL_REFUND: '보증금 환불',
 };
 
@@ -155,7 +155,7 @@ export function DepositPanel({
               DEPOSIT_BADGE_CLASSES[d.depositStatus] ?? 'bg-stone-100 text-stone-700 border-stone-200'
             }`}
           >
-            {DEPOSIT_LABELS[d.depositStatus] ?? d.depositStatus}
+            {depositLabel(d.depositStatus, d.depositAmountUsd, d.depositCapturedAmountUsd)}
           </span>
           {pending && (
             <span data-testid="deposit-retrying-badge" className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
@@ -192,7 +192,7 @@ export function DepositPanel({
         )}
         {captured && (
           <>
-            <Field label="실매입액" value={money(captured, 'capturedAmountUsd')} />
+            <Field label="승인액" value={money(captured, 'capturedAmountUsd')} />
             <Field label="환불액" value={money(captured, 'refundedAmountUsd')} />
             <Field label="PayPal 수수료" value={money(captured, 'paypalFeeUsd')} />
             <Field label="지점 정산액" value={money(captured, 'netAmountUsd')} />
@@ -231,7 +231,7 @@ export function DepositPanel({
       )}
       {d.depositStatus === 'CAPTURE_DECLINED' && (
         <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800">
-          카드사가 매입을 거절했습니다(매장 손실). 재청구는 지원하지 않습니다.
+          카드사가 승인을 거절했습니다(매장 손실). 재청구는 지원하지 않습니다.
         </p>
       )}
       {d.depositStatus === 'TRANSFERRED' && d.transferredTo && (
@@ -346,12 +346,12 @@ function Field({ label, value }: { label: string; value: string }) {
 
 function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
   const status = String(p.status ?? '');
-  const kind = p.paymentKind === 'INCREMENTAL' ? '재가승인(INCREMENTAL — 증원·날짜 연기)' : '최초(INITIAL)';
+  const kind = p.paymentKind === 'INCREMENTAL' ? '추가 가승인(증원·날짜 연기)' : '최초 가승인';
   const reason = str(p, 'captureReason');
   const penalty = num(p, 'penaltyRate');
   const amounts: [string, string][] = (
     [
-      ['실매입액', 'capturedAmountUsd'],
+      ['승인액', 'capturedAmountUsd'],
       ['환불액', 'refundedAmountUsd'],
       ['수수료', 'paypalFeeUsd'],
       ['정산액', 'netAmountUsd'],
@@ -359,10 +359,10 @@ function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
   ).flatMap(([l, k]) => (num(p, k) == null ? [] : [[l, money(p, k)] as [string, string]]));
   const times = (
     [
-      ['승인', 'authorizedAt'],
+      ['가승인', 'authorizedAt'],
       ['만료', 'expiresAt'],
-      ['해제', 'voidedAt'],
-      ['매입', 'capturedAt'],
+      ['취소', 'voidedAt'],
+      ['승인', 'capturedAt'],
       ['환불', 'refundedAt'],
     ] as const
   ).flatMap(([l, k]) => {
@@ -422,7 +422,7 @@ function VoidDialog({
         가승인액 {formatUsd(d.totalAuthorizedAmountUsd)} 전액을 해제합니다.
       </p>
       <p className="text-stone-600">
-        실제 매입이 일어나지 않아 수수료는 $0입니다. 예약 상태는 CONFIRMED로 유지됩니다. 카드사 실제 해제는 3~7영업일이 걸릴 수
+        실제 청구가 일어나지 않아 수수료는 $0입니다. 예약은 확정 상태로 유지됩니다. 카드사 실제 해제는 3~7영업일이 걸릴 수
         있습니다.
       </p>
       <input
@@ -461,7 +461,7 @@ function RefundDialog({
       {error}
       {step === 1 ? (
         <>
-          <p className="text-stone-700">실매입액 {formatUsd(capturedUsd)} 기준으로 환불 비율을 선택하세요.</p>
+          <p className="text-stone-700">승인액 {formatUsd(capturedUsd)} 기준으로 환불 비율을 선택하세요.</p>
           <fieldset className="space-y-1.5">
             {([100, 50] as const).map((r) => (
               <label key={r} className="flex items-center gap-2 rounded-lg border border-stone-200 px-2.5 py-2">

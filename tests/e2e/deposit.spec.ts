@@ -165,7 +165,7 @@ test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 nee
   await page.getByTestId('deposit-status-reason').fill('고객 항공편 결항 증빙 확인');
   await page.screenshot({ path: test.info().outputPath('deposit-cancel-dialog.png') });
   await page.getByTestId('deposit-status-next').click();
-  await expect(page.getByTestId('deposit-status-summary')).toContainText('보증금 $100.00을 매입');
+  await expect(page.getByTestId('deposit-status-summary')).toContainText('보증금 $100.00을 승인');
   await page.getByTestId('deposit-status-confirm').click();
 
   await expect(dialog).toBeHidden();
@@ -177,7 +177,7 @@ test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 nee
   });
   await expect(page.getByTestId('drawer-notice')).toContainText('자동 재시도 중');
   await expect(page.getByTestId('deposit-retrying-badge')).toBeVisible();
-  await expect(page.getByTestId('deposit-retrying-notice')).toContainText('보증금 매입 1회 시도 · 다음 시도 2026-12-23 12:04');
+  await expect(page.getByTestId('deposit-retrying-notice')).toContainText('보증금 승인 1회 시도 · 다음 시도 2026-12-23 12:04');
   await expect(page.getByTestId('deposit-job-error')).toContainText('PAYPAL 503');
   await expect(page.getByTestId('deposit-void-btn')).toBeHidden();
   // Auto retry still running: no manual [재시도] (spec: DEAD jobs only).
@@ -221,7 +221,7 @@ test('cancel dialog maps VERSION_CONFLICT and CONFLICT inside the dialog', async
   await expect(page.getByTestId('deposit-action-VOID')).toBeChecked();
   await page.getByTestId('deposit-status-reason').fill('고객 요청 취소 (D-9)');
   await page.getByTestId('deposit-status-next').click();
-  await expect(page.getByTestId('deposit-status-summary')).toContainText('가승인 $200.00을 전액 해제');
+  await expect(page.getByTestId('deposit-status-summary')).toContainText('가승인 $200.00을 청구 없이 취소');
   await page.getByTestId('deposit-status-confirm').click();
   await expect(page.getByTestId('deposit-dialog-error')).toContainText('다른 직원이 먼저 예약을 수정했습니다');
   await page.getByTestId('deposit-status-confirm').click();
@@ -251,8 +251,8 @@ test('no-show with deposit: window gating, grace checkbox, CAPTURE_100, COMPLETE
   await page.getByTestId('deposit-status-confirm').click();
   await expect(dialog).toBeHidden();
   expect(statusBody).toMatchObject({ status: 'NO_SHOW', depositAction: 'CAPTURE_100', reason: '30분 경과 연락 두절' });
-  await expect(page.getByTestId('drawer-notice')).toContainText('노쇼 확정·보증금 매입 처리가 완료');
-  await expect(page.getByTestId('deposit-status-badge')).toHaveText('매입');
+  await expect(page.getByTestId('drawer-notice')).toContainText('노쇼 확정·보증금 승인 처리가 완료');
+  await expect(page.getByTestId('deposit-status-badge')).toHaveText('승인');
 });
 
 test('void: lost response reuses the Idempotency-Key, success rotates it', async ({ page }) => {
@@ -292,7 +292,7 @@ test('visit passed: D+3 auto-void notice; payment history collapsed with copyabl
   await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
   await expect(page.getByTestId('deposit-auto-void-notice')).toHaveText('D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)');
   const active = page.getByTestId('payment-active');
-  await expect(active).toContainText('재가승인(INCREMENTAL');
+  await expect(active).toContainText('추가 가승인(증원');
   await expect(active).toContainText('authorizationId: AUTH-2');
   await expect(page.getByTestId('payment-history')).toContainText('이전 가승인 이력 (1)');
 });
