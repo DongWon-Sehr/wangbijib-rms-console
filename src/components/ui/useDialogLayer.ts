@@ -10,6 +10,7 @@ interface Layer {
 }
 
 const stack: Layer[] = [];
+let scrollLocks = 0;
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -50,13 +51,14 @@ function onKeyDown(e: KeyboardEvent) {
 /**
  * Registers an overlay while `open`. Dialogs (`trap: true`, default) also get initial focus,
  * a Tab focus trap, and focus restore on close; dropdowns pass `trap: false` for ESC only.
+ * `lockScroll` (default: same as `trap`) stops the page behind from scrolling while open.
  * `onEscape` decides what ESC does (e.g. ignore while a request is in flight, ask before
  * discarding a dirty form).
  */
 export function useDialogLayer<T extends HTMLElement = HTMLDivElement>(
   open: boolean,
   onEscape: () => void,
-  { trap = true }: { trap?: boolean } = {},
+  { trap = true, lockScroll = trap }: { trap?: boolean; lockScroll?: boolean } = {},
 ) {
   const ref = useRef<T>(null);
   const escapeRef = useRef(onEscape);
@@ -67,6 +69,7 @@ export function useDialogLayer<T extends HTMLElement = HTMLDivElement>(
     const layer: Layer = { onEscape: () => escapeRef.current(), trap, el: () => ref.current };
     stack.push(layer);
     if (stack.length === 1) document.addEventListener('keydown', onKeyDown);
+    if (lockScroll && scrollLocks++ === 0) document.documentElement.style.overflow = 'hidden';
 
     const previous = trap ? (document.activeElement as HTMLElement | null) : null;
     const root = ref.current;
@@ -77,9 +80,10 @@ export function useDialogLayer<T extends HTMLElement = HTMLDivElement>(
     return () => {
       stack.splice(stack.indexOf(layer), 1);
       if (stack.length === 0) document.removeEventListener('keydown', onKeyDown);
+      if (lockScroll && --scrollLocks === 0) document.documentElement.style.overflow = '';
       if (previous?.isConnected) previous.focus();
     };
-  }, [open, trap]);
+  }, [open, trap, lockScroll]);
 
   return ref;
 }

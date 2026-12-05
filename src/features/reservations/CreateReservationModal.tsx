@@ -79,7 +79,7 @@ export function CreateReservationModal({
       aria-labelledby="create-reservation-title"
       data-testid="create-reservation-modal"
     >
-      <div ref={panelRef} tabIndex={-1} className="w-full max-w-lg rounded-2xl bg-white shadow-xl outline-none">
+      <div ref={panelRef} tabIndex={-1} className="flex max-h-full w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id="create-reservation-title" className="text-base font-bold text-stone-900">수동 예약 등록</h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
@@ -87,7 +87,7 @@ export function CreateReservationModal({
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 p-5 text-xs">
+        <form onSubmit={(e) => void handleSubmit(e)} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-5 text-xs">
           {error && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
               {error}

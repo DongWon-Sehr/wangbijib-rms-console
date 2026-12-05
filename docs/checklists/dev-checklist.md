@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.24  
-**최근작성일:** 2026.12.06 02:10:06  
+**버전:** Draft 0.25  
+**최근작성일:** 2026.12.06 02:53:26  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -79,6 +79,8 @@
 - [x] 권한 가드 `canDo`/`useCan().can`/`<Can>` 액션 매트릭스 + 단위 테스트 (5.3절 4항)
 - [x] 변경 하이라이트(목록 행·모바일 카드·캘린더 칩 3초 플래시, `changeType` 색상, `prefers-reduced-motion` 시 테두리), 탭 간 SSE 스트림 공유(Web Locks 리더 탭 1개만 스트림 + `BroadcastChannel` 이벤트·상태 전달, 리더 종료 시 다음 탭 승계) (5.3절 5항)
 - [x] 헤더 "예약 알림" 활동 피드 및 이슈 Bell 팝오버
+- [ ] 모바일 오버레이 잘림 수정 — Bell·예약 알림 팝오버가 360~412px에서 화면 왼쪽 밖으로, 740×360 가로 화면에서 아래로 잘리던 문제(버튼 기준 `fixed` 배치·`100dvh` 최대 높이·내부 스크롤·좁은 화면 배경 스크롤 잠금), `ModalFrame`·수동 예약 모달이 짧은 가로 화면에서 상단이 잘리던 문제(`max-h-full` + 본문 스크롤), 모달·드로어 열림 중 배경 스크롤 잠금(`useDialogLayer` `lockScroll`). 회귀: `tests/e2e/mobile-layout.spec.ts`(모바일 프로젝트 전용, 헬퍼 `tests/e2e/layout.ts`: 뷰포트 안·내부 스크롤·스크롤 잠금·가로 넘침) — 구현 완료, 커밋 전 (3.1·4.2절)
+- [ ] 예약 알림 피드 항목 표시 — 변경 유형 배지(`신규`/`변경`/`취소`), 수행 주체(`고객`/`관리자`/`시스템`), 발생 시각 KST(오늘 `HH:mm`, 그 외 `MM/DD HH:mm`, 기존 UTC `slice` 버그 수정), 글자 크기 13~14px/12px. 회귀: `tests/e2e/shell-guards.spec.ts`·`tests/unit/rbac-and-kst.test.ts` — 구현 완료, 커밋 전 (3.1절)
 - [x] 텔레그램 발송 상태 표시·수동 재발송·이메일 오타 교정 및 재발송
 
 ## 4. 9인 이상 보증금

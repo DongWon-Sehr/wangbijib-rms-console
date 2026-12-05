@@ -46,3 +46,11 @@ export function toKstDateTime(iso: string): string {
   if (Number.isNaN(t)) return iso;
   return new Date(t + KST_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' ');
 }
+
+/** Feed time in KST: `HH:mm` for today (KST), otherwise `MM/DD HH:mm`. */
+export function formatKstFeedTime(iso: string, now = new Date()): string {
+  const full = toKstDateTime(iso);
+  if (full === iso) return iso;
+  const hhmm = full.slice(11, 16);
+  return full.slice(0, 10) === getTodayKst(now) ? hhmm : `${full.slice(5, 7)}/${full.slice(8, 10)} ${hhmm}`;
+}

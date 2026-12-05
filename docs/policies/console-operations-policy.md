@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.16  
-**최근작성일:** 2026.12.06 02:10:06  
+**버전:** Draft 0.17  
+**최근작성일:** 2026.12.06 02:53:26  
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -330,7 +330,7 @@
 - **본사 알림 채널 (`ALERT`, `telegram_channels`):** 가입 승인 대기·이메일 반송·승인 거절·환불 실행 등 직원 조치가 필요한 건은 `[업무]`, outbox `DEAD`·백업·배치 실패·가승인 만료(이상 상황) 등은 `[시스템]` 태그로 별도 채널에 발송된다(비어 있으면 예약 채널로 폴백, [notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). 본사 담당자는 이 채널을 우선 확인한다.
 - **발송 상태 및 실패 가시성:** API가 `telegram_logs`에서 조회 시 산출하는 요약 상태(`telegramStatus`: `PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`), 최근 발송 시각(`telegramLastSentAt`), 그리고 채널별(`BRANCH` / `HQ`) 오류 메시지는 본사 `ADMIN`뿐만 아니라 **할당 지점 `MANAGER`·`VIEWER`의 GNB 알림(Bell `failedTelegram`, SSE 실시간 갱신) 및 예약 목록·상세 드로어에도 노출** 된다(`VIEWER`는 조회만, 재발송은 `MANAGER+`). 목록·드로어의 텔레그램 배지는 `TG` 접두어 없이 상태 값(`SENT`·`FAILED` 등)만 표시하고, 마우스를 올리면 `텔레그램 알림: {상태}` 툴팁이 보인다. Bell `failedTelegram` 은 방문 예정 `CONFIRMED` 예약 기준이다.
 - **수동 재발송 60초 쿨다운:** 실패 건 재전송 또는 현장 재공지가 필요할 때 `[텔레그램 재발송]` 버튼(`POST /admin/reservations/:id/notify/telegram`, `targets: ["BRANCH", "HQ"]`)을 사용한다. 채널 도배 방지를 위해 예약 건당 **60초 쿨다운** 이 적용된다. 지점 채널이 미설정이면 기본 대상의 `BRANCH`는 `SKIPPED`로 처리되고 본사 예약 채널만 발송되며, `BRANCH`만 단독 선택하면 `400 VALIDATION_ERROR`로 거부된다.
-- **콘솔 예약 알림 피드:** 콘솔 헤더의 `예약 알림` 피드에서 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드 미확인 배지는 직원별로 관리된다.
+- **콘솔 예약 알림 피드:** 콘솔 헤더의 `예약 알림` 피드에서 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드 미확인 배지는 직원별로 관리된다. 피드 각 항목에는 `신규`·`변경`·`취소` 배지와 수행 주체(`고객`·`관리자`·`시스템`), 한국 시간 기준 발생 시각(오늘이면 시:분, 아니면 월/일 시:분)이 표시된다. 스마트폰에서는 피드·Bell 팝오버가 화면 폭에 맞춘 패널로 열리고 목록만 스크롤된다.
 - **모바일 현장 즉시 확인:** 매장 직원은 텔레그램 알림을 모바일에서 확인한 즉시 모바일 반응형 콘솔에 접속해 카드 뷰 및 `ReservationSheet`에서 예약 상세·메모·보증금 상태를 바로 점검·응대한다.
 - **대외비 준수:** 텔레그램 메시지에는 `notes`(고객 메모)와 `internalNotes`(매장 공유 메모)만 포함되며, **`privateNotes`는 절대 외부 전송되지 않는다.**
 
