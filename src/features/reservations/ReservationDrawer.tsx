@@ -16,6 +16,7 @@ import {
   type AdminMe,
   type PublicBranch,
 } from '../../api/queries';
+import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { STATUS_BADGE_CLASSES, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 
@@ -103,6 +104,44 @@ export function ReservationDrawer({
     setError(null);
   }, [d]);
 
+  const busy = [
+    updateMut,
+    statusMut,
+    transferMut,
+    resendTgMut,
+    correctEmailMut,
+    sendTplMut,
+    voidDepositMut,
+    refundDepositMut,
+    retryDepositMut,
+  ].some((m) => m.isPending);
+  const dirty =
+    editing &&
+    !!d &&
+    (reservedDate !== d.reservedDate ||
+      slotTime !== d.slotTime ||
+      pax !== d.pax ||
+      guestName !== d.guestName ||
+      guestPhone !== d.guestPhone ||
+      internalNotes !== (d.internalNotes ?? '') ||
+      privateNotes !== (d.privateNotes ?? '') ||
+      allowOverbooking ||
+      editReason !== '');
+
+  function requestClose() {
+    if (dirty && !window.confirm('저장하지 않은 변경 사항이 있습니다. 닫으시겠습니까?')) return;
+    setEditing(false);
+    setTransferring(false);
+    onClose();
+  }
+
+  // ESC: ignored while a request is in flight, then the transfer sub-form, then the drawer itself.
+  const panelRef = useDialogLayer(Boolean(reservationId), () => {
+    if (busy) return;
+    if (transferring) setTransferring(false);
+    else requestClose();
+  });
+
   if (!reservationId) return null;
 
   const canEdit = d ? can.canEditReservation(d.branchId) : false;
@@ -183,21 +222,22 @@ export function ReservationDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-black/40"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="reservation-drawer-title"
       data-testid="reservation-drawer"
     >
-      <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-xl">
+      <div ref={panelRef} tabIndex={-1} className="flex h-full w-full max-w-xl flex-col bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div>
             <p className="font-mono text-xs font-semibold text-stone-500">
               {d?.reservationCode ?? '불러오는 중...'}
             </p>
-            <h2 className="text-base font-bold text-stone-900">
+            <h2 id="reservation-drawer-title" className="text-base font-bold text-stone-900">
               {d ? `${d.guestName} · ${d.pax}명` : '예약 상세'}
             </h2>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="닫기"
             className="rounded-lg p-2 text-stone-500 hover:bg-stone-100"
           >

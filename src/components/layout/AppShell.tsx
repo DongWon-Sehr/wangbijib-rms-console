@@ -10,6 +10,7 @@ import {
   type AdminMe,
 } from '../../api/queries';
 import { useAdminEvents } from '../../features/notifications/useAdminEvents';
+import { useDialogLayer } from '../ui/useDialogLayer';
 
 const ROLE_LABEL: Record<AdminMe['role'], string> = {
   ADMIN: '최고관리자',
@@ -24,6 +25,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
 
   const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  useDialogLayer(openMenu !== null, () => setOpenMenu(null), { trap: false });
 
   const countsQuery = useNotificationCounts(true);
   const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
@@ -99,7 +101,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 </NavLink>
               )}
               {me.role === 'ADMIN' && (
-                <NavLink to="/logs" className={navClass} data-testid="nav-logs">
+                <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs">
                   <ShieldAlert className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden md:inline">로그</span>
                 </NavLink>
@@ -141,7 +143,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           type="button"
                           onClick={() => {
                             setOpenMenu(null);
-                            navigate('/reservations');
+                            navigate(
+                              item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
+                            );
                           }}
                           className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
                         >
@@ -207,7 +211,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           type="button"
                           onClick={() => {
                             setOpenMenu(null);
-                            navigate('/reservations');
+                            navigate(
+                              item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
+                            );
                           }}
                           className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
                         >

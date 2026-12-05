@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { formatApiError } from '../../api/client';
 import { useCreateAdminReservation, type PublicBranch } from '../../api/queries';
+import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 
 interface CreateReservationModalProps {
@@ -29,6 +30,10 @@ export function CreateReservationModal({
   const [allowOverbooking, setAllowOverbooking] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const panelRef = useDialogLayer(open, () => {
+    if (!createMut.isPending) onClose();
+  });
 
   if (!open) return null;
 
@@ -67,11 +72,12 @@ export function CreateReservationModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="create-reservation-title"
       data-testid="create-reservation-modal"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-lg rounded-2xl bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
-          <h2 className="text-base font-bold text-stone-900">수동 예약 등록</h2>
+          <h2 id="create-reservation-title" className="text-base font-bold text-stone-900">수동 예약 등록</h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
             <X className="h-5 w-5" />
           </button>

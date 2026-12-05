@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.25  
-**최근작성일:** 2026.12.05 00:29:20  
+**버전:** Draft 0.26  
+**최근작성일:** 2026.12.05 15:50:32  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -136,16 +136,16 @@
 
 | 경로 | 화면 컴포넌트 | 접근 권한 | 비고 |
 |---|---|---|---|
-| `/login` | `LoginPage` | 비로그인 | Google / Kakao 간편가입·로그인 (로그인 상태면 `/reservations` 리다이렉트) |
+| `/login` | `LoginPage` | 비로그인 | Google / Kakao 간편가입·로그인 (로그인 상태면 `/reservations` 리다이렉트). 비로그인으로 보호 경로(예: 텔레그램 딥링크 `/reservations/:id`)에 진입하면 경로를 `sessionStorage`에 저장했다가 OAuth 콜백 성공 후 그 경로로 복귀(같은 출처 상대 경로만 허용, 기본 `/reservations`) |
 | `/pending` | `PendingApprovalPage` | 가입 대기 | 간편가입 신청 완료 및 본사 관리자 승인 대기 안내 |
 | `/denied` | `DeniedPage` | 거절/비활성 | 가입 거절(`REJECTED`) 또는 비활성(`DISABLED`) 계정 안내 (상태별 문구 분기, 거절 사유 비노출) |
 | `/` | Redirect | 로그인 필수 | `/reservations`로 리다이렉트 |
 | `/reservations` | `ReservationsPage` | `VIEWER+` | **URL Search Params 단일 원천** (`GET /admin/reservations` 쿼리명 그대로: `?branchIds=&dateType=&dateFrom=&dateTo=&status=&depositStatus=&emailBounceStatus=&telegramStatus=&search=&unreadOnly=&sortBy=&sortOrder=&page=&pageSize=`) |
-| `/reservations/:id` | `ReservationsPage` + `ReservationSheet` | `VIEWER+` | 예약 상세 드로어 딥링크 지원 (텔레그램·알림·캘린더·로그에서 직접 진입) |
+| `/reservations/:id` | `ReservationsPage` + `ReservationSheet` | `VIEWER+` | 예약 상세 드로어 딥링크 지원 (텔레그램·알림·캘린더·로그에서 직접 진입). api 텔레그램 링크 형식은 `{CONSOLE_ORIGIN}/reservations/<예약 UUID>`. 목록·Bell·활동 피드에서 열면 이 경로로 push하고 닫으면 `/reservations`로 돌아간다(목록 필터 상태 유지). 캘린더 칩에서 열면 캘린더를 배경으로 유지하고 닫으면 캘린더로 돌아간다. 상세 조회가 `4xx`(없음·권한 없음·잘못된 ID)면 토스트 후 `/reservations`로 이동 |
 | `/calendar` | `CalendarPage` | `VIEWER+` | 일/주/월 캘린더 및 슬롯 잔여 현황 (`GET /admin/calendar`) |
 | `/analytics` | `AnalyticsPage` | `VIEWER+` | 예약율·노쇼율·취소율·국가별 예약 분포 통계 대시보드 ( **코드 스플리팅** ) |
 | `/settings` | `SettingsPage` | `VIEWER+` | 탭 쿼리 `?tab=slots|branches|mail|users|holidays|telegram` (`mail` 탭 에디터 **코드 스플리팅** ) |
-| `/activity-logs` | `ActivityLogsPage` | `ADMIN` | 비 `ADMIN` 접근 시 `/reservations` 리다이렉트 |
+| `/activity-logs` | `ActivityLogsPage` | `ADMIN` | 비 `ADMIN` 접근 시 `/reservations` 리다이렉트. 구 경로 `/logs`는 `/activity-logs`로 리다이렉트 |
 
 ---
 
@@ -196,6 +196,7 @@
 **연동 API:** `GET /admin/reservations/:id`, `PATCH /admin/reservations/:id`, `POST /admin/reservations/:id/transfer`, `PATCH /admin/reservations/:id/status`, `POST /admin/reservations/:id/notify/telegram`, `POST /admin/reservations/:id/deposit/void`, `POST /admin/reservations/:id/deposit/refund`, `POST /admin/reservations/:id/deposit/retry`, `POST /admin/reservations/:id/email/correct-and-resend`, `POST /admin/reservations/:id/email/send-template`
 
 - **반응형 오버레이 구조:** 데스크톱(`md+`)에서는 우측 슬라이드오버 드로어(`Sheet`, 목록 컨텍스트 유지), 모바일(`< md`)에서는 전체 화면/바텀 시트로 표시된다. 보증금 처리 이중 확인, 수동 메일 발송, 미저장 이탈 확인 등 하위 상호작용은 Radix `Dialog`로 계층 렌더링하여 포커스 트랩과 계층형 ESC 닫힘을 네이티브로 보장한다.
+- **ESC·포커스 규칙 (현재 구현, `useDialogLayer` 공용 훅):** 열린 오버레이(예약 드로어, 수동 예약 모달, 헤더 Bell·활동 피드 드롭다운, 지점 멀티셀렉트)를 하나의 스택으로 관리하고 문서 keydown 핸들러 하나가 ESC 시 **최상위 레이어만** 닫는다(레거시 `javascript.html` 순서: 확인/알림 → 하위 모달·드롭다운 → 기본 모달). 확인 창은 브라우저 기본 `confirm`이라 항상 최상위다. 드로어는 요청(상태 변경·메일·텔레그램·보증금 등) 진행 중에는 ESC를 무시하고, 지점 이동 폼이 열려 있으면 그 폼만 닫는다. 수정 폼이 Dirty면 닫기(X/ESC) 전에 확인을 받는다. 모달은 열릴 때 첫 포커스 가능 요소로 포커스를 옮기고 Tab을 내부에 가두며, 닫히면 연 요소로 포커스를 되돌린다. 레거시와 같이 예약 드로어는 배경(오버레이) 클릭으로 닫히지 않는다.
 
 #### 헤더 영역 및 가드 배너
 - 고객명 + 예약번호(예: `WBJ-8K3P2M`, 복사 버튼) + **상태 변경 드롭다운 배지** (`CONFIRMED` / `NO_SHOW` / `CANCELLED`, 시스템 상태 `PENDING_PAYMENT`·`EXPIRED`는 읽기 전용 배지).

@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.5  
-**최근작성일:** 2026.12.05 15:26:30  
+**버전:** Draft 0.6  
+**최근작성일:** 2026.12.05 15:50:32  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.05 15:26):** 0·2·3·5단계 구현 완료, 4단계는 api PayPal 매입 구현에 의존하는 항목(50%/100% 환불 검증, `depositAction` 위약금 선택 UI)과 `409 REAUTHORIZATION_REQUIRED` 안내가 남음. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #10까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑 및 영업시간/슬롯 상세 편집 UI 보완(선택, 현재 생성된 타입만 있고 UI 없음). 참고: 관리자 생성·수정·취소·이관 시 고객 이메일·텔레그램 알림이 발송되지 않는 것은 api 측 공백으로, 콘솔 작업이 아닌 api 의존 사항이다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05 15:50):** 0·2·3·5단계 구현 완료(모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리 포함), 4단계는 api PayPal 매입 구현에 의존하는 항목(50%/100% 환불 검증, `depositAction` 위약금 선택 UI)과 `409 REAUTHORIZATION_REQUIRED` 안내가 남음. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #10까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑 및 영업시간/슬롯 상세 편집 UI 보완(선택, 현재 생성된 타입만 있고 UI 없음). 참고: 관리자 생성·수정·취소·이관 시 고객 이메일·텔레그램 알림이 발송되지 않는 것은 api 측 공백으로, 콘솔 작업이 아닌 api 의존 사항이다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -29,6 +29,10 @@
 - [x] 예약 목록 뷰 — 검색·필터·개인 읽음 상태 (4.1절)
 - [x] 예약 상세·수정 드로어 — 관리자 생성·수정(영문 이름 규칙, 정원 초과 허용 + 사유), 상태 변경, 지점 이동 (4.2절)
 - [x] 캘린더 뷰 월·주·일 (4.3절)
+- [x] 모달 ESC·포커스 규칙 — 공용 훅 `useDialogLayer`로 최상위 레이어만 ESC 닫힘, 요청 진행 중 ESC 무시, 포커스 트랩·초기 포커스·복귀, Dirty 수정 폼 닫기 확인, 배경 클릭으로 드로어 닫지 않음 (4.2절)
+- [x] 예약 상세 딥링크 `/reservations/:id` — 목록·캘린더·Bell·활동 피드에서 push, 닫기 시 복귀, `4xx` 토스트 후 목록, 비로그인 진입 시 로그인 후 원래 경로 복귀 (3.2절)
+- [x] 활동 로그 경로 `/activity-logs` (구 `/logs` 리다이렉트) (3.2절)
+- [ ] 블로커/보류: 미저장 이탈 경고 중 React Router 이동 차단(`useBlocker`)·`beforeunload`는 미구현 — 앱이 data router가 아닌 `BrowserRouter`라 `useBlocker`를 쓸 수 없음(데이터 라우터 전환 시 함께 처리). 현재는 드로어 닫기(X/ESC)만 확인. 설정 화면에는 아직 별도 다이얼로그가 없어 ESC 대상 없음(영업시간·슬롯 편집 UI 추가 시 `useDialogLayer` 적용)
 - [x] 에러 코드 → 안내 문구 매핑
 
 ## 3. 알림 · 실시간

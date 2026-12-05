@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient, unwrap } from './client';
+import { ApiError, apiClient, unwrap } from './client';
 import type { paths } from './schema';
 
 export type AdminMe =
@@ -99,6 +99,8 @@ export function useAdminReservationDetail(id: string | null) {
   return useQuery({
     queryKey: queryKeys.reservation(id ?? ''),
     enabled: Boolean(id),
+    // 4xx (bad/unknown/forbidden id from a deep link) won't change on retry.
+    retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 1,
     queryFn: async () => {
       const res = await apiClient.GET('/api/v1/admin/reservations/{id}', {
         params: { path: { id: id! } },
