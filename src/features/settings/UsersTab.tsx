@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError, formatApiError } from '../../api/client';
 import type { AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
@@ -49,7 +50,18 @@ interface Props {
 
 export function UsersTab({ me, branches, onResult }: Props) {
   const qc = useQueryClient();
-  const [status, setStatus] = useState<ApprovalStatus | 'ALL'>('ALL');
+  // Status filter lives in the URL so the telegram signup alert can deep-link to ?tab=users&status=PENDING.
+  const [params, setParams] = useSearchParams();
+  const status: ApprovalStatus | 'ALL' = STATUS_TABS.find((t) => t.id === params.get('status'))?.id ?? 'ALL';
+  const setStatus = (next: ApprovalStatus | 'ALL') =>
+    setParams(
+      (p) => {
+        if (next === 'ALL') p.delete('status');
+        else p.set('status', next);
+        return p;
+      },
+      { replace: true },
+    );
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const usersQ = useQuery({
     queryKey: ['admin', 'ops', 'users'],

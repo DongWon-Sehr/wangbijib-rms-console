@@ -69,6 +69,17 @@ test('approve dialog defaults to VIEWER, validates branches, sends role + branch
   expect(calls.at(-1)).toEqual({ method: 'POST', path: `/admin/users/${PENDING}/approve`, body: { role: 'MANAGER', branchIds: [BRANCH_2] } });
 });
 
+test('telegram deep link ?status=PENDING opens the pending list; tab clicks keep the URL in sync', async ({ page }) => {
+  await mockUsersApi(page);
+  await page.goto('/settings?tab=users&status=PENDING');
+  await expect(page.getByTestId(`user-row-${PENDING}`)).toBeVisible();
+  await expect(page.getByTestId('users-status-PENDING')).toHaveClass(/bg-stone-900/);
+  await page.getByTestId('users-status-ALL').click();
+  await expect(page).toHaveURL(/tab=users(?!.*status=)/);
+  await page.getByTestId('users-status-REJECTED').click();
+  await expect(page).toHaveURL(/status=REJECTED/);
+});
+
 test('approve with all branches and ADMIN role bodies; ESC closes dialog', async ({ page }) => {
   const calls = await mockUsersApi(page);
   await page.goto('/settings?tab=users');
