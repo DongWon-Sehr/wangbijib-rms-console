@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.46  
-**최근작성일:** 2026.12.05 22:05:32
+**버전:** Draft 0.47  
+**최근작성일:** 2026.12.05 22:38:40
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -90,6 +90,8 @@
 ## 3. 레이아웃 및 라우팅 구조
 
 ### 3.1 전역 레이아웃 (`AppShell`, `LayoutHeader` 계승)
+
+- **지점 미할당 안내 (현재 구현):** `ADMIN`이 아닌 계정에 할당 지점이 하나도 없으면 헤더 아래에 `할당된 지점이 없습니다. 관리자에게 지점 권한을 요청하세요.` 안내(`no-branch-banner`)를 모든 화면에 표시한다. 목록·캘린더·통계가 비어 보이는 이유를 알려 데이터 유실로 오해하지 않게 한다.
 
 - **상단 고정 헤더 (`sticky top-0 z-40`):**
   - **좌측:** 왕비집 로고·타이틀(클릭 시 `/reservations` 이동) 및 앱 버전 표기.

@@ -312,6 +312,15 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </div>
       )}
 
+      {me.role !== 'ADMIN' && me.branchIds.length === 0 && (
+        // Non-ADMIN with no branch sees empty lists everywhere; say why instead of looking like data loss.
+        <div role="status" data-testid="no-branch-banner" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto max-w-7xl px-4 py-2 text-xs font-medium text-amber-900">
+            할당된 지점이 없습니다. 관리자에게 지점 권한을 요청하세요. 지점이 할당되기 전까지 예약·캘린더·통계가 비어 보입니다.
+          </div>
+        </div>
+      )}
+
       <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
     </div>
   );
