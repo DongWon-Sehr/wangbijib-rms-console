@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { DetailDialog } from '../../components/ui/DetailDialog';
 import { API_BASE_URL } from '../../config/env';
-import { toKstDateTime } from '../../utils/kst';
+import { addDaysYmd, getTodayKst, toKstDateTime } from '../../utils/kst';
 import { changeEntries, formatValue } from './changes';
 
 interface ActivityLogRow {
@@ -24,15 +24,40 @@ interface ActivityLogRow {
 }
 
 const ACTOR_TYPES = ['ADMIN', 'GUEST', 'SYSTEM', 'WEBHOOK'];
+const TARGET_TYPES = [
+  'RESERVATION',
+  'PAYMENT',
+  'BRANCH',
+  'SLOT_DEFAULT',
+  'SLOT_OVERRIDE',
+  'HOLIDAY',
+  'MAIL_TEMPLATE',
+  'ADMIN_USER',
+  'EMAIL',
+  'TELEGRAM',
+  'SYSTEM_BATCH',
+];
+const pick = (v: string | null, allowed: string[]) => (v && allowed.includes(v) ? v : '');
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 export function ActivityLogsPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   // URL is the single source of truth for filters (console-spec 5.3); only API-supported params.
-  const actorType = ACTOR_TYPES.includes(params.get('actorType') ?? '') ? params.get('actorType')! : '';
+  const actorType = pick(params.get('actorType'), ACTOR_TYPES);
+  const targetType = pick(params.get('targetType'), TARGET_TYPES);
+  const status = pick(params.get('status'), ['SUCCESS', 'FAILURE']);
   const action = params.get('action') ?? '';
+  const search = params.get('search') ?? '';
+  // console-spec 4.5: default period is the last 7 days (KST); `period=all` drops the date filter.
+  const allPeriod = params.get('period') === 'all';
+  const today = getTodayKst();
+  const dateFrom = allPeriod ? '' : YMD.test(params.get('dateFrom') ?? '') ? params.get('dateFrom')! : addDaysYmd(today, -6);
+  const dateTo = allPeriod ? '' : YMD.test(params.get('dateTo') ?? '') ? params.get('dateTo')! : today;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const [actionInput, setActionInput] = useState(action);
+  const [searchInput, setSearchInput] = useState(search);
+  const filters = { actorType, targetType, status, action, search, dateFrom, dateTo };
   const [selected, setSelected] = useState<ActivityLogRow | null>(null);
 
   function setFilter(next: Record<string, string>) {
@@ -46,11 +71,10 @@ export function ActivityLogsPage() {
   }
 
   const q = useQuery({
-    queryKey: ['admin', 'activity-logs', actorType, action, page],
+    queryKey: ['admin', 'activity-logs', filters, page],
     queryFn: async () => {
       const qs = new URLSearchParams({ page: String(page), pageSize: '50' });
-      if (actorType) qs.set('actorType', actorType);
-      if (action) qs.set('action', action);
+      for (const [k, v] of Object.entries(filters)) if (v) qs.set(k, v);
       const res = await fetch(`${API_BASE_URL}/admin/activity-logs?${qs.toString()}`, {
         credentials: 'include',
       });
@@ -87,13 +111,75 @@ export function ActivityLogsPage() {
               </option>
             ))}
           </select>
+          <select
+            value={targetType}
+            onChange={(e) => setFilter({ targetType: e.target.value })}
+            aria-label="대상 유형"
+            data-testid="logs-target-filter"
+            className="h-9 rounded-lg border border-stone-200 bg-white px-2.5"
+          >
+            <option value="">전체 대상</option>
+            {TARGET_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <select
+            value={status}
+            onChange={(e) => setFilter({ status: e.target.value })}
+            aria-label="결과"
+            data-testid="logs-status-filter"
+            className="h-9 rounded-lg border border-stone-200 bg-white px-2.5"
+          >
+            <option value="">전체 결과</option>
+            <option value="SUCCESS">SUCCESS</option>
+            <option value="FAILURE">FAILURE</option>
+          </select>
+          <div className="flex h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2">
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setFilter({ dateFrom: e.target.value, dateTo, period: '' })}
+              aria-label="시작 날짜"
+              data-testid="logs-date-from"
+              className="bg-transparent outline-none"
+            />
+            ~
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setFilter({ dateFrom, dateTo: e.target.value, period: '' })}
+              aria-label="종료 날짜"
+              data-testid="logs-date-to"
+              className="bg-transparent outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setFilter({ dateFrom: '', dateTo: '', period: allPeriod ? '' : 'all' })}
+              data-testid="logs-period-toggle"
+              className="ml-1 font-semibold text-[#8B2635] hover:underline"
+            >
+              {allPeriod ? '최근 7일' : '전체 기간'}
+            </button>
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setFilter({ action: actionInput.trim().toUpperCase() });
+              setFilter({ action: actionInput.trim().toUpperCase(), search: searchInput.trim() });
             }}
-            className="relative"
+            className="flex items-center gap-2"
           >
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="담당자·대상·상세 검색 + Enter"
+              aria-label="검색어"
+              data-testid="logs-search-filter"
+              className="h-9 w-52 rounded-lg border border-stone-200 px-2.5"
+            />
+            <span className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
             <input
               type="search"
@@ -104,6 +190,10 @@ export function ActivityLogsPage() {
               data-testid="logs-action-filter"
               className="h-9 w-64 rounded-lg border border-stone-200 pr-2 pl-8 font-mono"
             />
+            </span>
+            <button type="submit" className="sr-only">
+              검색
+            </button>
           </form>
           <button
             type="button"

@@ -643,6 +643,28 @@ export interface paths {
                                 /** @enum {boolean} */
                                 requiresAdditionalDeposit: false;
                                 manageToken: string | null;
+                            } | {
+                                /** @enum {boolean} */
+                                requiresAdditionalDeposit: true;
+                                /** @enum {string} */
+                                reauthorizationReason: "PAX_INCREASE" | "DATE_EXPIRY" | "BOTH";
+                                reservationCode: string;
+                                currentAuthorizedTotalUsd: number;
+                                newDepositAmountUsd: number;
+                                /** Format: date-time */
+                                paymentExpiresAt: string;
+                                pendingChanges: {
+                                    reservedDate: string;
+                                    slotTime: string;
+                                    pax: number;
+                                    notes: string | null;
+                                };
+                                paypal: {
+                                    orderId: string;
+                                    /** @enum {string} */
+                                    currency: "USD";
+                                    amount: string;
+                                };
                             };
                         };
                     };
@@ -2239,7 +2261,11 @@ export interface paths {
                         "application/json": {
                             data: {
                                 reservationCode: string;
+                                status: string;
+                                reservedDate: string;
+                                slotTime: string;
                                 pax: number;
+                                depositStatus: string;
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                             };
@@ -2480,7 +2506,44 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Create a branch with default 7-day hours and 10-minute slots (ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        slug: string;
+                        nameI18n: {
+                            en: string;
+                            ko: string;
+                            ja?: string;
+                            zh?: string;
+                        };
+                        address?: string;
+                        googleMapLink?: string | null;
+                        displayOrder?: number;
+                        maxPax?: number;
+                        /** @enum {string} */
+                        bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
+                        holidayUsesSundayHours?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2708,6 +2771,45 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/admin/slots/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective slot capacity and booked teams per branch/date (max 42 days) */
+        get: {
+            parameters: {
+                query: {
+                    branchIds?: string;
+                    branchId?: string;
+                    dateFrom: string;
+                    dateTo: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/holidays": {
@@ -3085,17 +3187,21 @@ export interface paths {
         };
         trace?: never;
     };
-    "/api/v1/admin/users": {
+    "/api/v1/admin/emails/bounced": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List admin users and branch permissions (ADMIN) */
+        /** Reservations whose email bounced/failed (resolved=true → corrected) with typo suggestion */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    branchIds?: string;
+                    branchId?: string;
+                    resolved?: "true" | "false";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -3119,6 +3225,207 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List admin users and branch permissions (ADMIN) */
+        get: {
+            parameters: {
+                query?: {
+                    approvalStatus?: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Pre-register an admin user (immediately APPROVED, ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        name: string;
+                        /** @enum {string} */
+                        role: "ADMIN" | "MANAGER" | "VIEWER";
+                        /** @default [] */
+                        branchIds?: string[];
+                        allBranches?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a PENDING/REJECTED user with role and branches (REJECTED requires reason, ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default VIEWER
+                         * @enum {string}
+                         */
+                        role?: "ADMIN" | "MANAGER" | "VIEWER";
+                        /** @default [] */
+                        branchIds?: string[];
+                        allBranches?: boolean;
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a PENDING signup (reason ≥ 5 chars, internal only, ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a REJECTED user for review → PENDING (reason required, ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{id}": {
         parameters: {
             query?: never;
@@ -3132,7 +3439,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Approve/reject/disable admin user or update role/branches (ADMIN) */
+        /** Update role/branches or disable/reactivate an admin user (ADMIN) */
         patch: {
             parameters: {
                 query?: never;
@@ -3149,8 +3456,11 @@ export interface paths {
                         role?: "ADMIN" | "MANAGER" | "VIEWER";
                         /** @enum {string} */
                         approvalStatus?: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                        reason?: string | null;
+                        /** @description Deprecated: use reason */
                         rejectedReason?: string | null;
                         branchIds?: string[];
+                        allBranches?: boolean;
                     };
                 };
             };
@@ -3173,14 +3483,61 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List paginated audit activity logs (ADMIN) */
+        /** List paginated audit activity logs with filters (ADMIN) */
         get: {
             parameters: {
                 query?: {
                     action?: string;
                     actorType?: "ADMIN" | "GUEST" | "SYSTEM" | "WEBHOOK";
+                    actorId?: string;
+                    targetType?: string;
+                    targetId?: string;
+                    status?: "SUCCESS" | "FAILURE";
+                    search?: string;
+                    dateFrom?: string;
+                    dateTo?: string;
                     page?: number;
                     pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reservation analytics overview: booking/no-show/cancel rates, trend (max 366 days) */
+        get: {
+            parameters: {
+                query: {
+                    branchIds?: string;
+                    branchId?: string;
+                    dateFrom: string;
+                    dateTo: string;
+                    groupBy?: "day" | "week" | "month";
                 };
                 header?: never;
                 path?: never;
@@ -3212,13 +3569,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Reservation & deposit analytics scoped to permitted branches */
+        /**
+         * Deprecated alias of /admin/analytics/overview
+         * @deprecated
+         */
         get: {
             parameters: {
                 query: {
+                    branchIds?: string;
+                    branchId?: string;
                     dateFrom: string;
                     dateTo: string;
-                    branchIds?: string;
+                    groupBy?: "day" | "week" | "month";
                 };
                 header?: never;
                 path?: never;

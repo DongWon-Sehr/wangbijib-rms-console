@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.8  
-**최근작성일:** 2026.12.05 16:05:56  
+**버전:** Draft 0.9  
+**최근작성일:** 2026.12.05 16:10:18  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.05 16:01):** 0·2·3·5단계 구현 완료(모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 URL 필터·상세, 예약 발송 이력 전체 보기·상세 포함), 4단계는 api PayPal 매입 구현에 의존하는 항목(50%/100% 환불 검증, `depositAction` 위약금 선택 UI)과 `409 REAUTHORIZATION_REQUIRED` 안내가 남음. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #10까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목(활동 로그 API 필터 등). 참고: 관리자 생성·수정·취소·이관 시 고객 이메일·텔레그램 알림이 발송되지 않는 것은 api 측 공백으로, 콘솔 작업이 아닌 api 의존 사항이다. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05 16:09):** 0·2·3·5단계 구현 완료(모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함), 4단계는 api PayPal 매입 구현에 의존하는 항목(50%/100% 환불 검증, `depositAction` 위약금 선택 UI)과 `409 REAUTHORIZATION_REQUIRED` 안내가 남음. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #10까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -56,7 +56,9 @@
 - [x] 설정 — `VIEWER` 읽기 전용 접근(슬롯·지점·메일·공휴일 탭), 편집은 `MANAGER+` + 지점 권한 확인 (2.2·4.4절)
 - [x] 활동 로그 뷰 (`ADMIN`) — `actorType`·`action`·`page` URL 동기화, 행 상세 `Dialog`(전체 `details`·`changesJson` Diff·원본 JSON), 예약 대상 `/reservations/:id` 링크 (4.5절)
 - [x] 예약 드로어 이메일·텔레그램 발송 이력 — 최근 5건 + 전체 보기, 항목 상세 `Dialog`(잘림 없음) (4.2절)
-- [ ] 블로커(api 의존): `GET /admin/activity-logs` 구현이 `action`·`actorType`·`page`·`pageSize`만 받고 응답에 `ip`·`changesJson`이 없음 — api 문서 8.4절 계약(`dateFrom`/`dateTo`/`targetType`/`status`/`search`/`actorId`/`targetId` 필터, `ip`·`changesJson` 응답)대로 api 구현 후 콘솔에 기간·대상 유형·결과·검색 필터 추가(상세 `Dialog`의 IP·Diff 렌더링은 이미 준비됨)
+- [x] 활동 로그 기간(기본 최근 7일)·대상 유형·결과·검색 필터 — api #35 반영 후 URL 동기화로 추가, 상세 `Dialog`에 `ip`·`changesJson` 표시 (4.5절)
+- [x] 사용자 탭 — 상태 탭(대기 건수 배지), 승인 `Dialog`(역할 기본 `VIEWER`, `전체 지점` 또는 검색형 지점 멀티셀렉트·칩, `ADMIN`은 전 지점 안내), 역할·지점 수정 `Dialog`(같은 UI 재사용, 세션 무효화 안내), 거절(사유 5자+)·재심사·직접 승인(사유)·비활성화·재활성화(사유) 확인 `Dialog`, 마지막 활성 `ADMIN` 보호 표시, API 타입 재생성 (4.4절 탭 4)
+- [ ] 보류: 사용자 탭 사전 계정 등록(`POST /admin/users`) UI, 통계 화면의 `/admin/analytics/overview` 이전(api 별칭 제거 전 필요)
 - [ ] 블로커(api 의존): 예약 상세 `emailLogs[]`에 `providerMessageId`가 빠져 있고, 이메일·텔레그램 `errorMessage`는 api가 기록 시 500자로 잘라 저장함(`outbox.ts`, `notifications/service.ts`) — 전체 응답이 필요하면 api 후속 작업
 - [ ] 보류: 슬롯 탭 다지점 피벗 표·기본 슬롯 다지점 일괄 적용·임시 마감 시 기존 확정 예약 건수 경고(현재는 안내 문구만), 예약 드로어 발송 이력이 `VIEWER`에게 숨겨져 있음(스펙은 조회 허용)
 - [x] 예약 통계 뷰 (4.6절)

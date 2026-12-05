@@ -1,3 +1,4 @@
+import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useState } from 'react';
@@ -73,7 +74,7 @@ export function SlotsTab({ me, branches, onResult }: Props) {
       await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-overrides', branchId] });
       onResult('기본 슬롯을 저장했습니다.', null);
     } catch (e) {
-      onResult(null, e instanceof Error ? e.message : '요청 실패');
+      onResult(null, formatApiError(e));
     } finally {
       setSavingDefaults(false);
     }
@@ -382,7 +383,7 @@ function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, 
       );
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '요청 실패');
+      setError(formatApiError(e));
       setSaving(false);
     }
   }

@@ -315,3 +315,37 @@ test('reservation drawer: full notification timeline with detail view', async ({
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 });
+
+test('activity logs: default last-7-days period, target/status/search/date filters in URL and request', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const requests: URL[] = [];
+  await page.route('**/api/v1/admin/activity-logs**', (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: { data: [], meta: { page: 1, pageSize: 50, total: 0, totalPages: 0 } } });
+  });
+  await page.goto('/activity-logs');
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  const first = requests.at(-1)!;
+  const from = first.searchParams.get('dateFrom')!;
+  const to = first.searchParams.get('dateTo')!;
+  expect((Date.parse(to) - Date.parse(from)) / 86_400_000).toBe(6);
+
+  await page.getByTestId('logs-target-filter').selectOption('RESERVATION');
+  await page.getByTestId('logs-status-filter').selectOption('FAILURE');
+  await page.getByTestId('logs-date-from').fill('2026-12-01');
+  await page.getByTestId('logs-search-filter').fill('jane');
+  await page.getByTestId('logs-search-filter').press('Enter');
+  await expect(page).toHaveURL(/targetType=RESERVATION/);
+  await expect(page).toHaveURL(/status=FAILURE/);
+  await expect(page).toHaveURL(/dateFrom=2026-12-01/);
+  await expect(page).toHaveURL(/search=jane/);
+  await expect.poll(() => requests.at(-1)!.searchParams.get('search')).toBe('jane');
+  const q = requests.at(-1)!.searchParams;
+  expect(q.get('targetType')).toBe('RESERVATION');
+  expect(q.get('status')).toBe('FAILURE');
+  expect(q.get('dateFrom')).toBe('2026-12-01');
+
+  await page.getByTestId('logs-period-toggle').click();
+  await expect(page).toHaveURL(/period=all/);
+  await expect.poll(() => requests.at(-1)!.searchParams.has('dateFrom')).toBe(false);
+});

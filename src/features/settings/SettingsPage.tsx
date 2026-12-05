@@ -1,3 +1,4 @@
+import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
 import { useState } from 'react';
@@ -8,6 +9,7 @@ import { apiJson } from './api';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
 import type { OperatingHour } from './operatingHours';
 import { SlotsTab } from './SlotsTab';
+import { UsersTab } from './UsersTab';
 
 type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'users';
 const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean }> = [
@@ -99,23 +101,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       ),
   });
 
-  // Users state
-  const usersQ = useQuery({
-    queryKey: ['admin', 'ops', 'users'],
-    enabled: tab === 'users' && isAdmin,
-    queryFn: () =>
-      apiJson<
-        Array<{
-          id: string;
-          email: string | null;
-          name: string;
-          role: 'ADMIN' | 'MANAGER' | 'VIEWER';
-          approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED';
-          branchIds: string[];
-        }>
-      >('/admin/users'),
-  });
-
   async function runAction(fn: () => Promise<void>, successMsg: string) {
     setErr(null);
     setMsg(null);
@@ -123,7 +108,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       await fn();
       setMsg(successMsg);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '요청 실패');
+      setErr(formatApiError(e));
     }
   }
 
@@ -582,80 +567,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
-      {/* Users tab */}
       {tab === 'users' && isAdmin && (
-        <div className="space-y-2.5">
-          {(usersQ.data ?? []).map((u) => (
-            <div
-              key={u.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs"
-            >
-              <div>
-                <div className="font-bold text-stone-900">
-                  {u.name}{' '}
-                  <span className="font-normal text-stone-500">({u.email ?? '이메일 없음'})</span>
-                </div>
-                <div className="mt-0.5 text-[11px] text-stone-500">
-                  역할: <strong>{u.role}</strong> · 상태: <strong>{u.approvalStatus}</strong> ·
-                  할당 지점 {u.branchIds.length}개
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {u.approvalStatus !== 'APPROVED' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runAction(async () => {
-                        await apiJson(`/admin/users/${u.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ approvalStatus: 'APPROVED', role: 'MANAGER' }),
-                        });
-                        await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'users'] });
-                      }, `${u.name} 계정을 승인했습니다.`)
-                    }
-                    className="rounded-lg bg-emerald-700 px-2.5 py-1.5 font-semibold text-white"
-                  >
-                    승인 (MANAGER)
-                  </button>
-                )}
-                {u.approvalStatus === 'PENDING' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runAction(async () => {
-                        await apiJson(`/admin/users/${u.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ approvalStatus: 'REJECTED' }),
-                        });
-                        await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'users'] });
-                      }, `${u.name} 계정을 거절했습니다.`)
-                    }
-                    className="rounded-lg border border-rose-200 px-2.5 py-1.5 font-semibold text-rose-700"
-                  >
-                    거절
-                  </button>
-                )}
-                {u.approvalStatus === 'APPROVED' && u.id !== me.id && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runAction(async () => {
-                        await apiJson(`/admin/users/${u.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ approvalStatus: 'DISABLED' }),
-                        });
-                        await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'users'] });
-                      }, `${u.name} 계정을 비활성화했습니다.`)
-                    }
-                    className="rounded-lg border border-stone-300 px-2.5 py-1.5 font-semibold text-stone-700"
-                  >
-                    비활성화
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <UsersTab
+          me={me}
+          branches={branchesQ.data ?? []}
+          onResult={(m, e) => {
+            setMsg(m);
+            setErr(e);
+          }}
+        />
       )}
     </section>
   );
