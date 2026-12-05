@@ -4,8 +4,11 @@ import { AppShell } from './components/layout/AppShell';
 import { AuthStatusPage } from './features/auth/AuthStatusPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { OAuthCallbackPage } from './features/auth/OAuthCallbackPage';
+import { AnalyticsPage } from './features/analytics/AnalyticsPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
+import { ActivityLogsPage } from './features/logs/ActivityLogsPage';
 import { ReservationsPage } from './features/reservations/ReservationsPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 
 function ProtectedConsole() {
   const meQuery = useAdminMe();
@@ -28,6 +31,9 @@ function ProtectedConsole() {
       <Routes>
         <Route path="/reservations" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
+        <Route path="/analytics" element={<AnalyticsPage me={me} />} />
+        {me.role !== 'VIEWER' && <Route path="/settings" element={<SettingsPage me={me} />} />}
+        {me.role === 'ADMIN' && <Route path="/logs" element={<ActivityLogsPage />} />}
         <Route path="*" element={<Navigate to="/reservations" replace />} />
       </Routes>
     </AppShell>
