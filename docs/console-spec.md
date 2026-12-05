@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.38  
-**최근작성일:** 2026.12.05 17:41:24  
+**버전:** Draft 0.39  
+**최근작성일:** 2026.12.05 17:44:20  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -330,7 +330,7 @@
   - 각 시간대 셀에 **점유/정원 현황** (`bookedTeams` / `effectiveCapacity`) 표시: 예) `1 / 1팀` (현재 기본 1팀 운영, 여유 초록, 마감 빨강, 브레이크타임/휴무(`source = OPERATING_HOURS`) 회색, 날짜 지정 오버라이드 적용(`source = OVERRIDE`) 시 주황 점 표시).
   - 셀 내부 예약 칩 클릭 시 `ReservationSheet` 오픈 (`/reservations/:id` 딥링크 연동).
   - 일간 뷰에서 슬롯 헤더/빈 영역 클릭 시 해당 지점·날짜·시간대의 **날짜 지정 오버라이드 빠른 수정 `Dialog`** 연동(`MANAGER+`, `PATCH /admin/slots/overrides`).
-- **현재 구현 (콘솔):** `?view=month|week|day&date=&branchIds=&showCancelled=` URL 동기화(기본 `month`·오늘은 생략). 상태는 기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`, `취소·만료 표시` 체크 시 `CANCELLED,EXPIRED`를 더해 조회한다. 월간 날짜 클릭은 그 날짜의 일간 뷰로 이동하고, `◀ ▶`는 월·주(7일)·일(1일) 단위로 이동한다. 일간 뷰는 주간과 같은 시간대별 슬롯·칩 목록을 하루치로 보여 준다(지점별 가로축 표, 일간 오버라이드 빠른 수정 `Dialog`는 보류).
+- **현재 구현 (콘솔):** `?view=month|week|day&date=&branchIds=&showCancelled=` URL 동기화(기본 `month`·오늘은 생략). 상태는 기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`, `취소·만료 표시` 체크 시 `CANCELLED,EXPIRED`를 더해 조회한다. 월간 날짜 클릭은 그 날짜의 일간 뷰로 이동하고, `◀ ▶`는 월·주(7일)·일(1일) 단위로 이동한다. 일간 뷰는 가로축 = 지점(선택 지점, 없으면 권한 내 전 지점), 세로축 = 시간대(`GET /admin/slots/effective`의 지점 슬롯 합집합 + 예약 칩 시간대, 정각 행 굵은 구분선) 표다. 셀은 `점유/정원팀`(여유 초록, 마감 빨강, `source = OPERATING_HOURS`는 회색 `영업 외`, `OVERRIDE`는 주황 점)과 그 지점·시간대의 예약 칩을 보여 주며, `MANAGER+`(할당 지점)는 정원 표시를 눌러 단일 날짜 오버라이드 `Dialog`(설정 슬롯 탭과 같은 컴포넌트 — 임시 마감 시 기존 예약 건수 확인 포함)를 연다. 월간 셀에는 지점 합계 `점유 bookedTeams/slotCapacity`, `보증금 N`(`authorizedDepositCount`), `날짜 지정`(`hasSlotOverride`) 배지를 표시한다 — api 월간 `byBranch[]`는 예약이 있는 지점·날짜만 담으므로 예약이 없는 날에는 배지가 없고, `slotCapacity`는 기본 슬롯 정원 합계(오버라이드·영업시간 미반영)다.
 
 ---
 
