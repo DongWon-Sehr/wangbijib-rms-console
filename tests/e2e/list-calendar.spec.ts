@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockConsoleApi } from './mock-api';
+import { BRANCH_1, BRANCH_2, mockConsoleApi } from './mock-api';
 
 // 2026-12-20 12:00 KST
 const NOW = new Date('2026-12-20T03:00:00.000Z');
@@ -116,6 +116,66 @@ test('telegram failure badge in the list (desktop column / mobile card)', async 
   await expect(badge).toHaveClass(/red/);
   await expect(badge).toHaveAttribute('title', '최근 발송 2026-12-05 09:00:00');
   await page.screenshot({ path: test.info().outputPath('list.png') });
+});
+
+test('calendar: day view branch columns with capacity, quick override dialog, month badges', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/slots/effective**', (route) => {
+    const u = new URL(route.request().url());
+    const ids = (u.searchParams.get('branchIds') ?? '').split(',');
+    return route.fulfill({
+      json: {
+        data: ids.map((id) => ({
+          branchId: id,
+          date: u.searchParams.get('dateFrom'),
+          slots: [
+            { slotTime: '15:00', effectiveCapacity: 0, bookedTeams: 0, source: 'OPERATING_HOURS', reason: null },
+            { slotTime: '18:00', effectiveCapacity: 2, bookedTeams: id === BRANCH_1 ? 1 : 2, source: id === BRANCH_1 ? 'DEFAULT' : 'OVERRIDE', reason: null },
+          ],
+        })),
+      },
+    });
+  });
+  const patches: unknown[] = [];
+  await page.route('**/api/v1/admin/slots/overrides', (route) => {
+    patches.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+
+  await page.goto('/calendar');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('점유 1/40');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('보증금 1');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('날짜 지정');
+
+  await page.goto('/calendar?view=day&date=2026-12-24');
+  const grid = page.getByTestId('cal-day-grid');
+  await expect(grid.getByRole('columnheader')).toHaveText(['1팀 · 4명', '명동중앙점', '종로점']);
+  await expect(page.getByTestId(`day-cell-${BRANCH_1}-18:00`)).toHaveText('1 / 2팀');
+  await expect(page.getByTestId(`day-cell-${BRANCH_2}-18:00`)).toHaveClass(/red/);
+  await expect(page.getByTestId(`day-cell-${BRANCH_1}-15:00`)).toHaveText('영업 외');
+  await expect(grid.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('calendar-day-branches.png'), fullPage: true });
+
+  await page.getByTestId(`day-cell-${BRANCH_1}-18:00`).click();
+  await expect(page.getByTestId('override-dialog')).toContainText('2026-12-24 18:00');
+  page.once('dialog', (d) => void d.accept()); // 1 booking in the slot → close warning
+  await page.getByTestId('override-close-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  expect(patches.at(-1)).toEqual({ branchId: BRANCH_1, dates: ['2026-12-24'], slotTimes: ['18:00'], capacity: 0 });
+  await expect(page.getByTestId('calendar-notice')).toContainText('정원 0');
+});
+
+test('calendar: VIEWER sees capacity but no quick override', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'VIEWER', branchIds: [BRANCH_1] });
+  await page.route('**/api/v1/admin/slots/effective**', (route) =>
+    route.fulfill({
+      json: { data: [{ branchId: BRANCH_1, date: '2026-12-24', slots: [{ slotTime: '18:00', effectiveCapacity: 2, bookedTeams: 1, source: 'DEFAULT', reason: null }] }] },
+    }),
+  );
+  await page.goto('/calendar?view=day&date=2026-12-24');
+  const cell = page.getByTestId(`day-cell-${BRANCH_1}-18:00`);
+  await expect(cell).toHaveText('1 / 2팀');
+  expect(await cell.evaluate((el) => el.tagName)).toBe('SPAN');
 });
 
 test('calendar: day view via URL, cancelled toggle, month click drills into the day', async ({ page }) => {

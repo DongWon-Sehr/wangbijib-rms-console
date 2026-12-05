@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.18  
-**최근작성일:** 2026.12.05 17:41:24  
+**버전:** Draft 0.19  
+**최근작성일:** 2026.12.05 17:44:20  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -33,7 +33,7 @@
 - [x] 예약 목록 필터·검색·정렬·페이지·페이지 크기(50/100/200) URL 동기화(드로어 열고 닫아도 유지), 데스크톱 텔레그램 열·모바일 이슈 배지, 이메일 오류 칩 건수(`/admin/emails/bounced`)·날짜 무시·`지난 건 포함`, 보증금 필터 전체 상태 (4.1절)
 - [x] 캘린더 일간 뷰(`view=day`), 취소·만료 표시 토글(기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`), `view`·`date`·`branchIds`·`showCancelled` URL 동기화, 월간 날짜 클릭 → 일간 (4.3절)
 - [x] 목록 `텔레그램 실패 (N)` 칩 — `telegramStatus=FAILED,PARTIAL_FAILED` URL 파라미터(api #50), 건수는 헤더 Bell `failedTelegram`, 이메일 오류 칩과 같이 날짜 무시·`지난 건 포함` (4.1절)
-- [ ] 보류: 캘린더 일간 뷰 지점별 가로축 표·슬롯 클릭 오버라이드 빠른 수정 `Dialog`, 월간 셀 점유/정원·보증금 건수·오버라이드 배지 표시
+- [x] 캘린더 일간 뷰 지점별 가로축 표(`/admin/slots/effective` 점유/정원·영업 외·오버라이드 점), 정원 클릭 오버라이드 빠른 수정 `Dialog`(`MANAGER+`), 월간 셀 점유/정원·보증금 건수·`날짜 지정` 배지 (4.3절)
 - [x] 모달 ESC·포커스 규칙 — 공용 훅 `useDialogLayer`로 최상위 레이어만 ESC 닫힘, 요청 진행 중 ESC 무시, 포커스 트랩·초기 포커스·복귀, Dirty 수정 폼 닫기 확인, 배경 클릭으로 드로어 닫지 않음 (4.2절)
 - [x] 예약 상세 딥링크 `/reservations/:id` — 목록·캘린더·Bell·활동 피드에서 push, 닫기 시 복귀, `4xx` 토스트 후 목록, 비로그인 진입 시 로그인 후 원래 경로 복귀 (3.2절)
 - [x] 활동 로그 경로 `/activity-logs` (구 `/logs` 리다이렉트) (3.2절)

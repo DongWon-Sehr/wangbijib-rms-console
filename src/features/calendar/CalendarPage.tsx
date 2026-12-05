@@ -1,8 +1,15 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
-import { useAdminCalendar, useBranches, type AdminMe } from '../../api/queries';
+import {
+  useAdminCalendar,
+  useBranches,
+  useEffectiveSlotsByBranch,
+  type AdminMe,
+  type EffectiveBranchDay,
+} from '../../api/queries';
+import { useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import {
   addDaysYmd,
@@ -12,7 +19,9 @@ import {
   STATUS_BADGE_CLASSES,
 } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
-import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
+import { highlightProps, useRowHighlights, type ChangeType } from '../notifications/rowHighlight';
+import { OverrideDialog } from '../settings/SlotsTab';
+import type { SlotOverride } from '../settings/slots';
 
 interface MonthDayRow {
   date: string;
@@ -23,6 +32,10 @@ interface MonthDayRow {
     branchNameKo: string;
     confirmedCount: number;
     totalPax: number;
+    authorizedDepositCount?: number;
+    bookedTeams?: number;
+    slotCapacity?: number;
+    hasSlotOverride?: boolean;
   }>;
 }
 
@@ -37,6 +50,7 @@ interface WeekDayRow {
     reservations: Array<{
       id: string;
       reservationCode: string;
+      branchId?: string;
       branchNameKo: string;
       guestName: string;
       pax: number;
@@ -118,6 +132,21 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 
   const days = calQuery.data?.days ?? [];
   const highlights = useRowHighlights();
+
+  // Day view: branch columns with effective capacity (console-spec 4.3) + quick override dialog.
+  const dayBranches = useMemo(
+    () => (selectedBranchIds.length ? permittedBranches.filter((b) => selectedBranchIds.includes(b.id)) : permittedBranches),
+    [permittedBranches, selectedBranchIds],
+  );
+  const effectiveQ = useEffectiveSlotsByBranch(
+    dayBranches.map((b) => b.id),
+    anchorDate,
+    view === 'day',
+  );
+  const [ovTarget, setOvTarget] = useState<{ branchId: string; slotTime: string; current?: SlotOverride } | null>(null);
+  const [ovDirty, setOvDirty] = useState(false);
+  useUnsavedChangesGuard(ovTarget !== null && ovDirty);
+  const [notice, setNotice] = useState<{ msg: string | null; err: string | null } | null>(null);
 
   const monthDayMap = useMemo(() => {
     const map = new Map<string, MonthDayRow>();
@@ -288,6 +317,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                     )}
                   </div>
 
+                  {day && <MonthBadges day={day} />}
                   {day && (
                     <ul className="mt-1.5 space-y-0.5 text-[11px] text-stone-600">
                       {day.byBranch.slice(0, 3).map((b) => (
@@ -310,9 +340,19 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             })}
           </div>
         </div>
+      ) : view === 'day' ? (
+        <DayBranchGrid
+          day={(days as unknown as WeekDayRow[])[0]}
+          branches={dayBranches}
+          effective={effectiveQ.data ?? []}
+          highlights={highlights}
+          canEdit={(id) => can.isManagerOrAbove && can.canAccessBranch(id)}
+          onChip={(id) => navigate(`/reservations/${id}`, { state: { background: location } })}
+          onCell={setOvTarget}
+        />
       ) : days.length === 0 ? (
         <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
-          {view === 'day' ? '선택한 날짜에 예약이 없습니다.' : '선택한 주간에 예약이 없습니다.'}
+          선택한 주간에 예약이 없습니다.
         </div>
       ) : (
         <div className="space-y-3">
@@ -359,6 +399,187 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           ))}
         </div>
       )}
+
+      {notice && (notice.msg || notice.err) && (
+        <div
+          role={notice.err ? 'alert' : 'status'}
+          data-testid="calendar-notice"
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            notice.err ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          {notice.err ?? notice.msg}
+        </div>
+      )}
+
+      {ovTarget && (
+        <OverrideDialog
+          branchId={ovTarget.branchId}
+          date={anchorDate}
+          allTimes={(effectiveQ.data ?? []).find((r) => r.branchId === ovTarget.branchId)?.slots.map((s) => s.slotTime) ?? []}
+          slotTime={ovTarget.slotTime}
+          current={ovTarget.current}
+          onClose={() => {
+            setOvTarget(null);
+            setOvDirty(false);
+          }}
+          onResult={(msg, err) => setNotice({ msg, err })}
+          onDirtyChange={setOvDirty}
+        />
+      )}
     </section>
   );
 }
+
+/** Month cell badges: occupancy, group deposits, date overrides (console-spec 4.3). */
+function MonthBadges({ day }: { day: MonthDayRow }) {
+  const booked = day.byBranch.reduce((n, b) => n + (b.bookedTeams ?? 0), 0);
+  const capacity = day.byBranch.reduce((n, b) => n + (b.slotCapacity ?? 0), 0);
+  const deposits = day.byBranch.reduce((n, b) => n + (b.authorizedDepositCount ?? 0), 0);
+  const override = day.byBranch.some((b) => b.hasSlotOverride);
+  if (!capacity && !deposits && !override) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold" data-testid={`cal-badges-${day.date}`}>
+      {capacity > 0 && (
+        <span className={`rounded px-1 ${booked >= capacity ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+          점유 {booked}/{capacity}
+        </span>
+      )}
+      {deposits > 0 && <span className="rounded bg-blue-50 px-1 text-blue-700">보증금 {deposits}</span>}
+      {override && <span className="rounded bg-amber-100 px-1 text-amber-800">날짜 지정</span>}
+    </div>
+  );
+}
+
+/** Day view: rows = slot times (union), columns = branches; cell = booked/capacity + reservation chips. */
+function DayBranchGrid({
+  day,
+  branches,
+  effective,
+  highlights,
+  canEdit,
+  onChip,
+  onCell,
+}: {
+  day: WeekDayRow | undefined;
+  branches: Array<{ id: string; nameI18n: { ko: string } }>;
+  effective: EffectiveBranchDay[];
+  highlights: Readonly<Record<string, ChangeType>>;
+  canEdit: (branchId: string) => boolean;
+  onChip: (reservationId: string) => void;
+  onCell: (target: { branchId: string; slotTime: string; current?: SlotOverride }) => void;
+}) {
+  const chips = (day?.slots ?? []).flatMap((s) => s.reservations.map((r) => ({ ...r, slotTime: s.slotTime })));
+  const times = [
+    ...new Set([...effective.flatMap((r) => r.slots.map((s) => s.slotTime)), ...chips.map((c) => c.slotTime)]),
+  ].sort();
+  const cellOf = (branchId: string, t: string) =>
+    effective.find((r) => r.branchId === branchId)?.slots.find((s) => s.slotTime === t);
+  if (!times.length) {
+    return (
+      <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
+        선택한 날짜에 예약이 없습니다.
+      </div>
+    );
+  }
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-2xs" data-testid="cal-day-grid">
+      <table className="w-full text-left text-xs">
+        <thead className="border-b border-stone-200 text-stone-500">
+          <tr>
+            <th className="sticky left-0 z-10 bg-white py-2 pr-3 font-semibold">
+              {day ? `${day.totalReservations}팀 · ${day.totalPax}명` : ''}
+            </th>
+            {branches.map((b) => (
+              <th key={b.id} className="min-w-[140px] whitespace-nowrap px-2 py-2 font-semibold">
+                {b.nameI18n.ko.replace(/^왕비집\s*/, '')}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {times.map((t) => (
+            <tr key={t} className={`align-top ${t.endsWith(':00') ? 'border-t-2 border-stone-200' : 'border-t border-stone-100'}`}>
+              <td className="sticky left-0 z-10 bg-white py-1.5 pr-3 font-mono font-bold text-stone-700">{t}</td>
+              {branches.map((b) => {
+                const c = cellOf(b.id, t);
+                const cellChips = chips.filter((r) => r.slotTime === t && r.branchId === b.id);
+                const closed = c?.source === 'OPERATING_HOURS';
+                const full = c ? c.effectiveCapacity === 0 || c.bookedTeams >= c.effectiveCapacity : false;
+                const tone = !c
+                  ? 'text-stone-300'
+                  : closed
+                    ? 'bg-stone-100 text-stone-400'
+                    : full
+                      ? 'bg-red-50 text-red-700'
+                      : 'bg-emerald-50 text-emerald-700';
+                const label = c ? (
+                  <>
+                    {closed ? '영업 외' : `${c.bookedTeams} / ${c.effectiveCapacity}팀`}
+                    {c.source === 'OVERRIDE' && (
+                      <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="날짜 지정" />
+                    )}
+                  </>
+                ) : (
+                  '—'
+                );
+                const testId = `day-cell-${b.id}-${t}`;
+                return (
+                  <td key={b.id} className="px-2 py-1.5">
+                    {c && !closed && canEdit(b.id) ? (
+                      <button
+                        type="button"
+                        data-testid={testId}
+                        title="날짜 지정 오버라이드 수정"
+                        onClick={() =>
+                          onCell({
+                            branchId: b.id,
+                            slotTime: t,
+                            current:
+                              c.source === 'OVERRIDE'
+                                ? { overrideDate: day?.date ?? '', slotTime: t, capacity: c.effectiveCapacity, reason: c.reason ?? null }
+                                : undefined,
+                          })
+                        }
+                        className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold hover:ring-1 hover:ring-stone-300 ${tone}`}
+                      >
+                        {label}
+                      </button>
+                    ) : (
+                      <span data-testid={testId} className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${tone}`}>
+                        {label}
+                      </span>
+                    )}
+                    <div className="mt-1 flex flex-col gap-1">
+                      {cellChips.map((r) => {
+                        const hl = highlightProps(highlights[r.id]);
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => onChip(r.id)}
+                            data-testid={`cal-chip-${r.reservationCode}`}
+                            data-highlight={hl['data-highlight']}
+                            className={`rounded-lg border px-2 py-0.5 text-left text-[11px] font-semibold hover:opacity-85 ${
+                              STATUS_BADGE_CLASSES[r.status] ?? 'bg-stone-100 text-stone-700'
+                            } ${hl.className}`}
+                          >
+                            {r.guestName} ({r.pax}명)
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[11px] text-stone-500">
+        셀 = 예약(확정·결제 대기)/적용 정원 · 주황 점 = 날짜 지정 오버라이드. 정원을 눌러 그 지점·시간대의 오버라이드를 수정합니다.
+      </p>
+    </div>
+  );
+}
+
