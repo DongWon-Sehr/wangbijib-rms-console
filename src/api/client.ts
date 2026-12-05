@@ -41,10 +41,12 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   PAYMENT_PROVIDER_ERROR: '결제사(PayPal) 응답 오류입니다. 잠시 후 다시 시도해 주세요.',
 };
 
-// `409 CONFLICT` carries the deposit reason in details.reason (reservation-api.md 6.9).
+// `409 CONFLICT` carries the reason in details.reason (reservation-api.md 6.9 deposits, 8.3 users).
 const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
   ALREADY_PROCESSED: '이미 처리된 보증금입니다. 최신 상태를 확인하세요.',
   INVALID_DEPOSIT_STATE: '현재 보증금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
+  EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
+  INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
 };
 
 /** True when no HTTP response arrived (offline, timeout, CORS) — the server may or may not have acted. */
@@ -61,6 +63,9 @@ export function formatApiError(err: unknown): string {
     if (err.code === 'RATE_LIMITED') {
       const sec = Number(err.details?.retryAfter ?? err.details?.retryAfterSec);
       return sec > 0 ? `요청이 너무 많습니다. ${sec}초 후 다시 시도해 주세요.` : ERROR_MESSAGES_KO.RATE_LIMITED!;
+    }
+    if (err.code === 'VALIDATION_ERROR' && Array.isArray(err.details?.unknownBranchIds)) {
+      return '존재하지 않는 지점이 포함되어 있습니다. 새로고침 후 지점을 다시 선택해 주세요.';
     }
     return CONFLICT_REASON_MESSAGES_KO[reason] ?? ERROR_MESSAGES_KO[err.code] ?? err.message;
   }

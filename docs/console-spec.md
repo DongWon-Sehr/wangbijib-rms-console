@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.33  
-**최근작성일:** 2026.12.05 16:55:01  
+**버전:** Draft 0.34  
+**최근작성일:** 2026.12.05 17:02:44  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -416,7 +416,8 @@
   - 신청자 이름·이메일 확인 → 역할(`VIEWER`/`MANAGER`/`ADMIN` 라디오, **기본 `VIEWER`** ) 선택 → `ADMIN`이 아닐 때 **지점 접근 권한** 지정: `전체 지점` 체크(→ `allBranches: true`, 승인 시점에 존재하는 모든 지점, 이후 신설 지점은 자동 포함되지 않음) 또는 검색 가능한 지점 멀티셀렉트 드롭다운(선택 지점은 아래 칩으로 표시·개별 제거, → `branchIds`). `MANAGER`/`VIEWER`는 둘 중 하나가 필수이며 비어 있으면 요청 없이 인라인 오류를 표시한다. `ADMIN`을 고르면 지점 선택을 숨기고 `ADMIN은 항상 전 지점에 접근합니다` 안내만 표시한다(요청 본문은 `{ role: "ADMIN" }`). → `[승인 확정]` 호출(`POST /admin/users/:id/approve`). ESC·X로 닫히며(요청 중 제외), 지점 드롭다운이 열려 있으면 ESC는 드롭다운만 닫는다.
   - 승인 후 `[역할·지점 수정]` `Dialog`는 같은 역할·지점 선택 UI를 재사용해 현재 값(보유 지점이 전 지점이면 `전체 지점` 체크)으로 열고 `PATCH /admin/users/:id`(`role` + `branchIds` 또는 `allBranches`)로 저장하며, 저장 시 해당 사용자가 전 기기에서 즉시 로그아웃됨을 안내한다.
   - `[거절]` 클릭 시 거절 사유 입력 `Dialog`(필수, 5자 이상 — 미달 시 확정 버튼 비활성, "신청자에게는 공개되지 않는 내부 기록" 안내) 후 `POST /admin/users/:id/reject`(`{ reason }`) 호출.
-- **확인 `Dialog` (현재 구현):** `[거절]`(사유 5자 이상, 미달 시 확정 비활성)·`[재심사]`·`[재활성화]`(사유 필수)·`[비활성화]`(전 기기 즉시 로그아웃 안내) 모두 ESC로 닫히는 확인 `Dialog`를 거치며, API 오류(예: `409 LAST_ADMIN_PROTECTED`)는 `Dialog` 안에 한국어로 표시한다. `REJECTED` 행의 `[직접 승인]` 은 가입 승인 `Dialog` + 사유 입력 필수. 사전 계정 등록(`POST /admin/users`)은 보류(dev-checklist).
+- **확인 `Dialog` (현재 구현):** `[거절]`(사유 5자 이상, 미달 시 확정 비활성)·`[재심사]`·`[재활성화]`(사유 필수)·`[비활성화]`(전 기기 즉시 로그아웃 안내) 모두 ESC로 닫히는 확인 `Dialog`를 거치며, API 오류(예: `409 LAST_ADMIN_PROTECTED`, `409 CONFLICT` `details.reason = INVALID_ACCOUNT_STATE`, `400 VALIDATION_ERROR` `details.unknownBranchIds`)는 `Dialog` 안에 한국어로 표시하고, `409`이면 다른 관리자가 먼저 바꾼 경우이므로 목록을 재조회한다. `REJECTED` 행의 `[직접 승인]` 은 가입 승인 `Dialog` + 사유 입력 필수.
+- **`[사전 계정 등록]` `Dialog` (현재 구현):** 이메일(앞뒤 공백 제거·소문자 변환, 형식 검증)·이름(필수) 입력 + 가입 승인 `Dialog`와 같은 역할·지점 선택(기본 `VIEWER`) → `POST /admin/users`(`{ email, name, role, branchIds | allBranches }`, `ADMIN`은 `{ email, name, role }`). 등록 즉시 `APPROVED`이며 해당 이메일로 첫 OAuth 로그인 시 연결됨을 안내한다. 이미 등록된 이메일은 `409 CONFLICT`(`EMAIL_ALREADY_REGISTERED`) → `"이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요."`
 - **상태별 행 액션 (허용 전이만 노출, 서버는 그 외 전이를 `409 CONFLICT`로 거부):**
   - `PENDING`: `[승인]` / `[거절]`
   - `APPROVED`: `[수정]`(역할·지점·`DISABLED` 전환)
@@ -473,16 +474,17 @@
 
 **연동 API:** `GET /admin/analytics/overview`
 
-- **필터 바 (URL Search Params 동기화):**
-  - 기간 프리셋(`최근 7일` / `최근 30일` / `이번 달` / `직접 지정`) + 집계 단위(`일별` / `주별` / `월별`)
-  - 지점 필터 (`ADMIN`: 전체 또는 특정 지점 / `MANAGER`·`VIEWER`: 권한 지점 범위)
+- **필터 바 (URL Search Params 동기화, `?preset=7d|30d|month|custom&dateFrom=&dateTo=&groupBy=day|week|month&branchIds=`):**
+  - 기간 프리셋(`최근 7일` = 오늘 포함 7일 / `최근 30일`(기본) / `이번 달` = 1일~오늘 / `직접 지정`) + 집계 단위(`일별`(기본) / `주별` / `월별`). 날짜 입력을 바꾸면 `직접 지정`으로 전환된다. 시작일 > 종료일 또는 366일 초과면 요청 없이 인라인 오류를 표시한다(API `400 VALIDATION_ERROR`와 동일 기준).
+  - 지점 필터: 지점 멀티셀렉트(권한 지점만 노출). 비우면 `branchIds`를 보내지 않으며 서버가 `MANAGER`·`VIEWER`를 할당 지점으로 자동 한정한다. `403 FORBIDDEN_BRANCH`는 `"접근 권한이 없는 지점입니다."`로 표시한다.
+- **비율 표기:** API 비율(소수 셋째 자리)을 `%` 소수 첫째 자리로 표시하고, 분모가 0인 `null`은 `—`로 표시한다.
 - **상단 KPI 카드 (5개):**
   1. **총 유효 예약 / 총 인원** (`CONFIRMED` + `NO_SHOW` 기준 `totalReservations`팀 / `totalPax`명)
   2. **슬롯 예약율 (`bookingRate`):** 유효 예약 팀 수(`CONFIRMED` + `NO_SHOW`) ÷ 기간 내 가용 슬롯 정원 총합 × 100 (%)
   3. **노쇼율 (`noShowRate`):** **방문 예정 일시가 이미 도래(경과)한 과거 예약** 기준 `NO_SHOW` ÷ (`CONFIRMED` + `NO_SHOW`) × 100 (%) *(별도 `VISITED` 마킹 없음 — 과거 도래 `CONFIRMED`를 정상 방문으로 집계)*
   4. **취소율 (`cancelRate`):** `CANCELLED` ÷ (`CONFIRMED` + `NO_SHOW` + `CANCELLED`) × 100 (%) *(`EXPIRED`, `PENDING_PAYMENT` 및 지점 이동 원래 예약(`cancel_reason = 'BRANCH_TRANSFER'`) 제외 — 이동된 새 예약은 정상 집계)*
   5. **보증금 순매입액 (`depositCapturedUsd`) & 수수료 차감 순정산액 (`depositNetSettlementUsd`):** 기간 내 노쇼 + 늦은 취소 위약금 매입 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`)의 **순매입액 (`depositCapturedUsd` = `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))`)** 과 지점 정산 기준 **수수료 차감 순정산액 (`depositNetSettlementUsd` = `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − paypalFeeUsd`)** 을 병기 표시 (USD, 수수료 지점 부담). 전액 환불(`REFUNDED`) 건도 포함되어 `−paypalFeeUsd`(지점 부담 수수료 손실)로 반영되며, `CAPTURE_DECLINED` 건과 이관 레거시 결제(`legacy_squarespace`, 모두 `VOIDED`) 건은 제외
-- **차트 및 분석 패널 (`Recharts` 동적 청크 로드):**
+- **차트 및 분석 패널 (`Recharts` 동적 청크 로드):** *(현재 구현: 차트 라이브러리 없이 표 + CSS 막대 — 추이(구간별 예약 건수 막대·확정/노쇼/취소·예약율), 지점별(예약/정원·예약율·노쇼율·순매입·순정산), 시간대별(예약/정원·예약율), 국가별(`Intl.DisplayNames` 한국어 국가명·코드, 예약·인원·점유율). Recharts 도입은 보류)*
   - **시계열 추이 차트:** 일/주/월별 확정·노쇼·취소 건수 및 예약율 추이
   - **지점별·시간대별 예약율 바 차트:** 지점별 예약율/노쇼율 비교 및 피크 시간대(`11:30`~`21:00`) 슬롯 점유율 시각화
   - **전화번호 기준 국가별 예약 분포:** `guestCountryCode`(ISO 3166-1 alpha-2) 기준 상위 국가 도넛/가로 바 차트 + 상세 테이블(국가명·국기, 예약 건수, 총 인원, 점유율 `%`, 파싱 불가 번호는 `미식별(UNKNOWN)`으로 별도 표기)

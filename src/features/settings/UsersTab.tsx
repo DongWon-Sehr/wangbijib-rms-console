@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useState } from 'react';
-import { formatApiError } from '../../api/client';
+import { useState, type ReactNode } from 'react';
+import { ApiError, formatApiError } from '../../api/client';
 import type { AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { ModalFrame } from '../../components/ui/ModalFrame';
@@ -12,6 +12,7 @@ import {
   isLastActiveAdmin,
   LAST_ADMIN_MESSAGE,
   type Access,
+  type AccessBody,
   type AdminUser,
   type ApprovalStatus,
   type Role,
@@ -37,7 +38,8 @@ const ROLE_LABEL: Record<Role, string> = { ADMIN: '최고관리자', MANAGER: '�
 type DialogState =
   | { kind: 'approve'; user: AdminUser }
   | { kind: 'edit'; user: AdminUser }
-  | { kind: 'reject' | 'reopen' | 'enable' | 'disable'; user: AdminUser };
+  | { kind: 'reject' | 'reopen' | 'enable' | 'disable'; user: AdminUser }
+  | { kind: 'create' };
 
 interface Props {
   me: AdminMe;
@@ -60,7 +62,13 @@ export function UsersTab({ me, branches, onResult }: Props) {
   const allIds = branches.map((b) => b.id);
 
   async function run(path: string, method: 'POST' | 'PATCH', body: unknown, success: string) {
-    await apiJson(path, { method, body: JSON.stringify(body) });
+    try {
+      await apiJson(path, { method, body: JSON.stringify(body) });
+    } catch (e) {
+      // Someone else changed the account (or it exists already): show the current list behind the dialog error.
+      if (e instanceof ApiError && e.status === 409) void qc.invalidateQueries({ queryKey: ['admin', 'ops', 'users'] });
+      throw e;
+    }
     await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'users'] });
     onResult(success, null);
     setDialog(null);
@@ -75,7 +83,7 @@ export function UsersTab({ me, branches, onResult }: Props) {
 
   return (
     <div className="space-y-3" data-testid="users-tab">
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {STATUS_TABS.map((t) => (
           <button
             key={t.id}
@@ -92,6 +100,14 @@ export function UsersTab({ me, branches, onResult }: Props) {
             )}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setDialog({ kind: 'create' })}
+          data-testid="create-user-btn"
+          className="ml-auto rounded-xl bg-[#8B2635] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#7a2030]"
+        >
+          사전 계정 등록
+        </button>
       </div>
 
       {usersQ.error && (
@@ -199,6 +215,15 @@ export function UsersTab({ me, branches, onResult }: Props) {
               { ...body, ...(reason ? { reason } : {}) },
               `${dialog.user.name} 계정을 ${body.role}(으)로 승인했습니다.`,
             )
+          }
+        />
+      )}
+      {dialog?.kind === 'create' && (
+        <CreateUserDialog
+          branches={branches}
+          onClose={() => setDialog(null)}
+          onSubmit={(identity, body) =>
+            run('/admin/users', 'POST', { ...identity, ...body }, `${identity.name} 계정을 ${body.role}(으)로 사전 등록했습니다.`)
           }
         />
       )}
@@ -374,11 +399,15 @@ function AccessDialog({
   requireReason = false,
   confirmLabel,
   notice,
+  children,
+  validate,
   onClose,
   onSubmit,
 }: {
   title: string;
-  user: AdminUser;
+  user?: AdminUser;
+  children?: ReactNode;
+  validate?: () => string | null;
   branches: Branch[];
   initial: Access;
   lockRole?: boolean;
@@ -397,6 +426,8 @@ function AccessDialog({
   };
 
   function confirm() {
+    const invalid = validate?.();
+    if (invalid) return setError(invalid);
     const r = accessBody(access);
     if ('error' in r) return setError(r.error);
     if (requireReason && !reason.trim()) return setError('거절된 계정을 직접 승인하려면 사유를 입력해 주세요.');
@@ -405,9 +436,12 @@ function AccessDialog({
 
   return (
     <ModalFrame title={title} onClose={onClose} busy={busy} testId="user-access-dialog">
-      <p className="text-stone-500">
-        {user.name} · {user.email ?? 'Kakao · 이메일 미제공'}
-      </p>
+      {user && (
+        <p className="text-stone-500">
+          {user.name} · {user.email ?? 'Kakao · 이메일 미제공'}
+        </p>
+      )}
+      {children}
       {error && (
         <div role="alert" data-testid="user-access-error" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">
           {error}
@@ -517,5 +551,59 @@ function AccessDialog({
         </button>
       </div>
     </ModalFrame>
+  );
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
+/** Pre-register a staff account (`POST /admin/users`, immediately APPROVED; linked on first OAuth login with this email). */
+function CreateUserDialog({
+  branches,
+  onClose,
+  onSubmit,
+}: {
+  branches: Branch[];
+  onClose: () => void;
+  onSubmit: (identity: { email: string; name: string }, body: AccessBody) => Promise<void>;
+}) {
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const identity = { email: email.trim().toLowerCase(), name: name.trim() };
+  return (
+    <AccessDialog
+      title="사전 계정 등록"
+      branches={branches}
+      initial={{ role: 'VIEWER', allBranches: false, branchIds: [] }}
+      confirmLabel="등록"
+      notice="등록 즉시 승인(APPROVED) 상태가 되며, 해당 이메일로 Google·Kakao 첫 로그인 시 이 계정에 연결됩니다."
+      validate={() =>
+        !EMAIL_RE.test(identity.email) ? '올바른 이메일 주소를 입력해 주세요.' : !identity.name ? '이름을 입력해 주세요.' : null
+      }
+      onClose={onClose}
+      onSubmit={(body) => onSubmit(identity, body)}
+    >
+      <label className="block space-y-1">
+        <span className="font-semibold text-stone-700">이메일</span>
+        <input
+          type="email"
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          data-testid="create-user-email"
+          className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="font-semibold text-stone-700">이름</span>
+        <input
+          type="text"
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          data-testid="create-user-name"
+          className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5"
+        />
+      </label>
+    </AccessDialog>
   );
 }

@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.13  
-**최근작성일:** 2026.12.05 16:55:01  
+**버전:** Draft 0.14  
+**최근작성일:** 2026.12.05 17:02:44  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.05 16:55):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·언어·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 매입·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내 포함. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05 17:02):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·언어·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 매입·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -70,10 +70,12 @@
 - [x] 예약 드로어 이메일·텔레그램 발송 이력 — 최근 5건 + 전체 보기, 항목 상세 `Dialog`(잘림 없음) (4.2절)
 - [x] 활동 로그 기간(기본 최근 7일)·대상 유형·결과·검색 필터 — api #35 반영 후 URL 동기화로 추가, 상세 `Dialog`에 `ip`·`changesJson` 표시 (4.5절)
 - [x] 사용자 탭 — 상태 탭(대기 건수 배지), 승인 `Dialog`(역할 기본 `VIEWER`, `전체 지점` 또는 검색형 지점 멀티셀렉트·칩, `ADMIN`은 전 지점 안내), 역할·지점 수정 `Dialog`(같은 UI 재사용, 세션 무효화 안내), 거절(사유 5자+)·재심사·직접 승인(사유)·비활성화·재활성화(사유) 확인 `Dialog`, 마지막 활성 `ADMIN` 보호 표시, API 타입 재생성 (4.4절 탭 4)
-- [ ] 보류: 사용자 탭 사전 계정 등록(`POST /admin/users`) UI, 통계 화면의 `/admin/analytics/overview` 이전(api 별칭 제거 전 필요)
+- [x] 사용자 탭 `[사전 계정 등록]`(`POST /admin/users` — 이메일 소문자·이름·역할·지점, `409 EMAIL_ALREADY_REGISTERED`), `400 details.unknownBranchIds`·`409 INVALID_ACCOUNT_STATE` 안내 + `409` 시 목록 재조회 (4.4절 탭 4)
+- [x] 통계 화면 `GET /admin/analytics/overview` 이전 — 레거시 필드(`count`·`depositAuthorizedUsd`) 사용 제거, api 별칭 `/admin/analytics` 제거 가능 (4.6절)
 - [ ] 블로커(api 의존): 예약 상세 `emailLogs[]`에 `providerMessageId`가 빠져 있고, 이메일·텔레그램 `errorMessage`는 api가 기록 시 500자로 잘라 저장함(`outbox.ts`, `notifications/service.ts`) — 전체 응답이 필요하면 api 후속 작업
 - [ ] 보류: 슬롯 탭 다지점 피벗 표·기본 슬롯 다지점 일괄 적용·임시 마감 시 기존 확정 예약 건수 경고(현재는 안내 문구만)
-- [x] 예약 통계 뷰 (4.6절)
+- [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 5종(비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
+- [ ] 보류: 통계 차트 라이브러리(Recharts) 도입 — 현재 CSS 막대 + 표
 
 ## 6. 전환
 

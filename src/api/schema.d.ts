@@ -2576,7 +2576,38 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        nameI18n?: {
+                            en: string;
+                            ko: string;
+                            ja?: string;
+                            zh?: string;
+                        };
+                        address?: string;
+                        googleMapLink?: string | null;
+                        googleMapEmbedUrl?: string | null;
+                        descriptionI18n?: {
+                            en?: string;
+                            ko?: string;
+                            ja?: string;
+                            zh?: string;
+                        };
+                        promoTextI18n?: {
+                            en?: string;
+                            ko?: string;
+                            ja?: string;
+                            zh?: string;
+                        } | null;
+                        isNew?: boolean;
+                        displayOrder?: number;
+                        maxPax?: number;
+                        bookingCutoffHours?: number;
+                        modifyCutoffMinutes?: number;
+                        cancelCutoffMinutes?: number;
+                        maxAdvanceDays?: number;
+                        /** @enum {string} */
+                        bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
+                        holidayUsesSundayHours?: boolean;
+                        telegramChatId?: string | null;
                     };
                 };
             };

@@ -183,3 +183,80 @@ test('API error (last ADMIN) is shown in Korean inside the dialog', async ({ pag
   await page.getByTestId('user-reason-confirm').click();
   await expect(page.getByTestId('user-reason-dialog')).toContainText('최소 1명의 활성 ADMIN 계정이 유지되어야 합니다.');
 });
+
+test('pre-register: validates email/name/branches, sends lowercased body', async ({ page }) => {
+  const calls = await mockUsersApi(page);
+  await page.goto('/settings?tab=users');
+  await page.getByTestId('create-user-btn').click();
+  const dlg = page.getByTestId('user-access-dialog');
+  await expect(dlg).toContainText('사전 계정 등록');
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg.getByTestId('user-access-error')).toHaveText('올바른 이메일 주소를 입력해 주세요.');
+  await dlg.getByTestId('create-user-email').fill(' New.Staff@Wangbijib.com ');
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg.getByTestId('user-access-error')).toHaveText('이름을 입력해 주세요.');
+  await dlg.getByTestId('create-user-name').fill('신입 매니저');
+  await dlg.getByTestId('role-MANAGER').check();
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg.getByTestId('user-access-error')).toContainText('지점을 1개 이상');
+  expect(calls).toHaveLength(0);
+  await dlg.getByTestId('branch-multiselect-trigger').click();
+  await dlg.getByTestId('branch-opt-jongno').check();
+  await page.keyboard.press('Escape');
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg).toBeHidden();
+  expect(calls.at(-1)).toEqual({
+    method: 'POST',
+    path: '/admin/users',
+    body: { email: 'new.staff@wangbijib.com', name: '신입 매니저', role: 'MANAGER', branchIds: [BRANCH_2] },
+  });
+  await expect(page.getByText('신입 매니저 계정을 MANAGER(으)로 사전 등록했습니다.')).toBeVisible();
+
+  await page.getByTestId('create-user-btn').click();
+  await dlg.getByTestId('create-user-email').fill('boss@wangbijib.com');
+  await dlg.getByTestId('create-user-name').fill('본사');
+  await dlg.getByTestId('role-ADMIN').check();
+  await dlg.getByTestId('user-access-confirm').click();
+  expect(calls.at(-1)!.body).toEqual({ email: 'boss@wangbijib.com', name: '본사', role: 'ADMIN' });
+});
+
+test('pre-register 409 EMAIL_ALREADY_REGISTERED and unknown branch / account state errors', async ({ page }) => {
+  await mockUsersApi(page);
+  let gets = 0;
+  await page.route('**/api/v1/admin/users', (route) => {
+    if (route.request().method() === 'GET') {
+      gets += 1;
+      return route.fallback();
+    }
+    return route.fulfill({ status: 409, json: { error: { code: 'CONFLICT', message: 'x', details: { reason: 'EMAIL_ALREADY_REGISTERED' } } } });
+  });
+  await page.route(`**/api/v1/admin/users/${MANAGER}`, (route) =>
+    route.fulfill({ status: 400, json: { error: { code: 'VALIDATION_ERROR', message: 'x', details: { unknownBranchIds: ['zzz'] } } } }),
+  );
+  await page.route(`**/api/v1/admin/users/${REJECTED}/reopen`, (route) =>
+    route.fulfill({ status: 409, json: { error: { code: 'CONFLICT', message: 'x', details: { reason: 'INVALID_ACCOUNT_STATE' } } } }),
+  );
+  await page.goto('/settings?tab=users');
+  await expect.poll(() => gets).toBe(1);
+
+  await page.getByTestId('create-user-btn').click();
+  const dlg = page.getByTestId('user-access-dialog');
+  await dlg.getByTestId('create-user-email').fill('owner@wangbijib.com');
+  await dlg.getByTestId('create-user-name').fill('중복');
+  await dlg.getByTestId('role-ADMIN').check();
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg.getByTestId('user-access-error')).toHaveText('이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.');
+  await expect.poll(() => gets).toBe(2);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId(`edit-${MANAGER}`).click();
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg.getByTestId('user-access-error')).toContainText('존재하지 않는 지점이 포함되어 있습니다');
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId(`reopen-${REJECTED}`).click();
+  await page.getByTestId('user-reason-input').fill('재검토');
+  await page.getByTestId('user-reason-confirm').click();
+  await expect(page.getByTestId('user-reason-dialog')).toContainText('현재 계정 상태에서는 처리할 수 없습니다');
+  await expect.poll(() => gets).toBe(3);
+});
