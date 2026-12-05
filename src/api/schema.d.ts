@@ -1038,6 +1038,7 @@ export interface paths {
                     depositStatus?: string;
                     search?: string;
                     unreadOnly?: "true" | "false";
+                    duplicatesOnly?: "true" | "false";
                     sortBy?: "reservedAt" | "createdAt" | "pax";
                     sortOrder?: "asc" | "desc";
                     page?: number;
@@ -1078,12 +1079,16 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
+                                isDuplicateSuspect: boolean;
                                 /** @enum {string} */
                                 emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 version: number;
+                                notes: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
                                 createdAt: string;
                                 updatedAt: string;
                             }[];
@@ -1092,6 +1097,7 @@ export interface paths {
                                 pageSize: number;
                                 total: number;
                                 totalPages: number;
+                                duplicateCount: number;
                             };
                         };
                     };
@@ -1162,17 +1168,18 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
+                                isDuplicateSuspect: boolean;
                                 /** @enum {string} */
                                 emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 version: number;
-                                createdAt: string;
-                                updatedAt: string;
                                 notes: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
                                 transferredFrom: {
                                     /** Format: uuid */
                                     id: string;
@@ -1258,17 +1265,18 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
+                                isDuplicateSuspect: boolean;
                                 /** @enum {string} */
                                 emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 version: number;
-                                createdAt: string;
-                                updatedAt: string;
                                 notes: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
                                 transferredFrom: {
                                     /** Format: uuid */
                                     id: string;
@@ -1364,17 +1372,18 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
+                                isDuplicateSuspect: boolean;
                                 /** @enum {string} */
                                 emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 version: number;
-                                createdAt: string;
-                                updatedAt: string;
                                 notes: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
                                 transferredFrom: {
                                     /** Format: uuid */
                                     id: string;
@@ -1519,17 +1528,18 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
+                                isDuplicateSuspect: boolean;
                                 /** @enum {string} */
                                 emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 version: number;
-                                createdAt: string;
-                                updatedAt: string;
                                 notes: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
                                 transferredFrom: {
                                     /** Format: uuid */
                                     id: string;
@@ -1629,17 +1639,18 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
+                                isDuplicateSuspect: boolean;
                                 /** @enum {string} */
                                 emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 version: number;
-                                createdAt: string;
-                                updatedAt: string;
                                 notes: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
                                 transferredFrom: {
                                     /** Format: uuid */
                                     id: string;
