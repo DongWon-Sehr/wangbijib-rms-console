@@ -27,20 +27,17 @@ export function shiftMonth(ymd: string, delta: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Staff only ever sees reservations that were confirmed; PENDING_PAYMENT / EXPIRED stay in DB and logs.
 export const STATUS_LABELS: Record<string, string> = {
   CONFIRMED: '확정',
-  PENDING_PAYMENT: '결제 대기',
   NO_SHOW: '노쇼',
   CANCELLED: '취소',
-  EXPIRED: '만료',
 };
 
 export const STATUS_BADGE_CLASSES: Record<string, string> = {
   CONFIRMED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  PENDING_PAYMENT: 'bg-amber-50 text-amber-800 border-amber-200',
   NO_SHOW: 'bg-rose-50 text-rose-800 border-rose-200',
   CANCELLED: 'bg-stone-100 text-stone-600 border-stone-200',
-  EXPIRED: 'bg-stone-100 text-stone-500 border-stone-200',
 };
 
 /** ISO timestamp → `YYYY-MM-DD HH:mm:ss` in KST. */

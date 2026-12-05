@@ -112,9 +112,10 @@ test('telegram failure badge in the list (desktop column / mobile card)', async 
   });
   await page.goto('/reservations');
   const badge = page.locator('[data-testid="tg-badge"]:visible');
-  await expect(badge).toHaveText('TG FAILED');
+  // No "TG" prefix; the Telegram meaning stays in the screen-reader text and the tooltip.
+  await expect(badge).toHaveText('텔레그램 알림: FAILED');
   await expect(badge).toHaveClass(/red/);
-  await expect(badge).toHaveAttribute('title', '최근 발송 2026-12-05 09:00:00');
+  await expect(badge).toHaveAttribute('title', '텔레그램 알림: FAILED · 최근 발송 2026-12-05 09:00:00');
   await page.screenshot({ path: test.info().outputPath('list.png') });
 });
 
@@ -198,13 +199,13 @@ test('calendar: day view via URL, cancelled toggle, month click drills into the 
     view: 'day',
     dateFrom: '2026-12-24',
     dateTo: '2026-12-24',
-    status: 'CONFIRMED,PENDING_PAYMENT,NO_SHOW',
+    status: 'CONFIRMED,NO_SHOW',
   });
 
   await page.getByTestId('cal-show-cancelled').click();
   await expect(page.getByTestId('cal-show-cancelled')).toBeChecked();
   await expect(page).toHaveURL(/showCancelled=true/);
-  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('CONFIRMED,PENDING_PAYMENT,NO_SHOW,CANCELLED,EXPIRED');
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('CONFIRMED,NO_SHOW,CANCELLED');
 
   await page.getByRole('button', { name: '다음 기간' }).click();
   await expect(page).toHaveURL(/date=2026-12-25/);

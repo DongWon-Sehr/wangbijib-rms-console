@@ -52,7 +52,6 @@ export function dDayLabel(iso: string, now = new Date()): string {
 
 export const DEPOSIT_LABELS: Record<string, string> = {
   NA: 'N/A',
-  PENDING: '결제 대기',
   AUTHORIZED: '가승인',
   CAPTURED: '승인',
   VOIDED: '가승인 취소',
@@ -87,7 +86,6 @@ export const DEPOSIT_FILTER_OPTIONS: [string, string][] = [
 ];
 
 export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {
-  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
   AUTHORIZED: 'bg-blue-50 text-blue-800 border-blue-200',
   CAPTURED: 'bg-purple-50 text-purple-800 border-purple-200',
   VOIDED: 'bg-stone-100 text-stone-600 border-stone-200',

@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.48  
-**최근작성일:** 2026.12.05 22:41:52
+**버전:** Draft 0.49  
+**최근작성일:** 2026.12.06 02:10:06
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -104,7 +104,7 @@
        - **사용자별 미확인 배지:** `admin_users.activity_feed_seen_at` 이후 항목 수를 배지로 표시하며, 피드를 열면 `POST .../activity/seen`(`seen_at = NOW()`)을 호출해 배지를 비운다. SSE `RESERVATION_CHANGED` 수신 시 피드 쿼리를 리페치한다.
     3. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
-       - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 4종 미결 이슈 요약 리스트를 표시한다. *(`PENDING_PAYMENT`는 10분 TTL 임시 상태이므로 Bell 배지·드롭다운에서 제외하며 예약 목록 상태 필터로만 조회한다.)*
+       - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 4종 미결 이슈 요약 리스트를 표시한다. *(결제 대기 임시 점유(`PENDING_PAYMENT`)·결제 미완료(`EXPIRED`) 예약은 Bell 배지·드롭다운을 포함한 직원 화면 어디에도 노출하지 않는다 — 아래 예약 목록 상태 필터 참고.)*
        ```ts
        interface NotificationCountsResponse {
          totalBadgeCount: number;
@@ -160,7 +160,8 @@
 #### 필터 및 검색 바 (URL Search Params 동기화 · 데스크톱 1행 flex-wrap / 모바일 아코디언)
 1. **통합 검색 (`search`):** 예약번호(`WBJ-` + 6자, 예: `WBJ-8K3P2M`), 고객명, 이메일, 전화번호, 메모 부분 일치 (디바운스 300ms 후 URL 쿼리 반영).
 2. **날짜 범위 및 정렬:** 기준 선택(`방문일` 기본 `dateType=reserved` / `생성일` `dateType=created`) + `dateFrom ~ dateTo`, 정렬(`sortBy=reservedAt` 기본 / `createdAt` / `pax`, `sortOrder=asc|desc`).
-3. **상태 필터 (`status`, 5종, 다중/단일):** 전체 / `PENDING_PAYMENT`(결제대기) / `CONFIRMED`(확정) / `NO_SHOW`(노쇼) / `CANCELLED`(취소) / `EXPIRED`(결제만료). *(방문 완료 `VISITED` 상태 없음 — 정상 방문은 `CONFIRMED` 유지. `PENDING_PAYMENT`는 Bell 알림 대신 목록 상태 필터로 조회한다.)*
+3. **상태 필터 (`status`, 3종, 다중/단일):** 전체 / `CONFIRMED`(확정) / `NO_SHOW`(노쇼) / `CANCELLED`(취소). *(방문 완료 `VISITED` 상태 없음 — 정상 방문은 `CONFIRMED` 유지.)*
+   - **확정된 예약만 노출:** 직원 화면(목록·검색·캘린더·상세 드로어·Bell·이메일 오류)은 한 번이라도 `CONFIRMED` 가 된 예약만 보여 준다. 9인+ 결제 대기 임시 점유(`PENDING_PAYMENT`)와 결제 미완료·카드 실패·이탈로 끝난 예약(`EXPIRED`)은 API가 반환하지 않으며(상세는 `404`) DB와 시스템 로그에만 남는다. 9인+ 예약은 PayPal 가승인 확정 시점에 처음 목록에 나타나고 SSE·텔레그램 `[신규]` 알림도 그때 온다.
 4. **보증금 필터 (`depositStatus`):** 전체 / `N/A (8인 이하)` / `가승인`(`AUTHORIZED`) / `승인 · 부분 승인`(`CAPTURED`) / `가승인 취소`(`VOIDED,EXPIRED,TRANSFERRED`) / `승인 거절`(`CAPTURE_DECLINED`) / `부분 환불`(`PARTIALLY_REFUNDED`) / `전액 환불`(`REFUNDED`).
 5. **지점 멀티셀렉트 드롭다운:** `지점 선택 (N/M)`, `전체 선택` / `전체 선택 해제` 토글. 권한 내 지점만 노출.
 6. **빠른 이슈·상태 토글 칩:**
@@ -168,7 +169,7 @@
    - `이메일 오류 (N)` (`emailBounceStatus=BOUNCED` 건 필터, `지난 건 포함` 체크박스 제공 — 이슈 필터 시 상단 날짜 범위 무시)
    - `텔레그램 실패 (N)` (`telegramStatus=FAILED,PARTIAL_FAILED` 필터 — 전 역할 노출, `VIEWER`는 조회만)
 7. **총 건수 표시** 및 서버 페이지네이션(`pageSize`: 50 기본, 100/200 선택).
-   - *(현재 구현: 필터·검색·정렬·`page`·`pageSize`는 모두 URL 쿼리(API 쿼리명 그대로, 기본값은 생략)에 두고 바꿀 때 `replace`로 갱신하며 필터 변경 시 `page`를 1로 되돌린다. 검색은 300ms 디바운스. 목록에서 드로어를 열고 닫아도 쿼리 문자열을 유지한다. 정렬 기본값은 `createdAt desc`. `이메일 오류` 칩 건수는 `GET /admin/emails/bounced`의 `BOUNCED` 건(지점 필터 반영, `지난 건 포함`이 꺼져 있으면 오늘 이후 방문 건만)이고, 칩을 켜면 상단 날짜 입력을 비활성화하고 `dateFrom=오늘`(지난 건 포함 시 날짜 조건 없음)로 조회한다(URL `includePast=true`). 데스크톱 표에 `텔레그램` 열(`FAILED` 빨강·`PARTIAL_FAILED` 주황, 툴팁에 최근 발송 시각)을, 모바일 카드에 예약금·메일 반송·텔레그램 실패 배지를 표시한다. `텔레그램 실패 (N)` 칩은 `telegramStatus=FAILED,PARTIAL_FAILED`로 조회하며 이메일 오류 칩과 같이 날짜 입력을 비활성화하고 `dateFrom=오늘`(`지난 건 포함` 시 날짜 조건 없음)을 쓴다. 칩 건수 `N`은 헤더 Bell과 같은 `GET /admin/notifications/counts`의 `failedTelegram`(권한 내 전 지점·오늘 이후 방문·`CONFIRMED`/`PENDING_PAYMENT`)이라 지점 필터·`지난 건 포함`과 무관하다.)*
+   - *(현재 구현: 필터·검색·정렬·`page`·`pageSize`는 모두 URL 쿼리(API 쿼리명 그대로, 기본값은 생략)에 두고 바꿀 때 `replace`로 갱신하며 필터 변경 시 `page`를 1로 되돌린다. 검색은 300ms 디바운스. 목록에서 드로어를 열고 닫아도 쿼리 문자열을 유지한다. 정렬 기본값은 `createdAt desc`. `이메일 오류` 칩 건수는 `GET /admin/emails/bounced`의 `BOUNCED` 건(지점 필터 반영, `지난 건 포함`이 꺼져 있으면 오늘 이후 방문 건만)이고, 칩을 켜면 상단 날짜 입력을 비활성화하고 `dateFrom=오늘`(지난 건 포함 시 날짜 조건 없음)로 조회한다(URL `includePast=true`). 데스크톱 표에 `텔레그램` 열(상태 값만 표시 — `TG` 접두어 없음, `FAILED` 빨강·`PARTIAL_FAILED` 주황, 툴팁 `텔레그램 알림: {상태} · 최근 발송 …`, 스크린 리더용 숨김 텍스트 `텔레그램 알림:`)을, 모바일 카드에 예약금·메일 반송·텔레그램 실패 배지를 표시한다. `텔레그램 실패 (N)` 칩은 `telegramStatus=FAILED,PARTIAL_FAILED`로 조회하며 이메일 오류 칩과 같이 날짜 입력을 비활성화하고 `dateFrom=오늘`(`지난 건 포함` 시 날짜 조건 없음)을 쓴다. 칩 건수 `N`은 헤더 Bell과 같은 `GET /admin/notifications/counts`의 `failedTelegram`(권한 내 전 지점·오늘 이후 방문·`CONFIRMED`)이라 지점 필터·`지난 건 포함`과 무관하다.)*
 8. **`[예약 추가]` 버튼 (`MANAGER+`):** 전화·현장·80인 이상 대형 단체 예약을 직접 입력하는 `ReservationCreateDialog`를 연다.
    - 입력: 지점(권한 지점), 날짜, 시간(10분 단위 슬롯, 잔여 정원 표시), 인원, 고객명, 이메일, 전화(E.164), 언어, 관리자 메모.
    - **고객명은 영문만** (고객 예약과 동일 규칙 — 2~50자, 영문·공백·`.`·`-`·`'`, 첫 글자 영문, API 1.2절). 한글 등 허용 외 문자는 인라인 에러로 저장을 막는다. 예약 상세의 고객명 편집(4.2절, API 6.6절 `PATCH /admin/reservations/:id`)도 같은 규칙이며, 레거시 이관 예약의 기존 이름은 그대로 표시하고 이름을 고칠 때만 검증한다.
@@ -179,12 +180,12 @@
 #### 데스크톱 테이블 & 모바일 카드 컬럼 구성
 | 컬럼 | 표시 및 인터랙션 |
 |---|---|
-| 방문 일시 (좌측 sticky) | `YYYY-MM-DD` (KST) + `HH:mm`. 취소·만료 건은 흐린 텍스트 처리. 지점 이동 건은 `이동됨 →`(원래 예약) / `← 이동`(새 예약) 작은 배지 표시 |
+| 방문 일시 (좌측 sticky) | `YYYY-MM-DD` (KST) + `HH:mm`. 취소 건은 흐린 텍스트 처리. 지점 이동 건은 `이동됨 →`(원래 예약) / `← 이동`(새 예약) 작은 배지 표시 |
 | 지점 | 지점 한글명 (`branches.nameI18n.ko`) |
 | 고객명 | 이름 + 본인 미열람(`reservation_reads`) 시 빨간 `N` 배지 |
 | 이메일 | 말줄임 + 원클릭 복사 버튼. `emailBounceStatus === 'BOUNCED'` 시 빨간 밑줄 + 경고 아이콘 툴팁, `CORRECTED` 시 교정 완료 표시 |
 | 인원 | 숫자(9인 이상 단체 예약은 강조 칩 표시) |
-| 예약 상태 | 인라인 `<select>`(`CONFIRMED` / `NO_SHOW` / `CANCELLED` 선택 가능; `PENDING_PAYMENT`·`EXPIRED`는 시스템 상태 표시 전용이며 `PENDING_PAYMENT` 건은 관리자 취소 불가. `CANCELLED`·`EXPIRED`는 종결 상태로 복구 불가(재예약 안내), `NO_SHOW` → `CONFIRMED` 정정은 `ADMIN`만 사유 입력 후 가능). **`MANAGER+`일 때만 활성.** `NO_SHOW` 옵션은 방문 시각 +10분 ~ 방문일 D+2(KST) 사이에만 활성화된다(서버도 `409 NO_SHOW_WINDOW_INVALID`로 강제). `AUTHORIZED` 보증금이 있는 예약(인원이 8인 이하로 축소되어 보증금이 유지된 건 포함)을 `NO_SHOW` 또는 `CANCELLED`로 변경할 때는 보증금 처리 이중 확인 `Dialog`로 전환한다(`NO_SHOW`: `totalAuthorizedAmountUsd` 단일 기준 100% Capture 확인, `CANCELLED`: KST D-Day 4단계 정책 기본값 자동 선택 + `MANAGER+`(`ADMIN` 및 할당 지점 `MANAGER`)가 0~2일 전에도 예외 사유 입력 후 `VOID`(전액 해제, 청구 없음)/`CAPTURE_50`(50% 승인, 나머지 해제)/`CAPTURE_100`(100% 승인) 명시 선택 가능, Optimistic UI 금지). 요청 시 `version` 포함. |
+| 예약 상태 | 인라인 `<select>`(`CONFIRMED` / `NO_SHOW` / `CANCELLED` 선택 가능; `PENDING_PAYMENT`·`EXPIRED` 예약은 직원 화면에 나타나지 않음. `CANCELLED`는 종결 상태로 복구 불가(재예약 안내), `NO_SHOW` → `CONFIRMED` 정정은 `ADMIN`만 사유 입력 후 가능). **`MANAGER+`일 때만 활성.** `NO_SHOW` 옵션은 방문 시각 +10분 ~ 방문일 D+2(KST) 사이에만 활성화된다(서버도 `409 NO_SHOW_WINDOW_INVALID`로 강제). `AUTHORIZED` 보증금이 있는 예약(인원이 8인 이하로 축소되어 보증금이 유지된 건 포함)을 `NO_SHOW` 또는 `CANCELLED`로 변경할 때는 보증금 처리 이중 확인 `Dialog`로 전환한다(`NO_SHOW`: `totalAuthorizedAmountUsd` 단일 기준 100% Capture 확인, `CANCELLED`: KST D-Day 4단계 정책 기본값 자동 선택 + `MANAGER+`(`ADMIN` 및 할당 지점 `MANAGER`)가 0~2일 전에도 예외 사유 입력 후 `VOID`(전액 해제, 청구 없음)/`CAPTURE_50`(50% 승인, 나머지 해제)/`CAPTURE_100`(100% 승인) 명시 선택 가능, Optimistic UI 금지). 요청 시 `version` 포함. |
 | 보증금 | 상태 배지(`AUTHORIZED` 파랑, `CAPTURED` 보라, `VOIDED` 회색, `EXPIRED` 주황, `PARTIALLY_REFUNDED` 하늘/인디고, `REFUNDED` 청록, `TRANSFERRED` 회색 `이전됨` 등) + 가승인액(`totalAuthorizedAmountUsd`, 승인 완료 시 `capturedAmountUsd` 및 `penaltyRate`, 환불 시 `refundedAmountUsd` 요약 표기). 인원이 8인 이하로 축소되었더라도 `depositStatus === 'AUTHORIZED'`이면 동일 표시 |
 | 메모 3종 | 고객 메모(`notes`), 관리자 메모(`internalNotes`), 비공개 메모(`privateNotes`) 각 말줄임 + hover 툴팁 (`VIEWER` 포함 전 역할 열람 가능) |
 | 생성일 (`createdAt`) | `YYYY-MM-DD` (KST 변환) |
@@ -211,7 +212,7 @@
   - `[교정·재발송]`은 브라우저 확인 창에 `"기존 예약 관리 링크는 보안상 즉시 무효화되며 새 링크가 발송됩니다"`를 띄운 뒤 실행한다.
 
 #### 헤더 영역 및 가드 배너
-- 고객명 + 예약번호(예: `WBJ-8K3P2M`, 복사 버튼) + **상태 변경 드롭다운 배지** (`CONFIRMED` / `NO_SHOW` / `CANCELLED`, 시스템 상태 `PENDING_PAYMENT`·`EXPIRED`는 읽기 전용 배지).
+- 고객명 + 예약번호(예: `WBJ-8K3P2M`, 복사 버튼) + **상태 변경 드롭다운 배지** (`CONFIRMED` / `NO_SHOW` / `CANCELLED`). 드로어 `이메일 · 텔레그램 알림` 영역의 텔레그램 상태 배지는 `TG` 접두어 없이 상태 값만 표시하고 툴팁·스크린 리더 텍스트로 `텔레그램 알림:`을 제공한다.
 - 메타 정보: 예약 ID, `version` 표시(디버그/충돌 참조), 예약 생성일시(`createdAt`, KST), 고객 언어(`locale`).
 - 우측 액션: `저장` 버튼(Dirty & Valid & `MANAGER+` 시 활성), `닫기(X)` 버튼(Dirty 상태에서 닫기 시도 시 미저장 이탈 확인 `Dialog`).
 - **낙관적 락 충돌 배너 (`409 VERSION_CONFLICT` 응답 시):** `"다른 담당자 또는 고객이 예약을 먼저 수정했습니다."` 경고와 함께 **`[최신 데이터 불러오기]`** 버튼을 제공하여 덮어쓰기를 방지하고 재조회·재적용을 유도한다.
@@ -259,7 +260,7 @@
      - **본사 PayPal 승인 및 지점 정산 (수수료 지점 부담):** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture` 금액은 모두 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다.
    - **`DepositPanel` 표시 항목 (예약당 활성 가승인 1건):**
      - **요약 헤더:**
-       - **대표 상태 배지:** `PENDING` / `AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED`(승인 거절 — 매장 손실, 재청구 버튼 없음) / `TRANSFERRED`(지점 이동으로 가승인이 새 예약으로 이전됨 — 모든 금전 액션 비활성, `이동된 예약 WBJ-…` 링크 표시) (결제 처리 재시도 중이면 `재시도 중` 배지 병기, `DEAD` 작업 존재 시 경고 배지)
+       - **대표 상태 배지:** `AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED`(승인 거절 — 매장 손실, 재청구 버튼 없음) / `TRANSFERRED`(지점 이동으로 가승인이 새 예약으로 이전됨 — 모든 금전 액션 비활성, `이동된 예약 WBJ-…` 링크 표시) (결제 처리 재시도 중이면 `재시도 중` 배지 병기, `DEAD` 작업 존재 시 경고 배지)
        - **가승인액 (`totalAuthorizedAmountUsd`):** 현재 활성 가승인 1건(`INITIAL` 또는 증원 재가승인 `INCREMENTAL`)의 `authorized_amount` (위약금 50%/100% 산정의 단일 기준 금액)
        - **승인·환불·정산 금액 (승인 완료·환불 건):** **실승인액 (`capturedAmountUsd`)**, **환불액 (`refundedAmountUsd`)**, **PayPal 결제 수수료 (`paypalFeeUsd`)**, **지점 정산액 (`netAmountUsd`)** 을 나란히 표시하여 본사 승인·전액/부분 환불 및 수수료 차감 순수령액(수수료 지점 부담)을 투명하게 확인한다.
        - **가승인 만료일 (`depositExpiresAt`, 활성 가승인의 `expiresAt`):** KST 표기 + 잔여 일수(`D-12`). 날짜 연기 재승인 규칙으로 방문·노쇼 처리 전 만료는 정상적으로 발생하지 않으므로 별도 만료 임박 경고는 두지 않으며, 이상 상황으로 만료된 경우 빨간 `만료됨(EXPIRED)` 배지(액션 비활성 + 재예약 안내)를 표시한다.
@@ -324,7 +325,7 @@
 - **상단 컨트롤 바:**
   - 뷰 모드 전환: **월간(Month)** / **주간(Week)** / **일간(Day)** (URL Search Params 유지)
   - 지점 선택: `전체 지점(허용 범위)` 또는 개별 지점 선택
-  - 날짜 이동 (`◀`, `오늘`, `▶`, 화면 범위를 `dateFrom`·`dateTo`로 변환) 및 상태 필터(`status`, 기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW` — 취소·만료 건 표시/숨김 토글)
+  - 날짜 이동 (`◀`, `오늘`, `▶`, 화면 범위를 `dateFrom`·`dateTo`로 변환) 및 상태 필터(`status`, 기본 `CONFIRMED,NO_SHOW` — 취소 건 표시/숨김 토글)
 - **월간 뷰:**
   - 각 날짜 셀에 확정 예약 건수·총 인원수(`confirmedCount` / `totalPax`, 예: `12팀 / 48명`), 점유/정원(`bookedTeams` / `slotCapacity`), 단체 보증금 건수(`authorizedDepositCount`), **날짜 지정 오버라이드 배지(`hasSlotOverride`)** 표시.
   - 날짜 클릭 시 해당 일자의 **일간 뷰** 로 드릴다운.
@@ -333,7 +334,7 @@
   - 각 시간대 셀에 **점유/정원 현황** (`bookedTeams` / `effectiveCapacity`) 표시: 예) `1 / 1팀` (현재 기본 1팀 운영, 여유 초록, 마감 빨강, 브레이크타임/휴무(`source = OPERATING_HOURS`) 회색, 날짜 지정 오버라이드 적용(`source = OVERRIDE`) 시 주황 점 표시).
   - 셀 내부 예약 칩 클릭 시 `ReservationSheet` 오픈 (`/reservations/:id` 딥링크 연동).
   - 일간 뷰에서 슬롯 헤더/빈 영역 클릭 시 해당 지점·날짜·시간대의 **날짜 지정 오버라이드 빠른 수정 `Dialog`** 연동(`MANAGER+`, `PATCH /admin/slots/overrides`).
-- **현재 구현 (콘솔):** `?view=month|week|day&date=&branchIds=&showCancelled=` URL 동기화(기본 `month`·오늘은 생략). 상태는 기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`, `취소·만료 표시` 체크 시 `CANCELLED,EXPIRED`를 더해 조회한다. 월간 날짜 클릭은 그 날짜의 일간 뷰로 이동하고, `◀ ▶`는 월·주(7일)·일(1일) 단위로 이동한다. 일간 뷰는 가로축 = 지점(선택 지점, 없으면 권한 내 전 지점), 세로축 = 시간대(`GET /admin/slots/effective`의 지점 슬롯 합집합 + 예약 칩 시간대, 정각 행 굵은 구분선) 표다. 셀은 `점유/정원팀`(여유 초록, 마감 빨강, `source = OPERATING_HOURS`는 회색 `영업 외`, `OVERRIDE`는 주황 점)과 그 지점·시간대의 예약 칩을 보여 주며, `MANAGER+`(할당 지점)는 정원 표시를 눌러 단일 날짜 오버라이드 `Dialog`(설정 슬롯 탭과 같은 컴포넌트 — 임시 마감 시 기존 예약 건수 확인 포함)를 연다. 월간 셀에는 지점 합계 `점유 bookedTeams/slotCapacity`, `보증금 N`(`authorizedDepositCount`), `날짜 지정`(`hasSlotOverride`) 배지를 표시한다. api 월간 응답은 예약이 없는 날도 포함해 모든 날짜 × 지점을 담고 `slotCapacity`는 유효 정원(영업시간·공휴일·날짜 지정·기본 슬롯 반영, `GET /admin/slots/effective`와 동일) 합계이므로, 예약이 없는 날에도 `점유 0/N` 배지가 보이고 모든 지점의 유효 정원이 0인 날은 회색 `휴무` 배지를 표시한다. 팀·인원 합계와 지점 목록은 예약이 있는 날·지점만 표시한다.
+- **현재 구현 (콘솔):** `?view=month|week|day&date=&branchIds=&showCancelled=` URL 동기화(기본 `month`·오늘은 생략). 상태는 기본 `CONFIRMED,NO_SHOW`, `취소 표시` 체크 시 `CANCELLED`를 더해 조회한다(결제 대기·만료 예약 칩은 없음). 월간 날짜 클릭은 그 날짜의 일간 뷰로 이동하고, `◀ ▶`는 월·주(7일)·일(1일) 단위로 이동한다. 일간 뷰는 가로축 = 지점(선택 지점, 없으면 권한 내 전 지점), 세로축 = 시간대(`GET /admin/slots/effective`의 지점 슬롯 합집합 + 예약 칩 시간대, 정각 행 굵은 구분선) 표다. 셀은 `점유/정원팀`(점유 = `GET /admin/slots/effective`의 `bookedTeams` — 확정 + 결제 유효시간 안의 `PENDING_PAYMENT` 임시 점유이므로 칩 수보다 클 수 있음, 범례 `셀 = 점유(확정 + 결제 진행 중 임시 점유)/적용 정원`; 여유 초록, 마감 빨강, `source = OPERATING_HOURS`는 회색 `영업 외`, `OVERRIDE`는 주황 점)과 그 지점·시간대의 예약 칩을 보여 주며, `MANAGER+`(할당 지점)는 정원 표시를 눌러 단일 날짜 오버라이드 `Dialog`(설정 슬롯 탭과 같은 컴포넌트 — 임시 마감 시 기존 예약 건수 확인 포함)를 연다. 월간 셀에는 지점 합계 `점유 bookedTeams/slotCapacity`(캘린더 `bookedTeams` = 확정 예약만, 결제 대기 임시 점유 제외; 주간 슬롯 헤더 `(bookedTeams/effectiveCapacity)`도 동일), `보증금 N`(`authorizedDepositCount`), `날짜 지정`(`hasSlotOverride`) 배지를 표시한다. api 월간 응답은 예약이 없는 날도 포함해 모든 날짜 × 지점을 담고 `slotCapacity`는 유효 정원(영업시간·공휴일·날짜 지정·기본 슬롯 반영, `GET /admin/slots/effective`와 동일) 합계이므로, 예약이 없는 날에도 `점유 0/N` 배지가 보이고 모든 지점의 유효 정원이 0인 날은 회색 `휴무` 배지를 표시한다. 팀·인원 합계와 지점 목록은 예약이 있는 날·지점만 표시한다.
 
 ---
 
@@ -345,7 +346,7 @@
 
 #### 탭 1. 슬롯 관리 (`tab=slots`)
 **연동 API:** `GET/PUT /admin/slots/defaults`, `GET/PATCH /admin/slots/overrides`
-- **현재 구현 (콘솔):** 지점 선택 + 날짜(`◀ [date] ▶`)로 `시간대 | 기본 정원 | 그 날짜 적용 정원` 표를 보여 준다(오버라이드 행은 `날짜 지정` 배지, 정원 0은 `마감`/`임시 마감`). `[기본 슬롯 편집]` 은 정원 수정·10분 단위 시간대 추가·삭제 후 지점 전체 목록을 `PUT`으로 교체하며, 삭제되는 시간대가 있으면 오버라이드도 함께 삭제됨을 확인받는다. 적용 정원 셀 클릭 시 단일 날짜 오버라이드 `Dialog`(정원 입력 / `[임시 마감(0)]` / `[기본값 복귀(해제)]` = `capacity: null`, 사유), `[날짜 지정 오버라이드 일괄 설정]` 은 날짜 범위(최대 31일, API 제한) + 시간대 체크(점심 17:00 이전 / 오후 17:00 이후 / 종일 프리셋)로 한 번에 `PATCH`한다. 접근 가능한 지점이 2곳 이상이면 지점 선택에 `전체 지점 (시간대 × 지점)` 이 생기며, 선택 날짜의 `GET /admin/slots/effective?branchIds=`로 피벗 표(행 = 시간대 합집합, 열 = 지점, 셀 = `예약/적용 정원` + `날짜 지정`·`임시 마감`·`마감`·`영업 외`(`source = OPERATING_HOURS`, 편집 불가) 표기)를 그리고, 편집 가능한 셀을 누르면 그 지점·시간대의 단일 날짜 오버라이드 `Dialog`를 연다(피벗 모드에서는 기본 슬롯 편집·일괄 설정 버튼을 숨기며 지점 하나를 고르면 기존 표로 돌아감). `[기본 슬롯 편집]` 중에는 `선택 지점에 일괄 적용` 체크박스(편집 권한 지점)로 같은 목록을 여러 지점에 순차 `PUT`하고(교체 확인), 지점별 실패는 오류 문구에 모아 표시하며 실패가 있으면 초안을 유지한다. 오버라이드 저장이 `임시 마감(0)`이면 저장 전에 대상 날짜 범위의 `GET /admin/slots/effective`로 선택 시간대의 기존 예약 수(`bookedTeams` — 확정 + 결제 유효시간 안의 `PENDING_PAYMENT`)를 합산해, 1건 이상이면 날짜·시간대별 건수(최대 10줄)와 "기존 예약은 자동 취소되지 않으며 신규 예약만 차단됩니다" 확인 창을 띄운다.
+- **현재 구현 (콘솔):** 지점 선택 + 날짜(`◀ [date] ▶`)로 `시간대 | 기본 정원 | 그 날짜 적용 정원` 표를 보여 준다(오버라이드 행은 `날짜 지정` 배지, 정원 0은 `마감`/`임시 마감`). `[기본 슬롯 편집]` 은 정원 수정·10분 단위 시간대 추가·삭제 후 지점 전체 목록을 `PUT`으로 교체하며, 삭제되는 시간대가 있으면 오버라이드도 함께 삭제됨을 확인받는다. 적용 정원 셀 클릭 시 단일 날짜 오버라이드 `Dialog`(정원 입력 / `[임시 마감(0)]` / `[기본값 복귀(해제)]` = `capacity: null`, 사유), `[날짜 지정 오버라이드 일괄 설정]` 은 날짜 범위(최대 31일, API 제한) + 시간대 체크(점심 17:00 이전 / 오후 17:00 이후 / 종일 프리셋)로 한 번에 `PATCH`한다. 접근 가능한 지점이 2곳 이상이면 지점 선택에 `전체 지점 (시간대 × 지점)` 이 생기며, 선택 날짜의 `GET /admin/slots/effective?branchIds=`로 피벗 표(행 = 시간대 합집합, 열 = 지점, 셀 = `점유/적용 정원`(확정 + 결제 진행 중 임시 점유) + `날짜 지정`·`임시 마감`·`마감`·`영업 외`(`source = OPERATING_HOURS`, 편집 불가) 표기)를 그리고, 편집 가능한 셀을 누르면 그 지점·시간대의 단일 날짜 오버라이드 `Dialog`를 연다(피벗 모드에서는 기본 슬롯 편집·일괄 설정 버튼을 숨기며 지점 하나를 고르면 기존 표로 돌아감). `[기본 슬롯 편집]` 중에는 `선택 지점에 일괄 적용` 체크박스(편집 권한 지점)로 같은 목록을 여러 지점에 순차 `PUT`하고(교체 확인), 지점별 실패는 오류 문구에 모아 표시하며 실패가 있으면 초안을 유지한다. 오버라이드 저장이 `임시 마감(0)`이면 저장 전에 대상 날짜 범위의 `GET /admin/slots/effective`로 선택 시간대의 기존 예약 수(`bookedTeams` — 확정 + 결제 유효시간 안의 `PENDING_PAYMENT`)를 합산해, 1건 이상이면 `기존 점유(확정 + 결제 진행 중) N건` 과 날짜·시간대별 건수(최대 10줄)와 "기존 예약은 자동 취소되지 않으며 신규 예약만 차단됩니다" 확인 창을 띄운다.
 - **상단 바:** 날짜 네비게이션(`◀ [date] ▶`), 지점 선택 드롭다운(`전체 지점` / 개별 지점), `[날짜 지정 오버라이드 일괄 설정]`, `[기본 슬롯 일괄 설정]`.
 - **시간대 × 지점 피벗 테이블:**
   - 행: 선택 지점들의 슬롯 목록(`slot_defaults`) 시간대(`slotTime`, 예: `"11:30"`)의 합집합, 열: 선택 지점. 해당 지점 슬롯 목록에 없는 시간대 셀은 비워 둔다(오버라이드 불가).

@@ -126,8 +126,8 @@ export function CalendarPage({ me }: { me: AdminMe }) {
     dateFrom: range.from,
     dateTo: range.to,
     ...(selectedBranchIds.length > 0 ? { branchIds: selectedBranchIds.join(',') } : {}),
-    // Spec default hides cancelled/expired; the toggle adds them.
-    status: showCancelled ? 'CONFIRMED,PENDING_PAYMENT,NO_SHOW,CANCELLED,EXPIRED' : 'CONFIRMED,PENDING_PAYMENT,NO_SHOW',
+    // Spec default hides cancelled; the toggle adds them. Unpaid holds are never returned to staff.
+    status: showCancelled ? 'CONFIRMED,NO_SHOW,CANCELLED' : 'CONFIRMED,NO_SHOW',
   });
 
   const days = calQuery.data?.days ?? [];
@@ -221,7 +221,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
               data-testid="cal-show-cancelled"
               className="h-3.5 w-3.5 accent-[#8B2635]"
             />
-            취소·만료 표시
+            취소 표시
           </label>
 
           <div className="inline-flex items-center gap-1">
@@ -583,7 +583,7 @@ function DayBranchGrid({
         </tbody>
       </table>
       <p className="mt-2 text-[11px] text-stone-500">
-        셀 = 예약(확정·결제 대기)/적용 정원 · 주황 점 = 날짜 지정 오버라이드. 정원을 눌러 그 지점·시간대의 오버라이드를 수정합니다.
+        셀 = 점유(확정 + 결제 진행 중 임시 점유)/적용 정원 · 주황 점 = 날짜 지정 오버라이드. 정원을 눌러 그 지점·시간대의 오버라이드를 수정합니다.
       </p>
     </div>
   );

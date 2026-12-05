@@ -750,6 +750,7 @@ export function ReservationDrawer({
                       <div className="flex items-center gap-1.5">
                         <span
                           data-testid="drawer-tg-status"
+                          title={`텔레그램 알림: ${d.telegramStatus}`}
                           className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
                             d.telegramStatus === 'FAILED'
                               ? 'bg-red-100 text-red-700'
@@ -758,7 +759,8 @@ export function ReservationDrawer({
                                 : 'bg-stone-100 text-stone-600'
                           }`}
                         >
-                          TG: {d.telegramStatus}
+                          <span className="sr-only">텔레그램 알림: </span>
+                          {d.telegramStatus}
                         </span>
                         {d.emailBounceStatus !== 'NONE' && (
                           <span

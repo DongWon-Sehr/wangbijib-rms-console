@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.15  
-**최근작성일:** 2026.12.05 22:39:43  
+**버전:** Draft 0.16  
+**최근작성일:** 2026.12.06 02:10:06  
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -43,7 +43,7 @@
 - **1단계 — 기존 예약 확인:** `/reservations` 통합 검색으로 고객 이메일·전화번호를 검색해 방문 예정 예약을 찾는다(권한 외 지점 예약은 본사 `ADMIN`과 조율).
 - **2단계 — 셀프 해결 안내 (기본):** 일정만 바꾸려는 경우 기존 예약을 변경하면 되므로, 예약 조회(`/manage/find`, 예약번호 + 이메일 또는 전화번호) 또는 이메일로 링크 받기로 관리 화면에 들어가 날짜·시간을 변경하도록 안내한다. 이메일 오타로 메일을 못 받은 고객은 예약번호 + 전화번호로 조회한 뒤 이메일 주소를 직접 수정할 수 있다(예약번호도 모르면 직원이 아래 4.1 교정 기능 사용).
 - **3단계 — 직원 처리 (사유가 정당한 경우):**
-  - **기존 예약이 더 이상 필요 없는 경우(방치된 예약):** 고객 의사를 확인한 뒤 기존 예약을 취소 처리한다(보증금 예약은 1.2 전이 규칙·4단계 위약금 기준 적용). 이후 고객이 온라인으로 새로 예약할 수 있다. `PENDING_PAYMENT` 건은 관리자 취소가 불가하므로 10분 자동 만료를 기다리도록 안내한다.
+  - **기존 예약이 더 이상 필요 없는 경우(방치된 예약):** 고객 의사를 확인한 뒤 기존 예약을 취소 처리한다(보증금 예약은 1.2 전이 규칙·4단계 위약금 기준 적용). 이후 고객이 온라인으로 새로 예약할 수 있다. 결제 대기(`PENDING_PAYMENT`) 건은 콘솔 검색·목록에 나타나지 않고 관리자 취소도 불가하므로, 검색해도 예약이 없으면 결제 진행 중일 수 있음을 감안해 10분 자동 만료 후 다시 시도하도록 안내한다.
   - **별도 일정의 추가 방문이 실제로 필요한 경우(예: 다른 날 재방문, 일행 분리):** `MANAGER` 이상이 `[예약 추가]`로 직접 입력한다(보증금 미적용 — 단체는 위 1.1.1 기준 참고). 내부 메모에 사유를 남긴다.
 - 이 제한은 고객 온라인 예약에만 적용된다. 중복 예약은 이 1건 제한으로 예약 시점에 차단하며, 콘솔에는 별도의 중복 예약 관리 기능이 없다(관리자 추가 예약은 직원이 사유를 확인한 뒤 입력).
 
@@ -78,6 +78,8 @@
 | `NO_SHOW` | `CONFIRMED` (오조작 정정 시, **`ADMIN` 전용 · 사유 필수** ) | 이미 `CAPTURED`된 보증금은 자동 환불되지 않음 → 정정 후 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)이 사유를 입력해 별도 `Refund`(전체 100% / 부분 50%) 처리 |
 | `CANCELLED` | *(전이 불가)* | 종결 상태(복구 없음). 오조작 취소 시 신규 예약으로 재접수한다. 늦은 취소 위약금으로 이미 `CAPTURED`된 건은 자동 환불되지 않으므로 필요 시 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)이 사유를 입력해 별도 `Refund`(전체 100% / 부분 50%) 처리 |
 | `EXPIRED` | *(전이 불가)* | 종결 상태. 고객 재방문 희망 시 신규 예약 안내 |
+
+> **콘솔 노출 범위 (확정된 예약만):** 콘솔은 한 번이라도 `CONFIRMED` 가 된 예약(`CONFIRMED`·`NO_SHOW`·`CANCELLED`)만 보여 준다. `PENDING_PAYMENT`(결제 진행 중 임시 점유)와 `EXPIRED`(결제 미완료·카드 실패·이탈)는 목록·검색·캘린더·상세·Bell·이메일 오류 목록에 나타나지 않으며 DB와 시스템 로그에만 남는다. 9인 이상 예약은 PayPal 가승인이 완료되어 `CONFIRMED` 가 되는 순간 처음 목록에 나타나고 텔레그램 `[신규]`·예약 알림 피드도 그때 온다. 목록 상태 필터는 `확정`·`노쇼`·`취소` 3종이다.
 
 ### 1.3 동시성 제어 (`version` 낙관적 락) 및 멱등성 충돌 대응 절차
 
@@ -128,7 +130,7 @@
   - 보증금이 걸린 예약은 **D-2 이후(`daysUntilVisit <= 2`)** 위약금 회피 목적의 날짜 연기를 막기 위해 고객 예약 관리 페이지의 **셀프 날짜 변경(연기)** 이 제한된다. *(인원 축소는 원래 보증금이 유지되므로 위약금 회피가 불가하여 D-2 이후 제한 대상이 아니다.)*
   - 고객이 D-2 이후 날짜 연기를 매장·본사로 문의하면, 담당자가 고객 사정(불가항력·단순 변경·매장 귀책 여부)을 확인한 뒤 콘솔에서 예외 조정(새 방문일 + 3일이 활성 가승인 만료일 `depositExpiresAt` 이내인 경우만, 넘으면 `REAUTHORIZATION_REQUIRED`) 또는 취소 처리한다.
 - **보증금 패널(`DepositPanel`) 확인 항목:**
-  - 담당자는 보증금 처리·정산 대조·분쟁 응대 시 상세 드로어(`ReservationSheet`)의 `DepositPanel`에 표시되는 **가승인액(`totalAuthorizedAmountUsd`)**, **가승인 만료일(`depositExpiresAt`)**, 승인 완료·환불 건의 **실승인액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · PayPal 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 상태 배지(`PENDING` / `AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `TRANSFERRED`), 미해제 방문 완료 건의 **자동 해제 예정 안내**, 그리고 **결제 상세(`payments[]`: 구분 `최초(INITIAL)` / `증원 재가승인(INCREMENTAL)`, 금액, 상태, 만료일, `captureReason`, `penaltyRate`; 교체된 이전 가승인은 이력으로만 표시 — PayPal 해제 완료 전에는 `VOID_PENDING`(해제 대기), 완료 후 `VOIDED`)** 를 반드시 교차 확인한다.
+  - 담당자는 보증금 처리·정산 대조·분쟁 응대 시 상세 드로어(`ReservationSheet`)의 `DepositPanel`에 표시되는 **가승인액(`totalAuthorizedAmountUsd`)**, **가승인 만료일(`depositExpiresAt`)**, 승인 완료·환불 건의 **실승인액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · PayPal 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 상태 배지(`AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `TRANSFERRED`), 미해제 방문 완료 건의 **자동 해제 예정 안내**, 그리고 **결제 상세(`payments[]`: 구분 `최초(INITIAL)` / `증원 재가승인(INCREMENTAL)`, 금액, 상태, 만료일, `captureReason`, `penaltyRate`; 교체된 이전 가승인은 이력으로만 표시 — PayPal 해제 완료 전에는 `VOID_PENDING`(해제 대기), 완료 후 `VOIDED`)** 를 반드시 교차 확인한다.
 
 ### 2.2 정상 방문 시 보증금 해제 (`Void`) 및 D+3 자동 릴리즈 (`Auto-Void`)
 
@@ -268,7 +270,8 @@
 
 ### 3.3 기존 확정 예약이 존재하는 시간대의 임시 마감 절차
 
-1. 확정(`CONFIRMED`) 예약이 있는 시간대를 `임시 마감(0)`으로 저장할 때, 콘솔은 해당 날짜·시간대의 **기존 확정 예약 건수 경고 `Dialog`** 를 표시한다.
+1. 확정(`CONFIRMED`) 예약이 있는 시간대를 `임시 마감(0)`으로 저장할 때, 콘솔은 해당 날짜·시간대의 **기존 점유 건수 경고 `Dialog`** (`기존 점유(확정 + 결제 진행 중) N건`)를 표시한다.
+   - **점유 수 읽는 법:** 캘린더 일간 셀·슬롯 탭 피벗 표·임시 마감 경고의 `점유/적용 정원` 은 확정 예약 + 결제 진행 중(10분 이내) 임시 점유를 함께 센다(범례 `점유(확정 + 결제 진행 중 임시 점유)/적용 정원`). 임시 점유는 목록에 보이지 않으므로 점유 수가 예약 칩 수보다 클 수 있으며, 결제가 끝나지 않으면 10분 안에 자동으로 풀린다. 월간 `점유` 배지와 주간 슬롯 헤더는 확정 예약만 센다.
 2. 임시 마감은 **신규 예약 유입만 차단** 하며, 기존 확정 예약은 자동 취소되지 않는다.
 3. 지점 사정(긴급 공사, 대관 등)으로 기존 예약 수용이 불가능한 경우:
    - 저장 직후 `/calendar` 또는 `/reservations`에서 해당 날짜·시간대의 기존 확정 예약 목록을 확인한다.
@@ -325,7 +328,7 @@
 
 - **자동 이중 발송 및 채널별 로그 (`telegram_logs`):** 신규 예약 확정·변경·취소·정상 보증금 해제·승인 시 백엔드가 **지점 채널(`BRANCH`, `branches.telegramChatId` — 미설정 시 생략) + 본사 예약 채널(`HQ`, `telegram_channels`)** 2곳으로 동시 자동 발송하고 채널별 결과를 `telegramLogs[]`(`telegram_logs`)에 기록한다.
 - **본사 알림 채널 (`ALERT`, `telegram_channels`):** 가입 승인 대기·이메일 반송·승인 거절·환불 실행 등 직원 조치가 필요한 건은 `[업무]`, outbox `DEAD`·백업·배치 실패·가승인 만료(이상 상황) 등은 `[시스템]` 태그로 별도 채널에 발송된다(비어 있으면 예약 채널로 폴백, [notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). 본사 담당자는 이 채널을 우선 확인한다.
-- **발송 상태 및 실패 가시성:** API가 `telegram_logs`에서 조회 시 산출하는 요약 상태(`telegramStatus`: `PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`), 최근 발송 시각(`telegramLastSentAt`), 그리고 채널별(`BRANCH` / `HQ`) 오류 메시지는 본사 `ADMIN`뿐만 아니라 **할당 지점 `MANAGER`·`VIEWER`의 GNB 알림(Bell `failedTelegram`, SSE 실시간 갱신) 및 예약 목록·상세 드로어에도 노출** 된다(`VIEWER`는 조회만, 재발송은 `MANAGER+`).
+- **발송 상태 및 실패 가시성:** API가 `telegram_logs`에서 조회 시 산출하는 요약 상태(`telegramStatus`: `PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`), 최근 발송 시각(`telegramLastSentAt`), 그리고 채널별(`BRANCH` / `HQ`) 오류 메시지는 본사 `ADMIN`뿐만 아니라 **할당 지점 `MANAGER`·`VIEWER`의 GNB 알림(Bell `failedTelegram`, SSE 실시간 갱신) 및 예약 목록·상세 드로어에도 노출** 된다(`VIEWER`는 조회만, 재발송은 `MANAGER+`). 목록·드로어의 텔레그램 배지는 `TG` 접두어 없이 상태 값(`SENT`·`FAILED` 등)만 표시하고, 마우스를 올리면 `텔레그램 알림: {상태}` 툴팁이 보인다. Bell `failedTelegram` 은 방문 예정 `CONFIRMED` 예약 기준이다.
 - **수동 재발송 60초 쿨다운:** 실패 건 재전송 또는 현장 재공지가 필요할 때 `[텔레그램 재발송]` 버튼(`POST /admin/reservations/:id/notify/telegram`, `targets: ["BRANCH", "HQ"]`)을 사용한다. 채널 도배 방지를 위해 예약 건당 **60초 쿨다운** 이 적용된다. 지점 채널이 미설정이면 기본 대상의 `BRANCH`는 `SKIPPED`로 처리되고 본사 예약 채널만 발송되며, `BRANCH`만 단독 선택하면 `400 VALIDATION_ERROR`로 거부된다.
 - **콘솔 예약 알림 피드:** 콘솔 헤더의 `예약 알림` 피드에서 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드 미확인 배지는 직원별로 관리된다.
 - **모바일 현장 즉시 확인:** 매장 직원은 텔레그램 알림을 모바일에서 확인한 즉시 모바일 반응형 콘솔에 접속해 카드 뷰 및 `ReservationSheet`에서 예약 상세·메모·보증금 상태를 바로 점검·응대한다.

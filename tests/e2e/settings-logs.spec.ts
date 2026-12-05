@@ -250,7 +250,7 @@ test('slots tab: branch × time pivot, close warning with booked count, apply de
     void d.dismiss();
   });
   await page.getByTestId('override-close-btn').click();
-  await expect.poll(() => warning).toContain('기존 예약(확정·결제 대기) 2건');
+  await expect.poll(() => warning).toContain('기존 점유(확정 + 결제 진행 중) 2건');
   expect(warning).toContain('18:00 — 2팀');
   expect(warning).toContain('자동 취소되지 않으며');
   await expect(page.getByTestId('override-dialog')).toBeVisible();

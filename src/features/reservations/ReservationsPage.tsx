@@ -118,7 +118,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     (b) => b.emailBounceStatus === 'BOUNCED' && (includePast || b.reservedDate >= todayKst),
   ).length;
 
-  // Chip count = header Bell's failedTelegram (upcoming CONFIRMED/PENDING_PAYMENT, all permitted branches; shared query).
+  // Chip count = header Bell's failedTelegram (upcoming CONFIRMED, all permitted branches; shared query).
   const telegramFailedCount = useNotificationCounts(true).data?.counts.failedTelegram ?? 0;
 
   const listQuery = useAdminReservations(queryParams);
@@ -226,10 +226,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         >
           <option value="">전체 상태</option>
           <option value="CONFIRMED">확정</option>
-          <option value="PENDING_PAYMENT">결제 대기</option>
           <option value="NO_SHOW">노쇼</option>
           <option value="CANCELLED">취소</option>
-          <option value="EXPIRED">만료</option>
         </select>
 
         {/* Deposit Status */}
@@ -632,10 +630,11 @@ function TelegramBadge({ status, lastSentAt }: { status: string; lastSentAt: str
   return (
     <span
       data-testid="tg-badge"
-      title={lastSentAt ? `최근 발송 ${toKstDateTime(lastSentAt)}` : '발송 기록 없음'}
+      title={`텔레그램 알림: ${status} · ${lastSentAt ? `최근 발송 ${toKstDateTime(lastSentAt)}` : '발송 기록 없음'}`}
       className={`inline-block rounded-lg border px-1.5 py-0.5 text-[10px] font-bold ${cls}`}
     >
-      TG {status}
+      <span className="sr-only">텔레그램 알림: </span>
+      {status}
     </span>
   );
 }

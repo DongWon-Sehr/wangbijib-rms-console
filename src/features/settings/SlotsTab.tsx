@@ -518,7 +518,7 @@ function SlotsPivotTable({
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11px] text-stone-500">셀 = 예약(확정·결제 대기)/적용 정원. 셀을 눌러 그 지점·시간대의 날짜 지정 오버라이드를 수정합니다.</p>
+      <p className="mt-2 text-[11px] text-stone-500">셀 = 점유(확정 + 결제 진행 중 임시 점유)/적용 정원. 셀을 눌러 그 지점·시간대의 날짜 지정 오버라이드를 수정합니다.</p>
     </div>
   );
 }
@@ -580,7 +580,7 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
         if (
           total > 0 &&
           !window.confirm(
-            `기존 예약(확정·결제 대기) ${total}건이 있는 시간대를 임시 마감합니다.\n` +
+            `기존 점유(확정 + 결제 진행 중) ${total}건이 있는 시간대를 임시 마감합니다.\n` +
               booked
                 .slice(0, 10)
                 .map((b) => `· ${b.date} ${b.slotTime} — ${b.bookedTeams}팀`)

@@ -1,14 +1,14 @@
 # Wangbijib RMS Console
 
-**버전:** Draft 0.13  
-**최근작성일:** 2026.12.05 19:06:16  
+**버전:** Draft 0.14  
+**최근작성일:** 2026.12.06 02:10:06  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집 본사 관리자 및 매장 직원을 위한 통합 예약 관리 대시보드입니다. 기존 Google Apps Script 어드민(`wangbijib-rms-admin`)을 계승·확장하며, Cloudflare Pages(`https://admin.wangbijib-restaurant.com`)에 배포됩니다. 매장 직원이 텔레그램 자동 알림을 받은 뒤 모바일·태블릿에서도 즉시 예약을 확인하고 응대할 수 있도록 **모바일 반응형 UI** (카드 뷰·반응형 드로어 `Sheet`·터치 친화적 컨트롤)를 기본 제공합니다.
 
 ## 주요 기능
 
-- **예약 통합 관리:** URL 쿼리 기반 지점·날짜(`방문일` / `생성일(createdAt)`)·5종 상태(`PENDING_PAYMENT`/`CONFIRMED`/`NO_SHOW`/`CANCELLED`/`EXPIRED`)·보증금·이슈(이메일 오류/텔레그램 실패) 필터, 별도 방문 마킹 없이 정상 방문 `CONFIRMED` 유지·노쇼만 수동 마킹(`NO_SHOW`), `version` 낙관적 락, 사용자별 개인 읽음 상태(`reservation_reads`) 및 3종 메모 관리, 고객 이메일 요청 시 **`[지점 이동]`** (원래 예약 취소 + 대상 지점 새 예약 생성, 보증금 가승인 이전, 원래·대상 지점 모두 권한 필요)
+- **예약 통합 관리:** URL 쿼리 기반 지점·날짜(`방문일` / `생성일(createdAt)`)·3종 상태(`CONFIRMED`/`NO_SHOW`/`CANCELLED` — 확정된 적 있는 예약만 노출, 결제 대기 `PENDING_PAYMENT`·결제 미완료 `EXPIRED`는 직원 화면에 표시하지 않음)·보증금·이슈(이메일 오류/텔레그램 실패) 필터, 별도 방문 마킹 없이 정상 방문 `CONFIRMED` 유지·노쇼만 수동 마킹(`NO_SHOW`), `version` 낙관적 락, 사용자별 개인 읽음 상태(`reservation_reads`) 및 3종 메모 관리, 고객 이메일 요청 시 **`[지점 이동]`** (원래 예약 취소 + 대상 지점 새 예약 생성, 보증금 가승인 이전, 원래·대상 지점 모두 권한 필요)
 - **관리자 예약 추가:** 전화·현장·80인 이상 대형 단체 예약 직접 입력(`POST /admin/reservations`, 즉시 확정·보증금 미적용, 정원/인원 초과 허용은 예약 추가·지점 이동·예약 수정에서 사유 필수·최대 100인, 고객 온라인 예약의 고객당 방문 예정 1건 제한 미적용)
 - **실시간 푸시 동기화 & 알림:** Fastify SSE(`GET /api/v1/admin/events`) 기반 1초 이내 자동 리페치 및 변경 예약 하이라이트(생성 초록 / 변경 주황 / 취소 빨강, + 수동 새로고침 · 창 포커스 리페치), 이슈 Bell 경량 배지(`GET /admin/notifications/counts`)·지연 로딩 알림 목록(`GET /admin/notifications/items`), 예약 생성·변경·취소 `예약 알림` 피드(`GET /admin/notifications/activity`, 사용자별 미확인 배지)
 - **단체 보증금 제어:** PayPal 가승인 만료일(29일) 표시 및 만료 범위를 넘는 날짜 연기 차단(`REAUTHORIZATION_REQUIRED` — 고객 관리 링크 재승인 안내), `totalAuthorizedAmountUsd` 단일 기준 4단계 위약금 정책, 정상 방문 시 홀드 해제(`Void`, `CONFIRMED` 유지·수수료 $0), 예약당 단일 활성 가승인(증원 시 새 전체 금액 재가승인으로 교체), 취소·노쇼 시 상태 변경과 함께 승인(`depositAction`) 및 `MANAGER` 이상(할당 지점)의 사후 환불(`Refund`, 100%/50%)
