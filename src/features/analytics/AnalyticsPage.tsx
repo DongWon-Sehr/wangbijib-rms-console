@@ -1,7 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3 } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { formatApiError } from '../../api/client';
 import { useBranches, type AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
@@ -25,11 +37,18 @@ const GROUPS: Array<{ id: GroupBy; label: string }> = [
 
 const card = 'rounded-2xl border border-[#E7E2DA] bg-white p-4';
 
-// shortcut: CSS bars instead of Recharts charts (no chart dependency yet); swap in a chart lib if staff need richer visuals.
-function RateBar({ rate }: { rate: number | null }) {
+const BRAND = '#8B2635';
+// null (zero denominator) stays a gap, not 0%.
+const pct = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 10);
+const pctTick = (v: number) => `${v}%`;
+const axis = { fontSize: 11, fill: '#78716c' };
+
+function ChartBox({ testId, label, height = 220, children }: { testId: string; label: string; height?: number; children: ReactElement }) {
   return (
-    <div className="h-1.5 w-full min-w-16 rounded bg-stone-100">
-      <div className="h-full rounded bg-[#8B2635]" style={{ width: `${Math.min(100, (rate ?? 0) * 100)}%` }} />
+    <div className="mb-3" style={{ height }} data-testid={testId} role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%">
+        {children}
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -100,7 +119,6 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
 
   const d = q.data;
   const s = d?.summary;
-  const maxTrend = Math.max(1, ...(d?.trend ?? []).map((t) => t.reservations));
 
   return (
     <section className="space-y-4">
@@ -198,14 +216,27 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
 
           <div className={card}>
             <h2 className="mb-3 text-sm font-bold text-stone-900">기간별 추이 ({GROUPS.find((g) => g.id === d.period.groupBy)?.label})</h2>
+            {d.trend.length > 0 && (
+              <ChartBox testId="analytics-trend-chart" label="기간별 확정·노쇼·취소 건수와 예약율 추이">
+                <ComposedChart data={d.trend.map((t) => ({ ...t, rate: pct(t.bookingRate) }))}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                  <XAxis dataKey="bucket" tick={axis} />
+                  <YAxis yAxisId="n" allowDecimals={false} tick={axis} width={32} />
+                  <YAxis yAxisId="r" orientation="right" domain={[0, 100]} tickFormatter={pctTick} tick={axis} width={40} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar yAxisId="n" dataKey="confirmed" name="확정" stackId="s" fill="#059669" maxBarSize={48} isAnimationActive={false} />
+                  <Bar yAxisId="n" dataKey="noShow" name="노쇼" stackId="s" fill="#d97706" maxBarSize={48} isAnimationActive={false} />
+                  <Bar yAxisId="n" dataKey="cancelled" name="취소" stackId="s" fill="#e11d48" maxBarSize={48} isAnimationActive={false} />
+                  <Line yAxisId="r" dataKey="rate" name="예약율(%)" stroke={BRAND} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
+                </ComposedChart>
+              </ChartBox>
+            )}
             <Table testId="analytics-trend" head={['구간', '예약', '확정', '노쇼', '취소', '예약율']}>
               {d.trend.map((t) => (
                 <tr key={t.bucket}>
                   <td className="py-2 pr-2 font-mono text-stone-800">
-                    <div>{t.bucket}</div>
-                    <div className="mt-1 h-1.5 rounded bg-stone-100">
-                      <div className="h-full rounded bg-stone-400" style={{ width: `${(t.reservations / maxTrend) * 100}%` }} />
-                    </div>
+                    {t.bucket}
                   </td>
                   <td className="py-2 pr-2 text-right font-mono">{t.reservations}</td>
                   <td className="py-2 pr-2 text-right font-mono text-emerald-700">{t.confirmed}</td>
@@ -221,12 +252,30 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
           <div className="grid gap-4 md:grid-cols-2">
             <div className={card}>
               <h2 className="mb-3 text-sm font-bold text-stone-900">지점별 예약율 · 노쇼율</h2>
+              {d.byBranch.length > 0 && (
+                <ChartBox testId="analytics-branch-chart" label="지점별 예약율과 노쇼율 비교">
+                  <BarChart
+                    data={d.byBranch.map((b) => ({
+                      name: b.branchNameKo.replace(/^왕비집\s*/, ''),
+                      booking: pct(b.bookingRate),
+                      noShow: pct(b.noShowRate),
+                    }))}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                    <XAxis dataKey="name" tick={axis} />
+                    <YAxis domain={[0, 100]} tickFormatter={pctTick} tick={axis} width={40} />
+                    <Tooltip formatter={(v) => `${v}%`} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="booking" name="예약율" fill={BRAND} maxBarSize={48} isAnimationActive={false} />
+                    <Bar dataKey="noShow" name="노쇼율" fill="#d97706" maxBarSize={48} isAnimationActive={false} />
+                  </BarChart>
+                </ChartBox>
+              )}
               <Table testId="analytics-by-branch" head={['지점', '예약/정원', '예약율', '노쇼율', '순매입', '순정산']}>
                 {d.byBranch.map((b) => (
                   <tr key={b.branchId}>
                     <td className="py-2 pr-2 font-medium text-stone-800">
-                      <div>{b.branchNameKo}</div>
-                      <RateBar rate={b.bookingRate} />
+                      {b.branchNameKo}
                     </td>
                     <td className="py-2 pr-2 text-right font-mono">
                       {b.bookedTeams}/{b.slotCapacity}
@@ -242,12 +291,22 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
 
             <div className={card}>
               <h2 className="mb-3 text-sm font-bold text-stone-900">시간대별 슬롯 점유율</h2>
+              {d.bySlotTime.length > 0 && (
+                <ChartBox testId="analytics-slot-chart" label="시간대별 슬롯 점유율">
+                  <BarChart data={d.bySlotTime.map((t) => ({ slotTime: t.slotTime, rate: pct(t.bookingRate) }))}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                    <XAxis dataKey="slotTime" tick={axis} />
+                    <YAxis domain={[0, 100]} tickFormatter={pctTick} tick={axis} width={40} />
+                    <Tooltip formatter={(v) => `${v}%`} />
+                    <Bar dataKey="rate" name="예약율" fill={BRAND} maxBarSize={48} isAnimationActive={false} />
+                  </BarChart>
+                </ChartBox>
+              )}
               <Table testId="analytics-by-slot" head={['시간', '예약/정원', '예약율']}>
                 {d.bySlotTime.map((t) => (
                   <tr key={t.slotTime}>
                     <td className="py-2 pr-2 font-mono text-stone-800">
-                      <div>{t.slotTime}</div>
-                      <RateBar rate={t.bookingRate} />
+                      {t.slotTime}
                     </td>
                     <td className="py-2 pr-2 text-right font-mono">
                       {t.bookedTeams}/{t.slotCapacity}
@@ -261,14 +320,29 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
 
           <div className={card}>
             <h2 className="mb-3 text-sm font-bold text-stone-900">전화번호 기준 국가별 분포</h2>
+            {d.byCountry.length > 0 && (
+              <ChartBox
+                testId="analytics-country-chart"
+                label="국가별 예약 건수 (상위 10)"
+                height={Math.max(120, Math.min(10, d.byCountry.length) * 28 + 40)}
+              >
+                <BarChart
+                  layout="vertical"
+                  data={d.byCountry.slice(0, 10).map((c) => ({ name: countryLabel(c.countryCode), reservations: c.reservations }))}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                  <XAxis type="number" allowDecimals={false} tick={axis} />
+                  <YAxis type="category" dataKey="name" tick={axis} width={110} />
+                  <Tooltip />
+                  <Bar dataKey="reservations" name="예약" fill={BRAND} maxBarSize={48} isAnimationActive={false} />
+                </BarChart>
+              </ChartBox>
+            )}
             <Table testId="analytics-by-country" head={['국가', '예약', '인원', '점유율']}>
               {d.byCountry.map((c) => (
                 <tr key={c.countryCode}>
                   <td className="py-2 pr-2 font-medium text-stone-800">
-                    <div>
-                      {countryLabel(c.countryCode)} <span className="font-mono text-stone-400">{c.countryCode !== 'UNKNOWN' && c.countryCode}</span>
-                    </div>
-                    <RateBar rate={c.share} />
+                    {countryLabel(c.countryCode)} <span className="font-mono text-stone-400">{c.countryCode !== 'UNKNOWN' && c.countryCode}</span>
                   </td>
                   <td className="py-2 pr-2 text-right font-mono">{c.reservations}</td>
                   <td className="py-2 pr-2 text-right font-mono">{c.pax}</td>

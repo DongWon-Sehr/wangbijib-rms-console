@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.37  
-**최근작성일:** 2026.12.05 17:36:14  
+**버전:** Draft 0.38  
+**최근작성일:** 2026.12.05 17:43:50  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -484,7 +484,7 @@
   3. **노쇼율 (`noShowRate`):** **방문 예정 일시가 이미 도래(경과)한 과거 예약** 기준 `NO_SHOW` ÷ (`CONFIRMED` + `NO_SHOW`) × 100 (%) *(별도 `VISITED` 마킹 없음 — 과거 도래 `CONFIRMED`를 정상 방문으로 집계)*
   4. **취소율 (`cancelRate`):** `CANCELLED` ÷ (`CONFIRMED` + `NO_SHOW` + `CANCELLED`) × 100 (%) *(`EXPIRED`, `PENDING_PAYMENT` 및 지점 이동 원래 예약(`cancel_reason = 'BRANCH_TRANSFER'`) 제외 — 이동된 새 예약은 정상 집계)*
   5. **보증금 순매입액 (`depositCapturedUsd`) & 수수료 차감 순정산액 (`depositNetSettlementUsd`):** 기간 내 노쇼 + 늦은 취소 위약금 매입 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`)의 **순매입액 (`depositCapturedUsd` = `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))`)** 과 지점 정산 기준 **수수료 차감 순정산액 (`depositNetSettlementUsd` = `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − paypalFeeUsd`)** 을 병기 표시 (USD, 수수료 지점 부담). 전액 환불(`REFUNDED`) 건도 포함되어 `−paypalFeeUsd`(지점 부담 수수료 손실)로 반영되며, `CAPTURE_DECLINED` 건과 이관 레거시 결제(`legacy_squarespace`, 모두 `VOIDED`) 건은 제외
-- **차트 및 분석 패널 (`Recharts` 동적 청크 로드):** *(현재 구현: 차트 라이브러리 없이 표 + CSS 막대 — 추이(구간별 예약 건수 막대·확정/노쇼/취소·예약율), 지점별(예약/정원·예약율·노쇼율·순매입·순정산), 시간대별(예약/정원·예약율), 국가별(`Intl.DisplayNames` 한국어 국가명·코드, 예약·인원·점유율). Recharts 도입은 보류)*
+- **차트 및 분석 패널 (`Recharts` 동적 청크 로드):** *(현재 구현: `AnalyticsPage`를 `React.lazy`로 분리해 Recharts는 통계 청크에만 포함된다. 각 패널은 차트 + 상세 표 — 추이(확정/노쇼/취소 누적 막대 + 예약율 선, 오른쪽 % 축), 지점별(예약율·노쇼율 묶음 막대, 표: 예약/정원·예약율·노쇼율·순매입·순정산), 시간대별(예약율 막대, 표: 예약/정원·예약율), 국가별(상위 10개국 예약 건수 가로 막대, 표: `Intl.DisplayNames` 한국어 국가명·코드, 예약·인원·점유율). 분모 0(`null`) 비율은 차트에서 빈칸, 표에서 `—`. 도넛·국기 아이콘은 쓰지 않는다)*
   - **시계열 추이 차트:** 일/주/월별 확정·노쇼·취소 건수 및 예약율 추이
   - **지점별·시간대별 예약율 바 차트:** 지점별 예약율/노쇼율 비교 및 피크 시간대(`11:30`~`21:00`) 슬롯 점유율 시각화
   - **전화번호 기준 국가별 예약 분포:** `guestCountryCode`(ISO 3166-1 alpha-2) 기준 상위 국가 도넛/가로 바 차트 + 상세 테이블(국가명·국기, 예약 건수, 총 인원, 점유율 `%`, 파싱 불가 번호는 `미식별(UNKNOWN)`으로 별도 표기)
