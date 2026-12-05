@@ -288,6 +288,10 @@ export async function mockConsoleApi(
                     branchNameKo: '왕비집 명동중앙점',
                     confirmedCount: 1,
                     totalPax: pax,
+                    authorizedDepositCount: 1,
+                    bookedTeams: 1,
+                    slotCapacity: 40,
+                    hasSlotOverride: true,
                   },
                 ],
               },
@@ -316,6 +320,7 @@ export async function mockConsoleApi(
                     {
                       id: RES_1,
                       reservationCode: 'WBJ-8K3P2M',
+                      branchId: BRANCH_1,
                       branchNameKo: '왕비집 명동중앙점',
                       guestName: 'Jane Doe',
                       pax,

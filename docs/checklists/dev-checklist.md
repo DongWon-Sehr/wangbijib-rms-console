@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.18  
-**최근작성일:** 2026.12.05 17:43:50  
+**버전:** Draft 0.21  
+**최근작성일:** 2026.12.05 17:49:35  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -12,6 +12,33 @@
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
+
+## QA 실스택 (로컬, `pnpm test:e2e:live`)
+
+로컬 API(`dev` 최신)·Postgres·콘솔/booking dev 서버에 모킹 없이 실행한 결과(2026.12.05 17:44 KST, desktop + mobile 스모크 38 통과·1 skip). 실행 방법은 [README 테스트](../../README.md#테스트) 절.
+
+| 시나리오 | 결과 | 비고 |
+|---|---|---|
+| 비로그인 → `/login`, 딥링크 return-to 저장 | 통과 | 실제 OAuth 왕복 후 복귀는 수동 확인(dev) |
+| `ADMIN`/`MANAGER`(지점 1개)/`VIEWER` 메뉴·액션·지점 범위, 로그아웃 | 통과 | |
+| 목록 검색·상태/지점/기간 필터·페이지 크기 URL 유지·새로고침, 행 → `/reservations/:id` → ESC 복귀 | 통과 | |
+| 드로어 수정(날짜·슬롯·인원·메모) 저장, 두 직원 동시 수정 `VERSION_CONFLICT` 배너·재조회 | 통과 | 버그 ① 수정 후 (#28) |
+| 수동 예약 생성(언어·확정 메일 기록), ESC | 통과 | |
+| 취소(보증금 없음)·취소 메일, 수동 메일(자동 템플릿)·타임라인 KST 시각, 이메일 오타 교정·토큰 회전 | 통과 | 버그 ② 수정 후 (#28) |
+| 텔레그램 재발송 | 통과(제한) | 로컬은 chat ID 없음 → 발송 skip, 상태 `PENDING` 유지. 실제 발송은 dev 수동 확인 |
+| 9인+ D-3 취소 `VOID`·고객 `/r/:token` 취소 표시 | 통과 | `FakePaymentAdapter` |
+| 9인+ D-2 취소 `CAPTURE_50` → 100% 환불 `REFUNDED`, `DEPOSIT_CAPTURED` 메일 | 통과 | |
+| 9인+ D-1 `MANAGER` 예외 `VOID`(사유) | 통과 | |
+| 방문 해제(Void, `CONFIRMED` 유지), 지점 이동 시 가승인 이전(`TRANSFERRED`·`BOOKING_TRANSFERRED`) | 통과 | |
+| 노쇼(DB로 방문 시각 과거 이동) `CAPTURE_100` → 50% 환불, 보증금 없는 노쇼 → `ADMIN` 확정 복구 | 통과 | |
+| 캘린더 월 → 일, 주, 칩 → 드로어 → ESC 복귀, 취소 표시 토글 | 통과 | |
+| 설정: 영업시간·기본 슬롯·날짜 오버라이드(+ESC)·수동 공휴일 추가/삭제·메일 템플릿 등록/삭제·텔레그램 HQ | 통과 | 버그 ③ 수정 후 (#28). 공휴일 API 동기화는 `DATA_GO_KR_SERVICE_KEY` 없음 → `400` 안내만 확인(실동기화 dev 수동) |
+| 사용자: 사전 등록(지점 멀티셀렉트) → 역할·지점 수정 시 세션 즉시 무효화 → 비활성화(로그인 거부) → 재활성화, `PENDING` 거절·재심사·승인(+ESC) | 통과 | |
+| 마지막 `ADMIN` 보호 | skip | 공유 로컬 DB에 활성 `ADMIN` 다수 — API 통합·모킹 E2E로 검증 |
+| 활동 로그 검색·대상 필터 URL·새로고침, 상세 Diff(긴 텍스트)·예약 링크 | 통과 | 버그 ④ 수정 후 (#28) |
+| 통계 개요 KPI(프리셋·직접 기간·집계 단위) | 통과 | |
+| SSE: 새 공개 예약이 열린 목록·활동 피드에 실시간 표시, 다른 직원 수정이 열린 드로어에 반영 | 통과 | |
+| 교차 앱: booking UI 예약 → 콘솔 실시간 표시, 관리자 취소·날짜/인원 변경 → 고객 `/r/:token` 반영 | 통과 | |
 
 ## 0. 뼈대
 
@@ -33,7 +60,7 @@
 - [x] 예약 목록 필터·검색·정렬·페이지·페이지 크기(50/100/200) URL 동기화(드로어 열고 닫아도 유지), 데스크톱 텔레그램 열·모바일 이슈 배지, 이메일 오류 칩 건수(`/admin/emails/bounced`)·날짜 무시·`지난 건 포함`, 보증금 필터 전체 상태 (4.1절)
 - [x] 캘린더 일간 뷰(`view=day`), 취소·만료 표시 토글(기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW`), `view`·`date`·`branchIds`·`showCancelled` URL 동기화, 월간 날짜 클릭 → 일간 (4.3절)
 - [x] 목록 `텔레그램 실패 (N)` 칩 — `telegramStatus=FAILED,PARTIAL_FAILED` URL 파라미터(api #50), 건수는 헤더 Bell `failedTelegram`, 이메일 오류 칩과 같이 날짜 무시·`지난 건 포함` (4.1절)
-- [ ] 보류: 캘린더 일간 뷰 지점별 가로축 표·슬롯 클릭 오버라이드 빠른 수정 `Dialog`, 월간 셀 점유/정원·보증금 건수·오버라이드 배지 표시
+- [x] 캘린더 일간 뷰 지점별 가로축 표(`/admin/slots/effective` 점유/정원·영업 외·오버라이드 점), 정원 클릭 오버라이드 빠른 수정 `Dialog`(`MANAGER+`), 월간 셀 점유/정원·보증금 건수·`날짜 지정` 배지 (4.3절)
 - [x] 모달 ESC·포커스 규칙 — 공용 훅 `useDialogLayer`로 최상위 레이어만 ESC 닫힘, 요청 진행 중 ESC 무시, 포커스 트랩·초기 포커스·복귀, Dirty 수정 폼 닫기 확인, 배경 클릭으로 드로어 닫지 않음 (4.2절)
 - [x] 예약 상세 딥링크 `/reservations/:id` — 목록·캘린더·Bell·활동 피드에서 push, 닫기 시 복귀, `4xx` 토스트 후 목록, 비로그인 진입 시 로그인 후 원래 경로 복귀 (3.2절)
 - [x] 활동 로그 경로 `/activity-logs` (구 `/logs` 리다이렉트) (3.2절)
@@ -42,6 +69,7 @@
 - [x] 드로어 보강 — `409 VERSION_CONFLICT` 충돌 배너 + `[최신 데이터 불러오기]`, 예약번호·이메일·연락처 복사, 잔여 슬롯 드롭다운(`/admin/slots/effective`, 마감은 초과 허용 시만), 고객명 영문 규칙(변경 시만 전송), 수동 템플릿 메일 `Dialog`(활성 템플릿·대체 지점 필수), 텔레그램 대상 체크박스·지점 채널 미설정 처리·60초 쿨다운·`429` 동기화, 이메일 교정 토큰 회전 확인, SSE 시 열린 상세·잔여 슬롯 재조회 (4.2절)
 - [x] 수동 예약 모달 — 잔여 슬롯 드롭다운, 고객 언어 선택, 영문 이름 인라인 검증, 보증금 미적용 안내 (4.1절)
 - [x] 에러 코드 → 안내 문구 매핑
+- [x] 실서버 QA(로컬 실스택 Playwright) 발견 버그 수정 — ① 수정 폼 열린 동안 SSE·포커스 재조회가 입력값을 덮어쓰고 `PATCH`가 재조회된 최신 `version`을 보내 다른 직원 변경을 조용히 덮어쓰던 문제(편집 시작 시점 `version` 고정, 편집 중 재조회는 폼 유지, `[최신 데이터 불러오기]`는 폼을 최신 값으로 다시 채우고 새 `version` 고정), ② 발송 이력 타임라인 시각이 UTC 원문으로 표시되던 문제(KST 변환), ③ 설정 `apiJson`이 본문 없는 `DELETE`에도 `content-type: application/json`을 보내 Fastify `400`으로 공휴일·메일 템플릿 삭제가 실패하던 문제, ④ 활동 로그 필터 연속 변경 시 직전 필터(`search`)가 URL에서 사라지던 경합(함수형 `setSearchParams`). 회귀: `tests/e2e/drawer-gaps.spec.ts`·`tests/unit/live-qa-regressions.test.tsx` (4.2·4.4·4.5절)
 
 ## 3. 알림 · 실시간
 
