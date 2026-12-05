@@ -210,7 +210,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
               ['슬롯 예약율', formatRate(s.bookingRate), `${s.bookedTeams} / ${s.totalSlotCapacity} 슬롯`],
               ['노쇼율', formatRate(s.noShowRate), `노쇼 ${s.noShowCount}건 · 확정 ${s.confirmedCount}건`],
               ['취소율', formatRate(s.cancelRate), `취소 ${s.cancelledCount}건`],
-              ['보증금 순매입액', formatUsd(s.depositCapturedUsd), `수수료 차감 순정산 ${formatUsd(s.depositNetSettlementUsd)}`],
+              ['보증금 순승인액', formatUsd(s.depositCapturedUsd), `수수료 차감 순정산 ${formatUsd(s.depositNetSettlementUsd)}`],
             ].map(([label, value, sub]) => (
               <div key={label} className={card}>
                 <div className="text-xs text-stone-500">{label}</div>
@@ -277,7 +277,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
                   </BarChart>
                 </ChartBox>
               )}
-              <Table testId="analytics-by-branch" head={['지점', '예약/정원', '예약율', '노쇼율', '순매입', '순정산']}>
+              <Table testId="analytics-by-branch" head={['지점', '예약/정원', '예약율', '노쇼율', '순승인', '순정산']}>
                 {d.byBranch.map((b) => (
                   <tr key={b.branchId}>
                     <td className="py-2 pr-2 font-medium text-stone-800">

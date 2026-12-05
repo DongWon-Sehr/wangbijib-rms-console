@@ -297,7 +297,7 @@ export function ReservationDrawer({
       setStatusDialog(null);
       const processing = res.depositProcessing ?? 'COMPLETED';
       handleDepositResult(
-        depositResultNotice(kind === 'NO_SHOW' ? '노쇼 확정·보증금 매입' : '예약 취소·보증금 처리', processing),
+        depositResultNotice(kind === 'NO_SHOW' ? '노쇼 확정·보증금 승인' : '예약 취소·보증금 처리', processing),
         processing,
       );
     } catch (err) {
@@ -932,7 +932,7 @@ export function ReservationDrawer({
                             data-testid="mark-noshow-btn"
                             className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
                           >
-                            {depositHeld ? '노쇼 확정 + 보증금 매입' : '노쇼 처리'}
+                            {depositHeld ? '노쇼 확정 + 보증금 승인' : '노쇼 처리'}
                           </button>
                           <button
                             type="button"
