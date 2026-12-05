@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatApiError } from '../../api/client';
 import { useAdminCalendar, useBranches, type AdminMe } from '../../api/queries';
+import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import {
   addDaysYmd,
   getMonthRange,
@@ -43,12 +44,29 @@ interface WeekDayRow {
   }>;
 }
 
+const WEEKDAYS_MON_FIRST = ['월', '화', '수', '목', '금', '토', '일'];
+
+function buildMonthGridCells(monthFrom: string, monthTo: string): Array<string | null> {
+  const startDow = new Date(`${monthFrom}T12:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
+  const leadingBlanks = (startDow + 6) % 7; // Mon=0..Sun=6
+  const totalDays = Number(monthTo.slice(8, 10));
+  const prefix = monthFrom.slice(0, 8);
+  const cells: Array<string | null> = Array.from({ length: leadingBlanks }, () => null);
+  for (let d = 1; d <= totalDays; d++) {
+    cells.push(`${prefix}${String(d).padStart(2, '0')}`);
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
 export function CalendarPage({ me }: { me: AdminMe }) {
   const can = useCan(me);
   const branchesQuery = useBranches();
+  const todayKst = getTodayKst();
+
   const [view, setView] = useState<'month' | 'week'>('month');
-  const [anchorDate, setAnchorDate] = useState(() => getTodayKst());
-  const [branchId, setBranchId] = useState('');
+  const [anchorDate, setAnchorDate] = useState(() => todayKst);
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const permittedBranches = useMemo(
@@ -69,37 +87,46 @@ export function CalendarPage({ me }: { me: AdminMe }) {
     view,
     dateFrom: range.from,
     dateTo: range.to,
-    ...(branchId ? { branchId } : {}),
+    ...(selectedBranchIds.length > 0 ? { branchIds: selectedBranchIds.join(',') } : {}),
   });
 
   const days = calQuery.data?.days ?? [];
 
+  const monthDayMap = useMemo(() => {
+    const map = new Map<string, MonthDayRow>();
+    if (view === 'month') {
+      for (const row of days as unknown as MonthDayRow[]) {
+        map.set(row.date, row);
+      }
+    }
+    return map;
+  }, [days, view]);
+
+  const monthCells = useMemo(
+    () => (view === 'month' ? buildMonthGridCells(range.from, range.to) : []),
+    [range.from, range.to, view],
+  );
+
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-stone-900">예약 캘린더</h1>
-          <span className="rounded-full bg-stone-200/70 px-3 py-0.5 text-xs font-semibold text-stone-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-3.5 shadow-2xs">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-base font-bold text-stone-900 sm:text-lg">예약 현황 캘린더</h1>
+          <span className="rounded-full bg-[#8B2635]/10 px-3 py-0.5 text-xs font-bold text-[#8B2635]">
             {range.label}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value)}
-            aria-label="캘린더 지점 필터"
-            className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs"
-          >
-            <option value="">전체 권한 지점</option>
-            {permittedBranches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.nameI18n.ko}
-              </option>
-            ))}
-          </select>
+          <div className="w-48">
+            <BranchMultiSelect
+              branches={permittedBranches}
+              selectedIds={selectedBranchIds}
+              onChange={setSelectedBranchIds}
+            />
+          </div>
 
-          <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-semibold">
+          <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setView('month')}
@@ -135,7 +162,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             </button>
             <button
               type="button"
-              onClick={() => setAnchorDate(getTodayKst())}
+              onClick={() => setAnchorDate(todayKst)}
               className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold hover:bg-stone-50"
             >
               오늘
@@ -162,52 +189,98 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 
       {calQuery.isLoading ? (
         <p className="py-12 text-center text-sm text-stone-400">캘린더 불러오는 중...</p>
-      ) : days.length === 0 ? (
-        <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
-          선택한 기간에 예약이 없습니다.
-        </div>
       ) : view === 'month' ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(days as unknown as MonthDayRow[]).map((day) => (
-            <div
-              key={day.date}
-              data-testid={`cal-day-${day.date}`}
-              className="space-y-2 rounded-2xl border border-[#E7E2DA] bg-white p-4"
-            >
-              <div className="flex items-center justify-between">
+        <div className="overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs">
+          {/* 7-column weekday header (Mon..Sun) */}
+          <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50 text-center text-xs font-bold">
+            {WEEKDAYS_MON_FIRST.map((w, idx) => (
+              <div
+                key={w}
+                className={`py-2.5 ${
+                  idx === 5 ? 'text-blue-600' : idx === 6 ? 'text-rose-600' : 'text-stone-600'
+                }`}
+              >
+                {w}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 divide-x divide-y divide-stone-100">
+            {monthCells.map((dateStr, idx) => {
+              if (!dateStr) {
+                return <div key={`blank-${idx}`} className="min-h-[108px] bg-stone-50/50" />;
+              }
+              const day = monthDayMap.get(dateStr);
+              const isToday = dateStr === todayKst;
+              const dayNum = Number(dateStr.slice(8, 10));
+              const colIdx = idx % 7;
+
+              return (
                 <button
+                  key={dateStr}
                   type="button"
+                  data-testid={`cal-day-${dateStr}`}
                   onClick={() => {
-                    setAnchorDate(day.date);
+                    setAnchorDate(dateStr);
                     setView('week');
                   }}
-                  className="font-mono text-sm font-bold text-[#8B2635] hover:underline"
+                  className={`flex min-h-[108px] flex-col justify-between p-2 text-left transition hover:bg-amber-50/40 ${
+                    isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-[#8B2635]/40' : 'bg-white'
+                  }`}
                 >
-                  {day.date}
-                </button>
-                <span className="text-xs font-semibold text-stone-700">
-                  {day.totalReservations}팀 · {day.totalPax}명
-                </span>
-              </div>
-              <ul className="space-y-1 text-xs text-stone-600">
-                {day.byBranch.map((b) => (
-                  <li key={b.branchId} className="flex justify-between">
-                    <span className="truncate">{b.branchNameKo}</span>
-                    <span className="font-mono font-medium">
-                      {b.confirmedCount}팀 ({b.totalPax}명)
+                  <div className="flex w-full items-center justify-between">
+                    <span
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                        isToday
+                          ? 'bg-[#8B2635] text-white'
+                          : colIdx === 5
+                            ? 'text-blue-600'
+                            : colIdx === 6
+                              ? 'text-rose-600'
+                              : 'text-stone-800'
+                      }`}
+                    >
+                      {dayNum}
                     </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                    {day && (
+                      <span className="rounded-md bg-[#8B2635]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#8B2635]">
+                        {day.totalReservations}팀 · {day.totalPax}명
+                      </span>
+                    )}
+                  </div>
+
+                  {day && (
+                    <ul className="mt-1.5 space-y-0.5 text-[11px] text-stone-600">
+                      {day.byBranch.slice(0, 3).map((b) => (
+                        <li key={b.branchId} className="flex items-center justify-between gap-1">
+                          <span className="truncate">{b.branchNameKo.replace(/^왕비집\s*/, '')}</span>
+                          <span className="shrink-0 font-mono text-[10px] font-semibold text-stone-800">
+                            {b.confirmedCount}
+                          </span>
+                        </li>
+                      ))}
+                      {day.byBranch.length > 3 && (
+                        <li className="text-[10px] font-medium text-stone-400">
+                          +{day.byBranch.length - 3}개 지점
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : days.length === 0 ? (
+        <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
+          선택한 주간에 예약이 없습니다.
         </div>
       ) : (
         <div className="space-y-3">
           {(days as unknown as WeekDayRow[]).map((day) => (
             <div
               key={day.date}
-              className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4"
+              className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs"
             >
               <div className="flex items-center justify-between border-b border-stone-100 pb-2">
                 <h2 className="font-mono text-sm font-bold text-stone-900">{day.date}</h2>

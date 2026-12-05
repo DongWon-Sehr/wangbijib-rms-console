@@ -49,11 +49,16 @@ export function OAuthCallbackPage() {
       <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-8 text-center shadow-sm">
         {error ? (
           <>
-            <h1 className="text-lg font-bold text-stone-900">로그인 실패</h1>
-            <p className="text-sm text-red-700">{error}</p>
+            <h1 className="text-lg font-bold text-stone-900">로그인에 실패했습니다</h1>
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-800"
+            >
+              {error}
+            </p>
             <Link
               to="/login"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#8B2635] px-5 text-sm font-semibold text-white"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#8B2635] px-5 text-sm font-semibold text-white hover:bg-[#711E2A]"
             >
               로그인 화면으로 돌아가기
             </Link>

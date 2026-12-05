@@ -146,7 +146,7 @@ async function mockConsoleApi(page: Page) {
     return route.fulfill({
       json: {
         data: [makeReservation()],
-        meta: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+        meta: { page: 1, pageSize: 50, total: 1, totalPages: 1, duplicateCount: 0 },
       },
     });
   });
