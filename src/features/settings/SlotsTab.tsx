@@ -8,10 +8,13 @@ import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
+import { fetchEffectiveSlots, useEffectiveSlotsByBranch, type EffectiveBranchDay } from '../../api/queries';
 import {
+  bookedInSelection,
   datesBetween,
   isTenMinuteSlot,
   MAX_OVERRIDE_DATES,
+  pivotSlots,
   presetSlotTimes,
   type SlotDefault,
   type SlotOverride,
@@ -30,9 +33,22 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const can = useCan(me);
   const qc = useQueryClient();
   const [pickedBranchId, setBranchId] = useState('');
-  const branchId = pickedBranchId || branches[0]?.id || '';
+  const pivot = pickedBranchId === ALL_BRANCHES;
+  const branchId = pivot ? '' : pickedBranchId || branches[0]?.id || '';
+  const accessibleBranches = branches.filter((b) => can.canAccessBranch(b.id));
+  const canEditBranch = (id: string) => can.isManagerOrAbove && can.canAccessBranch(id);
+  const [applyTo, setApplyTo] = useState<string[]>([]);
+  const [pivotTarget, setPivotTarget] = useState<{ branchId: string; slotTime: string; current?: SlotOverride } | null>(
+    null,
+  );
+
   const [date, setDate] = useState(getTodayKst);
   const canEdit = can.isManagerOrAbove && !!branchId && can.canAccessBranch(branchId);
+  const pivotQ = useEffectiveSlotsByBranch(
+    accessibleBranches.map((x) => x.id),
+    date,
+    pivot,
+  );
 
   const defaultsQ = useQuery({
     queryKey: ['admin', 'ops', 'slot-defaults', branchId],
@@ -54,7 +70,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
 
   const rows = draft ?? defaults;
   const [overrideDirty, setOverrideDirty] = useState(false);
-  const dirty = draft !== null || (overrideTarget !== null && overrideDirty);
+  const dirty = draft !== null || ((overrideTarget !== null || pivotTarget !== null) && overrideDirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -71,23 +87,45 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
     ) {
       return;
     }
+    const others = applyTo.filter((id) => id !== branchId && canEditBranch(id));
+    if (
+      others.length > 0 &&
+      !window.confirm(
+        `선택한 다른 지점 ${others.length}곳(${others.map(nameOf).join(', ')})의 기본 슬롯 목록도 이 목록으로 교체됩니다. ` +
+          '그 지점 목록에 있던 시간대가 빠지면 해당 시간대의 날짜 지정 오버라이드도 삭제됩니다. 계속할까요?',
+      )
+    ) {
+      return;
+    }
     setSavingDefaults(true);
     onResult(null, null);
-    try {
-      await apiJson(`/admin/slots/defaults?branchId=${branchId}`, {
-        method: 'PUT',
-        body: JSON.stringify({ slots: [...draft].sort((a, b) => a.slotTime.localeCompare(b.slotTime)) }),
-      });
-      setDraft(null);
-      await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-defaults', branchId] });
-      await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-overrides', branchId] });
-      onResult('기본 슬롯을 저장했습니다.', null);
-    } catch (e) {
-      onResult(null, formatApiError(e));
-    } finally {
-      setSavingDefaults(false);
+    const slots = [...draft].sort((a, b) => a.slotTime.localeCompare(b.slotTime));
+    const failures: string[] = [];
+    let saved = 0;
+    // Sequential PUTs (console-spec 4.4): one failure doesn't stop the rest; results are reported per branch.
+    for (const id of [branchId, ...others]) {
+      try {
+        await apiJson(`/admin/slots/defaults?branchId=${id}`, { method: 'PUT', body: JSON.stringify({ slots }) });
+        saved += 1;
+        await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-defaults', id] });
+        await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-overrides', id] });
+      } catch (e) {
+        failures.push(`${nameOf(id)}: ${formatApiError(e)}`);
+      }
     }
+    void qc.invalidateQueries({ queryKey: ['admin', 'slots'] });
+    if (!failures.length) {
+      setDraft(null);
+      setApplyTo([]);
+    }
+    onResult(
+      saved ? `기본 슬롯을 저장했습니다${others.length ? ` (${saved}개 지점)` : ''}.` : null,
+      failures.length ? `저장 실패 — ${failures.join(' / ')}` : null,
+    );
+    setSavingDefaults(false);
   }
+
+  const nameOf = (id: string) => branches.find((b) => b.id === id)?.nameI18n.ko ?? id;
 
   function addTime() {
     if (!draft || !isTenMinuteSlot(newTime) || draft.some((d) => d.slotTime === newTime)) return;
@@ -107,11 +145,13 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
               if (!confirmDiscard(draft !== null)) return;
               setBranchId(e.target.value);
               setDraft(null);
+              setApplyTo([]);
             }}
             aria-label="지점 선택"
             data-testid="slots-branch-select"
             className="rounded-lg border border-stone-200 px-2 py-1.5"
           >
+            {accessibleBranches.length > 1 && <option value={ALL_BRANCHES}>전체 지점 (시간대 × 지점)</option>}
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.nameI18n.ko}
@@ -188,7 +228,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
         )}
       </div>
 
-      {!canEdit && (
+      {!canEdit && !pivot && (
         <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-500" data-testid="slots-readonly-note">
           읽기 전용 — 슬롯 수정은 지점관리자 이상(할당 지점)만 가능합니다.
         </p>
@@ -218,7 +258,35 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
           <span className="text-[11px] text-stone-500">정원 0 = 상시 마감, 기본 1팀</span>
         </div>
       )}
+      {draft && accessibleBranches.some((b) => b.id !== branchId && canEditBranch(b.id)) && (
+        <fieldset className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 px-3 py-2" data-testid="apply-to-branches">
+          <legend className="px-1 font-semibold text-stone-700">선택 지점에 일괄 적용 (같은 슬롯 목록으로 교체)</legend>
+          {accessibleBranches
+            .filter((b) => b.id !== branchId && canEditBranch(b.id))
+            .map((b) => (
+              <label key={b.id} className="inline-flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={applyTo.includes(b.id)}
+                  onChange={(e) => setApplyTo(e.target.checked ? [...applyTo, b.id] : applyTo.filter((x) => x !== b.id))}
+                  className="accent-[#8B2635]"
+                />
+                {b.nameI18n.ko}
+              </label>
+            ))}
+        </fieldset>
+      )}
 
+      {pivot ? (
+        <SlotsPivotTable
+          branches={accessibleBranches}
+          date={date}
+          rows={pivotQ.data ?? []}
+          loading={pivotQ.isLoading}
+          canEditBranch={canEditBranch}
+          onCell={(target) => setPivotTarget(target)}
+        />
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-left">
           <thead className="border-b border-stone-200 text-stone-500">
@@ -323,6 +391,24 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
         </table>
       </div>
 
+      )}
+
+      {pivotTarget && (
+        <OverrideDialog
+          branchId={pivotTarget.branchId}
+          date={date}
+          allTimes={(pivotQ.data ?? []).find((r) => r.branchId === pivotTarget.branchId)?.slots.map((s) => s.slotTime) ?? []}
+          slotTime={pivotTarget.slotTime}
+          current={pivotTarget.current}
+          onClose={() => {
+            setPivotTarget(null);
+            setOverrideDirty(false);
+          }}
+          onResult={onResult}
+          onDirtyChange={setOverrideDirty}
+        />
+      )}
+
       {overrideTarget && (
         <OverrideDialog
           branchId={branchId}
@@ -342,7 +428,102 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   );
 }
 
-interface OverrideDialogProps {
+const ALL_BRANCHES = '__all__';
+
+/** console-spec 4.4: time slot × branch pivot of effective capacity on one date. */
+function SlotsPivotTable({
+  branches,
+  date,
+  rows,
+  loading,
+  canEditBranch,
+  onCell,
+}: {
+  branches: Array<{ id: string; nameI18n: { ko: string } }>;
+  date: string;
+  rows: EffectiveBranchDay[];
+  loading: boolean;
+  canEditBranch: (id: string) => boolean;
+  onCell: (target: { branchId: string; slotTime: string; current?: SlotOverride }) => void;
+}) {
+  const { times, cellFor } = pivotSlots(rows);
+  if (loading) return <p className="py-8 text-center text-stone-400">불러오는 중...</p>;
+  if (!times.length) return <p className="py-8 text-center text-stone-400">등록된 슬롯이 없습니다.</p>;
+  return (
+    <div className="overflow-x-auto" data-testid="slots-pivot">
+      <table className="w-full text-left">
+        <thead className="border-b border-stone-200 text-stone-500">
+          <tr>
+            <th className="sticky left-0 bg-white py-2 pr-3 font-semibold">{date}</th>
+            {branches.map((b) => (
+              <th key={b.id} className="whitespace-nowrap px-2 py-2 font-semibold">
+                {b.nameI18n.ko.replace(/^왕비집\s*/, '')}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-stone-100">
+          {times.map((t) => (
+            <tr key={t} className={t.endsWith(':00') ? 'border-t-2 border-stone-200' : ''}>
+              <td className="sticky left-0 bg-white py-1.5 pr-3 font-mono font-bold text-stone-900">{t}</td>
+              {branches.map((b) => {
+                const c = cellFor(b.id, t);
+                if (!c) return <td key={b.id} className="px-2" />;
+                const closedByHours = c.source === 'OPERATING_HOURS';
+                const label = (
+                  <>
+                    <span className="font-mono font-bold">{c.bookedTeams}/{c.effectiveCapacity}</span>
+                    {c.source === 'OVERRIDE' && (
+                      <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-bold text-amber-800">날짜 지정</span>
+                    )}
+                    {c.effectiveCapacity === 0 && (
+                      <span className="ml-1 rounded bg-stone-100 px-1 py-0.5 text-[10px] font-semibold text-stone-500">
+                        {closedByHours ? '영업 외' : c.source === 'OVERRIDE' ? '임시 마감' : '마감'}
+                      </span>
+                    )}
+                  </>
+                );
+                const testId = `pivot-cell-${b.id}-${t}`;
+                return (
+                  <td key={b.id} className="px-2 py-1">
+                    {canEditBranch(b.id) && !closedByHours ? (
+                      <button
+                        type="button"
+                        data-testid={testId}
+                        onClick={() =>
+                          onCell({
+                            branchId: b.id,
+                            slotTime: t,
+                            current:
+                              c.source === 'OVERRIDE'
+                                ? { overrideDate: date, slotTime: t, capacity: c.effectiveCapacity, reason: c.reason ?? null }
+                                : undefined,
+                          })
+                        }
+                        className={`rounded-lg border px-1.5 py-0.5 text-left hover:bg-stone-50 ${
+                          c.source === 'OVERRIDE' ? 'border-amber-300' : 'border-stone-200'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ) : (
+                      <span data-testid={testId} className={closedByHours ? 'text-stone-400' : ''}>
+                        {label}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[11px] text-stone-500">셀 = 예약(확정·결제 대기)/적용 정원. 셀을 눌러 그 지점·시간대의 날짜 지정 오버라이드를 수정합니다.</p>
+    </div>
+  );
+}
+
+export interface OverrideDialogProps {
   branchId: string;
   date: string;
   allTimes: string[];
@@ -354,7 +535,7 @@ interface OverrideDialogProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
+export function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
   const qc = useQueryClient();
   const batch = !slotTime;
   const [dateFrom, setDateFrom] = useState(date);
@@ -387,6 +568,31 @@ function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, 
     setSaving(true);
     setError(null);
     try {
+      // console-spec 4.4: closing slots that already hold bookings asks first (bookings are not cancelled).
+      if (cap === 0) {
+        const booked = bookedInSelection(
+          await fetchEffectiveSlots([branchId], dates[0]!, dates[dates.length - 1]!),
+          branchId,
+          dates,
+          selected,
+        );
+        const total = booked.reduce((n, b) => n + b.bookedTeams, 0);
+        if (
+          total > 0 &&
+          !window.confirm(
+            `기존 예약(확정·결제 대기) ${total}건이 있는 시간대를 임시 마감합니다.\n` +
+              booked
+                .slice(0, 10)
+                .map((b) => `· ${b.date} ${b.slotTime} — ${b.bookedTeams}팀`)
+                .join('\n') +
+              (booked.length > 10 ? `\n· 외 ${booked.length - 10}개 시간대` : '') +
+              '\n\n기존 예약은 자동 취소되지 않으며 신규 예약만 차단됩니다. 계속할까요?',
+          )
+        ) {
+          setSaving(false);
+          return;
+        }
+      }
       await apiJson('/admin/slots/overrides', {
         method: 'PATCH',
         body: JSON.stringify({
@@ -398,6 +604,9 @@ function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, 
         }),
       });
       await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-overrides', branchId] });
+      // Pivot, calendar and remaining-seat pickers read effective slots.
+      void qc.invalidateQueries({ queryKey: ['admin', 'slots'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
       onResult(
         cap === null
           ? '날짜 지정 오버라이드를 해제했습니다 (기본값 복귀).'

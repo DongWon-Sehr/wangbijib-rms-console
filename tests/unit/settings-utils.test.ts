@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { copyDay, normalizeHours, validateHours, WEEKDAYS, WEEKEND, type OperatingHour } from '../../src/features/settings/operatingHours';
-import { datesBetween, isTenMinuteSlot, presetSlotTimes } from '../../src/features/settings/slots';
+import { bookedInSelection, datesBetween, isTenMinuteSlot, pivotSlots, presetSlotTimes } from '../../src/features/settings/slots';
 import { changeEntries, formatValue } from '../../src/features/logs/changes';
 import { toKstDateTime } from '../../src/utils/kst';
 
@@ -89,5 +89,29 @@ describe('activity log changes', () => {
 
   it('formats timestamps in KST', () => {
     expect(toKstDateTime('2026-12-24T15:30:05.000Z')).toBe('2026-12-25 00:30:05');
+  });
+});
+
+describe('slot close warning and pivot', () => {
+  const slot = (slotTime: string, bookedTeams: number) => ({ slotTime, bookedTeams, effectiveCapacity: 1, source: 'DEFAULT' as const });
+  const rows = [
+    { branchId: 'a', date: '2026-12-24', slots: [slot('18:00', 1), slot('18:10', 0), slot('12:00', 2)] },
+    { branchId: 'a', date: '2026-12-25', slots: [slot('18:00', 1)] },
+    { branchId: 'b', date: '2026-12-24', slots: [slot('18:00', 3), slot('11:30', 0)] },
+  ];
+
+  it('counts booked teams only in the selected branch, dates and times', () => {
+    expect(bookedInSelection(rows, 'a', ['2026-12-24', '2026-12-25'], ['18:00', '18:10'])).toEqual([
+      { date: '2026-12-24', slotTime: '18:00', bookedTeams: 1 },
+      { date: '2026-12-25', slotTime: '18:00', bookedTeams: 1 },
+    ]);
+    expect(bookedInSelection(rows, 'a', ['2026-12-26'], ['18:00'])).toEqual([]);
+  });
+
+  it('pivots the union of slot times across branches', () => {
+    const p = pivotSlots(rows.filter((r) => r.date === '2026-12-24'));
+    expect(p.times).toEqual(['11:30', '12:00', '18:00', '18:10']);
+    expect(p.cellFor('b', '18:00')?.bookedTeams).toBe(3);
+    expect(p.cellFor('b', '12:00')).toBeUndefined();
   });
 });

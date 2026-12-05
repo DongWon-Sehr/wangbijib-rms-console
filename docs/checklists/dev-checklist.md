@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.16  
-**최근작성일:** 2026.12.05 17:31:06  
+**버전:** Draft 0.17  
+**최근작성일:** 2026.12.05 17:36:14  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -73,7 +73,7 @@
 - [x] 사용자 탭 `[사전 계정 등록]`(`POST /admin/users` — 이메일 소문자·이름·역할·지점, `409 EMAIL_ALREADY_REGISTERED`), `400 details.unknownBranchIds`·`409 INVALID_ACCOUNT_STATE` 안내 + `409` 시 목록 재조회 (4.4절 탭 4)
 - [x] 통계 화면 `GET /admin/analytics/overview` 이전 — 레거시 필드(`count`·`depositAuthorizedUsd`) 사용 제거, api 별칭 `/admin/analytics` 제거 가능 (4.6절)
 - [x] 예약 상세 `emailLogs[].providerMessageId`·전체 오류(최대 8KB, api #48) 반영 — 발송 이력 타임라인은 오류 3줄 요약(툴팁 전문), 항목 상세 `Dialog`에서 전문. 공휴일 탭 `adminOverride` `관리자 지정` 배지, `[동기화]` 결과(추가·갱신·비활성화 건수), `502 HOLIDAY_SYNC_FAILED` 안내 (4.2·4.4절)
-- [ ] 보류: 슬롯 탭 다지점 피벗 표·기본 슬롯 다지점 일괄 적용·임시 마감 시 기존 확정 예약 건수 경고(현재는 안내 문구만)
+- [x] 슬롯 탭 `전체 지점` 시간대 × 지점 피벗 표(`/admin/slots/effective`, 셀 클릭 오버라이드), 기본 슬롯 `선택 지점에 일괄 적용`(지점별 순차 `PUT`·결과), 임시 마감 시 기존 예약 건수 확인 창 (4.4절 탭 1)
 - [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 5종(비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
 - [ ] 보류: 통계 차트 라이브러리(Recharts) 도입 — 현재 CSS 막대 + 표
 
