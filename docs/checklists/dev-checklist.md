@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.25  
-**최근작성일:** 2026.12.06 02:53:26  
+**버전:** Draft 0.26  
+**최근작성일:** 2026.12.06 08:14:19
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -109,6 +109,7 @@
 - [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대 + 예약율 선)·지점별·시간대별·국가별(상위 10 가로 막대) 차트 + 상세 표 (4.6절)
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
 - [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 예약 없는 날 `점유 0/N`, 유효 정원 0인 날 `휴무` (4.3절)
+- [x] 파비콘·apple-touch-icon — booking과 같은 로고(`public/favicon.png` 48px, `public/apple-touch-icon.png` 180px), CSP `img-src 'self'` 범위라 헤더 변경 없음
 
 ## 6. 전환
 
