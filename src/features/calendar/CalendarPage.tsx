@@ -12,6 +12,7 @@ import {
   STATUS_BADGE_CLASSES,
 } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
+import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
 
 interface MonthDayRow {
   date: string;
@@ -116,6 +117,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   });
 
   const days = calQuery.data?.days ?? [];
+  const highlights = useRowHighlights();
 
   const monthDayMap = useMemo(() => {
     const map = new Map<string, MonthDayRow>();
@@ -332,19 +334,23 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                       {slot.slotTime} ({slot.bookedTeams}/{slot.effectiveCapacity})
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {slot.reservations.map((r) => (
+                      {slot.reservations.map((r) => {
+                        const hl = highlightProps(highlights[r.id]);
+                        return (
                         <button
                           key={r.id}
                           type="button"
                           onClick={() => navigate(`/reservations/${r.id}`, { state: { background: location } })}
                           data-testid={`cal-chip-${r.reservationCode}`}
+                          data-highlight={hl['data-highlight']}
                           className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 ${
                             STATUS_BADGE_CLASSES[r.status] ?? 'bg-stone-100 text-stone-700'
-                          }`}
+                          } ${hl.className}`}
                         >
                           {r.guestName} ({r.pax}명) · {r.branchNameKo}
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 ))}

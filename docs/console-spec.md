@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.35  
-**최근작성일:** 2026.12.05 17:21:08  
+**버전:** Draft 0.36  
+**최근작성일:** 2026.12.05 17:31:06  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -636,12 +636,13 @@ export const queryKeys = {
   - 서버로부터 `RESERVATION_CHANGED`(예약 생성·수정·상태 변경·취소·만료, `changeType: CREATED | UPDATED | CANCELLED` 포함), `PAYMENT_CHANGED`(보증금 상태 변경), `NOTIFICATION_CHANGED`(이메일 바운스·교정, 텔레그램 발송 결과), `SLOT_CHANGED`(슬롯·영업시간·공휴일 변경 — `holidays.all`도 무효화), `USER_APPROVAL_CHANGED`(가입 승인 대기·처리, `ADMIN` 전용) 이벤트가 도착하면 **1초 이내** 관련 TanStack Query 키(`reservations.all`, `calendar.all`, `notifications.counts`, `notifications.activity` 등)를 선택적으로 리페치한다.
   - `notifications.items`는 드롭다운이 열려 있을 때만 즉시 리페치하고, 닫혀 있을 때는 캐시만 무효화해 다음 클릭 시 최신 목록을 로드한다.
   - 서버는 30초마다 `: keep-alive` 주석 프레임을 보내며, 네트워크 단절 시 지수 백오프로 자동 재연결한다. 안전망은 `refetchOnWindowFocus: true`와 헤더의 수동 새로고침 버튼이며, 주기 폴링 리페치는 두지 않는다.
-- **변경 하이라이트 (`useRowHighlight`):** *(미구현 — 후속 PR. 현재는 리페치만 수행)* `RESERVATION_CHANGED` 리페치 후 해당 예약의 목록 행·모바일 카드·캘린더 칩에 2~3초 배경 플래시를 적용한다(`changeType` 기준 생성 초록 / 변경 주황 / 취소 빨강). `prefers-reduced-motion: reduce` 환경에서는 애니메이션 없이 정적 테두리 강조만 잠시 표시한다.
-- **`BroadcastChannel('wbj-console-sync')` 로그아웃 전파 (`logoutSync.ts`):** 한 탭에서 로그아웃하거나, 로그인 상태(`['admin','me']` 캐시 존재)에서 조회·변경이 `401 UNAUTHORIZED`를 받으면 즉시 전 탭에 브로드캐스트하여 SSE 연결을 닫고 캐시를 비운 뒤 `/login`으로 이동한다. 데이터 캐시는 탭 간에 브로드캐스트하지 않으며, 각 탭이 자체 SSE 구독으로 갱신한다.
+- **변경 하이라이트 (`rowHighlight.ts` — `useRowHighlights`):** `RESERVATION_CHANGED`·`PAYMENT_CHANGED` 이벤트의 `reservationId`를 3초간 기억해 리페치된 목록 행·모바일 카드·캘린더 칩에 3초 배경 플래시를 적용한다(`changeType` 기준 생성 초록 / 변경 주황 / 취소 빨강, `PAYMENT_CHANGED`는 변경). `prefers-reduced-motion: reduce` 환경에서는 애니메이션 없이 정적 테두리(outline) 강조만 표시한다.
+- **탭 간 SSE 스트림 공유:** api는 세션당 SSE 5개를 넘으면 `429`로 거절하므로, 같은 브라우저의 콘솔 탭들은 스트림 1개를 공유한다. Web Locks(`navigator.locks`, 잠금 `wbj-console-sse-leader`)를 잡은 탭이 리더가 되어 스트림을 열고 받은 이벤트와 연결 상태를 `BroadcastChannel('wbj-console-sse')`로 다른 탭에 전달한다. 다른 탭은 스트림을 열지 않고 전달받은 이벤트로 같은 캐시 무효화·하이라이트를 수행하며, 새로 연 탭은 `hello` 메시지로 현재 연결 상태를 받는다. 리더 탭을 닫거나 로그아웃하면 잠금이 풀려 대기 중인 다음 탭이 리더가 된다. 연결 제한(`limited`) 상태를 받은 탭도 세션을 재확인한다. Web Locks 또는 `BroadcastChannel`이 없는 브라우저는 탭마다 스트림을 연다.
+- **`BroadcastChannel('wbj-console-sync')` 로그아웃 전파 (`logoutSync.ts`):** 한 탭에서 로그아웃하거나, 로그인 상태(`['admin','me']` 캐시 존재)에서 조회·변경이 `401 UNAUTHORIZED`를 받으면 즉시 전 탭에 브로드캐스트하여 SSE 연결을 닫고 캐시를 비운 뒤 `/login`으로 이동한다. 데이터 캐시는 탭 간에 브로드캐스트하지 않으며, 각 탭이 공유 SSE 스트림(위)의 이벤트로 자체 캐시를 갱신한다.
 
 #### 6) 코드 스플리팅 및 미저장 이탈 경고
 - **라우트·탭 코드 스플리팅:** `AnalyticsPage`(Recharts 포함)와 `MailTemplateTab`/`MailTemplateDialog`(TipTap 포함)은 `React.lazy` + `Suspense`로 분리하여 기본 예약 관리 화면(`/reservations`)의 초기 번들 크기를 최소화한다.
-- **미저장 이탈 경고:** 라우터는 Data Router(`createBrowserRouter` + `RouterProvider`)를 사용해 `useBlocker`를 쓴다. 현재 예약 드로어에 적용되어 있으며, 편집 폼이 Dirty일 때 닫기(X/ESC/오버레이)·경로가 바뀌는 이동(뒤로 가기·링크, 같은 경로의 쿼리 변경은 제외)은 `window.confirm`으로, 새로고침·탭 닫기는 `beforeunload`로 확인한다. 이동을 확인하면 편집 내용은 버리고 드로어가 닫힌다. 설정 탭 다이얼로그(`SlotBatchDialog`, 지점·메일 템플릿 편집)는 후속 PR에서 같은 패턴을 적용한다.
+- **미저장 이탈 경고:** 라우터는 Data Router(`createBrowserRouter` + `RouterProvider`)를 사용해 `useBlocker`를 쓴다. React Router는 활성 blocker를 하나만 허용하고 예약 드로어는 모든 경로에 마운트되므로, Dirty 폼은 `useUnsavedChangesGuard(dirty)`로 공용 레지스트리에 등록하고 `App`의 단일 `UnsavedChangesBlocker`가 경로가 바뀌는 이동(뒤로 가기·메뉴·링크, 같은 경로의 쿼리 변경은 제외)을 `window.confirm`으로, 새로고침·탭 닫기를 `beforeunload`로 확인한다. 적용 대상: 예약 드로어 편집·지점 이동 폼(닫기 X/ESC도 확인, 이동을 확인하면 편집을 버리고 닫힘), 설정 `slots` 탭 기본 슬롯 편집 초안·날짜 지정 오버라이드 `Dialog`(필드를 바꾼 뒤 X/ESC 닫기도 확인, 지점 선택 변경 시 초안 폐기 확인), `branches` 탭 지점 설정 폼(필드 변경 후 저장 전), `mail` 탭 새 템플릿 입력. 설정 탭 전환(`?tab=`)도 Dirty면 확인하며, 확인하면 입력을 버린다.
 - *(원 설계)* `ReservationSheet`, `SlotBatchDialog`, 지점 설정 `Dialog`, 메일 템플릿 편집 `Dialog`에서 폼이 Dirty 상태일 때 닫기(X/ESC/오버레이 클릭), React Router 이동(`useBlocker`), 브라우저 새로고침·탭 닫기(`beforeunload`) 시 확인 경고를 표시한다.
 
 ### 5.4 OpenAPI CI 드리프트 검증 및 테스트 전략

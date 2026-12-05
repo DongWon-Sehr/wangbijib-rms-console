@@ -1,9 +1,10 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AdminMe } from '../../api/queries';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
+import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
@@ -21,9 +22,11 @@ interface Props {
   me: AdminMe;
   branches: Array<{ id: string; nameI18n: { ko: string } }>;
   onResult: (msg: string | null, err: string | null) => void;
+  /** Unsaved default-slot draft or override dialog edits (SettingsPage guards navigation). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function SlotsTab({ me, branches, onResult }: Props) {
+export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const can = useCan(me);
   const qc = useQueryClient();
   const [pickedBranchId, setBranchId] = useState('');
@@ -50,6 +53,12 @@ export function SlotsTab({ me, branches, onResult }: Props) {
   const [overrideTarget, setOverrideTarget] = useState<{ batch: boolean; slotTime?: string } | null>(null);
 
   const rows = draft ?? defaults;
+  const [overrideDirty, setOverrideDirty] = useState(false);
+  const dirty = draft !== null || (overrideTarget !== null && overrideDirty);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   async function saveDefaults() {
     if (!draft) return;
@@ -95,6 +104,7 @@ export function SlotsTab({ me, branches, onResult }: Props) {
           <select
             value={branchId}
             onChange={(e) => {
+              if (!confirmDiscard(draft !== null)) return;
               setBranchId(e.target.value);
               setDraft(null);
             }}
@@ -320,8 +330,12 @@ export function SlotsTab({ me, branches, onResult }: Props) {
           allTimes={defaults.map((d) => d.slotTime)}
           slotTime={overrideTarget.slotTime}
           current={overrideTarget.slotTime ? overrideFor(overrideTarget.slotTime) : undefined}
-          onClose={() => setOverrideTarget(null)}
+          onClose={() => {
+            setOverrideTarget(null);
+            setOverrideDirty(false);
+          }}
           onResult={onResult}
+          onDirtyChange={setOverrideDirty}
         />
       )}
     </div>
@@ -337,9 +351,10 @@ interface OverrideDialogProps {
   current?: SlotOverride;
   onClose: () => void;
   onResult: (msg: string | null, err: string | null) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }
 
-function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, onResult }: OverrideDialogProps) {
+function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
   const qc = useQueryClient();
   const batch = !slotTime;
   const [dateFrom, setDateFrom] = useState(date);
@@ -349,9 +364,17 @@ function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, 
   const [reason, setReason] = useState(current?.reason ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const panelRef = useDialogLayer(true, () => {
-    if (!saving) onClose();
-  });
+  const dirty =
+    dateFrom !== date ||
+    dateTo !== date ||
+    selected.join() !== (slotTime ?? '') ||
+    capacity !== String(current?.capacity ?? 0) ||
+    reason !== (current?.reason ?? '');
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  const requestClose = () => {
+    if (!saving && confirmDiscard(dirty)) onClose();
+  };
+  const panelRef = useDialogLayer(true, requestClose);
 
   const dates = batch ? datesBetween(dateFrom, dateTo) : [date];
 
@@ -405,7 +428,7 @@ function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, 
           <h2 id="override-dialog-title" className="text-sm font-bold text-stone-900">
             {batch ? '날짜 지정 오버라이드 일괄 설정' : `${date} ${slotTime} 오버라이드`}
           </h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
+          <button type="button" onClick={requestClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
             <X className="h-4 w-4" />
           </button>
         </div>

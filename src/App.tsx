@@ -8,6 +8,7 @@ import { saveReturnTo } from './features/auth/returnTo';
 import { AnalyticsPage } from './features/analytics/AnalyticsPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ActivityLogsPage } from './features/logs/ActivityLogsPage';
+import { UnsavedChangesBlocker } from './components/ui/useUnsavedChangesGuard';
 import { ReservationRouteDrawer } from './features/reservations/ReservationRouteDrawer';
 import { ReservationsPage } from './features/reservations/ReservationsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -44,6 +45,7 @@ function ProtectedConsole() {
         <Route path="*" element={<Navigate to="/reservations" replace />} />
       </Routes>
       <ReservationRouteDrawer me={me} />
+      <UnsavedChangesBlocker />
     </AppShell>
   );
 }
