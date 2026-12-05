@@ -10,6 +10,8 @@ import {
   type DepositAction,
 } from './deposit';
 
+const MIN_REASON = 5;
+
 const ACTION_COPY: Record<DepositAction, { label: string; detail: string }> = {
   VOID: { label: '전체 해제 (VOID)', detail: '100% 환불 · 수수료 $0' },
   CAPTURE_50: { label: '50% 매입 (CAPTURE_50)', detail: '50% 환불 · 잔여 자동 해제' },
@@ -40,7 +42,10 @@ export function DepositStatusDialog({
   const [step, setStep] = useState<1 | 2>(1);
   const authorized = d.totalAuthorizedAmountUsd;
   const amount = captureAmountUsd(authorized, action);
-  const valid = reason.trim().length >= 5 && (kind === 'CANCELLED' || graceChecked);
+  const reasonLen = reason.trim().length;
+  const reasonOk = reasonLen >= MIN_REASON;
+  const graceOk = kind === 'CANCELLED' || graceChecked;
+  const valid = reasonOk && graceOk;
   const title = kind === 'NO_SHOW' ? '노쇼 확정 + 보증금 매입' : '예약 취소 + 보증금 처리';
   const dayLabel = days > 0 ? `D-${days}` : days === 0 ? '당일' : `D+${-days}`;
 
@@ -117,8 +122,20 @@ export function DepositStatusDialog({
             onChange={(e) => setReason(e.target.value)}
             placeholder={kind === 'NO_SHOW' ? '노쇼 사유 (5자 이상 필수)' : '취소 사유 (5자 이상 필수)'}
             data-testid="deposit-status-reason"
+            aria-describedby="deposit-status-hint"
             className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
           />
+          {/* Say why "다음" is disabled instead of leaving a silent grey button. */}
+          <ul id="deposit-status-hint" data-testid="deposit-status-hint" className="space-y-0.5">
+            <li className={reasonOk ? 'text-emerald-700' : 'text-rose-700'}>
+              {reasonOk ? '✓' : '•'} 사유 {reasonLen}/{MIN_REASON}자 이상
+            </li>
+            {kind === 'NO_SHOW' && (
+              <li className={graceOk ? 'text-emerald-700' : 'text-rose-700'}>
+                {graceOk ? '✓' : '•'} 지각 유예·연락 두절 확인 체크
+              </li>
+            )}
+          </ul>
           <DialogButtons busy={busy} disabled={!valid} onClose={onClose} confirmLabel="다음" testId="deposit-status-next" onConfirm={() => setStep(2)} />
         </>
       ) : (

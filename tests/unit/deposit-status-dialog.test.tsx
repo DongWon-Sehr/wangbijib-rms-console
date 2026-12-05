@@ -69,6 +69,7 @@ describe('DepositStatusDialog', () => {
     expect((q('deposit-status-next') as HTMLButtonElement).disabled).toBe(true);
     type('deposit-status-reason', '짧음');
     expect((q('deposit-status-next') as HTMLButtonElement).disabled).toBe(true);
+    expect(q('deposit-status-hint')!.textContent).toContain('사유 2/5자 이상');
     type('deposit-status-reason', '고객 항공편 결항 확인');
     click('deposit-status-next');
     expect(q('deposit-status-summary')!.textContent).toContain('가승인 $200.00을 전액 해제');
@@ -83,6 +84,8 @@ describe('DepositStatusDialog', () => {
     expect(q('noshow-capture-amount')!.textContent).toContain('$200.00 100%');
     type('deposit-status-reason', '30분 경과 연락 두절');
     expect((q('deposit-status-next') as HTMLButtonElement).disabled).toBe(true);
+    expect(q('deposit-status-hint')!.textContent).toContain('✓ 사유');
+    expect(q('deposit-status-hint')!.textContent).toContain('• 지각 유예·연락 두절 확인 체크');
     click('noshow-grace-checkbox');
     click('deposit-status-next');
     expect(q('deposit-status-summary')!.textContent).toContain('보증금 $200.00을 매입');
