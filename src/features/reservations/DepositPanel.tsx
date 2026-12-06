@@ -69,6 +69,28 @@ function JobError({ text }: { text: string }) {
   );
 }
 
+/** Deposit state shared by the read-only panel and the Danger Zone actions. */
+function depositFlags(d: AdminReservationDetail, canAct: boolean, retrying: boolean) {
+  const payments = d.payments;
+  const captured = payments.find((p) => num(p, 'capturedAmountUsd') != null);
+  // Server outbox state (newest first): DEAD = retries exhausted → [재시도]; PENDING/RUNNING = auto retry in progress.
+  const jobs = d.depositJobs ?? [];
+  const deadJob = jobs.find((j) => j.status === 'DEAD');
+  const activeJob = jobs.find((j) => j.status === 'PENDING' || j.status === 'RUNNING');
+  // A cancelled/no-show reservation still holding AUTHORIZED means its capture/void job has not finished.
+  const pending =
+    !deadJob && (retrying || !!activeJob || (d.depositStatus === 'AUTHORIZED' && d.status !== 'CONFIRMED'));
+  const blocked = pending || !!deadJob;
+  return {
+    captured,
+    deadJob,
+    activeJob,
+    pending,
+    canVoid: canAct && !blocked && d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED',
+    canRefund: canAct && !blocked && d.depositStatus === 'CAPTURED' && captured != null,
+  };
+}
+
 export function DepositPanel({
   d,
   canAct,
@@ -76,7 +98,6 @@ export function DepositPanel({
   onSelectReservation,
   onResult,
   onFailure,
-  onRefresh,
 }: {
   d: AdminReservationDetail;
   canAct: boolean;
@@ -85,24 +106,9 @@ export function DepositPanel({
   onSelectReservation: (id: string) => void;
   onResult: (message: string, processing?: DepositProcessing) => void;
   onFailure: (err: unknown, message?: string) => void;
-  onRefresh: () => void;
 }) {
-  const voidMut = useVoidDeposit();
-  const refundMut = useRefundDeposit();
   const retryMut = useRetryDeposit();
   const keys = useRef(createIdempotencyKeys()).current;
-  const [dialog, setDialog] = useState<'void' | 'refund' | null>(null);
-  const [dialogError, setDialogError] = useState<string | null>(null);
-
-  function openDialog(next: 'void' | 'refund' | null) {
-    setDialogError(null);
-    setDialog(next);
-  }
-
-  function dialogFail(err: unknown) {
-    setDialogError(dialogErrorMessage(err));
-    if (isNetworkError(err)) onFailure(err);
-  }
 
   const payments = d.payments;
   if (d.depositStatus === 'NA' && payments.length === 0) {
@@ -115,20 +121,11 @@ export function DepositPanel({
 
   // Payments arrive newest first; the first one is the active/latest record, the rest are replaced holds.
   const [active, ...history] = payments;
-  const captured = payments.find((p) => num(p, 'capturedAmountUsd') != null);
-  // Server outbox state (newest first): DEAD = retries exhausted → [재시도]; PENDING/RUNNING = auto retry in progress.
-  const jobs = d.depositJobs ?? [];
-  const deadJob = jobs.find((j) => j.status === 'DEAD');
-  const activeJob = jobs.find((j) => j.status === 'PENDING' || j.status === 'RUNNING');
-  // A cancelled/no-show reservation still holding AUTHORIZED means its capture/void job has not finished.
-  const pending =
-    !deadJob && (retrying || !!activeJob || (d.depositStatus === 'AUTHORIZED' && d.status !== 'CONFIRMED'));
+  const { captured, deadJob, activeJob, pending } = depositFlags(d, canAct, retrying);
   const showRetry = canAct && !!deadJob;
-  const blocked = pending || !!deadJob;
-  const canVoid = canAct && !blocked && d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED';
-  const canRefund = canAct && !blocked && d.depositStatus === 'CAPTURED' && captured != null;
   const visitPassed = d.reservedDate < getTodayKst();
-  const busy = voidMut.isPending || refundMut.isPending || retryMut.isPending;
+  const busy = retryMut.isPending;
+  const refunded = captured ? (num(captured, 'refundedAmountUsd') ?? 0) : 0;
 
   async function retry() {
     try {
@@ -196,6 +193,7 @@ export function DepositPanel({
             <Field label="환불액" value={money(captured, 'refundedAmountUsd')} />
             <Field label="PayPal 수수료" value={money(captured, 'paypalFeeUsd')} />
             <Field label="지점 정산액" value={money(captured, 'netAmountUsd')} />
+            {refunded > 0 && <RefundFeeFields p={captured} refunded={refunded} />}
           </>
         )}
       </dl>
@@ -240,6 +238,65 @@ export function DepositPanel({
         </button>
       )}
 
+      {active && (
+        <div className="space-y-2 border-t border-amber-200/70 pt-2">
+          <PaymentCard p={active} testId="payment-active" />
+          {history.length > 0 && (
+            <details data-testid="payment-history">
+              <summary className="cursor-pointer font-semibold text-stone-600">이전 가승인 이력 ({history.length})</summary>
+              <div className="mt-2 space-y-2">
+                {history.map((p, i) => (
+                  <PaymentCard key={String(p.id ?? i)} p={p} />
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+
+    </section>
+  );
+}
+
+/** Void / refund buttons, rendered inside the drawer's Danger Zone (irreversible PayPal actions). */
+export function DepositActions({
+  d,
+  canAct,
+  retrying,
+  onResult,
+  onFailure,
+  onRefresh,
+}: {
+  d: AdminReservationDetail;
+  canAct: boolean;
+  retrying: boolean;
+  onResult: (message: string, processing?: DepositProcessing) => void;
+  onFailure: (err: unknown, message?: string) => void;
+  onRefresh: () => void;
+}) {
+  const voidMut = useVoidDeposit();
+  const refundMut = useRefundDeposit();
+  const keys = useRef(createIdempotencyKeys()).current;
+  const [dialog, setDialog] = useState<'void' | 'refund' | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+
+  function openDialog(next: 'void' | 'refund' | null) {
+    setDialogError(null);
+    setDialog(next);
+  }
+
+  function dialogFail(err: unknown) {
+    setDialogError(dialogErrorMessage(err));
+    if (isNetworkError(err)) onFailure(err);
+  }
+
+  const { captured, canVoid, canRefund } = depositFlags(d, canAct, retrying);
+  if (!canVoid && !canRefund && !dialog) return null;
+  const busy = voidMut.isPending || refundMut.isPending;
+
+  return (
+    <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-2">
+      <p className="font-semibold text-red-800">보증금 · PayPal에 즉시 반영되며 되돌릴 수 없습니다.</p>
       {(canVoid || canRefund) && (
         <div className="flex flex-wrap gap-1.5">
           {canVoid && (
@@ -263,22 +320,6 @@ export function DepositPanel({
             >
               환불 (Refund)
             </button>
-          )}
-        </div>
-      )}
-
-      {active && (
-        <div className="space-y-2 border-t border-amber-200/70 pt-2">
-          <PaymentCard p={active} testId="payment-active" />
-          {history.length > 0 && (
-            <details data-testid="payment-history">
-              <summary className="cursor-pointer font-semibold text-stone-600">이전 가승인 이력 ({history.length})</summary>
-              <div className="mt-2 space-y-2">
-                {history.map((p, i) => (
-                  <PaymentCard key={String(p.id ?? i)} p={p} />
-                ))}
-              </div>
-            </details>
           )}
         </div>
       )}
@@ -326,7 +367,23 @@ export function DepositPanel({
           }}
         />
       )}
-    </section>
+    </div>
+  );
+}
+
+/** Fee PayPal returned on refund and what the store finally bears (capture fee - returned fee). */
+function RefundFeeFields({ p, refunded }: { p: Payment; refunded: number }) {
+  const fee = num(p, 'paypalFeeUsd');
+  const returned = num(p, 'refundedFeeUsd');
+  const net = num(p, 'netAmountUsd');
+  const borne = fee != null && returned != null ? Math.round((fee - returned) * 100) / 100 : null;
+  const settled = net != null && returned != null ? Math.round((net - refunded + returned) * 100) / 100 : null;
+  return (
+    <>
+      <Field label="환불 시 반환 수수료" value={returned == null ? '-' : formatUsd(returned)} testId="deposit-refund-fee-returned" />
+      <Field label="최종 부담 수수료" value={borne == null ? '-' : formatUsd(borne)} testId="deposit-fee-borne" />
+      <Field label="환불 후 정산액" value={settled == null ? '-' : formatUsd(settled)} testId="deposit-settled-after-refund" />
+    </>
   );
 }
 
@@ -335,9 +392,9 @@ function money(p: Payment, k: string) {
   return v == null ? '-' : formatUsd(v);
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
-    <div>
+    <div data-testid={testId}>
       <dt className="text-[11px] text-stone-500">{label}</dt>
       <dd className="font-mono font-semibold text-stone-900">{value}</dd>
     </div>
@@ -354,6 +411,7 @@ function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
       ['승인액', 'capturedAmountUsd'],
       ['환불액', 'refundedAmountUsd'],
       ['수수료', 'paypalFeeUsd'],
+      ['반환 수수료', 'refundedFeeUsd'],
       ['정산액', 'netAmountUsd'],
     ] as const
   ).flatMap(([l, k]) => (num(p, k) == null ? [] : [[l, money(p, k)] as [string, string]]));
@@ -485,6 +543,9 @@ function RefundDialog({
         <>
           <p data-testid="deposit-refund-summary" className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-900">
             {formatUsd(amount)} ({rate}%)를 고객 카드로 환불합니다. 환불은 취소할 수 없습니다.
+          </p>
+          <p className="text-stone-600">
+            승인 때 낸 PayPal 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 보증금 패널에 표시됩니다.
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

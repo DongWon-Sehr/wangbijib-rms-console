@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.55  
-**최근작성일:** 2026.12.06 13:16:35  
+**버전:** Draft 0.56  
+**최근작성일:** 2026.12.07 02:52:17  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -220,7 +220,7 @@
   - 고객명은 바꿨을 때만 영문 규칙(정규화 후 2~50자, `^[A-Za-z][A-Za-z .'-]*$`)을 검사하고 전송한다(이름을 그대로 두면 `guestName`을 보내지 않아 레거시 이름 유지).
   - `[메일 발송]` `Dialog`: `확정 메일 재발송`(고정 첫 옵션) + 활성(`isActive`) 직원 템플릿(이름). 메일은 저장된 내용 그대로 발송하며(언어 개념 없음), `requiresAltBranch` 템플릿은 현재 지점을 뺀 대체 지점 선택이 필수다.
   - 텔레그램 재발송: `지점`/`본사` 체크박스. 지점 채널 설정 여부는 비 `ADMIN`에게 노출되지 않으므로 상세 응답의 `branchTelegramChannelUnset`(최신 `BRANCH` 로그가 `SKIPPED`)이 `true`면 미설정으로 보고 `지점`을 비활성화하고 안내 문구를 표시한다. 성공 시 60초 카운트다운(`재발송 대기 59s...`), `429`는 `error.details.retryAfter`(초)로 카운트다운을 맞춘다(api CORS가 `Retry-After` 헤더를 노출하지 않음). 상태 배지는 `FAILED` 빨강·`PARTIAL_FAILED` 주황.
-  - **Danger Zone · 상태 변경 (현재 구현):** 상태 변경 영역은 빨간 테두리 박스로 두고 "상태를 바꾸면 즉시 저장되고 알림이 바로 발송됩니다" 안내(취소는 고객 메일·텔레그램, 노쇼는 텔레그램, 취소 복구는 확정 메일·텔레그램)를 표시한다. 보증금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구)은 모두 확인 `Dialog`(`ConfirmStatusDialog`)를 거치며 예약 요약·알림 영향·사유 입력을 보여 준다(복구는 사유를 입력해야 확정 버튼 활성). `AUTHORIZED` 보증금 보유 건의 취소·노쇼는 기존 `DepositStatusDialog`를 쓴다. `CANCELLED` 예약에는 `[취소 복구 (ADMIN)]` 버튼을 두며 `ADMIN`이 아니거나 지점 이동으로 취소된 예약(`transferredTo`)이면 숨긴다. 서버 오류 `409 SLOT_FULL`/`BRANCH_CLOSED`/`CONFLICT`(`TRANSFERRED`)는 `Dialog` 안에 표시한다.
+  - **Danger Zone · 상태 변경 · 보증금 (현재 구현):** 되돌릴 수 없는 동작(예약 상태 변경, 보증금 `[보증금 해제 (Void)]`·`[환불 (Refund)]`)은 모두 이 박스에 모은다. 보증금 버튼은 상태 버튼 아래 `보증금 · PayPal에 즉시 반영되며 되돌릴 수 없습니다.` 줄에 두며(`DepositActions`, 노출 조건은 아래 금전 액션과 같음), `DepositPanel`은 보기 전용(요약·결제 상세·이력·`[재시도]`)이다. 취소 복구 확인 문구에 "승인(청구)된 보증금은 Danger Zone의 [환불]로 따로 처리"를 안내한다. 상태 변경 영역은 빨간 테두리 박스로 두고 "상태를 바꾸면 즉시 저장되고 알림이 바로 발송됩니다" 안내(취소는 고객 메일·텔레그램, 노쇼는 텔레그램, 취소 복구는 확정 메일·텔레그램)를 표시한다. 보증금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구)은 모두 확인 `Dialog`(`ConfirmStatusDialog`)를 거치며 예약 요약·알림 영향·사유 입력을 보여 준다(복구는 사유를 입력해야 확정 버튼 활성). `AUTHORIZED` 보증금 보유 건의 취소·노쇼는 기존 `DepositStatusDialog`를 쓴다. `CANCELLED` 예약에는 `[취소 복구 (ADMIN)]` 버튼을 두며 `ADMIN`이 아니거나 지점 이동으로 취소된 예약(`transferredTo`)이면 숨긴다. 서버 오류 `409 SLOT_FULL`/`BRANCH_CLOSED`/`CONFLICT`(`TRANSFERRED`)는 `Dialog` 안에 표시한다.
   - `[교정·재발송]`은 브라우저 확인 창에 `"기존 예약 관리 링크는 보안상 즉시 무효화되며 새 링크가 발송됩니다"`를 띄운 뒤 실행한다.
 
 #### 헤더 영역 및 가드 배너
@@ -294,7 +294,7 @@
        - **`[환불 (Refund)]`** (`depositStatus === 'CAPTURED'` & **`MANAGER+` (`ADMIN` 및 할당 지점 `MANAGER`)** ):
          - 승인 완료(`CAPTURED`) 건의 오조작 정정 또는 사후 위약금 감면·면제용 사후 수동 환불 버튼 (`POST /admin/reservations/:id/deposit/refund` — 승인 완료된 활성 결제 건 환불, Optimistic UI 금지, `retry: false`).
          - 클릭 시 이중 확인 `Dialog`에서 **전체 환불 (`100%`)** 또는 **부분 환불 (`50%`)** 을 라디오 옵션으로 명시 선택하고, 선택 비율에 따른 예상 환불액 확인 및 **환불 사유(`reason`) 필수 입력** 후 실행한다.
-         - 처리 완료 시 전체 환불(`100%`)은 `REFUNDED`, 부분 환불(`50%`)은 **`PARTIALLY_REFUNDED`** 배지로 전환되며 `DepositPanel`에 누적 환불액(`refundedAmountUsd`)을 표시한다. `VIEWER` 및 미할당 지점 `MANAGER`에게는 숨김 처리.
+         - 처리 완료 시 전체 환불(`100%`)은 `REFUNDED`, 부분 환불(`50%`)은 **`PARTIALLY_REFUNDED`** 배지로 전환되며 `DepositPanel`에 누적 환불액(`refundedAmountUsd`)과 **환불 시 반환 수수료 (`refundedFeeUsd`)** · **최종 부담 수수료 (`paypalFeeUsd - refundedFeeUsd`)** · **환불 후 정산액 (`netAmountUsd - refundedAmountUsd + refundedFeeUsd`)** 을 표시한다(PayPal 미보고 시 `-`). 2단계 확인에 "승인 때 낸 PayPal 수수료는 전부 돌아오지 않을 수 있습니다" 안내를 둔다. `VIEWER` 및 미할당 지점 `MANAGER`에게는 숨김 처리.
      - **결제 처리 실패 (서버 자동 재시도) 및 타임아웃 복구:**
        - 금전 액션은 예약 상태 변경과 결제 작업이 서버 대기열(`outbox_jobs`)에 함께 커밋된 뒤 실행되므로, PayPal 호출이 실패해도 응답은 `200 OK` + `depositProcessing: "RETRYING"`이며 **서버가 자동으로 재시도** 한다. 결제 상세에 `재시도 중`(다음 시도 시각·오류 사유 포함) 상태를 표시하고, 같은 금전 버튼은 다시 누르지 않도록 비활성화한다.
        - 재시도 한도를 넘긴 `DEAD` 작업이 있을 때만 패널 상단에 **`[재시도]`** 버튼(`POST /admin/reservations/:id/deposit/retry`, `MANAGER+`)을 노출한다(`retry: false` · Optimistic UI 금지). 처리 완료는 SSE `PAYMENT_CHANGED` 이벤트로 자동 갱신된다.
@@ -418,7 +418,7 @@
 - **화면 구성 (현재 구현):** 좌측 목록 + 우측 편집기·미리보기(넓은 화면 3단, 좁으면 세로 배치).
   - **목록:** `MANAGER+`는 맨 위 `[+ 새 템플릿]`. 항목은 템플릿명·제목, `비활성`(취소선)·`대체 지점` 배지. 클릭하면 편집기에 불러온다.
   - **편집기:** 템플릿명(≤100자), 메일 제목(≤200자, 변수 지원), 본문 HTML `textarea`(고정폭), `대체 지점 선택 필수`(`requiresAltBranch`), 기존 템플릿은 `활성`(`isActive`, 끄면 드로어 수동 발송 목록에서 숨김) 체크박스. 새 템플릿은 `[등록]`, 기존 템플릿은 변경이 있을 때만 `[저장]`·`[되돌리기]`. `[삭제]`는 확인 `Dialog`(되돌릴 수 없음, 잠시 안 쓸 템플릿은 `활성` 해제 권장)를 거친다.
-  - **변수 삽입 버튼:** 그룹별(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력) 한글 라벨 버튼을 누르면 `[[변수]]`가 마지막으로 선택한 칸(제목 또는 본문)의 커서 위치에 들어간다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
+  - **변수 삽입 버튼:** 그룹별(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력) 버튼(메일 본문이 영문이므로 레거시 배지처럼 변수 이름 `customer_name` 등을 그대로 표시하고 한글 설명은 마우스 오버)을 누르면 `[[변수]]`가 마지막으로 선택한 칸(제목 또는 본문)의 커서 위치에 들어간다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
   - **`requiresAltBranch` 자동 체크:** 제목·본문에 `[[alt_` 변수가 있으면 자동으로 켜지고 해제할 수 없다(안내 표시). 변수가 없으면 직원이 직접 켜고 끈다. 저장 값은 명시적 불리언 필드다.
   - **미리보기:** 입력 후 0.4초 뒤 `POST /admin/mail-templates/preview`로 서버 렌더링(샘플 고객 Jane Doe·4명·7일 뒤 18:30, 첫 번째 지점·대체 지점은 두 번째 지점 실제 정보, 실제 발송과 같은 이스케이프·브랜드 헤더/로고/푸터). 렌더링된 제목과 HTML을 **빈 `sandbox` iframe** 에 표시한다(스크립트·폼·동일 출처 접근 차단).
   - **미저장 경고:** 편집 중 다른 템플릿 선택·설정 탭 전환·경로 이동은 확인을 거친다(5.3절 공용 가드).

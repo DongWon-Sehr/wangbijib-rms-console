@@ -26,7 +26,7 @@ const ACTIONS: Record<StatusAction, { title: string; label: string; effect: stri
     title: '취소 → 확정 복구',
     label: '취소 복구',
     effect:
-      '고객에게 예약 확정 메일, 지점·본사 텔레그램이 즉시 발송됩니다. 슬롯 정원이 차 있으면 복구되지 않습니다. 이미 처리된 보증금(가승인 해제·승인)은 되돌려지지 않습니다.',
+      '고객에게 예약 확정 메일, 지점·본사 텔레그램이 즉시 발송됩니다. 슬롯 정원이 차 있으면 복구되지 않습니다. 이미 처리된 보증금(가승인 해제·승인)은 되돌려지지 않습니다. 승인(청구)된 보증금은 Danger Zone의 [환불]로 따로 처리하세요.',
     reasonRequired: true,
   },
 };
