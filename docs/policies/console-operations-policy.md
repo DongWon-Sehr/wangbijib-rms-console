@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.13  
-**최근작성일:** 2026.12.04 10:00:30  
+**버전:** Draft 0.20  
+**최근작성일:** 2026.12.07 02:38:31  
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -27,7 +27,7 @@
 - **방문 여부(`VISITED`) 별도 마킹 없음:** 왕비집 RMS는 피크 타임 매장 직원의 불필요한 반복 입력을 없애기 위해 `VISITED` 상태를 운영하지 않는다.
 - **정상 방문 처리:** 예약 고객이 정상 방문하여 착석·식사한 경우 예약 상태는 **`CONFIRMED`를 그대로 유지** 한다.
   - 9인 이상 단체 예약(인원이 8인 이하로 축소되었더라도 원래 보증금이 유지된 예약 포함, `depositStatus === 'AUTHORIZED'`)이 정상 방문한 경우에도 상태는 `CONFIRMED`를 유지하며, 직원이 현장에서 보증금 카드의 **`[보증금 해제(Void)]`** 액션을 즉시 단독 실행할 수 있다. 현장에서 해제하지 않은 채 방문예정일 + 3일이 경과하면(`D+3` 매일 `04:00 KST` 배치) 시스템이 정상 방문으로 판단해 활성 가승인을 **자동 `Void`(수수료 `$0`)** 처리한다.
-- **노쇼 수동 마킹(`NO_SHOW`):** 예약 시간 경과 후 고객이 미방문(노쇼)으로 확정된 건에 한해서만 직원이 **방문 시각 +10분 이후 ~ 방문일 D+2 23:59(KST)** 에 수동으로 `NO_SHOW`로 상태를 전환한다. 이 구간 밖에서는 콘솔 옵션이 비활성화되고 서버도 거부한다(`409 NO_SHOW_WINDOW_INVALID`). (`D+3` 자동 `Void` 실행 이후에는 보증금 매입 불가)
+- **노쇼 수동 마킹(`NO_SHOW`):** 예약 시간 경과 후 고객이 미방문(노쇼)으로 확정된 건에 한해서만 직원이 **방문 시각 +10분 이후 ~ 방문일 D+2 23:59(KST)** 에 수동으로 `NO_SHOW`로 상태를 전환한다. 이 구간 밖에서는 콘솔 옵션이 비활성화되고 서버도 거부한다(`409 NO_SHOW_WINDOW_INVALID`). (`D+3` 자동 `Void` 실행 이후에는 보증금 승인 불가)
 
 ### 1.1.1 관리자 수동 예약 생성 (`[예약 추가]`)
 
@@ -43,7 +43,7 @@
 - **1단계 — 기존 예약 확인:** `/reservations` 통합 검색으로 고객 이메일·전화번호를 검색해 방문 예정 예약을 찾는다(권한 외 지점 예약은 본사 `ADMIN`과 조율).
 - **2단계 — 셀프 해결 안내 (기본):** 일정만 바꾸려는 경우 기존 예약을 변경하면 되므로, 예약 조회(`/manage/find`, 예약번호 + 이메일 또는 전화번호) 또는 이메일로 링크 받기로 관리 화면에 들어가 날짜·시간을 변경하도록 안내한다. 이메일 오타로 메일을 못 받은 고객은 예약번호 + 전화번호로 조회한 뒤 이메일 주소를 직접 수정할 수 있다(예약번호도 모르면 직원이 아래 4.1 교정 기능 사용).
 - **3단계 — 직원 처리 (사유가 정당한 경우):**
-  - **기존 예약이 더 이상 필요 없는 경우(방치된 예약):** 고객 의사를 확인한 뒤 기존 예약을 취소 처리한다(보증금 예약은 1.2 전이 규칙·4단계 위약금 기준 적용). 이후 고객이 온라인으로 새로 예약할 수 있다. `PENDING_PAYMENT` 건은 관리자 취소가 불가하므로 15분 자동 만료를 기다리도록 안내한다.
+  - **기존 예약이 더 이상 필요 없는 경우(방치된 예약):** 고객 의사를 확인한 뒤 기존 예약을 취소 처리한다(보증금 예약은 1.2 전이 규칙·4단계 위약금 기준 적용). 이후 고객이 온라인으로 새로 예약할 수 있다. 결제 대기(`PENDING_PAYMENT`) 건은 콘솔 검색·목록에 나타나지 않고 관리자 취소도 불가하므로, 검색해도 예약이 없으면 결제 진행 중일 수 있음을 감안해 10분 자동 만료 후 다시 시도하도록 안내한다.
   - **별도 일정의 추가 방문이 실제로 필요한 경우(예: 다른 날 재방문, 일행 분리):** `MANAGER` 이상이 `[예약 추가]`로 직접 입력한다(보증금 미적용 — 단체는 위 1.1.1 기준 참고). 내부 메모에 사유를 남긴다.
 - 이 제한은 고객 온라인 예약에만 적용된다. 중복 예약은 이 1건 제한으로 예약 시점에 차단하며, 콘솔에는 별도의 중복 예약 관리 기능이 없다(관리자 추가 예약은 직원이 사유를 확인한 뒤 입력).
 
@@ -63,21 +63,25 @@
 
 | 상태 코드 | 표시명 | 의미 | 관리 주체 |
 |---|---|---|---|
-| `PENDING_PAYMENT` | 결제 대기 | 9인 이상 단체 예약 생성 후 PayPal 가승인 완료 대기 (15분 TTL) | 시스템 (결제 완료 시 `CONFIRMED`, 15분 초과 시 `EXPIRED`) |
+| `PENDING_PAYMENT` | 결제 대기 | 9인 이상 단체 예약 생성 후 PayPal 가승인 완료 대기 (10분 TTL) | 시스템 (결제 완료 시 `CONFIRMED`, 10분 초과 시 `EXPIRED`) |
 | `CONFIRMED` | 확정 | 예약 확정 및 정상 방문 완료 상태 포함 | 시스템 / `ADMIN` / `MANAGER` / 고객(셀프 변경 30분 전·셀프 취소 1분 전까지) |
 | `NO_SHOW` | 노쇼 | 방문 예정 시각 경과 후 미방문 수동 확정 (방문 시각 +10분 ~ 방문일 D+2 KST 이내 마킹) | `ADMIN` / `MANAGER` |
 | `CANCELLED` | 취소 | 고객 자가 취소(방문 1분 전 마감) 또는 매장·본사 수동 취소 (종결 상태) | 고객(관리 링크) / `ADMIN` / `MANAGER` |
-| `EXPIRED` | 결제 만료 | `PENDING_PAYMENT` 15분 TTL 만료로 자동 종료 | **시스템 전용** (수동 선택·전이 불가) |
+| `EXPIRED` | 결제 만료 | `PENDING_PAYMENT` 10분 TTL 만료로 자동 종료 | **시스템 전용** (수동 선택·전이 불가) |
 
 #### 허용 상태 전이 매트릭스
 
 | 현재 상태 | 허용 전환 대상 | 운영 조건 및 주의사항 |
 |---|---|---|
-| `PENDING_PAYMENT` | `CONFIRMED` (시스템) / `EXPIRED` (시스템) | 관리자 수동 취소 불가 — 결제 미완료 시 15분 후 자동 `EXPIRED` |
-| `CONFIRMED` | `NO_SHOW` / `CANCELLED` | `AUTHORIZED` 보증금 보유 시 상태 전환과 보증금 처리(`VOID` / `CAPTURE_50` / `CAPTURE_100`)를 이중 확인 모달에서 반드시 함께 검증 (취소 시 KST D-Day 4단계 위약금 기본값 자동 선택 + `MANAGER` 이상이 0~2일 전에도 예외 사유 입력 후 `VOID`(전체 해제, 100% 환불) / `CAPTURE_50`(50% 환불) / `CAPTURE_100`(환불 불가) 명시 선택 가능) |
+| `PENDING_PAYMENT` | `CONFIRMED` (시스템) / `EXPIRED` (시스템) | 관리자 수동 취소 불가 — 결제 미완료 시 10분 후 자동 `EXPIRED` |
+| `CONFIRMED` | `NO_SHOW` / `CANCELLED` | `AUTHORIZED` 보증금 보유 시 상태 전환과 보증금 처리(`VOID` / `CAPTURE_50` / `CAPTURE_100`)를 이중 확인 모달에서 반드시 함께 검증 (취소 시 KST D-Day 4단계 위약금 기본값 자동 선택 + `MANAGER` 이상이 0~2일 전에도 예외 사유 입력 후 `VOID`(전액 해제, 청구 없음) / `CAPTURE_50`(50% 승인, 나머지 해제) / `CAPTURE_100`(100% 승인) 명시 선택 가능) |
 | `NO_SHOW` | `CONFIRMED` (오조작 정정 시, **`ADMIN` 전용 · 사유 필수** ) | 이미 `CAPTURED`된 보증금은 자동 환불되지 않음 → 정정 후 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)이 사유를 입력해 별도 `Refund`(전체 100% / 부분 50%) 처리 |
-| `CANCELLED` | *(전이 불가)* | 종결 상태(복구 없음). 오조작 취소 시 신규 예약으로 재접수한다. 늦은 취소 위약금으로 이미 `CAPTURED`된 건은 자동 환불되지 않으므로 필요 시 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)이 사유를 입력해 별도 `Refund`(전체 100% / 부분 50%) 처리 |
+| `CANCELLED` | `CONFIRMED` (오조작 취소 복구 시, **`ADMIN` 전용 · 사유 필수** ) | 드로어 `[취소 복구 (ADMIN)]` → 확인 대화상자. 지점 이동으로 취소된 예약은 복구 불가(새 예약에서 처리). 신규 예약처럼 슬롯을 다시 검사하므로 지난 시간·휴무·정원 초과면 거부된다(오버부킹 옵션 없음 — 이 경우 신규 예약으로 재접수). 복구 시 고객에게 확정 메일, 매장·본사에 텔레그램 `[취소 복구]` 가 즉시 발송된다. 취소 때 해제·승인된 보증금은 다시 가승인되지 않는다. 늦은 취소 위약금으로 이미 `CAPTURED`된 건은 자동 환불되지 않으므로 필요 시 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)이 사유를 입력해 별도 `Refund`(전체 100% / 부분 50%) 처리 |
 | `EXPIRED` | *(전이 불가)* | 종결 상태. 고객 재방문 희망 시 신규 예약 안내 |
+
+> **상태 변경은 즉시 저장·즉시 알림 (Danger Zone):** 드로어의 상태 변경 영역은 빨간 `Danger Zone · 상태 변경 · 보증금` 박스이며(보증금 해제·환불 버튼도 여기에 모으고 보증금 패널은 보기 전용), 모든 상태 변경(취소·노쇼·노쇼 복구·취소 복구)은 예약 요약·알림 영향·사유를 보여 주는 확인 대화상자를 거친다. 확정하면 바로 저장되고 알림이 즉시 나간다 — 취소: 고객 취소 메일 + 텔레그램 `[취소]`, 노쇼: 텔레그램 `[노쇼]`, 노쇼 복구: 알림 없음, 취소 복구: 고객 확정 메일 + 텔레그램 `[취소 복구]`.
+
+> **콘솔 노출 범위 (확정된 예약만):** 콘솔은 한 번이라도 `CONFIRMED` 가 된 예약(`CONFIRMED`·`NO_SHOW`·`CANCELLED`)만 보여 준다. `PENDING_PAYMENT`(결제 진행 중 임시 점유)와 `EXPIRED`(결제 미완료·카드 실패·이탈)는 목록·검색·캘린더·상세·Bell·이메일 오류 목록에 나타나지 않으며 DB와 시스템 로그에만 남는다. 9인 이상 예약은 PayPal 가승인이 완료되어 `CONFIRMED` 가 되는 순간 처음 목록에 나타나고 텔레그램 `[신규]`·예약 알림 피드도 그때 온다. 목록 상태 필터는 `확정`·`노쇼`·`취소` 3종이다.
 
 ### 1.3 동시성 제어 (`version` 낙관적 락) 및 멱등성 충돌 대응 절차
 
@@ -105,30 +109,30 @@
 
 ## 2. 단체 보증금(PayPal) 금융 안전 SOP
 
-9인 이상 단체 예약은 노쇼 및 임박 취소를 방지하기 위해 PayPal **가승인(Authorize)** 으로 보증금 한도를 홀드한다. 예약당 활성 가승인은 항상 **최대 1건** 이며, 고객 셀프 인원 증가로 보증금 구간이 올라가면 새 전체 보증금으로 **증원 재가승인(교체, `INCREMENTAL`)** 을 받고 기존 가승인은 해제된다. 반대로 인원을 축소하더라도(9인+ 구간 내 축소 및 8인 이하 축소 모두) 원래 보증금 가승인은 감액·자동 `Void` 없이 그대로 유지된다. 가승인 상태에서는 실제 매입이 발생하지 않으며, 정상 방문(현장 즉시 수동 `Void` 또는 방문일 + 3일 `D+3` 매일 `04:00 KST` 배치 노쇼 미처리 시 **자동 `Void`** ) 또는 D-3 이전 취소로 해제(`Void`)할 때 결제 수수료는 **$0** 이다. 반면 D-2 이후 늦은 취소 및 노쇼 시에는 **4단계 위약금 정책** 에 따라 항상 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건에 대해 `Partial Capture`(`final_capture: true`) 또는 `Full Capture`를 실행한다. 모든 매입(`Capture`) 금액은 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다(수수료 지점 부담).
+9인 이상 단체 예약은 노쇼 및 임박 취소를 방지하기 위해 PayPal **가승인(Authorize)** 으로 보증금 한도를 홀드한다. 예약당 활성 가승인은 항상 **최대 1건** 이며, 고객 셀프 인원 증가로 보증금 구간이 올라가면 새 전체 보증금으로 **증원 재가승인(교체, `INCREMENTAL`)** 을 받고 기존 가승인은 해제된다. 반대로 인원을 축소하더라도(9인+ 구간 내 축소 및 8인 이하 축소 모두) 원래 보증금 가승인은 감액·자동 `Void` 없이 그대로 유지된다. 가승인 상태에서는 실제 승인이 발생하지 않으며, 정상 방문(현장 즉시 수동 `Void` 또는 방문일 + 3일 `D+3` 매일 `04:00 KST` 배치 노쇼 미처리 시 **자동 `Void`** ) 또는 D-3 이전 취소로 해제(`Void`)할 때 결제 수수료는 **$0** 이다. 반면 D-2 이후 늦은 취소 및 노쇼 시에는 **4단계 위약금 정책** 에 따라 항상 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건에 대해 `Partial Capture`(`final_capture: true`) 또는 `Full Capture`를 실행한다. 모든 승인(`Capture`) 금액은 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다(수수료 지점 부담).
 
 ### 2.1 9인+ 단체 보증금 취소·노쇼 4단계 정책 (KST 달력 일수 기준)
 
 위약금 구간은 **한국 표준시(KST) 달력 일수(`daysUntilVisit` = 방문 예정일 − 취소 시점 일자)** 를 기준으로 판정하며, 모든 위약금·해제 금액은 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건(`INITIAL` 또는 `INCREMENTAL`)에 대해 처리한다.
 
-| 구분 (KST `daysUntilVisit`) | 위약금율 (`penaltyRate`) | PayPal 처리 방식 (활성 가승인 1건) | 매입 사유 (`captureReason`) | 비고 |
+| 구분 (KST `daysUntilVisit`) | 위약금율 (`penaltyRate`) | PayPal 처리 방식 (활성 가승인 1건) | 승인 사유 (`captureReason`) | 비고 |
 |---|---|---|---|---|
 | **D-3 이전 (`>= 3일`)** | `0%` | `Void` (`$0`) | — | 활성 가승인 해제, 결제 수수료 `$0` |
-| **D-2 (`2일 전`)** | `50%` | `Partial Capture` (`50%` 매입 + `final_capture: true`) | `LATE_CANCEL_50` | `totalAuthorizedAmountUsd × 50%` 매입, 잔여 `50%` 자동 해제 |
-| **D-1 (`1일 전`)** | `100%` | `Full Capture` (`100%` 매입) | `LATE_CANCEL_100` | 가승인액(`totalAuthorizedAmountUsd`) 전액 매입 |
-| **당일 취소 (`<= 0일`)** | `100%` | `Full Capture` (`100%` 매입) | `LATE_CANCEL_100` | 가승인액(`totalAuthorizedAmountUsd`) 전액 매입 |
-| **노쇼 (`NO_SHOW`)** | `100%` | `Full Capture` (`100%` 매입) | `NO_SHOW` | 10분 지각 유예·연락 확인 후 **방문일 기준 3일 이내(D+0 ~ D+2)** 수동 마킹 시 가승인액(`totalAuthorizedAmountUsd`) 전액 매입 |
+| **D-2 (`2일 전`)** | `50%` | `Partial Capture` (`50%` 승인 + `final_capture: true`) | `LATE_CANCEL_50` | `totalAuthorizedAmountUsd × 50%` 승인, 잔여 `50%` 자동 해제 |
+| **D-1 (`1일 전`)** | `100%` | `Full Capture` (`100%` 승인) | `LATE_CANCEL_100` | 가승인액(`totalAuthorizedAmountUsd`) 전액 승인 |
+| **당일 취소 (`<= 0일`)** | `100%` | `Full Capture` (`100%` 승인) | `LATE_CANCEL_100` | 가승인액(`totalAuthorizedAmountUsd`) 전액 승인 |
+| **노쇼 (`NO_SHOW`)** | `100%` | `Full Capture` (`100%` 승인) | `NO_SHOW` | 10분 지각 유예·연락 확인 후 **방문일 기준 3일 이내(D+0 ~ D+2)** 수동 마킹 시 가승인액(`totalAuthorizedAmountUsd`) 전액 승인 |
 | **정상 방문 (`CONFIRMED` 유지)** | `0%` | `Void` (`$0`) | — | 상태 `CONFIRMED` 유지, 결제 수수료 `$0` (현장 즉시 수동 `Void` 또는 방문일 + 3일 `D+3` `04:00 KST` 자동 `Void`; 8인 이하 축소 유지 건 포함) |
 
 - **증원 재가승인(교체) 및 인원 축소 시 보증금 유지 원칙:**
   - **인원 증가 (증원 재가승인·교체):** 고객이 셀프 변경으로 인원을 늘려 보증금 구간이 올라가면(8인 이하→9인 이상, 9인+ 상위 구간) 고객이 **새 전체 보증금 금액** 으로 PayPal을 새로 승인한다(차액이 아님). 승인 성공 시 새 가승인(`INCREMENTAL`)이 활성 건이 되고 예약 변경이 반영되며, 기존 가승인은 서버가 해제한다(`VOID_PENDING` → `VOIDED`). 보증금 유효기간을 넘는 날짜 연기(`DATE_EXPIRY`/`BOTH`)로 재승인한 경우에도 같은 방식으로 교체된다. 고객 카드에는 잠시 두 건의 홀드가 보일 수 있고 기존 홀드 해제 반영에는 카드사에 따라 3~7영업일이 걸릴 수 있으므로, 고객 문의 시 이렇게 안내한다. 새 승인이 실패·만료되면 기존 예약과 기존 가승인은 그대로 유지된다.
   - **인원 축소 시 원래 보증금 유지:** 9인+ 구간 내 인원 축소(예: 12인 → 10인)는 물론 9인+ → 8인 이하 축소(예: 10인 → 6인)에서도 보증금을 감액하거나 자동 `Void`하지 않으며 **원래 가승인액(`totalAuthorizedAmountUsd`)을 그대로 유지** 한다.
-  - 따라서 인원이 축소된 예약도 별도의 부분 매입 감액 계산 없이 **항상 가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 50%(D-2) / 100%(D-1·당일·노쇼)가 적용되며, 8인 이하로 줄어든 예약이라도 `depositStatus === 'AUTHORIZED'`이면 보증금 패널과 정상 방문 시 `[보증금 해제(Void)]` 버튼(및 미해제 시 `D+3` 자동 `Void`)이 동일하게 적용된다.
+  - 따라서 인원이 축소된 예약도 별도의 부분 승인 감액 계산 없이 **항상 가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 50%(D-2) / 100%(D-1·당일·노쇼)가 적용되며, 8인 이하로 줄어든 예약이라도 `depositStatus === 'AUTHORIZED'`이면 보증금 패널과 정상 방문 시 `[보증금 해제(Void)]` 버튼(및 미해제 시 `D+3` 자동 `Void`)이 동일하게 적용된다.
 - **D-2 이후 위약금 구간 고객 셀프 날짜 변경(연기) 제한 및 관리자 예외 대응:**
   - 보증금이 걸린 예약은 **D-2 이후(`daysUntilVisit <= 2`)** 위약금 회피 목적의 날짜 연기를 막기 위해 고객 예약 관리 페이지의 **셀프 날짜 변경(연기)** 이 제한된다. *(인원 축소는 원래 보증금이 유지되므로 위약금 회피가 불가하여 D-2 이후 제한 대상이 아니다.)*
   - 고객이 D-2 이후 날짜 연기를 매장·본사로 문의하면, 담당자가 고객 사정(불가항력·단순 변경·매장 귀책 여부)을 확인한 뒤 콘솔에서 예외 조정(새 방문일 + 3일이 활성 가승인 만료일 `depositExpiresAt` 이내인 경우만, 넘으면 `REAUTHORIZATION_REQUIRED`) 또는 취소 처리한다.
 - **보증금 패널(`DepositPanel`) 확인 항목:**
-  - 담당자는 보증금 처리·정산 대조·분쟁 응대 시 상세 드로어(`ReservationSheet`)의 `DepositPanel`에 표시되는 **가승인액(`totalAuthorizedAmountUsd`)**, **가승인 만료일(`depositExpiresAt`)**, 매입 완료·환불 건의 **실매입액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · PayPal 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 상태 배지(`PENDING` / `AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `TRANSFERRED`), 미해제 방문 완료 건의 **자동 해제 예정 안내**, 그리고 **결제 상세(`payments[]`: 구분 `최초(INITIAL)` / `증원 재가승인(INCREMENTAL)`, 금액, 상태, 만료일, `captureReason`, `penaltyRate`; 교체된 이전 가승인은 이력으로만 표시 — PayPal 해제 완료 전에는 `VOID_PENDING`(해제 대기), 완료 후 `VOIDED`)** 를 반드시 교차 확인한다.
+  - 담당자는 보증금 처리·정산 대조·분쟁 응대 시 상세 드로어(`ReservationSheet`)의 `DepositPanel`에 표시되는 **가승인액(`totalAuthorizedAmountUsd`)**, **가승인 만료일(`depositExpiresAt`)**, 승인 완료·환불 건의 **실승인액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · PayPal 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 상태 배지(`AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `TRANSFERRED`), 미해제 방문 완료 건의 **자동 해제 예정 안내**, 그리고 **결제 상세(`payments[]`: 구분 `최초(INITIAL)` / `증원 재가승인(INCREMENTAL)`, 금액, 상태, 만료일, `captureReason`, `penaltyRate`; 교체된 이전 가승인은 이력으로만 표시 — PayPal 해제 완료 전에는 `VOID_PENDING`(해제 대기), 완료 후 `VOIDED`)** 를 반드시 교차 확인한다.
 
 ### 2.2 정상 방문 시 보증금 해제 (`Void`) 및 D+3 자동 릴리즈 (`Auto-Void`)
 
@@ -150,19 +154,19 @@
 1. **KST D-Day 기준 4단계 정책 기본값 자동 선택 (`totalAuthorizedAmountUsd` 단일 기준):**
    - 기본은 4단계 위약금 정책 그대로 적용되며, 콘솔 이중 확인 모달은 현재 KST `daysUntilVisit`에 따라 정책 기본값을 자동으로 선택·제안하고 모든 예상 금액을 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 산출한다:
      - `D-3 이전 (>= 3일)` → **`VOID`** (100% 해제, 위약금 `0%`, `$0`, 활성 가승인 해제)
-     - `D-2 (2일 전)` → **`CAPTURE_50`** (50% 환불, `50%` `Partial Capture` + `final_capture: true`, 잔여 50% 자동 해제)
-     - `D-1 / 당일 (<= 1일)` → **`CAPTURE_100`** (환불 불가, `100%` `Full Capture`)
+     - `D-2 (2일 전)` → **`CAPTURE_50`** (50% 승인, `50%` `Partial Capture` + `final_capture: true`, 잔여 50% 자동 해제)
+     - `D-1 / 당일 (<= 1일)` → **`CAPTURE_100`** (100% 승인, `100%` `Full Capture`)
 2. **`MANAGER` 이상 예외 오버라이드 선택 (`0~2일 전` 포함):**
    - **`MANAGER` 이상 (`ADMIN` 및 할당 지점 `MANAGER`)** 은 방문 0~2일 전(D-2 / D-1 / 당일) 위약금 구간에서도 매장 귀책(긴급 휴무, 설비 장애, 대관 일정 충돌 등), 불가항력(천재지변, 항공 결항, 응급 상황 등), 고객 사정 참작에 따라 **예외 사유를 입력한 뒤 선택사항으로 아래 3가지 옵션 중 하나를 명시 선택** 할 수 있다:
-     - **전체 해제 (`VOID`, 100% 환불)** : 위약금 `0%`, 활성 가승인 해제(수수료 `$0`)
-     - **50% 환불 (`CAPTURE_50`)** : `50%` `Partial Capture` + `final_capture: true`(잔여 50% 자동 해제)
-     - **환불 불가 (`CAPTURE_100`)** : `100%` `Full Capture`
+     - **전액 해제 (`VOID`, 청구 없음)** : 위약금 `0%`, 활성 가승인 해제(수수료 `$0`)
+     - **50% 승인 (`CAPTURE_50`)** : `50%` `Partial Capture` + `final_capture: true`(잔여 50% 자동 해제)
+     - **100% 승인 (`CAPTURE_100`)** : `100%` `Full Capture`
    - 선택한 액션은 상태 변경 요청(`PATCH /admin/reservations/:id/status`의 `depositAction`)으로 예약의 활성 가승인 1건에 실행된다.
 3. **사유 입력 필수 및 이중 확인 (Optimistic UI 금지):**
    - 모든 취소+보증금 처리 시 **취소 및 위약금 적용/감면·면제 사유를 필수로 입력** 해야 하며, 특히 0~2일 전 정책 기본값과 다른 예외 선택(예: D-1에 `VOID` 또는 `CAPTURE_50` 선택) 시 구체적인 예외 근거를 남긴다(활동 감사 로그 및 `captureReason` 영구 기록).
    - Optimistic UI는 절대 금지되며(`retry: false`), 서버의 최종 확정 응답 후에만 상태가 반영된다.
 
-### 2.4 노쇼 확정 및 보증금 매입 (`Capture`)
+### 2.4 노쇼 확정 및 보증금 승인 (`Capture`)
 
 1. **노쇼 수동 마킹 기한 (방문일 기준 3일 이내, D+0 ~ D+2):**
    - 매장 직원은 **방문일 기준 3일 이내(D+0 ~ D+2)** 에만 노쇼를 수동 마킹(`NO_SHOW` + `Capture`)하면 된다.
@@ -171,23 +175,23 @@
    - 예약 시간 경과 후 최소 **10분 이상의 지각 유예** 를 두고, 고객 전화·메시지로 방문 여부를 확인한다.
    - 연락 두절 또는 방문 불가 확정 시에만 노쇼 절차를 진행한다.
 3. **이중 확인 모달 + 사유 입력 (`totalAuthorizedAmountUsd` 단일 기준):**
-   - **`[노쇼 확정 + 보증금 매입(Capture)]`** 클릭 시 표시되는 이중 확인 모달에서 예약자명, 방문일시, 매입 금액( **가승인액 `totalAuthorizedAmountUsd`**, 위약금 `100%`)을 재확인하고 **노쇼 사유** 를 필수로 입력한다(`PATCH /admin/reservations/:id/status`, `depositAction: "CAPTURE_100"` — 별도 매입 엔드포인트 없음).
+   - **`[노쇼 확정 + 보증금 승인(Capture)]`** 클릭 시 표시되는 이중 확인 모달에서 예약자명, 방문일시, 승인 금액( **가승인액 `totalAuthorizedAmountUsd`**, 위약금 `100%`)을 재확인하고 **노쇼 사유** 를 필수로 입력한다(`PATCH /admin/reservations/:id/status`, `depositAction: "CAPTURE_100"` — 별도 승인 엔드포인트 없음).
 4. **증원 재가승인 및 인원 축소 건 동일 기준 적용:**
-   - 고객 셀프 증원으로 재가승인(`INCREMENTAL`)된 예약도 활성 가승인은 1건이므로, 노쇼 매입 시 그 가승인액(`totalAuthorizedAmountUsd`) `100%`를 전액 매입한다.
-   - 인원이 축소된 예약(9인+ 구간 내 축소 또는 8인 이하 축소 모두)도 원래 보증금 가승인이 그대로 유지되므로 별도 감액·부분 매입 없이 **가승인액(`totalAuthorizedAmountUsd`) `100%`를 동일하게 전액 매입** 한다.
+   - 고객 셀프 증원으로 재가승인(`INCREMENTAL`)된 예약도 활성 가승인은 1건이므로, 노쇼 승인 시 그 가승인액(`totalAuthorizedAmountUsd`) `100%`를 전액 승인한다.
+   - 인원이 축소된 예약(9인+ 구간 내 축소 또는 8인 이하 축소 모두)도 원래 보증금 가승인이 그대로 유지되므로 별도 감액·부분 승인 없이 **가승인액(`totalAuthorizedAmountUsd`) `100%`를 동일하게 전액 승인** 한다.
 
-### 2.4.1 위약금 매입 거절 (`CAPTURE_DECLINED`)
+### 2.4.1 위약금 승인 거절 (`CAPTURE_DECLINED`)
 
-- 노쇼·늦은 취소 매입이 카드사·PayPal에 거절되면 결제 건과 보증금 상태가 `CAPTURE_DECLINED`로 표시되고 본사 알림 채널에 `[업무]` 알림이 발송된다.
-- **매장 감수 원칙:** 거절된 위약금은 재청구하지 않는다. 고객에게 재결제를 요청하지 않으며, 콘솔에도 재매입 버튼이 없다. 예약 상태(`NO_SHOW` / `CANCELLED`)는 그대로 유지한다.
-- 거절 건은 순매입액·지점 정산액에 포함되지 않는다.
+- 노쇼·늦은 취소 승인이 카드사·PayPal에 거절되면 결제 건과 보증금 상태가 `CAPTURE_DECLINED`로 표시되고 본사 알림 채널에 `[업무]` 알림이 발송된다.
+- **매장 감수 원칙:** 거절된 위약금은 재청구하지 않는다. 고객에게 재결제를 요청하지 않으며, 콘솔에도 재승인 버튼이 없다. 예약 상태(`NO_SHOW` / `CANCELLED`)는 그대로 유지한다.
+- 거절 건은 순승인액·지점 정산액에 포함되지 않는다.
 
-### 2.5 매입 완료(`CAPTURED`) 건 사후 수동 환불 (`Refund` — 전체 100% / 부분 50%)
+### 2.5 승인 완료(`CAPTURED`) 건 사후 수동 환불 (`Refund` — 전체 100% / 부분 50%)
 
 - 직원의 오조작 또는 고객 사정 참작(노쇼·늦은 취소 위약금 사후 감면·면제 등)으로 이미 `CAPTURED`된 보증금을 사후 환불해야 하는 경우 아래 절차를 따른다:
   1. **허용 권한 (`MANAGER` 이상):** 본사 **`ADMIN`** 및 해당 예약의 지점이 할당된 **`MANAGER`** 가 콘솔에서 직접 환불을 실행할 수 있다(`VIEWER` 및 미할당 지점 `MANAGER`는 불가).
   2. **이중 확인 `Dialog` — 100%/50% 명시 선택 및 사유 필수:** 담당자는 `DepositPanel`의 결제 상세(`payments[]`: 구분, `capturedAmountUsd`, `refundedAmountUsd`, `penaltyRate`, `captureReason`)을 검토한 뒤 예약 상세 드로어(`ReservationSheet`)에서 **`[환불(Refund)]`** 버튼(`POST /admin/reservations/:id/deposit/refund`)을 클릭한다. 이중 확인 `Dialog`에서 **전체 환불 (`100%`)** 또는 **부분 환불 (`50%`)** 을 명시적으로 선택하고 **환불 사유(`reason`)** 를 필수로 입력한 뒤 실행한다(Optimistic UI 금지, `retry: false`).
-  3. **실패 복구:** `[환불(Refund)]`은 해당 예약의 매입 완료(`CAPTURED`)된 결제 건에 실행되며, 실패 시 서버가 자동 재시도하고 2.7절에 따라 `DEAD` 건만 조치한다.
+  3. **실패 복구:** `[환불(Refund)]`은 해당 예약의 승인 완료(`CAPTURED`)된 결제 건에 실행되며, 실패 시 서버가 자동 재시도하고 2.7절에 따라 `DEAD` 건만 조치한다.
   4. **상태 전환 및 금액 표시:** 전체 환불(`100%`) 완료 시 `depositStatus`는 **`REFUNDED`** 로, 부분 환불(`50%`) 완료 시 **`PARTIALLY_REFUNDED`** 로 전환되며, `DepositPanel`에 누적 환불액(`refundedAmountUsd`)이 표시된다.
   5. **감사 로그 기록:** 환불 처리 내역(환불 비율 100%/50%, 환불액 `refundedAmountUsd`, `refundId`, 처리자, 사유, 시각)은 활동 감사 로그에 영구 기록된다.
 
@@ -219,14 +223,14 @@
   2. 예약 상세 드로어(`ReservationSheet`)의 `[상태 재조회]`(또는 페이지 리로드)를 실행하여 서버 DB의 최신 `depositStatus` 및 `payments[]` 이력을 재조회한다.
   3. 재조회 결과 `재시도 중` 건은 서버 처리를 기다리고, `DEAD` 건이나 PayPal 실제 상태와의 불일치가 의심되면 본사 **`ADMIN`** 에게 에스컬레이션한다.
 
-### 2.8 본사 PayPal 매입 및 지점 정산 정책 (수수료 지점 부담)
+### 2.8 본사 PayPal 승인 및 지점 정산 정책 (수수료 지점 부담)
 
-- **본사 PayPal 계정 통합 입금:** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture`로 매입된 모든 보증금 위약금은 **본사 PayPal 계정으로 입금** 된다.
-- **PayPal 수수료 지점 부담 및 순수령액 정산:** 본사는 매입 완료 건별로 부과된 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 해당 지점에 정산** 한다(결제 수수료 지점 부담 원칙).
+- **본사 PayPal 계정 통합 입금:** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture`로 승인된 모든 보증금 위약금은 **본사 PayPal 계정으로 입금** 된다.
+- **PayPal 수수료 지점 부담 및 순수령액 정산:** 본사는 승인 완료 건별로 부과된 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 해당 지점에 정산** 한다(결제 수수료 지점 부담 원칙).
 - **콘솔 정산 내역 확인:**
-  - 개별 예약의 `DepositPanel` 매입 완료·환불 건에는 **실매입액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **PayPal 결제 수수료(`paypalFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
-  - 기간·지점별 정산 집계는 `/analytics` 통계 대시보드의 **순매입액(`depositCapturedUsd`)** 과 **수수료 차감 순정산액(`depositNetSettlementUsd`)** 을 병기하여 확인한다(전액 환불 `REFUNDED` 및 부분 환불 `PARTIALLY_REFUNDED` 금액 모두 차감 반영).
-- **정상 방문·면제 `Void` 수수료:** 정상 방문(현장 수동 `Void` 및 `D+3` 자동 `Void`)과 D-3 이전 취소·예외 면제 `Void`는 실제 매입이 발생하지 않으므로 결제 수수료가 `$0`이며 지점 부담 비용이 없다.
+  - 개별 예약의 `DepositPanel` 승인 완료·환불 건에는 **실승인액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **PayPal 결제 수수료(`paypalFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
+  - 기간·지점별 정산 집계는 `/analytics` 통계 대시보드의 **순승인액(`depositCapturedUsd`)** 과 **수수료 차감 순정산액(`depositNetSettlementUsd`)** 을 병기하여 확인한다(전액 환불 `REFUNDED` 및 부분 환불 `PARTIALLY_REFUNDED` 금액 모두 차감 반영).
+- **정상 방문·면제 `Void` 수수료:** 정상 방문(현장 수동 `Void` 및 `D+3` 자동 `Void`)과 D-3 이전 취소·예외 면제 `Void`는 실제 승인이 발생하지 않으므로 결제 수수료가 `$0`이며 지점 부담 비용이 없다.
 
 ---
 
@@ -268,7 +272,8 @@
 
 ### 3.3 기존 확정 예약이 존재하는 시간대의 임시 마감 절차
 
-1. 확정(`CONFIRMED`) 예약이 있는 시간대를 `임시 마감(0)`으로 저장할 때, 콘솔은 해당 날짜·시간대의 **기존 확정 예약 건수 경고 `Dialog`** 를 표시한다.
+1. 확정(`CONFIRMED`) 예약이 있는 시간대를 `임시 마감(0)`으로 저장할 때, 콘솔은 해당 날짜·시간대의 **기존 점유 건수 경고 `Dialog`** (`기존 점유(확정 + 결제 진행 중) N건`)를 표시한다.
+   - **점유 수 읽는 법:** 캘린더 일간 셀(조회 전용)·슬롯 탭 피벗 표·임시 마감 경고의 `점유/적용 정원` 은 확정 예약 + 결제 진행 중(10분 이내) 임시 점유를 함께 센다(범례 `점유(확정 + 결제 진행 중 임시 점유)/적용 정원`). 임시 점유는 목록에 보이지 않으므로 점유 수가 예약 칩 수보다 클 수 있으며, 결제가 끝나지 않으면 10분 안에 자동으로 풀린다. 주간 슬롯 헤더는 확정 예약만 센다(월간 셀에는 점유 배지를 두지 않는다).
 2. 임시 마감은 **신규 예약 유입만 차단** 하며, 기존 확정 예약은 자동 취소되지 않는다.
 3. 지점 사정(긴급 공사, 대관 등)으로 기존 예약 수용이 불가능한 경우:
    - 저장 직후 `/calendar` 또는 `/reservations`에서 해당 날짜·시간대의 기존 확정 예약 목록을 확인한다.
@@ -313,21 +318,22 @@
 ### 4.2 메일 템플릿 운영 및 HTML 보안 SOP
 
 - **자동 발송 메일과 직원 수동 템플릿 분리 및 `requiresAltBranch`:**
-  - **자동 발송 메일:** 예약 확정·변경·취소·보증금 해제·매입·환불·관리 링크 재발송·결제 만료·지점 이동 안내 메일(`BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `MANAGE_LINK_RESEND`, `PAYMENT_EXPIRED_VOIDED`, `BOOKING_TRANSFERRED`)은 API 코드베이스의 버전 관리 템플릿(로케일별, `en` 폴백)으로 발송되며 콘솔에서 조회·수정할 수 없다. 문구 변경이 필요하면 개발 요청 후 배포로 반영한다.
+  - **자동 발송 메일:** 예약 확정·변경·취소·보증금 해제·승인·환불·관리 링크 재발송·결제 만료·지점 이동 안내 메일(`BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `MANAGE_LINK_RESEND`, `PAYMENT_EXPIRED_VOIDED`, `BOOKING_TRANSFERRED`)은 API 코드베이스의 버전 관리 영문 템플릿으로 발송되며(언어 개념 없음 — 모든 메일은 정의된 내용 그대로, 영문 운영) 콘솔에서 조회·수정할 수 없다. 문구 변경이 필요하면 개발 요청 후 배포로 반영한다.
   - **직원 수동 템플릿:** 콘솔 `설정 > 메일 템플릿` 탭은 현장 응대용 수동 템플릿만 관리하며, **`MANAGER` 이상(`ADMIN`·`MANAGER`)이 생성·수정·삭제를 자유롭게 수행** 할 수 있다(`VIEWER` 조회만). 레거시에서 이관된 템플릿(옛 결제 대기 안내 템플릿 포함)도 모두 수동 템플릿으로 취급되며 자동 발송에 쓰이지 않는다.
   - **수동 메일 발송:** 예약 상세의 메일 발송 `Dialog`에서 **직원 수동 템플릿** 또는 **`확정 메일 재발송`** 옵션 중 하나를 선택해 발송한다.
-  - **대체 지점 선택 (`requiresAltBranch`):** 타 지점 안내가 필요한 템플릿은 편집 화면에서 **`requiresAltBranch`** 토글을 명시적으로 활성화하여 발송 `Dialog`에서 대체 지점 선택이 필수로 노출되도록 관리한다.
+  - **대체 지점 선택 (`requiresAltBranch`):** 타 지점 안내가 필요한 템플릿은 편집 화면에서 **`requiresAltBranch`** 를 켜서 발송 `Dialog`에서 대체 지점 선택이 필수로 노출되도록 관리한다. 제목·본문에 대체 지점 변수(`[[alt_...]]`)를 넣으면 자동으로 켜진다.
+  - **저장 전 미리보기:** 편집 화면 우측 미리보기로 샘플 고객·실제 지점 정보가 들어간 최종 메일(브랜드 헤더·푸터 포함)을 확인한 뒤 저장한다. 잠시 쓰지 않을 템플릿은 삭제하지 말고 `활성`을 끈다.
 - **TipTap HTML 보안 및 치환 변수 보호:**
   - 외부 문서(Word, Notion, 웹페이지)에서 본문을 복사·붙여넣기할 때 불필요한 서식·스크립트가 포함되지 않도록 서식 제거 붙여넣기를 권장하며, 저장 시 클라이언트·서버 양측에서 HTML Sanitization을 적용한다.
   - 버튼이나 링크에 삽입된 **`href="[[manage_url]]"`** 등 치환 변수가 에디터 편집 과정에서 깨지거나 잘못된 프로토콜(`https://[[manage_url]]`)이 중복 붙지 않도록, 저장 전 반드시 **[미리보기(Preview)]** 탭에서 실제 치환 렌더링 결과를 확인한다.
 
 ### 4.3 텔레그램 매장 알림 및 모바일 현장 대응 SOP
 
-- **자동 이중 발송 및 채널별 로그 (`telegram_logs`):** 신규 예약 확정·변경·취소·정상 보증금 해제·매입 시 백엔드가 **지점 채널(`BRANCH`, `branches.telegramChatId` — 미설정 시 생략) + 본사 예약 채널(`HQ`, `telegram_channels`)** 2곳으로 동시 자동 발송하고 채널별 결과를 `telegramLogs[]`(`telegram_logs`)에 기록한다.
-- **본사 알림 채널 (`ALERT`, `telegram_channels`):** 가입 승인 대기·이메일 반송·매입 거절·환불 실행 등 직원 조치가 필요한 건은 `[업무]`, outbox `DEAD`·백업·배치 실패·가승인 만료(이상 상황) 등은 `[시스템]` 태그로 별도 채널에 발송된다(비어 있으면 예약 채널로 폴백, [notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). 본사 담당자는 이 채널을 우선 확인한다.
-- **발송 상태 및 실패 가시성:** API가 `telegram_logs`에서 조회 시 산출하는 요약 상태(`telegramStatus`: `PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`), 최근 발송 시각(`telegramLastSentAt`), 그리고 채널별(`BRANCH` / `HQ`) 오류 메시지는 본사 `ADMIN`뿐만 아니라 **할당 지점 `MANAGER`·`VIEWER`의 GNB 알림(Bell `failedTelegram`, SSE 실시간 갱신) 및 예약 목록·상세 드로어에도 노출** 된다(`VIEWER`는 조회만, 재발송은 `MANAGER+`).
+- **자동 이중 발송 및 채널별 로그 (`telegram_logs`):** 신규 예약 확정·변경·취소·정상 보증금 해제·승인 시 백엔드가 **지점 채널(`BRANCH`, `branches.telegramChatId` — 미설정 시 생략) + 본사 예약 채널(`HQ`, `telegram_channels`)** 2곳으로 동시 자동 발송하고 채널별 결과를 `telegramLogs[]`(`telegram_logs`)에 기록한다.
+- **본사 알림 채널 (`ALERT`, `telegram_channels`):** 가입 승인 대기·이메일 반송·승인 거절·환불 실행 등 직원 조치가 필요한 건은 `[업무]`, outbox `DEAD`·백업·배치 실패·가승인 만료(이상 상황) 등은 `[시스템]` 태그로 별도 채널에 발송된다(비어 있으면 예약 채널로 폴백, [notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). 본사 담당자는 이 채널을 우선 확인한다.
+- **발송 상태 및 실패 가시성:** API가 `telegram_logs`에서 조회 시 산출하는 요약 상태(`telegramStatus`: `PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`), 최근 발송 시각(`telegramLastSentAt`), 그리고 채널별(`BRANCH` / `HQ`) 오류 메시지(원본 알림 로그 타임라인은 슈퍼 관리자 전용, 그 외는 `최근 메일 발송`·`최근 텔레그램 발송` 시각만)는 본사 `ADMIN`뿐만 아니라 **할당 지점 `MANAGER`·`VIEWER`의 GNB 알림(Bell `failedTelegram`, SSE 실시간 갱신) 및 예약 목록·상세 드로어에도 노출** 된다(`VIEWER`는 조회만, 재발송은 `MANAGER+`). 목록·드로어의 텔레그램 배지는 `TG` 접두어 없이 상태 값(`SENT`·`FAILED` 등)만 표시하고, 마우스를 올리면 `텔레그램 알림: {상태}` 툴팁이 보인다. Bell `failedTelegram` 은 방문 예정 `CONFIRMED` 예약 기준이다.
 - **수동 재발송 60초 쿨다운:** 실패 건 재전송 또는 현장 재공지가 필요할 때 `[텔레그램 재발송]` 버튼(`POST /admin/reservations/:id/notify/telegram`, `targets: ["BRANCH", "HQ"]`)을 사용한다. 채널 도배 방지를 위해 예약 건당 **60초 쿨다운** 이 적용된다. 지점 채널이 미설정이면 기본 대상의 `BRANCH`는 `SKIPPED`로 처리되고 본사 예약 채널만 발송되며, `BRANCH`만 단독 선택하면 `400 VALIDATION_ERROR`로 거부된다.
-- **콘솔 예약 알림 피드:** 콘솔 헤더의 `예약 알림` 피드에서 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드 미확인 배지는 직원별로 관리된다.
+- **콘솔 예약 알림 피드:** 콘솔 좌측 사이드바(모바일은 상단 바)의 `예약 알림 피드`에서 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드 미확인 배지는 직원별로 관리된다. 피드 각 항목에는 `신규`·`변경`·`취소` 배지와 수행 주체(`고객`·`관리자`·`시스템`), 한국 시간 기준 발생 시각(오늘이면 시:분, 아니면 월/일 시:분)이 표시된다. 스마트폰에서는 피드·Bell 팝오버가 화면 폭에 맞춘 패널로 열리고 목록만 스크롤된다.
 - **모바일 현장 즉시 확인:** 매장 직원은 텔레그램 알림을 모바일에서 확인한 즉시 모바일 반응형 콘솔에 접속해 카드 뷰 및 `ReservationSheet`에서 예약 상세·메모·보증금 상태를 바로 점검·응대한다.
 - **대외비 준수:** 텔레그램 메시지에는 `notes`(고객 메모)와 `internalNotes`(매장 공유 메모)만 포함되며, **`privateNotes`는 절대 외부 전송되지 않는다.**
 
@@ -340,7 +346,7 @@
 1. 신규 직원이 Google 또는 Kakao OAuth로 로그인하면 계정은 **`PENDING`(승인 대기)** 상태로 등록되며 콘솔 데이터에 접근할 수 없다.
 2. 본사 `ADMIN`은 GNB 알림의 `가입 승인 대기` 배지(`pendingApprovalUsers`) 또는 `/settings?tab=users`에서 신청자의 이름·이메일·OAuth 제공자를 사내 인사 정보와 대조 확인한다.
 3. 확인 완료 시 최소 권한 원칙에 따라 역할과 허용 지점(`user_branch_permissions`)을 지정해 승인한다(`PENDING` → `APPROVED`):
-   - `ADMIN`: 본사 총괄 관리자 (전 지점 접근, 시스템 설정·계정 승인·감사 로그 전담)
+   - `ADMIN`(`관리자`): 본사 총괄 관리자 (전 지점 접근, 시스템 설정·계정 승인·감사 로그 전담). 이 중 슈퍼 관리자(`슈퍼관리자`, 별도 역할이 아닌 `ADMIN` + 플래그)는 레거시 예약 업로드, 예약 상세 원본 알림 로그 열람, 슈퍼 관리자 부여·회수를 추가로 할 수 있다. 서버 `BOOTSTRAP_ADMIN_EMAIL` 계정은 자동으로 슈퍼 관리자가 되고, 추가 지정은 기존 슈퍼 관리자가 사용자 탭에서 역할 `SUPER ADMIN · 슈퍼관리자` 를 골라 한다.
    - `MANAGER`: 지점 매니저·현장 실무자 (할당 지점 예약·보증금 `Void`/`Capture`/`Refund`(전체 100%·부분 50%)·슬롯·수동 메일 템플릿 자유 CRUD·수동 메일 발송, 최소 1개 지점 필수)
    - `VIEWER`: 조회 전용 계정 (할당 지점 예약·캘린더·통계·설정 열람 가능. **본인 개인 읽음 표시(`POST /admin/reservations/:id/read`, `reservation_reads`)만 허용** 되며, 그 외 모든 공유 데이터 변경·보증금 처리·메일/텔레그램 발송 액션 차단)
 4. 미확인 외부 계정 또는 오신청 건은 즉시 **`REJECTED`** 처리한다. 거절 사유(5자 이상)를 반드시 입력하며, 사유는 사용자 탭에서 `ADMIN`만 볼 수 있는 내부 기록이다. 신청자에게는 이메일을 보내지 않고, 다음 로그인 시 `/denied` 화면에 "가입이 거절되었습니다. 본사 관리자에게 문의하세요."만 표시된다(사유 비노출).
@@ -352,6 +358,8 @@
 - **퇴사·계약 종료 시 즉시 비활성화:** 퇴사 당일 본사 `ADMIN`이 해당 계정을 즉시 **`DISABLED`** 로 전환한다. 전환 즉시 서버의 모든 활성 `admin_sessions`가 강제 폐기되며, 열려 있는 모든 브라우저 탭에서 자동 로그아웃된다.
 - **인사이동(지점 이동):** 담당 지점이 변경된 `MANAGER`/`VIEWER`는 이동 당일 기존 지점 권한을 회수하고 신규 지점 권한으로 갱신한다. 역할 또는 지점 권한을 변경하면 해당 사용자의 활성 세션이 즉시 무효화되므로 당사자에게 재로그인을 안내한다.
 - **마지막 `ADMIN` 보호:** 시스템 내 활성(`APPROVED`) `ADMIN` 계정이 1명만 남은 경우, 본인 또는 타인의 조작으로 해당 계정의 역할을 강등(`MANAGER`/`VIEWER`)하거나 `DISABLED`로 변경하는 요청은 시스템이 차단한다.
+- **슈퍼 관리자 보호:** 슈퍼 관리자 계정의 수정·비활성화는 슈퍼 관리자만 할 수 있고, 마지막 활성 슈퍼 관리자는 플래그 회수·강등·비활성화가 차단된다. `ADMIN`에서 강등하거나 비활성화하면 슈퍼 관리자도 함께 해제된다.
+- **본인 이름 변경:** 모든 직원은 **계정 설정** (`/account`)에서 표시 이름(1~50자)을 바꿀 수 있고, 같은 화면에서 이메일·로그인 방식·역할·접근 지점을 확인한다. 변경은 감사 로그 `USER_UPDATE` 로 남는다.
 
 ### 5.3 Kakao `email = NULL` 계정 표시 규칙
 
@@ -362,7 +370,7 @@
 
 - **감사 로그 `changesJson` 경량 Diff 및 민감 키 제외:** `activity_logs`는 변경된 필드만 추린 **`changesJson`** (`{ field: { before, after } }`) 구조로 기록·렌더링하며, 인증·보안 민감 키(`manageToken`, `token_hash`, `raw_payload`, `turnstileToken`, `authorization`, `cookie`, `access_token`, `refresh_token`, `state` — API 보안 정책 목록과 동일)는 서버가 기록 시점에 자동 제외(`[REDACTED]`)하며 콘솔도 렌더링에서 제외한다.
 - **방문 예정일 기준 1년 PII 자동 마스킹:** 방문 예정일(`reservedDate`)로부터 **1년이 경과** 한 예약의 고객 개인정보(고객명, 이메일, 전화번호, 메모)는 배치 작업에 의해 자동 비식별 마스킹 처리된다(통계 집계용 비식별 메타데이터인 날짜·지점·인원·상태·국가코드만 유지).
-- **결제 증빙 5년 보관:** 전자상거래 등에서의 소비자보호에 관한 법률 등 관계 법령에 따라 보증금 결제·매입·환불 증빙 레코드(`payments`, `orderId`, `authorizationId`, `captureId`, `refundId`, 금액·일시)는 마스킹 대상에서 분리하여 **5년간 보관** 한다.
+- **결제 증빙 5년 보관:** 전자상거래 등에서의 소비자보호에 관한 법률 등 관계 법령에 따라 보증금 결제·승인·환불 증빙 레코드(`payments`, `orderId`, `authorizationId`, `captureId`, `refundId`, 금액·일시)는 마스킹 대상에서 분리하여 **5년간 보관** 한다.
 
 ---
 
@@ -376,15 +384,23 @@
 2. **PostgreSQL 이관 과거 예약 데이터 조회:**
    - 과거 예약 이력 조회 및 기간 통계 연속성을 위해 PostgreSQL로 이관된 과거 데이터는 별도의 플래그나 읽기 전용 잠금 없이 방문·생성 일자(`reservedDate` / `createdAt`)로 자연스럽게 구분하여 조회·운영한다.
 3. **이관된 레거시 보증금·노쇼 데이터의 의미:**
-   - 레거시 보증금은 모두 방문 시 환불되었으므로 **해제된 것으로 이관** 된다(보증금이 있던 예약은 `depositStatus = VOIDED`, 결제 이력은 `legacy_squarespace` 제공자의 `VOIDED` 1건 — 가승인액만 있고 매입·환불·수수료 금액은 없음). 레거시 결제 대기(`pending`) 보증금은 실제 결제가 없었으므로 `NA`로 이관된다. 따라서 이관 예약에는 보증금 `Void`·`Capture`·`Refund` 액션이 필요 없으며, 통계의 보증금 매입·정산액에도 포함되지 않는다(7.1절).
-   - 레거시 노쇼는 직원 메모(`notes` / `internalNotes`)에만 남아 있으며 **노쇼 위약금·매입 데이터는 이관되지 않는다.** 과거 노쇼 이력 확인이 필요하면 해당 예약의 메모를 확인한다.
+   - 레거시 보증금은 모두 방문 시 환불되었으므로 **해제된 것으로 이관** 된다(보증금이 있던 예약은 `depositStatus = VOIDED`, 결제 이력은 `legacy_squarespace` 제공자의 `VOIDED` 1건 — 가승인액만 있고 승인·환불·수수료 금액은 없음). 레거시 결제 대기(`pending`) 보증금은 실제 결제가 없었으므로 `NA`로 이관된다. 따라서 이관 예약에는 보증금 `Void`·`Capture`·`Refund` 액션이 필요 없으며, 통계의 보증금 승인·정산액에도 포함되지 않는다(7.1절).
+   - 레거시 노쇼는 직원 메모(`notes` / `internalNotes`)에만 남아 있으며 **노쇼 위약금·승인 데이터는 이관되지 않는다.** 과거 노쇼 이력 확인이 필요하면 해당 예약의 메모를 확인한다.
    - 이관된 활동 로그는 원래의 작업(`action`)·대상 이름을 그대로 유지하므로, 신규 서비스 오픈일 이전 로그에는 현재 표준 목록에 없는 이름이 보일 수 있다.
 4. **오픈 전 직원 역할별 권한 브리핑 (필수):**
    - 레거시 어드민은 서버에서 권한을 강제하지 않았으므로, 오픈 전 본사 `ADMIN`은 모든 직원에게 역할별로 할 수 있는 일과 없는 일을 설명한다(5.1절 역할 정의 기준).
      - `VIEWER`: 조회 전용(본인 읽음 표시만 가능) — 예약 수정·상태 변경·메모 편집·메일/텔레그램 발송·보증금 처리 불가.
      - `MANAGER`: 할당 지점만 접근·처리 가능 — 다른 지점 예약은 보이지 않으며, 지점·본사 텔레그램 채널 ID·사용자/가입 승인·공휴일 추가·수정·동기화(조회는 `VIEWER+`)·신규 지점 등록·활동 로그는 `ADMIN` 전용.
-     - 금전·계정 관련 제한: 보증금 `Void`·`Capture`·`Refund`는 `MANAGER+`(할당 지점)만, 노쇼 → 확정 정정은 `ADMIN`만, 사용자 승인·권한 변경은 `ADMIN`만 가능.
+     - 금전·계정 관련 제한: 보증금 `Void`·`Capture`·`Refund`는 `MANAGER+`(할당 지점)만, 노쇼 → 확정 정정·취소 복구는 `ADMIN`만, 사용자 승인·권한 변경은 `ADMIN`만 가능.
    - 브리핑 완료 여부를 지점별로 확인한 뒤 오픈한다.
+5. **레거시 예약 데이터 업로드 (슈퍼 관리자 전용, 설정 `마이그레이션` 탭):**
+   - 탭은 슈퍼 관리자(`BOOTSTRAP_ADMIN_EMAIL` 계정 및 콘솔에서 지정된 `ADMIN`)에게만 보이며, 다른 `ADMIN`도 실행할 수 없다.
+   - **항상 미리보기 먼저:** CSV를 선택해 `[미리보기]` 로 신규·이미 있음·제외·시각 보정·원화 의심 금액·전화번호 미인식 건수를 확인한다. 미리보기는 아무것도 저장하지 않는다. 제외 행은 사유(예: 없는 지점 ID)를 보고 원본을 고친 뒤 다시 올린다. 전화번호 미인식은 적재 후 해당 예약에서 확인한다.
+   - **원화 의심 금액 → 환율 확인 후 적용:** 원화 의심 금액(1,000 이상)은 과거 원화로 받은 예약금이다. 가져오기 **실행일 기준** 원/USD 환율 1개를 확인해 `적용 환율` 에 입력하고 미리보기를 다시 실행해 변환 USD가 맞는지 확인한 뒤 가져온다. 환율은 모든 원화 건에 같게 적용되며, 원화 금액·적용 환율·기준일은 각 예약의 관리자 메모에 `[이관] 예약금 원화 …` 로 남는다. 환율 없이는 가져오기가 되지 않는다. 날짜를 넘겨 실행하면 그날 환율로 다시 확인한다.
+   - **인원 칸의 전화번호:** `인원 입력 필요` 행은 원본 인원 칸에 전화번호가 들어간 예약이다. 원본 시트·메일 등으로 실제 인원을 확인해 입력하고 미리보기를 다시 실행한다. 원본 값은 전화번호가 비어 있으면 전화번호로 옮겨지고, 어느 경우든 관리자 메모에 남는다.
+   - **그다음 가져오기:** 결과가 맞으면 `[가져오기]` → 확인 창에서 실행한다. 고객 메일·텔레그램은 발송되지 않으며, 감사 로그 `LEGACY_RESERVATION_IMPORT`에 건수만 남는다. DB 오류가 나면 전체가 취소되어 일부만 저장되는 일은 없다.
+   - **재업로드는 안전:** 이미 있는 예약(같은 ID)은 건너뛰므로 같은 파일이나 추가 행이 붙은 최신 파일을 다시 올려도 중복되지 않는다(`신규 0`·`이미 있음 N`). 단, 이미 적재된 예약의 내용은 갱신되지 않으므로 수정은 콘솔에서 직접 한다.
+   - CSV에는 고객 개인정보가 있으므로 업로드 후 로컬 사본은 정해진 보관 위치 외에는 삭제한다.
 
 ---
 
@@ -397,7 +413,7 @@
 | **슬롯 예약율 (`bookingRate`)** | 유효 예약 팀 수(`CONFIRMED` + `NO_SHOW`) ÷ 기간 내 가용 슬롯 총합 × 100 (%) | `CANCELLED`, `EXPIRED`, `PENDING_PAYMENT`는 분자에서 제외 |
 | **노쇼율 (`noShowRate`)** | **과거 도래 예약** 중 `NO_SHOW` ÷ (`CONFIRMED` + `NO_SHOW`) × 100 (%) | 방문 예정 일시가 아직 도래하지 않은 미래 예약은 분모에서 제외. 별도 `VISITED` 마킹이 없으므로 과거 도래 `CONFIRMED`를 정상 방문으로 집계 |
 | **취소율 (`cancelRate`)** | `CANCELLED` ÷ (`CONFIRMED` + `NO_SHOW` + `CANCELLED`) × 100 (%) | 결제 미완료 자동 만료(`EXPIRED`) 및 진행 중(`PENDING_PAYMENT`)은 모수에서 제외. 지점 이동으로 취소된 원래 예약(`cancel_reason = 'BRANCH_TRANSFER'`)은 분자·분모 모두 제외(이동된 새 예약은 정상 집계) |
-| **보증금 순매입액 (`depositCapturedUsd`) / 수수료 차감 순정산액 (`depositNetSettlementUsd`)** | **순매입액:** `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))` — 기간 내 매입 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`) 기준 (USD)<br> **순정산액:** `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − paypalFeeUsd` (USD) | 노쇼 매입과 D-2(50%)·D-1/당일(100%) 늦은 취소 위약금 매입을 통합 집계하며 전체 환불(`REFUNDED`) 및 부분 환불(`PARTIALLY_REFUNDED`) 금액을 모두 차감. 전액 환불 건도 집계에 포함되어 순정산액에 `−paypalFeeUsd`(지점 부담 수수료 손실)로 반영되며, 매입 거절(`CAPTURE_DECLINED`) 건과 이관된 레거시 결제(`legacy_squarespace`, 모두 `VOIDED`) 건은 제외. 본사 PayPal 입금 후 **수수료 지점 부담** 원칙에 따른 지점 정산 기준액(`depositNetSettlementUsd`)을 순매입액과 병기 (필요 시 `captureReason`별 내역 병기) |
+| **보증금 순승인액 (`depositCapturedUsd`) / 수수료 차감 순정산액 (`depositNetSettlementUsd`)** | **순승인액:** `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))` — 기간 내 승인 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`) 기준 (USD)<br> **순정산액:** `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − paypalFeeUsd` (USD) | 노쇼 승인과 D-2(50%)·D-1/당일(100%) 늦은 취소 위약금 승인을 통합 집계하며 전체 환불(`REFUNDED`) 및 부분 환불(`PARTIALLY_REFUNDED`) 금액을 모두 차감. 전액 환불 건도 집계에 포함되어 순정산액에 `−paypalFeeUsd`(지점 부담 수수료 손실)로 반영되며, 승인 거절(`CAPTURE_DECLINED`) 건과 이관된 레거시 결제(`legacy_squarespace`, 모두 `VOIDED`) 건은 제외. 본사 PayPal 입금 후 **수수료 지점 부담** 원칙에 따른 지점 정산 기준액(`depositNetSettlementUsd`)을 순승인액과 병기 (필요 시 `captureReason`별 내역 병기) |
 | **국가별 예약 분포** | 고객 전화번호 국가코드(`guestCountryCode`, ISO 3166-1 alpha-2) 기준 집계 | 형식 파싱 불가 번호는 `미식별(UNKNOWN)`으로 별도 표기 |
 
 ### 7.2 외부 연동 및 시스템 장애 시 수기 Fallback SOP

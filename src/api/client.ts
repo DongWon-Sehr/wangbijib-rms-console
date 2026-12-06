@@ -1,0 +1,96 @@
+import createClient from 'openapi-fetch';
+import { API_BASE_URL } from '../config/env';
+import type { paths } from './schema';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+const ERROR_MESSAGES_KO: Record<string, string> = {
+  UNAUTHORIZED: '로그인이 필요하거나 세션이 만료되었습니다.',
+  FORBIDDEN: '이 작업을 수행할 권한이 없습니다.',
+  FORBIDDEN_BRANCH: '접근 권한이 없는 지점입니다.',
+  ACCOUNT_PENDING_APPROVAL: '관리자 승인 대기 중인 계정입니다.',
+  ACCOUNT_REJECTED: '가입 신청이 거절된 계정입니다.',
+  ACCOUNT_DISABLED: '비활성화된 계정입니다.',
+  INVALID_OAUTH_STATE: '로그인 인증 상태가 만료되었습니다. 다시 시도해 주세요.',
+  INVALID_REDIRECT_URI: '허용되지 않은 리다이렉트 주소입니다.',
+  OAUTH_EXCHANGE_FAILED: '소셜 로그인 인증에 실패했습니다. 다시 시도해 주세요.',
+  VERSION_CONFLICT: '다른 직원이 먼저 예약을 수정했습니다. 새로고침 후 다시 시도해 주세요.',
+  SLOT_FULL: '선택한 시간대의 예약 정원이 마감되었습니다. 정원 초과 허용을 체크해 진행할 수 있습니다.',
+  BRANCH_CLOSED: '선택한 날짜는 해당 지점 휴무일입니다.',
+  MAX_PAX_EXCEEDED: '지점 최대 인원을 초과했습니다. 정원 초과 허용을 체크해 진행할 수 있습니다.',
+  NO_SHOW_WINDOW_INVALID: '노쇼 처리는 방문 시각 10분 후부터 방문일+2일까지만 가능합니다.',
+  NOT_FOUND: '요청한 대상을 찾을 수 없습니다.',
+  CONFLICT: '현재 상태에서는 처리할 수 없는 요청입니다.',
+  VALIDATION_ERROR: '입력값을 다시 확인해 주세요.',
+  RATE_LIMITED: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+  LAST_ADMIN_PROTECTED: '최소 1명의 활성 ADMIN 계정이 유지되어야 합니다.',
+  REAUTHORIZATION_REQUIRED:
+    '새 날짜가 보증금 승인 유효기간을 넘습니다. 원래 날짜로 두거나, 고객이 관리 링크에서 직접 날짜를 변경(카드 재승인)하도록 안내하세요.',
+  IDEMPOTENCY_MISMATCH: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
+  IDEMPOTENCY_IN_PROGRESS: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
+  PAYMENT_PROVIDER_ERROR: '결제사(PayPal) 응답 오류입니다. 잠시 후 다시 시도해 주세요.',
+  HOLIDAY_SYNC_FAILED: '공휴일 동기화에 실패했습니다. 다음 정기 실행에서 자동으로 재시도됩니다.',
+};
+
+// `409 CONFLICT` carries the reason in details.reason (reservation-api.md 6.9 deposits, 8.3 users).
+const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
+  ALREADY_PROCESSED: '이미 처리된 보증금입니다. 최신 상태를 확인하세요.',
+  INVALID_DEPOSIT_STATE: '현재 보증금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
+  EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
+  INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
+};
+
+/** True when no HTTP response arrived (offline, timeout, CORS) — the server may or may not have acted. */
+export function isNetworkError(err: unknown): boolean {
+  return (
+    err instanceof TypeError ||
+    (err instanceof Error && !(err instanceof ApiError) && /failed to fetch|networkerror|load failed|timeout/i.test(err.message))
+  );
+}
+
+export function formatApiError(err: unknown): string {
+  if (err instanceof ApiError) {
+    const reason = err.code === 'CONFLICT' ? String(err.details?.reason ?? '') : '';
+    if (err.code === 'RATE_LIMITED') {
+      const sec = Number(err.details?.retryAfter ?? err.details?.retryAfterSec);
+      return sec > 0 ? `요청이 너무 많습니다. ${sec}초 후 다시 시도해 주세요.` : ERROR_MESSAGES_KO.RATE_LIMITED!;
+    }
+    if (err.code === 'VALIDATION_ERROR' && Array.isArray(err.details?.unknownBranchIds)) {
+      return '존재하지 않는 지점이 포함되어 있습니다. 새로고침 후 지점을 다시 선택해 주세요.';
+    }
+    return CONFLICT_REASON_MESSAGES_KO[reason] ?? ERROR_MESSAGES_KO[err.code] ?? err.message;
+  }
+  if (isNetworkError(err)) {
+    return '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  if (err instanceof Error) return err.message;
+  return '오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+}
+
+export const apiClient = createClient<paths>({
+  baseUrl: API_BASE_URL.replace(/\/api\/v1$/, ''),
+  credentials: 'include',
+});
+
+export function unwrap<T>(res: { data?: T; error?: unknown; response: Response }): T {
+  if (res.data !== undefined && res.response.ok) return res.data;
+  const errObj = (res.error as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | undefined)?.error;
+  // 429 carries Retry-After (e.g. telegram resend 60s cooldown); expose it as details.retryAfterSec.
+  const retryAfter = Number(res.response.headers.get('Retry-After'));
+  throw new ApiError(
+    res.response.status,
+    errObj?.code ?? 'INTERNAL_ERROR',
+    errObj?.message ?? `HTTP ${res.response.status}`,
+    retryAfter > 0 ? { ...errObj?.details, retryAfterSec: retryAfter } : errObj?.details,
+  );
+}

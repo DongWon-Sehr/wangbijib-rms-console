@@ -1,0 +1,57 @@
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { ApiError } from './api/client';
+import { App } from './App';
+import { ErrorPage } from './components/ui/ErrorPage';
+import { broadcastLogout } from './features/auth/logoutSync';
+import './index.css';
+
+// A 401 after we had a session means it ended (logout elsewhere, expiry, account change): tell every tab.
+function onApiError(err: unknown) {
+  if (err instanceof ApiError && err.status === 401 && queryClient.getQueryData(['admin', 'me'])) {
+    broadcastLogout();
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'me'] });
+  }
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: onApiError }),
+  mutationCache: new MutationCache({ onError: onApiError }),
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: true,
+      // No retry on 4xx except one 429 retry after Retry-After (capped 30s); one retry for network/5xx.
+      retry: (count, err) =>
+        count < 1 && (!(err instanceof ApiError) || err.status >= 500 || err.status === 429),
+      retryDelay: (count, err) =>
+        err instanceof ApiError && err.status === 429
+          ? Math.min(Number(err.details?.retryAfterSec ?? err.details?.retryAfter ?? 5) * 1000, 30_000)
+          : Math.min(1000 * 2 ** count, 30_000),
+    },
+    // Never auto-retry writes (duplicate payments / mails), console-spec 5.3 3).
+    mutations: { retry: false },
+  },
+});
+
+// Data router so the drawer can block in-app navigation while an edit is dirty (useBlocker).
+const router = createBrowserRouter([{ path: '*', element: <App />, errorElement: <ErrorPage /> }]);
+
+// After a deploy an open tab may request a chunk that no longer exists: reload once to pick up the new build.
+// The timestamp guard stops a reload loop if the file is really missing; the error page shows instead.
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('chunk-reload-at') ?? 0);
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem('chunk-reload-at', String(Date.now()));
+  e.preventDefault();
+  window.location.reload();
+});
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

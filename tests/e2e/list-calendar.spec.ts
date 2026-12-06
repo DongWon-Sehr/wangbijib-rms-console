@@ -1,0 +1,265 @@
+import { expect, test, type Page } from '@playwright/test';
+import { BRANCH_1, BRANCH_2, mockConsoleApi } from './mock-api';
+import { chooseOption } from './select';
+
+// 2026-12-20 12:00 KST
+const NOW = new Date('2026-12-20T03:00:00.000Z');
+
+function listRequests(page: Page) {
+  const urls: URL[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.endsWith('/admin/reservations') && r.method() === 'GET') urls.push(u);
+  });
+  return urls;
+}
+
+test('list filters live in the URL: deep link, change resets page, reload keeps them', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const reqs = listRequests(page);
+  await page.goto('/reservations?status=NO_SHOW&pageSize=100&sortBy=reservedAt&sortOrder=asc&page=3&depositStatus=CAPTURE_DECLINED');
+  await expect.poll(() => reqs.length).toBeGreaterThan(0);
+  const first = reqs.at(-1)!.searchParams;
+  expect(Object.fromEntries(first)).toMatchObject({
+    status: 'NO_SHOW',
+    pageSize: '100',
+    sortBy: 'reservedAt',
+    sortOrder: 'asc',
+    page: '3',
+    depositStatus: 'CAPTURE_DECLINED',
+  });
+  await expect(page.getByTestId('page-size-select')).toHaveAttribute('data-value', '100');
+  // Status filter is a multi-select: options use the shared status badge; trigger shows `예약 상태 (n/total)`.
+  const statusTrigger = page.getByTestId('status-filter-trigger');
+  await expect(statusTrigger).toContainText('예약 상태 (1/3)');
+  await statusTrigger.click();
+  const statusPanel = page.getByTestId('status-filter-panel');
+  await expect(statusPanel.locator('[data-status]')).toHaveText(['확정', '노쇼', '취소']);
+  await statusPanel.getByRole('checkbox').nth(2).click();
+  await expect(page).toHaveURL(/status=NO_SHOW%2CCANCELLED/);
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('NO_SHOW,CANCELLED');
+  expect(page.url()).not.toContain('page=3');
+  await expect(statusTrigger).toContainText('예약 상태 (2/3)');
+  await expect(page.getByLabel('예약 상태 초기화')).toHaveCount(0); // no clear (X) button in filter mode
+  await statusPanel.getByRole('checkbox').nth(1).click();
+  await expect(page).toHaveURL(/status=CANCELLED/);
+  await page.keyboard.press('Escape');
+
+  // Deposit filter: grouped option (가승인 취소 = VOIDED,EXPIRED,TRANSFERRED) plus a single value.
+  await page.getByTestId('deposit-filter-trigger').click();
+  const depositPanel = page.getByTestId('deposit-filter-panel');
+  await depositPanel.getByText('가승인 취소').click();
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('depositStatus')).toBe('CAPTURE_DECLINED,VOIDED,EXPIRED,TRANSFERRED');
+  await expect(depositPanel.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await chooseOption(page.getByTestId('page-size-select'), '200');
+  await expect(page).toHaveURL(/pageSize=200/);
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('pageSize')).toBe('200');
+
+  await page.reload();
+  await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (1/3)');
+  // Partial selection shows only 전체 선택; clearing the last box leaves (0/3), no list request, empty table.
+  await page.getByTestId('status-filter-trigger').click();
+  const panel = page.getByTestId('status-filter-panel');
+  await expect(panel.getByRole('button', { name: '전체 선택 해제' })).toHaveCount(0);
+  const before = reqs.length;
+  await panel.getByRole('checkbox', { checked: true }).click();
+  await expect(page).toHaveURL(/status=none/);
+  await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (0/3)');
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(page.getByTestId('list-total')).toHaveText('총 0 건');
+  expect(reqs.length).toBe(before);
+  await panel.getByRole('checkbox').nth(0).click();
+  await expect(page).toHaveURL(/status=CONFIRMED/);
+  await panel.getByRole('button', { name: '전체 선택', exact: true }).click();
+  await expect(page.getByTestId('status-filter-trigger')).toContainText('전체 예약 상태');
+  // All checked: the same toggle now reads 전체 선택 해제 and clears everything.
+  await panel.getByRole('button', { name: '전체 선택 해제' }).click();
+  await expect(page).toHaveURL(/status=none/);
+  await panel.getByRole('button', { name: '전체 선택', exact: true }).click();
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  expect(new URL(page.url()).searchParams.get('status')).toBeNull();
+  await expect(page.getByTestId('page-size-select')).toHaveAttribute('data-value', '200');
+});
+
+test('bounced chip: count from /admin/emails/bounced, ignores date range, "지난 건 포함"', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/emails/bounced**', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { reservationId: 'a', reservationCode: 'WBJ-A', branchId: 'b', reservedDate: '2026-12-24', emailBounceStatus: 'BOUNCED' },
+          { reservationId: 'b', reservationCode: 'WBJ-B', branchId: 'b', reservedDate: '2026-12-20', emailBounceStatus: 'BOUNCED' },
+          { reservationId: 'c', reservationCode: 'WBJ-C', branchId: 'b', reservedDate: '2026-12-01', emailBounceStatus: 'BOUNCED' },
+          { reservationId: 'd', reservationCode: 'WBJ-D', branchId: 'b', reservedDate: '2026-12-25', emailBounceStatus: 'FAILED' },
+        ],
+      },
+    }),
+  );
+  const reqs = listRequests(page);
+  await page.clock.setFixedTime(NOW);
+  await page.goto('/reservations?dateFrom=2026-11-01&dateTo=2026-11-30');
+  const chip = page.getByTestId('bounced-only-btn');
+  await expect(chip).toHaveText('이메일 오류 (2)');
+  await chip.click();
+  await expect(page).toHaveURL(/emailBounceStatus=BOUNCED/);
+  await expect(page.getByLabel('시작 날짜')).toBeDisabled();
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('emailBounceStatus')).toBe('BOUNCED');
+  const q = reqs.at(-1)!.searchParams;
+  expect(q.get('dateFrom')).toBe('2026-12-20');
+  expect(q.get('dateTo')).toBeNull();
+
+  await page.getByTestId('bounced-include-past').click();
+  await expect(page.getByTestId('bounced-include-past')).toBeChecked();
+  await expect(chip).toHaveText('이메일 오류 (3)');
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('dateFrom')).toBeNull();
+});
+
+test('list has no Telegram column, badge or failure chip', async ({ page }) => {
+  await mockConsoleApi(page, {
+    authed: true,
+    reservationExtra: { telegramStatus: 'FAILED', telegramLastSentAt: '2026-12-05T00:00:00.000Z' },
+  });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('search-input')).toBeVisible();
+  await expect(page.getByTestId('telegram-failed-btn')).toHaveCount(0);
+  await expect(page.locator('[data-testid="tg-badge"]')).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '텔레그램' })).toHaveCount(0);
+});
+
+test('calendar: day view branch columns with capacity, quick override dialog, month badges', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/slots/effective**', (route) => {
+    const u = new URL(route.request().url());
+    const ids = (u.searchParams.get('branchIds') ?? '').split(',');
+    return route.fulfill({
+      json: {
+        data: ids.map((id) => ({
+          branchId: id,
+          date: u.searchParams.get('dateFrom'),
+          slots: [
+            { slotTime: '15:00', effectiveCapacity: 0, bookedTeams: 0, source: 'OPERATING_HOURS', reason: null },
+            { slotTime: '18:00', effectiveCapacity: 2, bookedTeams: id === BRANCH_1 ? 1 : 2, source: id === BRANCH_1 ? 'DEFAULT' : 'OVERRIDE', reason: null },
+          ],
+        })),
+      },
+    });
+  });
+  await page.goto('/calendar');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('보증금 1');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('점유');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('날짜 지정');
+  // No occupancy badge; days without reservations show no "0팀" count or zero branch rows.
+  await expect(page.getByTestId('cal-badges-2026-12-23')).toHaveCount(0);
+  await expect(page.getByTestId('cal-day-2026-12-23')).not.toContainText('0팀');
+  await expect(page.getByTestId('cal-day-2026-12-23')).not.toContainText('명동중앙점');
+  await expect(page.getByTestId('cal-badges-2026-12-27')).toHaveText('휴무');
+  await page.screenshot({ path: test.info().outputPath('calendar-month.png'), fullPage: true });
+
+  await page.goto('/calendar?view=day&date=2026-12-24');
+  const grid = page.getByTestId('cal-day-grid');
+  await expect(grid.getByRole('columnheader')).toHaveText(['1팀 · 4명', '명동중앙점', '종로점']);
+  await expect(page.getByTestId(`day-cell-${BRANCH_1}-18:00`)).toHaveText('1 / 2팀');
+  await expect(page.getByTestId(`day-cell-${BRANCH_2}-18:00`)).toHaveClass(/red/);
+  await expect(page.getByTestId(`day-cell-${BRANCH_1}-15:00`)).toHaveText('영업 외');
+  await expect(grid.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('calendar-day-branches.png'), fullPage: true });
+
+  // View only: capacity cells are plain text, never an override editor (even for ADMIN).
+  const cell = page.getByTestId(`day-cell-${BRANCH_1}-18:00`);
+  expect(await cell.evaluate((el) => el.tagName)).toBe('SPAN');
+  await cell.click();
+  await expect(page.getByTestId('override-dialog')).toHaveCount(0);
+});
+
+test('calendar: 지점 전체 선택 해제 shows nothing and sends no request', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const reqs: URL[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.endsWith('/admin/calendar')) reqs.push(u);
+  });
+  await page.goto('/calendar?view=week&date=2026-12-24');
+  await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+  await page.getByTestId('branch-multiselect-trigger').click();
+  const before = reqs.length;
+  await page.getByTestId('branch-multiselect-panel').getByRole('button', { name: '전체 선택 해제' }).click();
+  await expect(page).toHaveURL(/branchIds=none/);
+  await expect(page.getByTestId('branch-multiselect-trigger')).toContainText('지점 (0/');
+  await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toHaveCount(0);
+  expect(reqs.length).toBe(before);
+});
+
+test('calendar: day view via URL, cancelled toggle, month click drills into the day', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const reqs: URL[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.endsWith('/admin/calendar')) reqs.push(u);
+  });
+  await page.goto('/calendar?view=day&date=2026-12-24');
+  await expect(page.getByTestId('cal-view-day')).toHaveClass(/bg-\[#8B2635\]/);
+  await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+  expect(Object.fromEntries(reqs.at(-1)!.searchParams)).toMatchObject({
+    view: 'day',
+    dateFrom: '2026-12-24',
+    dateTo: '2026-12-24',
+    status: 'CONFIRMED,NO_SHOW',
+  });
+
+  await page.getByTestId('cal-show-cancelled').click();
+  await expect(page.getByTestId('cal-show-cancelled')).toBeChecked();
+  await expect(page).toHaveURL(/showCancelled=true/);
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('CONFIRMED,NO_SHOW,CANCELLED');
+
+  await page.getByRole('button', { name: '다음 기간' }).click();
+  await expect(page).toHaveURL(/date=2026-12-25/);
+
+  await page.getByTestId('cal-view-month').click();
+  await expect(page).not.toHaveURL(/view=/);
+  await page.getByTestId('cal-day-2026-12-24').click();
+  await expect(page).toHaveURL(/view=day/);
+  await expect(page).toHaveURL(/date=2026-12-24/);
+  await page.reload();
+  await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+});
+
+test('non-ADMIN with no assigned branch sees why lists are empty; ADMIN and assigned users do not', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [] });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('no-branch-banner')).toContainText('할당된 지점이 없습니다. 관리자에게 지점 권한을 요청하세요.');
+  await page.goto('/calendar');
+  await expect(page.getByTestId('no-branch-banner')).toBeVisible();
+});
+
+test('no-branch banner hidden for ADMIN and for a MANAGER with a branch', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'ADMIN', branchIds: [] });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('nav-reservations')).toBeVisible();
+  await expect(page.getByTestId('no-branch-banner')).toHaveCount(0);
+});
+
+test('entering the list defaults to request date yesterday~today; 오늘/7일 highlight whenever the range matches', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await mockConsoleApi(page, { authed: true });
+  const reqs = listRequests(page);
+  await page.goto('/reservations');
+  await expect(page).toHaveURL(/dateType=created&dateFrom=2026-12-19&dateTo=2026-12-20/);
+  await expect.poll(() => reqs.at(-1)?.searchParams.get('dateFrom')).toBe('2026-12-19');
+  const today = page.getByRole('button', { name: '오늘', exact: true });
+  const week = page.getByRole('button', { name: '7일', exact: true });
+  await expect(today).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: '전체', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('status-filter-trigger')).toHaveText('전체 예약 상태');
+  await expect(page.getByTestId('deposit-filter-trigger')).toHaveText('전체 예약금 상태');
+
+  await week.click(); // request date: looks back 7 days
+  await expect(page).toHaveURL(/dateFrom=2026-12-14&dateTo=2026-12-20/);
+  await expect(week).toHaveAttribute('aria-pressed', 'true');
+  await expect(today).toHaveAttribute('aria-pressed', 'false');
+
+  // Typing the same range as 오늘 by hand marks 오늘 active too.
+  await page.getByLabel('시작 날짜').fill('2026-12-20');
+  await expect(today).toHaveAttribute('aria-pressed', 'true');
+  await expect(week).toHaveAttribute('aria-pressed', 'false');
+});

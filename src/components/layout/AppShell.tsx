@@ -1,0 +1,490 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  BarChart3,
+  Bell,
+  CalendarDays,
+  ChevronsLeft,
+  ChevronsRight,
+  ClipboardList,
+  LogOut,
+  ScrollText,
+  Settings,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import {
+  useActivityFeed,
+  useLogout,
+  useMarkActivitySeen,
+  useNotificationCounts,
+  useNotificationItems,
+  type AdminMe,
+} from '../../api/queries';
+import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
+import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
+import { apiJson } from '../../features/settings/api';
+import { roleLabel } from '../../features/auth/roles';
+import { formatKstFeedTime } from '../../utils/kst';
+import { ModalFrame } from '../ui/ModalFrame';
+import { useDialogLayer } from '../ui/useDialogLayer';
+
+const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
+  connecting: { text: '실시간 연결 중', dot: 'bg-amber-400' },
+  connected: { text: '실시간 연결됨', dot: 'bg-emerald-500' },
+  reconnecting: { text: '실시간 재연결 중', dot: 'bg-amber-500' },
+  limited: { text: '실시간 연결 대기 — 탭이 너무 많거나 세션 확인 중입니다. 브라우저를 새로고침하세요', dot: 'bg-red-500' },
+};
+
+// Popups use fixed coordinates so they never clip inside the sticky top bar / sidebar, and must fit the viewport height.
+const MENU_W = 320;
+const NARROW = 640; // Tailwind `sm`
+const SIDEBAR = 768; // Tailwind `md`: left sidebar GNB from here, top bar below
+function menuPosition(anchor: HTMLElement): CSSProperties {
+  const r = anchor.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  // Sidebar: open just outside the sidebar's right edge, level with the button.
+  if (vw >= SIDEBAR) {
+    const edge = anchor.closest('aside')?.getBoundingClientRect().right ?? r.right;
+    return { top: r.top, left: edge + 8, width: MENU_W, maxHeight: `calc(100dvh - ${r.top + 8}px)` };
+  }
+  const top = r.bottom + 8;
+  const maxHeight = `calc(100dvh - ${top + 8}px)`;
+  // Narrow: full-width panel 8px from each edge. Otherwise right-aligned to the button, clamped into view.
+  if (vw < NARROW) return { top, left: 8, right: 8, maxHeight };
+  return { top, left: Math.min(Math.max(8, r.right - MENU_W), vw - 8 - MENU_W), width: MENU_W, maxHeight };
+}
+
+const COLLAPSE_KEY = 'console-gnb-collapsed';
+
+const CHANGE_BADGE: Record<'CREATED' | 'UPDATED' | 'CANCELLED', { text: string; cls: string }> = {
+  CREATED: { text: '신규', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+  UPDATED: { text: '변경', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+  CANCELLED: { text: '취소', cls: 'border-rose-200 bg-rose-50 text-rose-800' },
+};
+// An unexpected changeType from a newer API must not crash the whole header.
+const changeBadge = (t: string) => CHANGE_BADGE[t as keyof typeof CHANGE_BADGE] ?? CHANGE_BADGE.UPDATED;
+const ISSUE_BADGE: Record<string, { text: string; cls: string }> = {
+  bouncedEmails: { text: '반송', cls: 'border-rose-200 bg-rose-50 text-rose-800' },
+  failedTelegram: { text: '텔레그램', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+  pendingApprovalUsers: { text: '승인 대기', cls: 'border-violet-200 bg-violet-50 text-violet-800' },
+};
+/**
+ * Splits the API summary (`이메일 반송 — Name (email)`) into a title and a detail line; the badge already names the category.
+ * Unknown shapes fall back to the whole text as the title.
+ */
+function issueLines(category: string, summary: string): [string, string] {
+  const rest = summary.includes(' — ') ? summary.slice(summary.indexOf(' — ') + 3) : summary;
+  const m = /^(.*) \(([^()]*)\)$/.exec(rest);
+  if (!m) return [rest, ''];
+  // Telegram: `WBJ-XXXX (Name)` → name first, code as detail.
+  return category === 'failedTelegram' ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
+}
+const ACTOR_LABEL: Record<string, string> = { GUEST: '고객', ADMIN: '관리자', SYSTEM: '시스템', WEBHOOK: '결제' };
+
+export function AppShell({ me, children }: { me: AdminMe; children: ReactNode }) {
+  const navigate = useNavigate();
+  const logout = useLogout();
+  const qc = useQueryClient();
+  const sseStatus = useAdminEvents(true);
+
+  // Another tab logged out (or got 401): drop this tab's cache and go to login.
+  useEffect(
+    () =>
+      onLogoutBroadcast(() => {
+        qc.clear();
+        navigate('/login', { replace: true });
+      }),
+    [qc, navigate],
+  );
+
+  // ADMIN only: warn when the HQ reservation channel has no chat id (no HQ Telegram alerts are sent).
+  const tgChannelsQuery = useQuery({
+    queryKey: ['admin', 'ops', 'telegram-channels'],
+    enabled: me.role === 'ADMIN',
+    queryFn: () =>
+      apiJson<Array<{ code: 'HQ' | 'ALERT'; chatId: string | null }>>('/admin/telegram-channels'),
+  });
+  const hqChannelMissing = tgChannelsQuery.data?.some((c) => c.code === 'HQ' && !c.chatId) ?? false;
+
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  function toggleCollapsed() {
+    setOpenMenu(null);
+    setCollapsed((c) => {
+      localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
+      return !c;
+    });
+  }
+
+  const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDialogLayer(openMenu !== null, () => setOpenMenu(null), {
+    trap: false,
+    // The narrow panel covers the page, so the page behind must not scroll.
+    lockScroll: openMenu !== null && document.documentElement.clientWidth < NARROW,
+  });
+
+  function toggleMenu(menu: 'bell' | 'activity', anchor: HTMLElement) {
+    if (openMenu === menu) {
+      setOpenMenu(null);
+      return;
+    }
+    setMenuStyle(menuPosition(anchor));
+    setOpenMenu(menu);
+  }
+
+  const countsQuery = useNotificationCounts(true);
+  const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
+  const activityQuery = useActivityFeed(true);
+  const markSeen = useMarkActivitySeen();
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    // Coordinates are measured once on open; rotation/resize would leave the panel misplaced.
+    const onResize = () => setOpenMenu(null);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [openMenu]);
+
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
+  async function handleLogout() {
+    await logout.mutateAsync();
+    broadcastLogout();
+    navigate('/login', { replace: true });
+  }
+
+  function toggleActivity(anchor: HTMLElement) {
+    const opening = openMenu !== 'activity';
+    toggleMenu('activity', anchor);
+    if (opening && (activityQuery.data?.unreadCount ?? 0) > 0) {
+      markSeen.mutate();
+    }
+  }
+
+  // One nav tree for both layouts: a horizontal scroller in the mobile top bar, a vertical list in the md+ sidebar.
+  const navClass = ({ isActive }: { isActive: boolean }) =>
+    `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-3.5 sm:text-sm md:w-full ${
+      collapsed ? 'md:justify-center md:px-0' : ''
+    } ${isActive ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'}`;
+  const label = (text: string) => <span className={collapsed ? 'md:sr-only' : ''}>{text}</span>;
+  const iconBtn =
+    'relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50';
+
+  const bellBadge = countsQuery.data?.totalBadgeCount ?? 0;
+  const activityBadge = activityQuery.data?.unreadCount ?? 0;
+
+  return (
+    <div className="min-h-screen overflow-x-clip bg-[#F8F7F4]">
+      {/* No backdrop-filter at md+: it would make the sidebar the containing block of the fixed popups and clip them. */}
+      <aside
+        data-testid="gnb"
+        data-collapsed={collapsed}
+        className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#E7E2DA] bg-white/95 px-4 py-3 backdrop-blur md:fixed md:bg-white md:backdrop-blur-none md:inset-y-0 md:left-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-y-3 md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4 ${
+          collapsed ? 'md:w-16 md:px-2' : 'md:w-60'
+        }`}
+      >
+        <div className={`order-1 flex min-w-0 flex-1 items-center gap-2 md:order-none md:flex-none ${collapsed ? 'md:justify-center' : ''}`}>
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#8B2635] text-sm font-bold text-white">
+            W
+          </span>
+          <div className={`leading-tight ${collapsed ? 'md:hidden' : ''}`}>
+            <div className="text-sm font-bold text-stone-900 sm:text-base">왕비집 RMS</div>
+            <div className="text-[11px] text-stone-500">관리자 콘솔</div>
+          </div>
+        </div>
+
+        <div className={`order-2 flex items-center gap-2 md:order-none ${collapsed ? 'md:flex-col' : ''}`} ref={menuRef}>
+            {/* Screens update by push (SSE); only a broken connection is surfaced. */}
+            {sseStatus !== 'connected' && (
+              <span
+                role="status"
+                title={SSE_LABEL[sseStatus].text}
+                aria-label={SSE_LABEL[sseStatus].text}
+                data-testid="sse-status-dot"
+                data-status={sseStatus}
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${SSE_LABEL[sseStatus].dot}`}
+              />
+            )}
+            {/* Activity feed button */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => toggleActivity(e.currentTarget)}
+                aria-label="예약 알림 피드"
+                data-testid="activity-feed-btn"
+                className={iconBtn}
+              >
+                <Bell className="h-4 w-4" />
+                {activityBadge > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
+                    {activityBadge > 99 ? '99+' : activityBadge}
+                  </span>
+                )}
+              </button>
+
+              {openMenu === 'activity' && (
+                <div
+                  data-testid="activity-panel"
+                  style={menuStyle}
+                  className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
+                    <span className="text-sm font-bold text-stone-900">예약 알림</span>
+                    <span className="text-xs text-stone-500">최근 20건</span>
+                  </div>
+                  <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
+                    {!activityQuery.data?.items.length ? (
+                      <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
+                    ) : (
+                      activityQuery.data.items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            navigate(
+                              item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
+                            );
+                          }}
+                          className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                        >
+                          <div className="flex items-start gap-2">
+                            <span
+                              data-testid="activity-change-badge"
+                              className={`mt-0.5 shrink-0 rounded-md border px-1.5 py-px text-xs font-bold ${changeBadge(item.changeType).cls}`}
+                            >
+                              {changeBadge(item.changeType).text}
+                            </span>
+                            <span className="min-w-0 flex-1 text-[13px] font-semibold break-words text-stone-900 sm:text-sm">
+                              {item.summary}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-stone-500">
+                            <span className="truncate">
+                              {[ACTOR_LABEL[item.actorType] ?? item.actorType, item.branchNameKo].filter(Boolean).join(' · ')}
+                            </span>
+                            <time dateTime={item.occurredAt} data-testid="activity-time" className="shrink-0 tabular-nums">
+                              {formatKstFeedTime(item.occurredAt)}
+                            </time>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* GNB Issue Bell button */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => toggleMenu('bell', e.currentTarget)}
+                aria-label="이슈 알림"
+                data-testid="notification-bell-btn"
+                className={iconBtn}
+              >
+                <TriangleAlert className="h-4 w-4" />
+                {bellBadge > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#8B2635] px-1 text-[10px] font-bold text-white">
+                    {bellBadge > 99 ? '99+' : bellBadge}
+                  </span>
+                )}
+              </button>
+
+              {openMenu === 'bell' && (
+                <div
+                  data-testid="notification-panel"
+                  style={menuStyle}
+                  className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
+                    <span className="text-sm font-bold text-stone-900">이슈 알림</span>
+                    {bellBadge > 0 && <span className="text-xs text-stone-500">{bellBadge}건</span>}
+                  </div>
+                  <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
+                    {itemsQuery.isLoading ? (
+                      <p className="py-6 text-center text-stone-400">불러오는 중...</p>
+                    ) : !itemsQuery.data?.length ? (
+                      <p className="py-6 text-center text-stone-400">확인할 이슈가 없습니다.</p>
+                    ) : (
+                      itemsQuery.data.map((item) => {
+                        const badge = ISSUE_BADGE[item.category] ?? { text: '이슈', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
+                        const [title, detail] = issueLines(item.category, item.summary);
+                        const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            title={item.summary}
+                            data-testid="issue-item"
+                            onClick={() => {
+                              setOpenMenu(null);
+                              navigate(
+                                item.category === 'pendingApprovalUsers'
+                                  ? '/settings?tab=users&status=PENDING'
+                                  : item.reservationId
+                                    ? `/reservations/${item.reservationId}`
+                                    : '/reservations',
+                              );
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                          >
+                            <span
+                              data-testid="issue-badge"
+                              className={`w-[4.25rem] shrink-0 rounded-md border px-1 py-0.5 text-center text-[11px] font-bold ${badge.cls}`}
+                            >
+                              {badge.text}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px] font-semibold text-stone-900">{title}</span>
+                              {sub && <span className="mt-0.5 block truncate text-xs text-stone-500">{sub}</span>}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+          </div>
+
+        <nav
+          className="order-4 -mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 md:order-none md:mx-0 md:flex-1 md:flex-col md:items-stretch md:overflow-visible md:px-0"
+          aria-label="주 메뉴"
+        >
+          <NavLink to="/reservations" className={navClass} data-testid="nav-reservations" title="예약 목록">
+            <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('예약 목록')}
+          </NavLink>
+          <NavLink to="/calendar" className={navClass} data-testid="nav-calendar" title="캘린더">
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('캘린더')}
+          </NavLink>
+          <NavLink to="/analytics" className={navClass} data-testid="nav-analytics" title="통계">
+            <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('통계')}
+          </NavLink>
+          {me.role === 'ADMIN' && (
+            <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs" title="로그">
+              <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {label('로그')}
+            </NavLink>
+          )}
+          {/* Settings and account sit at the bottom of the sidebar. */}
+          <div className="hidden md:block md:flex-1" aria-hidden="true" />
+          <NavLink to="/settings" className={navClass} data-testid="nav-settings" title="설정">
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('설정')}
+          </NavLink>
+          <NavLink to="/account" className={navClass} data-testid="nav-account" title="계정 설정">
+            <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('계정 설정')}
+          </NavLink>
+        </nav>
+
+        <div className="order-3 md:order-none md:border-t md:border-stone-100 md:pt-3">
+          {!collapsed && (
+            <div className="mb-2 hidden px-1 md:block">
+              <div className="truncate text-xs font-bold text-stone-900" data-testid="admin-user-name">
+                {me.name}
+              </div>
+              <div className="text-[11px] text-stone-500">
+                {roleLabel(me.role, me.isSuperAdmin)} · {me.branchIds.length}개 지점
+              </div>
+            </div>
+          )}
+          <div className={`flex gap-1.5 ${collapsed ? 'flex-col items-center' : 'items-center'}`}>
+            <button
+              type="button"
+              onClick={() => setLogoutConfirm(true)}
+              disabled={logout.isPending}
+              data-testid="logout-btn"
+              title="로그아웃"
+              aria-label="로그아웃"
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 md:min-h-9 ${
+                collapsed ? 'md:w-10 md:px-0' : 'md:flex-1'
+              }`}
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className={`hidden sm:inline ${collapsed ? 'md:hidden' : ''}`}>로그아웃</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              data-testid="gnb-collapse-btn"
+              aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+              aria-expanded={!collapsed}
+              title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+              className="hidden h-9 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50 md:inline-flex"
+            >
+              {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {logoutConfirm && (
+        <ModalFrame title="로그아웃" onClose={() => setLogoutConfirm(false)} busy={logout.isPending} testId="logout-confirm-dialog">
+          <p className="text-stone-700">로그아웃하시겠습니까? 열려 있는 다른 탭도 함께 로그아웃됩니다.</p>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => setLogoutConfirm(false)}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => void handleLogout()}
+              data-testid="logout-confirm-btn"
+              className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
+            >
+              {logout.isPending ? '로그아웃 중...' : '로그아웃'}
+            </button>
+          </div>
+        </ModalFrame>
+      )}
+
+      <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
+      {hqChannelMissing && (
+        <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-900">
+            <span>텔레그램 채널 미설정 — 본사 예약 채널이 비어 있어 본사 텔레그램 알림이 발송되지 않습니다</span>
+            <Link to="/settings?tab=telegram" className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold">
+              설정으로 이동
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {me.role !== 'ADMIN' && me.branchIds.length === 0 && (
+        // Non-ADMIN with no branch sees empty lists everywhere; say why instead of looking like data loss.
+        <div role="status" data-testid="no-branch-banner" className="border-b border-amber-200 bg-amber-50">
+          <div className="mx-auto max-w-7xl px-4 py-2 text-xs font-medium text-amber-900">
+            할당된 지점이 없습니다. 관리자에게 지점 권한을 요청하세요. 지점이 할당되기 전까지 예약·캘린더·통계가 비어 보입니다.
+          </div>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      </div>
+    </div>
+  );
+}

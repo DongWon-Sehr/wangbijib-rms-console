@@ -1,0 +1,500 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, apiClient, unwrap } from './client';
+import { apiJson } from '../features/settings/api';
+import type { paths } from './schema';
+
+export type AdminMe =
+  paths['/api/v1/admin/auth/me']['get']['responses']['200']['content']['application/json']['data'];
+export type PublicBranch =
+  paths['/api/v1/public/branches']['get']['responses']['200']['content']['application/json']['data'][number];
+export type AdminReservationSummary =
+  paths['/api/v1/admin/reservations']['get']['responses']['200']['content']['application/json']['data'][number];
+export type AdminReservationDetail =
+  paths['/api/v1/admin/reservations/{id}']['get']['responses']['200']['content']['application/json']['data'];
+export type AdminCalendarData =
+  paths['/api/v1/admin/calendar']['get']['responses']['200']['content']['application/json']['data'];
+
+export type ListReservationsQuery = NonNullable<
+  paths['/api/v1/admin/reservations']['get']['parameters']['query']
+>;
+export type CalendarQuery = NonNullable<
+  paths['/api/v1/admin/calendar']['get']['parameters']['query']
+>;
+
+export const queryKeys = {
+  me: ['admin', 'me'] as const,
+  branches: ['public', 'branches'] as const,
+  reservations: (q: ListReservationsQuery) => ['admin', 'reservations', q] as const,
+  reservation: (id: string) => ['admin', 'reservation', id] as const,
+  calendar: (q: CalendarQuery) => ['admin', 'calendar', q] as const,
+};
+
+export function useAdminMe() {
+  return useQuery({
+    queryKey: queryKeys.me,
+    // A 401/403 is final; a dropped connection (API restart, flaky network) retries twice before the error page.
+    retry: (count, err) => count < 2 && !(err instanceof ApiError && err.status < 500),
+    retryDelay: 1000,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/auth/me');
+      return unwrap(res).data;
+    },
+  });
+}
+
+export async function startOAuth(provider: 'google' | 'kakao', redirectUri: string) {
+  const res = await apiClient.GET('/api/v1/admin/auth/oauth/{provider}/start', {
+    params: { path: { provider }, query: { redirectUri } },
+  });
+  return unwrap(res).data;
+}
+
+export async function completeOAuth(
+  provider: 'google' | 'kakao',
+  body: { code: string; redirectUri: string; state: string },
+) {
+  const res =
+    provider === 'google'
+      ? await apiClient.POST('/api/v1/admin/auth/google', { body })
+      : await apiClient.POST('/api/v1/admin/auth/kakao', { body });
+  return unwrap(res).data;
+}
+
+export function useUpdateMyName() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const res = await apiClient.PATCH('/api/v1/admin/auth/me', { body: { name } });
+      return unwrap(res).data;
+    },
+    onSuccess: (me) => qc.setQueryData(queryKeys.me, me),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.POST('/api/v1/admin/auth/logout');
+      return unwrap(res).data;
+    },
+    onSuccess: () => {
+      qc.clear();
+    },
+  });
+}
+
+export function useBranches() {
+  return useQuery({
+    queryKey: queryKeys.branches,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/public/branches');
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useAdminReservations(query: ListReservationsQuery, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.reservations(query),
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/reservations', {
+        params: { query },
+      });
+      return unwrap(res);
+    },
+  });
+}
+
+export type DuplicateGroup =
+  paths['/api/v1/admin/reservations/duplicate-groups']['get']['responses']['200']['content']['application/json']['data'][number];
+
+/** Upcoming duplicate suspects grouped by shared email/phone (key under 'reservations' so mutations refresh it). */
+export function useDuplicateGroups(branchIds: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'reservations', 'duplicate-groups', branchIds],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/reservations/duplicate-groups', {
+        params: { query: branchIds ? { branchIds } : {} },
+      });
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useAdminReservationDetail(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.reservation(id ?? ''),
+    enabled: Boolean(id),
+    // 4xx (bad/unknown/forbidden id from a deep link) won't change on retry.
+    retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 1,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/reservations/{id}', {
+        params: { path: { id: id! } },
+      });
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useAdminCalendar(query: CalendarQuery, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.calendar(query),
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/calendar', {
+        params: { query },
+      });
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useMarkReservationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/read', {
+        params: { path: { id } },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_data, id) => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(id) });
+    },
+  });
+}
+
+export function useCreateAdminReservation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      idempotencyKey: string;
+      body: paths['/api/v1/admin/reservations']['post']['requestBody']['content']['application/json'];
+    }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations', {
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: params.body,
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+}
+
+export function useUpdateAdminReservation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      id: string;
+      body: paths['/api/v1/admin/reservations/{id}']['patch']['requestBody']['content']['application/json'];
+    }) => {
+      const res = await apiClient.PATCH('/api/v1/admin/reservations/{id}', {
+        params: { path: { id: params.id } },
+        body: params.body,
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.reservation(data.id), data);
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+}
+
+export function useChangeReservationStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      id: string;
+      body: paths['/api/v1/admin/reservations/{id}/status']['patch']['requestBody']['content']['application/json'];
+    }) => {
+      const res = await apiClient.PATCH('/api/v1/admin/reservations/{id}/status', {
+        params: { path: { id: params.id } },
+        body: params.body,
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.reservation(data.id), data);
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+}
+
+export function useTransferReservation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      id: string;
+      idempotencyKey: string;
+      body: paths['/api/v1/admin/reservations/{id}/transfer']['post']['requestBody']['content']['application/json'];
+    }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/transfer', {
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: params.body,
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+}
+
+export function useNotificationCounts(enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'notifications', 'counts'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/notifications/counts');
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useNotificationItems(
+  category?: 'bouncedEmails' | 'failedTelegram' | 'pendingApprovalUsers',
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['admin', 'notifications', 'items', category ?? 'all'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/notifications/items', {
+        params: { query: { ...(category ? { category } : {}), limit: 20 } },
+      });
+      return unwrap(res).data.items;
+    },
+  });
+}
+
+export function useActivityFeed(enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'notifications', 'activity'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/notifications/activity', {
+        params: { query: { limit: 20 } },
+      });
+      return unwrap(res).data;
+    },
+  });
+}
+
+export function useMarkActivitySeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.POST('/api/v1/admin/notifications/activity/seen');
+      if (!res.response.ok) throw new Error('활동 피드 확인 처리에 실패했습니다.');
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
+    },
+  });
+}
+
+export function useResendTelegram() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id: string; targets?: ('BRANCH' | 'HQ')[] }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/notify/telegram', {
+        params: { path: { id: params.id } },
+        body: { targets: params.targets ?? ['BRANCH', 'HQ'] },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
+    },
+  });
+}
+
+export function useCorrectEmailAndResend() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id: string; newEmail: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/email/correct-and-resend', {
+        params: { path: { id: params.id } },
+        body: { newEmail: params.newEmail },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
+    },
+  });
+}
+
+export function useSendTemplateEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      id: string;
+      body: paths['/api/v1/admin/reservations/{id}/email/send-template']['post']['requestBody']['content']['application/json'];
+    }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/email/send-template', {
+        params: { path: { id: params.id } },
+        body: params.body,
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+    },
+  });
+}
+
+// Deposit mutations share a key so the drawer can ignore ESC while any of them is in flight.
+export const DEPOSIT_MUTATION_KEY = ['admin', 'deposit'] as const;
+
+export function useVoidDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string; reason?: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/void', {
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: params.reason ? { reason: params.reason } : {},
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
+
+export function useRefundDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string; refundRate: 50 | 100; reason: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/refund', {
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: { refundRate: params.refundRate, reason: params.reason },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
+
+export function useRetryDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/retry', {
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
+
+export interface EffectiveSlot {
+  slotTime: string;
+  effectiveCapacity: number;
+  bookedTeams: number;
+  source: 'OVERRIDE' | 'DEFAULT' | 'OPERATING_HOURS';
+  reason?: string | null;
+}
+
+export interface EffectiveBranchDay {
+  branchId: string;
+  date: string;
+  slots: EffectiveSlot[];
+}
+
+/** `GET /admin/slots/effective` (max 42 days, permitted branches only). */
+export function fetchEffectiveSlots(branchIds: string[], dateFrom: string, dateTo: string) {
+  const qs = new URLSearchParams({ branchIds: branchIds.join(','), dateFrom, dateTo });
+  return apiJson<EffectiveBranchDay[]>(`/admin/slots/effective?${qs}`);
+}
+
+/** Effective slots of several branches on one date (slots pivot, calendar day view). */
+export function useEffectiveSlotsByBranch(branchIds: string[], date: string, enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'slots', 'effective', branchIds.join(','), date],
+    enabled: enabled && branchIds.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    queryFn: () => fetchEffectiveSlots(branchIds, date, date),
+  });
+}
+
+/** Effective capacity + booked teams for one branch/date (`GET /admin/slots/effective`, untyped in openapi). */
+export function useEffectiveSlots(branchId: string, date: string) {
+  return useQuery({
+    queryKey: ['admin', 'slots', 'effective', branchId, date],
+    enabled: Boolean(branchId) && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    queryFn: async () => {
+      const qs = new URLSearchParams({ branchId, dateFrom: date, dateTo: date });
+      const rows = await apiJson<Array<{ branchId: string; date: string; slots: EffectiveSlot[] }>>(
+        `/admin/slots/effective?${qs}`,
+      );
+      return rows.find((r) => r.branchId === branchId && r.date === date)?.slots ?? [];
+    },
+  });
+}
+
+export interface MailTemplate {
+  id: string;
+  name: string;
+  subject: string;
+  requiresAltBranch: boolean;
+  isActive: boolean;
+}
+
+export function useMailTemplates(enabled = true) {
+  return useQuery({
+    // Same key as the settings mail tab so edits there refresh the drawer picker.
+    queryKey: ['admin', 'ops', 'templates'],
+    enabled,
+    queryFn: () => apiJson<MailTemplate[]>('/admin/mail-templates'),
+  });
+}
+
+export interface BouncedEmail {
+  reservationId: string;
+  reservationCode: string;
+  branchId: string;
+  reservedDate: string;
+  emailBounceStatus: 'BOUNCED' | 'FAILED' | 'CORRECTED';
+}
+
+/** Unresolved bounced/failed emails (`GET /admin/emails/bounced`, untyped) for the list chip count. */
+export function useBouncedEmails(branchIds: string[]) {
+  return useQuery({
+    queryKey: ['admin', 'reservations', 'bounced', branchIds.join(',')],
+    queryFn: () =>
+      apiJson<BouncedEmail[]>(`/admin/emails/bounced${branchIds.length ? `?branchIds=${branchIds.join(',')}` : ''}`),
+  });
+}

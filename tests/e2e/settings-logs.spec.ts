@@ -1,0 +1,595 @@
+import { expect, test, type Page } from '@playwright/test';
+import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1 } from './mock-api';
+import { chooseOption } from './select';
+
+const hours = (open = '11:00') =>
+  [0, 1, 2, 3, 4, 5, 6].map((d) => ({
+    dayOfWeek: d,
+    isClosed: d === 0,
+    openTime: open,
+    closeTime: '22:00',
+    breakStartTime: '15:00',
+    breakEndTime: '17:00',
+  }));
+
+async function mockSettingsApi(page: Page) {
+  const calls: Array<{ method: string; url: string; body: unknown }> = [];
+  const record = (route: Parameters<Parameters<Page['route']>[1]>[0]) => {
+    const req = route.request();
+    calls.push({ method: req.method(), url: req.url(), body: req.postDataJSON() });
+  };
+  const adminBranch = (id: string, ko: string, slug: string) => ({
+    id,
+    slug,
+    nameI18n: { ko, en: slug },
+    bookingMode: 'ONLINE',
+    maxPax: 38,
+    bookingCutoffHours: 6,
+    maxAdvanceDays: 21,
+    holidayUsesSundayHours: false,
+    googleMapLink: null,
+    googleMapEmbedUrl: null,
+    operatingHours: hours(),
+  });
+  await page.route('**/api/v1/admin/branches', (route) =>
+    route.fulfill({
+      json: {
+        data: [adminBranch(BRANCH_1, '왕비집 명동중앙점', 'myeongdong-central'), adminBranch(BRANCH_2, '왕비집 종로점', 'jongno')],
+      },
+    }),
+  );
+  await page.route('**/api/v1/admin/branches/*/operating-hours', (route) => {
+    record(route);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/v1/admin/slots/defaults**', (route) => {
+    if (route.request().method() === 'PUT') {
+      record(route);
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({
+      json: {
+        data: [
+          { slotTime: '11:30', capacity: 1 },
+          { slotTime: '12:00', capacity: 1 },
+          { slotTime: '18:00', capacity: 2 },
+        ],
+      },
+    });
+  });
+  await page.route('**/api/v1/admin/slots/overrides**', (route) => {
+    if (route.request().method() === 'PATCH') {
+      record(route);
+      return route.fulfill({ json: { ok: true } });
+    }
+    const date = new URL(route.request().url()).searchParams.get('dateFrom');
+    return route.fulfill({
+      json: { data: [{ branchId: BRANCH_1, overrideDate: date, slotTime: '18:00', capacity: 0, reason: '단체' }] },
+    });
+  });
+  const templates: Array<Record<string, unknown>> = [
+    { id: 't1', name: '대체 지점 안내', subject: 'Hi', bodyHtml: '<p>Hello</p>', requiresAltBranch: false, isActive: true },
+  ];
+  await page.route('**/api/v1/admin/mail-templates', (route) => {
+    if (route.request().method() === 'POST') {
+      record(route);
+      const created = { id: 't2', ...route.request().postDataJSON(), isActive: true };
+      templates.push(created);
+      return route.fulfill({ status: 201, json: { data: created } });
+    }
+    return route.fulfill({ json: { data: templates } });
+  });
+  await page.route('**/api/v1/admin/mail-templates/*', (route) => {
+    record(route);
+    const body = route.request().postDataJSON() as { subject?: string; bodyHtml?: string } | null;
+    if (route.request().url().endsWith('/preview')) {
+      return route.fulfill({
+        json: { data: { subject: body!.subject!.replace('[[customer_name]]', 'Jane Doe'), html: `<html><body>${body!.bodyHtml}</body></html>` } },
+      });
+    }
+    return route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fulfill({ json: { data: {} } });
+  });
+  await page.route('**/api/v1/admin/holidays**', (route) =>
+    route.fulfill({ json: { data: [{ holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: true }] } }),
+  );
+  return calls;
+}
+
+test('slots tab: edit defaults, single-cell override, multi-date batch override', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  await page.goto('/settings?tab=slots');
+
+  await expect(page.getByTestId('slot-row-18:00')).toContainText('날짜 지정');
+  await expect(page.getByTestId('slot-cell-18:00')).toContainText('임시 마감');
+
+  // Defaults: add 12:10, change capacity, remove 11:30 (confirm about overrides)
+  await page.getByTestId('edit-defaults-btn').click();
+  await page.getByTestId('new-slot-time').fill('12:10');
+  await page.getByTestId('add-slot-btn').click();
+  await page.getByLabel('12:00 기본 정원').fill('3');
+  await page.getByLabel('11:30 삭제').click();
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('11:30');
+    void d.accept();
+  });
+  await page.getByTestId('save-defaults-btn').click();
+  await expect(page.getByText('기본 슬롯을 저장했습니다.')).toBeVisible();
+  const put = calls.find((c) => c.method === 'PUT' && c.url.includes('/slots/defaults'))!;
+  expect(put.url).toContain(`branchId=${BRANCH_1}`);
+  expect(put.body).toEqual({
+    slots: [
+      { slotTime: '12:00', capacity: 3 },
+      { slotTime: '12:10', capacity: 1 },
+      { slotTime: '18:00', capacity: 2 },
+    ],
+  });
+
+  // Single-cell override: ESC closes, then temporary close (0)
+  await page.getByTestId('slot-cell-12:00').click();
+  await expect(page.getByTestId('override-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  await page.getByTestId('slot-cell-12:00').click();
+  await page.getByTestId('override-close-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  const date = await page.getByTestId('slots-date').inputValue();
+  expect(calls.filter((c) => c.method === 'PATCH').at(-1)!.body).toEqual({
+    branchId: BRANCH_1,
+    dates: [date],
+    slotTimes: ['12:00'],
+    capacity: 0,
+  });
+
+  // Batch: 3 days, all slots, revert to default (capacity null)
+  await page.getByTestId('open-batch-override-btn').click();
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 2);
+  const to = d.toISOString().slice(0, 10);
+  await page.getByTestId('batch-date-to').fill(to);
+  await page.getByTestId('preset-all').click();
+  await page.getByTestId('override-clear-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  const batch = calls.filter((c) => c.method === 'PATCH').at(-1)!.body as { dates: string[]; slotTimes: string[]; capacity: null };
+  expect(batch.dates).toHaveLength(3);
+  expect(batch.dates.at(-1)).toBe(to);
+  expect(batch.slotTimes).toEqual(['11:30', '12:00', '18:00']);
+  expect(batch.capacity).toBeNull();
+});
+
+test('operating hours editor validates, applies presets and saves 7 days', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  await page.goto('/settings?tab=branches');
+  const editor = page.getByTestId(`hours-${BRANCH_1}`);
+
+  await editor.getByLabel('월요일 영업 시작').fill('23:00');
+  await expect(page.getByTestId(`hours-error-${BRANCH_1}`)).toContainText('월요일');
+  await expect(page.getByTestId(`save-hours-${BRANCH_1}`)).toBeDisabled();
+  await editor.getByLabel('월요일 영업 시작').fill('10:00');
+  await expect(page.getByTestId(`hours-error-${BRANCH_1}`)).toBeHidden();
+
+  await editor.getByRole('button', { name: '평일·주말 분리' }).click();
+  await page.getByTestId(`save-hours-${BRANCH_1}`).click();
+  await expect(page.getByText('왕비집 명동중앙점 영업시간을 저장했습니다.')).toBeVisible();
+  const put = calls.find((c) => c.url.includes(`/branches/${BRANCH_1}/operating-hours`))!;
+  const sent = (put.body as { hours: Array<{ dayOfWeek: number; openTime: string; isClosed: boolean }> }).hours;
+  expect(sent).toHaveLength(7);
+  expect(sent.filter((h) => h.openTime === '10:00').map((h) => h.dayOfWeek)).toEqual([1, 2, 3, 4, 5]);
+  expect(sent.find((h) => h.dayOfWeek === 0)!.isClosed).toBe(false); // Sunday copied from Saturday
+});
+
+test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'VIEWER', branchIds: [BRANCH_1] });
+  await mockSettingsApi(page);
+  await page.goto('/reservations');
+  await page.getByTestId('nav-settings').click();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await expect(page.getByTestId('slots-readonly-note')).toBeVisible();
+  await expect(page.getByTestId('edit-defaults-btn')).toHaveCount(0);
+  await expect(page.getByTestId('slot-cell-18:00')).toContainText('임시 마감');
+  await expect(page.getByTestId('settings-tab-users')).toHaveCount(0);
+  await expect(page.getByTestId('settings-tab-telegram')).toHaveCount(0);
+
+  await page.getByTestId('settings-tab-branches').click();
+  await expect(page).toHaveURL(/tab=branches/);
+  const form = page.getByTestId(`branch-form-${BRANCH_1}`);
+  await expect(form.getByText('읽기 전용')).toBeVisible();
+  await expect(form.getByRole('button', { name: '저장' })).toHaveCount(0);
+  await expect(form.getByTestId(`booking-mode-${BRANCH_1}`)).toBeDisabled();
+  await expect(form.getByLabel('월요일 영업 시작')).toBeDisabled();
+
+  await page.getByTestId('settings-tab-mail').click();
+  await expect(page.getByText('대체 지점 안내')).toBeVisible();
+  await expect(page.getByText('새 수동 메일 템플릿 추가')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '삭제' })).toHaveCount(0);
+
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page.getByText('성탄절')).toBeVisible();
+  await expect(page.getByRole('button', { name: '공휴일 API 동기화' })).toHaveCount(0);
+});
+
+test('holidays tab: admin override badge, sync result counts, sync failure message', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.route('**/api/v1/admin/holidays?year=*', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: false, adminOverride: true },
+          { holidayDate: '2026-10-03', name: '개천절', source: 'API', isActive: true, adminOverride: false },
+        ],
+      },
+    }),
+  );
+  const syncResponses = [
+    { status: 200, json: { data: { syncedCount: 15, deactivatedCount: 1 } } },
+    { status: 502, json: { error: { code: 'HOLIDAY_SYNC_FAILED', message: 'upstream' } } },
+  ];
+  await page.route('**/api/v1/admin/holidays/sync', (route) => route.fulfill(syncResponses.shift()!));
+  await page.goto('/settings?tab=holidays');
+  await expect(page.getByTestId('holiday-admin-override')).toHaveCount(1);
+  await expect(page.getByTestId('holiday-admin-override')).toHaveText('관리자 지정');
+  const sync = page.getByRole('button', { name: '공휴일 API 동기화' });
+  await sync.click();
+  await expect(page.getByText('추가·갱신 15건, 비활성화 1건')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('holidays.png') });
+  await sync.click();
+  await expect(page.getByText('다음 정기 실행에서 자동으로 재시도')).toBeVisible();
+});
+
+test('slots tab: branch × time pivot, close warning with booked count, apply defaults to several branches', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  const eff = (branchId: string, date: string, booked: number) => ({
+    branchId,
+    date,
+    slots: [
+      { slotTime: '12:00', effectiveCapacity: 1, bookedTeams: 0, source: 'DEFAULT', reason: null },
+      { slotTime: '15:30', effectiveCapacity: 0, bookedTeams: 0, source: 'OPERATING_HOURS', reason: null },
+      { slotTime: '18:00', effectiveCapacity: 2, bookedTeams: booked, source: branchId === BRANCH_2 ? 'OVERRIDE' : 'DEFAULT', reason: '단체' },
+    ],
+  });
+  await page.route('**/api/v1/admin/slots/effective**', (route) => {
+    const u = new URL(route.request().url());
+    const ids = (u.searchParams.get('branchIds') ?? '').split(',');
+    const date = u.searchParams.get('dateFrom')!;
+    return route.fulfill({ json: { data: ids.map((id) => eff(id, date, id === BRANCH_1 ? 2 : 1)) } });
+  });
+  await page.goto('/settings?tab=slots');
+
+  // Close warning: 18:00 holds 2 bookings at 명동중앙점; dismiss keeps the dialog and sends nothing.
+  await page.getByTestId('slot-cell-18:00').click();
+  const patchesBefore = calls.filter((c) => c.method === 'PATCH').length;
+  let warning = '';
+  page.once('dialog', (d) => {
+    warning = d.message();
+    void d.dismiss();
+  });
+  await page.getByTestId('override-close-btn').click();
+  await expect.poll(() => warning).toContain('기존 점유(확정 + 결제 진행 중) 2건');
+  expect(warning).toContain('18:00 — 2팀');
+  expect(warning).toContain('자동 취소되지 않으며');
+  await expect(page.getByTestId('override-dialog')).toBeVisible();
+  expect(calls.filter((c) => c.method === 'PATCH').length).toBe(patchesBefore);
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('override-close-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  expect(calls.filter((c) => c.method === 'PATCH').length).toBe(patchesBefore + 1);
+
+  // Defaults applied to the other branch too: one PUT per branch.
+  await page.getByTestId('edit-defaults-btn').click();
+  await page.getByTestId('apply-to-branches').getByLabel('왕비집 종로점').check();
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('왕비집 종로점');
+    void d.accept();
+  });
+  await page.getByTestId('save-defaults-btn').click();
+  await expect(page.getByText('기본 슬롯을 저장했습니다 (2개 지점).')).toBeVisible();
+  const puts = calls.filter((c) => c.method === 'PUT' && c.url.includes('/slots/defaults'));
+  expect(puts.map((c) => new URL(c.url).searchParams.get('branchId'))).toEqual([BRANCH_1, BRANCH_2]);
+  expect(puts[0]!.body).toEqual(puts[1]!.body);
+
+  // Pivot: all branches as columns, union of times as rows.
+  await chooseOption(page.getByTestId('slots-branch-select'), '__all__');
+  const pivot = page.getByTestId('slots-pivot');
+  await expect(pivot).toBeVisible();
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-18:00`)).toHaveText('2/2');
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).toContainText('날짜 지정');
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-15:30`)).toContainText('영업 외');
+  await expect(page.getByTestId('edit-defaults-btn')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('slots-pivot.png') });
+  await page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`).click();
+  await expect(page.getByTestId('override-dialog')).toContainText('18:00 오버라이드');
+  await expect(page.getByTestId('override-capacity')).toHaveValue('2');
+  await page.getByTestId('override-save-btn').click();
+  await expect(page.getByTestId('override-dialog')).toBeHidden();
+  expect(calls.filter((c) => c.method === 'PATCH').at(-1)!.body).toMatchObject({ branchId: BRANCH_2, slotTimes: ['18:00'], capacity: 2 });
+});
+
+test('MANAGER: only assigned branch is editable', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1] });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=branches');
+  await expect(page.getByTestId(`branch-form-${BRANCH_1}`).getByRole('button', { name: '저장', exact: true })).toBeVisible();
+  await expect(page.getByTestId(`branch-form-${BRANCH_2}`).getByText('읽기 전용')).toBeVisible();
+  await expect(page.getByTestId(`save-hours-${BRANCH_2}`)).toHaveCount(0);
+
+  await page.getByTestId('settings-tab-slots').click();
+  await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
+  await chooseOption(page.getByTestId('slots-branch-select'), BRANCH_2);
+  await expect(page.getByTestId('slots-readonly-note')).toBeVisible();
+});
+
+const LONG_DETAILS = `PayPal capture failed: ${'INSTRUMENT_DECLINED — the instrument presented was declined. '.repeat(12)}END-OF-DETAILS`;
+
+test('activity logs: URL-synced filters, full detail dialog, reservation link', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const requests: string[] = [];
+  await page.route('**/api/v1/admin/activity-logs**', (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: 'log-1',
+            createdAt: '2026-12-24T10:15:00.000Z',
+            actorType: 'ADMIN',
+            actorEmail: 'manager@wangbijib.com',
+            actorName: '김매니저',
+            ip: '203.0.113.10',
+            action: 'RESERVATION_UPDATE',
+            targetType: 'RESERVATION',
+            targetId: RES_1,
+            targetSummary: 'WBJ-8K3P2M / Jane Doe',
+            changesJson: { pax: { before: 4, after: 6 }, manageToken: { before: 'x', after: 'y' } },
+            details: LONG_DETAILS,
+            status: 'SUCCESS',
+          },
+        ],
+        meta: { page: 1, pageSize: 50, total: 120, totalPages: 3 },
+      },
+    });
+  });
+
+  await page.goto('/activity-logs');
+  await chooseOption(page.getByTestId('logs-actor-filter'), 'ADMIN');
+  await expect(page).toHaveURL(/actorType=ADMIN/);
+  await page.getByTestId('logs-action-filter').fill('reservation_update');
+  await page.getByTestId('logs-action-filter').press('Enter');
+  await expect(page).toHaveURL(/action=RESERVATION_UPDATE/);
+  await page.getByTestId('logs-next-page').click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect.poll(() => requests.at(-1)).toContain('page=2');
+  const last = new URL(requests.at(-1)!);
+  expect(last.searchParams.get('actorType')).toBe('ADMIN');
+  expect(last.searchParams.get('action')).toBe('RESERVATION_UPDATE');
+  expect(last.searchParams.get('page')).toBe('2');
+
+  // reload keeps filters
+  await page.reload();
+  await expect(page.getByTestId('logs-actor-filter')).toHaveAttribute('data-value', 'ADMIN');
+
+  // Detail dialog: full details text + diff, sensitive key hidden, ESC closes
+  await page.getByTestId('log-row-log-1').locator('td').nth(2).click();
+  const detail = page.getByTestId('log-detail');
+  await expect(detail.getByTestId('log-detail-details')).toHaveText(LONG_DETAILS);
+  const box = await detail.getByTestId('log-detail-details').evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  expect(box.sw).toBeLessThanOrEqual(box.cw + 1); // wrapped, not clipped horizontally
+  await expect(detail.getByTestId('log-detail-changes')).toContainText('pax');
+  await expect(detail.getByTestId('log-detail-changes')).not.toContainText('manageToken');
+  await expect(detail).toContainText('203.0.113.10');
+  await expect(detail).toContainText('2026-12-24 19:15:00');
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
+
+  // Reservation link opens the drawer over the logs; closing returns to the filtered logs
+  await page.getByTestId('log-row-log-1').locator('td').nth(2).click();
+  await detail.getByTestId('log-detail-reservation-link').click();
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}(\\?[^/]*)?$`));
+  await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/activity-logs\?.*actorType=ADMIN/);
+});
+
+test('reservation drawer: full notification timeline with detail view', async ({ page }) => {
+  const longError = `Brevo 400: ${'invalid recipient domain, message rejected by upstream relay; '.repeat(10)}TAIL`;
+  const emailLogs = Array.from({ length: 7 }, (_, i) => ({
+    id: `e${i}`,
+    templateId: null,
+    systemTemplateCode: 'BOOKING_CONFIRMED',
+    recipientEmail: 'jane@example.com',
+    subject: 'Your reservation',
+    provider: 'brevo',
+    status: i === 0 ? 'FAILED' : 'SENT',
+    errorMessage: i === 0 ? longError : null,
+    sentAt: null,
+    bouncedAt: null,
+    createdAt: `2026-12-0${i + 1}T00:00:00.000Z`,
+  }));
+  const telegramLogs = [
+    { id: 't1', targetType: 'HQ', eventType: 'RESERVATION_CREATED', status: 'SENT', errorMessage: null, sentAt: null, createdAt: '2026-11-30T00:00:00.000Z' },
+  ];
+  await mockConsoleApi(page, { authed: true, isSuperAdmin: true, reservationExtra: { emailLogs, telegramLogs } });
+  await page.goto(`/reservations/${RES_1}`);
+  const drawer = page.getByTestId('reservation-drawer');
+  await expect(drawer.getByTestId('last-sent-summary')).toHaveCount(0);
+  await expect(drawer.getByTestId('notification-log-item')).toHaveCount(5);
+  await drawer.getByTestId('notification-log-toggle').click();
+  await expect(drawer.getByTestId('notification-log-item')).toHaveCount(8);
+  await expect(drawer.getByTestId('notification-log-item').last()).toContainText('[TG:HQ]');
+
+  await drawer.getByTestId('notification-log-item').filter({ hasText: 'TAIL' }).click();
+  const detail = page.getByTestId('notification-log-detail');
+  await expect(detail.getByText(longError, { exact: true })).toBeVisible();
+  await expect(detail.getByTestId('notification-log-detail-json')).toContainText('"provider": "brevo"');
+
+  // ESC closes the detail first, then the drawer
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+});
+
+test('reservation drawer: non-super admin sees only last sent times, no log timeline', async ({ page }) => {
+  await mockConsoleApi(page, {
+    authed: true,
+    reservationExtra: { lastEmailSentAt: '2026-12-05T03:04:00.000Z', lastTelegramSentAt: null },
+  });
+  await page.goto(`/reservations/${RES_1}`);
+  const drawer = page.getByTestId('reservation-drawer');
+  await expect(drawer.getByTestId('last-email-sent-at')).toHaveText('2026-12-05 12:04:00');
+  await expect(drawer.getByTestId('last-telegram-sent-at')).toHaveText('—');
+  await expect(drawer.getByTestId('notification-log-item')).toHaveCount(0);
+});
+
+test('activity logs: default last-7-days period, target/status/search/date filters in URL and request', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const requests: URL[] = [];
+  await page.route('**/api/v1/admin/activity-logs**', (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: { data: [], meta: { page: 1, pageSize: 50, total: 0, totalPages: 0 } } });
+  });
+  await page.goto('/activity-logs');
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  const first = requests.at(-1)!;
+  const from = first.searchParams.get('dateFrom')!;
+  const to = first.searchParams.get('dateTo')!;
+  expect((Date.parse(to) - Date.parse(from)) / 86_400_000).toBe(6);
+
+  // Keyboard type-ahead: "res" jumps to RESERVATION, Enter selects.
+  await page.getByTestId('logs-target-filter').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('res');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('logs-target-filter')).toHaveAttribute('data-value', 'RESERVATION');
+  await chooseOption(page.getByTestId('logs-status-filter'), 'FAILURE');
+  // A fixed date that is never the rolling 7-day default (a default value is not written to the URL).
+  await page.getByTestId('logs-date-from').fill('2026-11-01');
+  await page.getByTestId('logs-search-filter').fill('jane');
+  await page.getByTestId('logs-search-filter').press('Enter');
+  await expect(page).toHaveURL(/targetType=RESERVATION/);
+  await expect(page).toHaveURL(/status=FAILURE/);
+  await expect(page).toHaveURL(/dateFrom=2026-11-01/);
+  await expect(page).toHaveURL(/search=jane/);
+  await expect.poll(() => requests.at(-1)!.searchParams.get('search')).toBe('jane');
+  const q = requests.at(-1)!.searchParams;
+  expect(q.get('targetType')).toBe('RESERVATION');
+  expect(q.get('status')).toBe('FAILURE');
+  expect(q.get('dateFrom')).toBe('2026-11-01');
+
+  await page.getByTestId('logs-period-toggle').click();
+  await expect(page).toHaveURL(/period=all/);
+  await expect.poll(() => requests.at(-1)!.searchParams.has('dateFrom')).toBe(false);
+});
+
+test('settings: unsaved branch edit confirms before leaving; dismiss stays, accept leaves', async ({ page }) => {
+  test.skip(test.info().project.name.startsWith('mobile'), 'top nav links are desktop-only');
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=branches');
+  const form = page.getByTestId(`branch-form-${BRANCH_1}`);
+  await form.locator('input[name="maxPax"]').fill('40');
+  await expect(page.getByTestId('settings-page')).toHaveAttribute('data-dirty', 'true');
+
+  const dialogs: string[] = [];
+  page.once('dialog', (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  await page.getByTestId('nav-calendar').click();
+  await expect.poll(() => dialogs.length).toBe(1);
+  expect(dialogs[0]).toContain('저장하지 않은 변경 사항');
+  await expect(page).toHaveURL(/\/settings/);
+
+  // Switching settings tabs asks too.
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByTestId('settings-tab-mail').click();
+  await expect(page).toHaveURL(/tab=branches/);
+
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('nav-calendar').click();
+  await expect(page).toHaveURL(/\/calendar/);
+});
+
+test('settings: dirty override dialog confirms on ESC; mail draft confirms on tab switch', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=slots');
+  await page.getByTestId('open-batch-override-btn').click();
+  const dialog = page.getByTestId('override-dialog');
+  // Untouched dialog closes without asking.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId('open-batch-override-btn').click();
+  await page.getByTestId('override-capacity').fill('3');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: '닫기' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId('settings-tab-mail').click();
+  await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('초안');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/tab=mail/);
+  page.once('dialog', (d) => void d.accept());
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/tab=holidays/);
+  await page.getByTestId('settings-tab-mail').click();
+  await expect(page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)')).toHaveValue('');
+});
+
+test('mail templates: variable chips, live preview, alt-branch auto flag, edit and confirmed delete', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  await page.goto('/settings?tab=mail');
+  const editor = page.getByTestId('mail-template-editor');
+  await expect(editor.getByText('새 수동 메일 템플릿 추가')).toBeVisible();
+
+  await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('지점 변경 문의');
+  await page.getByPlaceholder(/메일 제목/).fill('Hi ');
+  await expect(page.getByTestId('mail-var-customer_name')).toHaveText('customer_name');
+  await expect(page.getByTestId('mail-var-customer_name')).toHaveAttribute('title', '고객명');
+  await page.getByTestId('mail-var-customer_name').click(); // caret was in the subject
+  await expect(page.getByPlaceholder(/메일 제목/)).toHaveValue('Hi [[customer_name]]');
+  await page.getByPlaceholder(/HTML 본문/).fill('<p>Try ');
+  await page.getByTestId('mail-var-alt_branch_name_en').click();
+  await expect(page.getByPlaceholder(/HTML 본문/)).toHaveValue('<p>Try [[alt_branch_name_en]]');
+  await expect(editor.getByRole('checkbox', { name: /대체 지점 선택 필수/ })).toBeChecked();
+  await expect(editor.getByRole('checkbox', { name: /대체 지점 선택 필수/ })).toBeDisabled();
+
+  await expect(page.getByTestId('mail-preview-subject')).toHaveText('Hi Jane Doe');
+  await expect(page.getByTestId('mail-preview-frame')).toHaveAttribute('sandbox', '');
+  await expect(page.frameLocator('[data-testid="mail-preview-frame"]').getByText('Try [[alt_branch_name_en]]')).toBeVisible();
+
+  await editor.getByRole('button', { name: '등록' }).click();
+  await expect(page.getByText('메일 템플릿을 등록했습니다.')).toBeVisible();
+  expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/mail-templates'))!.body).toEqual({
+    name: '지점 변경 문의',
+    subject: 'Hi [[customer_name]]',
+    bodyHtml: '<p>Try [[alt_branch_name_en]]',
+    requiresAltBranch: true,
+  });
+
+  await page.getByTestId('mail-template-item-t1').click();
+  await expect(page.getByPlaceholder(/HTML 본문/)).toHaveValue('<p>Hello</p>');
+  await expect(editor.getByRole('button', { name: '저장' })).toBeDisabled();
+  await page.getByTestId('mail-template-active').uncheck();
+  await editor.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('메일 템플릿을 저장했습니다.')).toBeVisible();
+  expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({ isActive: false, bodyHtml: '<p>Hello</p>' });
+
+  await editor.getByRole('button', { name: '삭제' }).click();
+  const dialog = page.getByTestId('mail-template-delete-dialog');
+  await expect(dialog).toContainText('대체 지점 안내');
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await page.getByTestId('mail-template-delete-confirm').click();
+  await expect(dialog).toBeHidden();
+  expect(calls.find((c) => c.method === 'DELETE')!.url).toContain('/mail-templates/t1');
+});

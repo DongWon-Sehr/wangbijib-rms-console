@@ -1,0 +1,598 @@
+import { CreditCard, RotateCw } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { ApiError, formatApiError, isNetworkError } from '../../api/client';
+import { createIdempotencyKeys } from '../../api/idempotency';
+import {
+  useRefundDeposit,
+  useRetryDeposit,
+  useVoidDeposit,
+  type AdminReservationDetail,
+} from '../../api/queries';
+import { CopyButton } from '../../components/ui/CopyButton';
+import { ModalFrame } from '../../components/ui/ModalFrame';
+import { getTodayKst, toKstDateTime } from '../../utils/kst';
+import {
+  CAPTURE_REASON_LABELS,
+  DEPOSIT_BADGE_CLASSES,
+  depositLabel,
+  dDayLabel,
+  formatUsd,
+  PAYMENT_STATUS_LABELS,
+} from './deposit';
+
+type Payment = AdminReservationDetail['payments'][number];
+export type DepositProcessing = 'COMPLETED' | 'RETRYING';
+
+const num = (p: Payment, k: string) => (typeof p[k] === 'number' ? (p[k] as number) : null);
+const str = (p: Payment, k: string) => (typeof p[k] === 'string' && p[k] ? (p[k] as string) : null);
+
+/** Ends a money action: COMPLETED/RETRYING notice text shared by the panel and the status dialog. */
+export function depositResultNotice(label: string, processing: DepositProcessing): string {
+  return processing === 'COMPLETED'
+    ? `${label} 처리가 완료되었습니다.`
+    : `${label} 요청이 접수되었습니다. 결제 처리는 서버가 자동 재시도 중입니다(버튼을 다시 누르지 마세요).`;
+}
+
+export const UNCERTAIN_PAYMENT_MESSAGE = '결제 처리 결과를 확인할 수 없습니다. 중복 클릭하지 말고 상태를 새로고침하세요.';
+
+/** Error line inside a money dialog; a lost response offers a status refetch instead of a blind retry. */
+export function DialogError({ message, onRefresh }: { message: string | null; onRefresh: () => void }) {
+  if (!message) return null;
+  return (
+    <div role="alert" data-testid="deposit-dialog-error" className="space-y-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">
+      <p>{message}</p>
+      {message === UNCERTAIN_PAYMENT_MESSAGE && (
+        <button type="button" onClick={onRefresh} className="font-semibold underline">
+          상태 재조회
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function dialogErrorMessage(err: unknown): string {
+  return isNetworkError(err) ? UNCERTAIN_PAYMENT_MESSAGE : formatApiError(err);
+}
+
+const JOB_TYPE_LABELS: Record<string, string> = {
+  PAYPAL_VOID: '보증금 해제',
+  PAYPAL_CAPTURE: '보증금 승인',
+  PAYPAL_REFUND: '보증금 환불',
+};
+
+/** Provider errors can be ~8KB: clamp to 3 lines, full text on hover. */
+function JobError({ text }: { text: string }) {
+  return (
+    <span data-testid="deposit-job-error" title={text} className="mt-0.5 line-clamp-3 break-all font-mono text-[11px]">
+      오류: {text}
+    </span>
+  );
+}
+
+/** Deposit state shared by the read-only panel and the Danger Zone actions. */
+function depositFlags(d: AdminReservationDetail, canAct: boolean, retrying: boolean) {
+  const payments = d.payments;
+  const captured = payments.find((p) => num(p, 'capturedAmountUsd') != null);
+  // Server outbox state (newest first): DEAD = retries exhausted → [재시도]; PENDING/RUNNING = auto retry in progress.
+  const jobs = d.depositJobs ?? [];
+  const deadJob = jobs.find((j) => j.status === 'DEAD');
+  const activeJob = jobs.find((j) => j.status === 'PENDING' || j.status === 'RUNNING');
+  // A cancelled/no-show reservation still holding AUTHORIZED means its capture/void job has not finished.
+  const pending =
+    !deadJob && (retrying || !!activeJob || (d.depositStatus === 'AUTHORIZED' && d.status !== 'CONFIRMED'));
+  const blocked = pending || !!deadJob;
+  return {
+    captured,
+    deadJob,
+    activeJob,
+    pending,
+    canVoid: canAct && !blocked && d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED',
+    canRefund: canAct && !blocked && d.depositStatus === 'CAPTURED' && captured != null,
+  };
+}
+
+export function DepositPanel({
+  d,
+  canAct,
+  retrying,
+  onSelectReservation,
+  onResult,
+  onFailure,
+}: {
+  d: AdminReservationDetail;
+  canAct: boolean;
+  /** Last money response for this reservation was RETRYING (cleared when the deposit status moves). */
+  retrying: boolean;
+  onSelectReservation: (id: string) => void;
+  onResult: (message: string, processing?: DepositProcessing) => void;
+  onFailure: (err: unknown, message?: string) => void;
+}) {
+  const retryMut = useRetryDeposit();
+  const keys = useRef(createIdempotencyKeys()).current;
+
+  const payments = d.payments;
+  if (d.depositStatus === 'NA' && payments.length === 0) {
+    return (
+      <p data-testid="deposit-na" className="rounded-xl border border-stone-200 px-3.5 py-2.5 text-xs text-stone-500">
+        보증금 대상 아님 (1~8인)
+      </p>
+    );
+  }
+
+  // Payments arrive newest first; the first one is the active/latest record, the rest are replaced holds.
+  const [active, ...history] = payments;
+  const { captured, deadJob, activeJob, pending } = depositFlags(d, canAct, retrying);
+  const showRetry = canAct && !!deadJob;
+  const visitPassed = d.reservedDate < getTodayKst();
+  const busy = retryMut.isPending;
+  const refunded = captured ? (num(captured, 'refundedAmountUsd') ?? 0) : 0;
+
+  async function retry() {
+    try {
+      const res = await keys.run('retry', { id: d.id }, (idempotencyKey) =>
+        retryMut.mutateAsync({ id: d.id, idempotencyKey }),
+      );
+      onResult(`실패한 결제 작업 ${res.retriedCount}건을 다시 대기열에 넣었습니다. 완료되면 자동 갱신됩니다.`);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
+        onFailure(err, '재시도할 실패(DEAD) 작업이 없습니다. 서버가 자동 재시도 중이면 잠시 후 상태를 새로고침하세요.');
+      } else onFailure(err);
+    }
+  }
+
+  return (
+    <section data-testid="deposit-panel" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-bold text-stone-900">
+          <CreditCard className="h-3.5 w-3.5 text-amber-700" />
+          보증금
+          <span
+            data-testid="deposit-status-badge"
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+              DEPOSIT_BADGE_CLASSES[d.depositStatus] ?? 'bg-stone-100 text-stone-700 border-stone-200'
+            }`}
+          >
+            {depositLabel(d.depositStatus, d.depositAmountUsd, d.depositCapturedAmountUsd)}
+          </span>
+          {pending && (
+            <span data-testid="deposit-retrying-badge" className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+              재시도 중
+            </span>
+          )}
+          {deadJob && (
+            <span data-testid="deposit-dead-badge" className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+              결제 처리 실패
+            </span>
+          )}
+        </span>
+        {showRetry && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void retry()}
+            data-testid="deposit-retry-btn"
+            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            {retryMut.isPending ? '재시도 중...' : '재시도'}
+          </button>
+        )}
+      </div>
+
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5" data-testid="deposit-summary">
+        <Field label="가승인액" value={formatUsd(d.totalAuthorizedAmountUsd)} />
+        {d.depositExpiresAt && (
+          <Field
+            label="가승인 만료"
+            value={`${toKstDateTime(d.depositExpiresAt).slice(0, 16)} (${dDayLabel(d.depositExpiresAt)})`}
+          />
+        )}
+        {captured && (
+          <>
+            <Field label="승인액" value={money(captured, 'capturedAmountUsd')} />
+            <Field label="환불액" value={money(captured, 'refundedAmountUsd')} />
+            <Field label="PayPal 수수료" value={money(captured, 'paypalFeeUsd')} />
+            <Field label="지점 정산액" value={money(captured, 'netAmountUsd')} />
+            {refunded > 0 && <RefundFeeFields p={captured} refunded={refunded} />}
+          </>
+        )}
+      </dl>
+
+      {pending && (
+        <p data-testid="deposit-retrying-notice" className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-amber-900">
+          결제 처리를 서버가 자동 재시도하고 있습니다. 완료되면 자동으로 갱신됩니다.
+          {activeJob && activeJob.attempts > 0 && (
+            <span className="mt-1 block break-words">
+              {JOB_TYPE_LABELS[activeJob.jobType]} {activeJob.attempts}회 시도 · 다음 시도{' '}
+              {toKstDateTime(activeJob.nextAttemptAt).slice(0, 16)}
+              {activeJob.lastError && <JobError text={activeJob.lastError} />}
+            </span>
+          )}
+        </p>
+      )}
+      {deadJob && (
+        <p data-testid="deposit-dead-notice" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800 break-words">
+          {JOB_TYPE_LABELS[deadJob.jobType]} 작업이 재시도 한도({deadJob.attempts}회)를 넘겨 중단되었습니다.
+          {deadJob.lastError && <JobError text={deadJob.lastError} />}
+          {canAct ? ' [재시도]로 다시 대기열에 넣을 수 있습니다.' : ''}
+        </p>
+      )}
+      {d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED' && visitPassed && (
+        <p data-testid="deposit-auto-void-notice" className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-blue-900">
+          D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)
+        </p>
+      )}
+      {d.depositStatus === 'EXPIRED' && (
+        <p className="rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-800">
+          가승인이 만료되어 보증금 처리를 할 수 없습니다. 필요하면 재예약을 안내하세요.
+        </p>
+      )}
+      {d.depositStatus === 'CAPTURE_DECLINED' && (
+        <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800">
+          카드사가 승인을 거절했습니다(매장 손실). 재청구는 지원하지 않습니다.
+        </p>
+      )}
+      {d.depositStatus === 'TRANSFERRED' && d.transferredTo && (
+        <button type="button" onClick={() => onSelectReservation(d.transferredTo!.id)} className="text-blue-800 underline">
+          가승인이 이동된 예약 {d.transferredTo.reservationCode}으로 이전되었습니다
+        </button>
+      )}
+
+      {active && (
+        <div className="space-y-2 border-t border-amber-200/70 pt-2">
+          <PaymentCard p={active} testId="payment-active" />
+          {history.length > 0 && (
+            <details data-testid="payment-history">
+              <summary className="cursor-pointer font-semibold text-stone-600">이전 가승인 이력 ({history.length})</summary>
+              <div className="mt-2 space-y-2">
+                {history.map((p, i) => (
+                  <PaymentCard key={String(p.id ?? i)} p={p} />
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+
+    </section>
+  );
+}
+
+/** Void / refund buttons, rendered inside the drawer's Danger Zone (irreversible PayPal actions). */
+export function DepositActions({
+  d,
+  canAct,
+  retrying,
+  onResult,
+  onFailure,
+  onRefresh,
+}: {
+  d: AdminReservationDetail;
+  canAct: boolean;
+  retrying: boolean;
+  onResult: (message: string, processing?: DepositProcessing) => void;
+  onFailure: (err: unknown, message?: string) => void;
+  onRefresh: () => void;
+}) {
+  const voidMut = useVoidDeposit();
+  const refundMut = useRefundDeposit();
+  const keys = useRef(createIdempotencyKeys()).current;
+  const [dialog, setDialog] = useState<'void' | 'refund' | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+
+  function openDialog(next: 'void' | 'refund' | null) {
+    setDialogError(null);
+    setDialog(next);
+  }
+
+  function dialogFail(err: unknown) {
+    setDialogError(dialogErrorMessage(err));
+    if (isNetworkError(err)) onFailure(err);
+  }
+
+  const { captured, canVoid, canRefund } = depositFlags(d, canAct, retrying);
+  if (!canVoid && !canRefund && !dialog) return null;
+  const busy = voidMut.isPending || refundMut.isPending;
+
+  return (
+    <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-2">
+      <p className="font-semibold text-red-800">보증금 · PayPal에 즉시 반영되며 되돌릴 수 없습니다.</p>
+      {(canVoid || canRefund) && (
+        <div className="flex flex-wrap gap-1.5">
+          {canVoid && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => openDialog('void')}
+              data-testid="deposit-void-btn"
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              보증금 해제 (Void)
+            </button>
+          )}
+          {canRefund && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => openDialog('refund')}
+              data-testid="deposit-refund-btn"
+              className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-800 hover:bg-blue-100"
+            >
+              환불 (Refund)
+            </button>
+          )}
+        </div>
+      )}
+
+      {dialog === 'void' && (
+        <VoidDialog
+          d={d}
+          error={<DialogError message={dialogError} onRefresh={onRefresh} />}
+          busy={voidMut.isPending}
+          onClose={() => openDialog(null)}
+          onConfirm={async (reason) => {
+            try {
+              const payload = { id: d.id, ...(reason ? { reason } : {}) };
+              const res = await keys.run('void', payload, (idempotencyKey) =>
+                voidMut.mutateAsync({ ...payload, idempotencyKey }),
+              );
+              openDialog(null);
+              onResult(depositResultNotice('보증금 해제(Void)', res.depositProcessing), res.depositProcessing);
+            } catch (err) {
+              dialogFail(err);
+            }
+          }}
+        />
+      )}
+      {dialog === 'refund' && captured && (
+        <RefundDialog
+          capturedUsd={num(captured, 'capturedAmountUsd') ?? 0}
+          error={<DialogError message={dialogError} onRefresh={onRefresh} />}
+          busy={refundMut.isPending}
+          onClose={() => openDialog(null)}
+          onConfirm={async (refundRate, reason) => {
+            try {
+              const payload = { id: d.id, refundRate, reason };
+              const res = await keys.run('refund', payload, (idempotencyKey) =>
+                refundMut.mutateAsync({ ...payload, idempotencyKey }),
+              );
+              openDialog(null);
+              onResult(
+                depositResultNotice(`${refundRate}% 환불 (${formatUsd(res.refundAmountUsd)})`, res.depositProcessing),
+                res.depositProcessing,
+              );
+            } catch (err) {
+              dialogFail(err);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Fee PayPal returned on refund and what the store finally bears (capture fee - returned fee). */
+function RefundFeeFields({ p, refunded }: { p: Payment; refunded: number }) {
+  const fee = num(p, 'paypalFeeUsd');
+  const returned = num(p, 'refundedFeeUsd');
+  const net = num(p, 'netAmountUsd');
+  const borne = fee != null && returned != null ? Math.round((fee - returned) * 100) / 100 : null;
+  const settled = net != null && returned != null ? Math.round((net - refunded + returned) * 100) / 100 : null;
+  return (
+    <>
+      <Field label="환불 시 반환 수수료" value={returned == null ? '-' : formatUsd(returned)} testId="deposit-refund-fee-returned" />
+      <Field label="최종 부담 수수료" value={borne == null ? '-' : formatUsd(borne)} testId="deposit-fee-borne" />
+      <Field label="환불 후 정산액" value={settled == null ? '-' : formatUsd(settled)} testId="deposit-settled-after-refund" />
+    </>
+  );
+}
+
+function money(p: Payment, k: string) {
+  const v = num(p, k);
+  return v == null ? '-' : formatUsd(v);
+}
+
+function Field({ label, value, testId }: { label: string; value: string; testId?: string }) {
+  return (
+    <div data-testid={testId}>
+      <dt className="text-[11px] text-stone-500">{label}</dt>
+      <dd className="font-mono font-semibold text-stone-900">{value}</dd>
+    </div>
+  );
+}
+
+function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
+  const status = String(p.status ?? '');
+  const kind = p.paymentKind === 'INCREMENTAL' ? '추가 가승인(증원·날짜 연기)' : '최초 가승인';
+  const reason = str(p, 'captureReason');
+  const penalty = num(p, 'penaltyRate');
+  const amounts: [string, string][] = (
+    [
+      ['승인액', 'capturedAmountUsd'],
+      ['환불액', 'refundedAmountUsd'],
+      ['수수료', 'paypalFeeUsd'],
+      ['반환 수수료', 'refundedFeeUsd'],
+      ['정산액', 'netAmountUsd'],
+    ] as const
+  ).flatMap(([l, k]) => (num(p, k) == null ? [] : [[l, money(p, k)] as [string, string]]));
+  const times = (
+    [
+      ['가승인', 'authorizedAt'],
+      ['만료', 'expiresAt'],
+      ['취소', 'voidedAt'],
+      ['승인', 'capturedAt'],
+      ['환불', 'refundedAt'],
+    ] as const
+  ).flatMap(([l, k]) => {
+    const v = str(p, k);
+    return v ? [`${l} ${toKstDateTime(v).slice(0, 16)}`] : [];
+  });
+  const ids = (['orderId', 'authorizationId', 'captureId', 'refundId'] as const).flatMap((k) => {
+    const v = str(p, k);
+    return v ? [[k, v] as const] : [];
+  });
+
+  return (
+    <div data-testid={testId} className="space-y-1 rounded-lg border border-stone-200 bg-white p-2.5 text-[11px] text-stone-700">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="font-semibold text-stone-900">
+          {kind} · {money(p, 'authorizedAmountUsd')}
+        </span>
+        <span className="rounded bg-stone-100 px-1.5 py-0.5 font-semibold">{PAYMENT_STATUS_LABELS[status] ?? status}</span>
+      </div>
+      {(reason || penalty != null) && (
+        <p>
+          {reason && <>사유: {CAPTURE_REASON_LABELS[reason] ?? reason} · </>}
+          {penalty != null && <>위약금 {penalty}%</>}
+        </p>
+      )}
+      {amounts.length > 0 && <p className="font-mono">{amounts.map(([l, v]) => `${l} ${v}`).join(' · ')}</p>}
+      {times.length > 0 && <p className="text-stone-500">{times.join(' · ')}</p>}
+      {ids.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {ids.map(([k, v]) => (
+            <CopyButton key={k} label={k} value={v} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VoidDialog({
+  d,
+  error,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  d: AdminReservationDetail;
+  error: ReactNode;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <ModalFrame title="보증금 해제 (Void)" onClose={onClose} busy={busy} testId="deposit-void-dialog">
+      {error}
+      <p className="font-semibold text-stone-900">
+        가승인액 {formatUsd(d.totalAuthorizedAmountUsd)} 전액을 해제합니다.
+      </p>
+      <p className="text-stone-600">
+        실제 청구가 일어나지 않아 수수료는 $0입니다. 예약은 확정 상태로 유지됩니다. 카드사 실제 해제는 3~7영업일이 걸릴 수
+        있습니다.
+      </p>
+      <input
+        type="text"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="메모 (선택)"
+        className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
+      />
+      <DialogButtons busy={busy} onClose={onClose} confirmLabel="해제 실행" testId="deposit-void-confirm" onConfirm={() => void onConfirm(reason.trim())} />
+    </ModalFrame>
+  );
+}
+
+function RefundDialog({
+  capturedUsd,
+  error,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  capturedUsd: number;
+  error: ReactNode;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (rate: 50 | 100, reason: string) => Promise<void>;
+}) {
+  const [rate, setRate] = useState<50 | 100 | null>(null);
+  const [reason, setReason] = useState('');
+  const [step, setStep] = useState<1 | 2>(1);
+  const amount = rate ? Math.round(capturedUsd * rate) / 100 : 0;
+  const valid = rate != null && reason.trim().length >= 5;
+
+  return (
+    <ModalFrame title="보증금 환불 (Refund)" onClose={onClose} busy={busy} testId="deposit-refund-dialog">
+      {error}
+      {step === 1 ? (
+        <>
+          <p className="text-stone-700">승인액 {formatUsd(capturedUsd)} 기준으로 환불 비율을 선택하세요.</p>
+          <fieldset className="space-y-1.5">
+            {([100, 50] as const).map((r) => (
+              <label key={r} className="flex items-center gap-2 rounded-lg border border-stone-200 px-2.5 py-2">
+                <input type="radio" name="refund-rate" checked={rate === r} onChange={() => setRate(r)} data-testid={`refund-rate-${r}`} />
+                <span className="font-semibold">{r === 100 ? '전체 환불 (100%)' : '부분 환불 (50%)'}</span>
+                <span className="ml-auto font-mono">{formatUsd(Math.round(capturedUsd * r) / 100)}</span>
+              </label>
+            ))}
+          </fieldset>
+          <textarea
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="환불 사유 (5자 이상 필수)"
+            data-testid="refund-reason-input"
+            className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
+          />
+          <DialogButtons busy={busy} onClose={onClose} confirmLabel="다음" disabled={!valid} testId="deposit-refund-next" onConfirm={() => setStep(2)} />
+        </>
+      ) : (
+        <>
+          <p data-testid="deposit-refund-summary" className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-900">
+            {formatUsd(amount)} ({rate}%)를 고객 카드로 환불합니다. 환불은 취소할 수 없습니다.
+          </p>
+          <p className="text-stone-600">
+            승인 때 낸 PayPal 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 보증금 패널에 표시됩니다.
+          </p>
+          <p className="text-stone-600">사유: {reason.trim()}</p>
+          <DialogButtons
+            busy={busy}
+            onClose={() => setStep(1)}
+            closeLabel="뒤로"
+            confirmLabel="환불 실행"
+            testId="deposit-refund-confirm"
+            onConfirm={() => void onConfirm(rate!, reason.trim())}
+          />
+        </>
+      )}
+    </ModalFrame>
+  );
+}
+
+export function DialogButtons({
+  busy,
+  disabled = false,
+  onClose,
+  onConfirm,
+  closeLabel = '닫기',
+  confirmLabel,
+  testId,
+}: {
+  busy: boolean;
+  disabled?: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  closeLabel?: string;
+  confirmLabel: string;
+  testId: string;
+}) {
+  return (
+    <div className="flex justify-end gap-2 pt-1">
+      <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-stone-300 px-3 py-2 font-semibold text-stone-700">
+        {closeLabel}
+      </button>
+      <button
+        type="button"
+        disabled={busy || disabled}
+        onClick={onConfirm}
+        data-testid={testId}
+        className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
+      >
+        {busy ? '처리 중...' : confirmLabel}
+      </button>
+    </div>
+  );
+}

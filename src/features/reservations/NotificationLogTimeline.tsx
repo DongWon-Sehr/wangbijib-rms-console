@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import { DetailDialog, recordRows } from '../../components/ui/DetailDialog';
+import { toKstDateTime } from '../../utils/kst';
+
+type LogRecord = Record<string, unknown>;
+interface Entry {
+  kind: 'mail' | 'telegram';
+  log: LogRecord;
+}
+
+const RECENT = 5;
+
+const LABELS: Record<string, string> = {
+  id: 'ID',
+  status: '상태',
+  systemTemplateCode: '시스템 템플릿',
+  templateId: '수동 템플릿 ID',
+  recipientEmail: '수신자',
+  subject: '제목',
+  provider: '발송 업체',
+  providerMessageId: '업체 메시지 ID',
+  errorMessage: '오류 / 응답',
+  sentAt: '발송 시각',
+  bouncedAt: '반송 시각',
+  createdAt: '기록 시각',
+  targetType: '채널',
+  eventType: '이벤트',
+};
+
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+
+/** Email + Telegram send history, newest first; each entry opens the full record. */
+export function NotificationLogTimeline({ emailLogs, telegramLogs }: { emailLogs: LogRecord[]; telegramLogs: LogRecord[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const [open, setOpen] = useState<Entry | null>(null);
+
+  const entries: Entry[] = [
+    ...emailLogs.map((log) => ({ kind: 'mail' as const, log })),
+    ...telegramLogs.map((log) => ({ kind: 'telegram' as const, log })),
+  ].sort((a, b) => str(b.log.createdAt).localeCompare(str(a.log.createdAt)));
+  if (entries.length === 0) return null;
+  const visible = showAll ? entries : entries.slice(0, RECENT);
+
+  return (
+    <div className="space-y-1 border-t border-stone-100 pt-2 text-[11px] text-stone-600" data-testid="notification-log-timeline">
+      {visible.map((e, i) => (
+        <button
+          key={str(e.log.id) || i}
+          type="button"
+          onClick={() => setOpen(e)}
+          data-testid="notification-log-item"
+          className="flex w-full items-start justify-between gap-2 rounded px-1 py-0.5 text-left hover:bg-stone-50"
+        >
+          <span className="min-w-0 break-words">
+            <span className="font-mono text-stone-400">{toKstDateTime(str(e.log.createdAt)).slice(0, 16)} </span>
+            {e.kind === 'mail'
+              ? `[메일] ${str(e.log.systemTemplateCode) || 'MANUAL'} → ${str(e.log.recipientEmail)}`
+              : `[TG:${str(e.log.targetType)}] ${str(e.log.eventType)}`}
+            {e.log.errorMessage ? <span data-testid="timeline-error" title={str(e.log.errorMessage)} className="line-clamp-3 text-rose-700 [overflow-wrap:anywhere]">{str(e.log.errorMessage)}</span> : null}
+          </span>
+          <span className="shrink-0 font-semibold">{str(e.log.status)}</span>
+        </button>
+      ))}
+      {entries.length > RECENT && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          data-testid="notification-log-toggle"
+          className="px-1 font-semibold text-[#8B2635] underline"
+        >
+          {showAll ? '최근만 보기' : `전체 보기 (${entries.length})`}
+        </button>
+      )}
+      {open && (
+        <DetailDialog
+          title={open.kind === 'mail' ? '이메일 발송 기록' : '텔레그램 발송 기록'}
+          rows={recordRows(open.log, LABELS)}
+          raw={open.log}
+          onClose={() => setOpen(null)}
+          testId="notification-log-detail"
+        />
+      )}
+    </div>
+  );
+}
