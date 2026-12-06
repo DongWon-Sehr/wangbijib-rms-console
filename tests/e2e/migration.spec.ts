@@ -6,7 +6,6 @@ const ID_A = 'aaaaaaaa-0000-4000-8000-000000000005';
 const ID_B = 'aaaaaaaa-0000-4000-8000-000000000008';
 const ID_KRW = 'aaaaaaaa-0000-4000-8000-000000000004';
 const ID_PAX = 'aaaaaaaa-0000-4000-8000-000000000006';
-const SHOTS = '/private/tmp/claude-501/s/516088993263/scratchpad';
 
 type Body = { mode: 'preview' | 'apply'; csv: string; krwPerUsd?: number; paxOverrides?: Record<string, number> };
 const result = (mode: 'preview' | 'apply', inserted: number, existing: number, krwPerUsd?: number, paxOverrides?: Record<string, number>) => ({
@@ -114,7 +113,7 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await expect(pax).toBeVisible(); // stays listed (with the entered value) after the re-preview
   await expect(page.getByTestId('migration-hint')).toHaveCount(0);
   await expect(page.getByTestId('migration-apply')).toBeEnabled();
-  await page.screenshot({ path: `${SHOTS}/migration-krw-${test.info().project.name.startsWith('mobile') ? 'mobile' : 'desktop'}.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('migration-krw.png'), fullPage: true });
 
   await page.getByTestId('migration-apply').click();
   await expect(page.getByTestId('migration-confirm')).toContainText('신규 5건');
