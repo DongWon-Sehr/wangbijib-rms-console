@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.52  
-**최근작성일:** 2026.12.06 10:40:08  
+**버전:** Draft 0.53  
+**최근작성일:** 2026.12.06 11:39:58  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -50,7 +50,7 @@
    - `PENDING` (`403 ACCOUNT_PENDING_APPROVAL`): 승인 대기 안내 화면(`/pending`, 가입 신청 정보 표시 + 본사 관리자 승인 안내)으로 이동
    - `REJECTED` / `DISABLED` (`403 ACCOUNT_REJECTED` / `ACCOUNT_DISABLED`): 접근 거부 화면(`/denied`, 기존 `ViewDenied` 계승 — 다른 계정으로 재로그인 버튼) 표시. 안내 문구는 에러 코드로 분기한다: `ACCOUNT_REJECTED` → "가입이 거절되었습니다. 본사 관리자에게 문의하세요.", `ACCOUNT_DISABLED` → "비활성화된 계정입니다. 본사 관리자에게 문의하세요." 거절 사유는 표시하지 않으며, 거절·비활성화 안내 이메일은 발송되지 않는다.
 4. `ADMIN`은 상단 알림(Bell)의 **`가입 승인 대기`** 배지, 텔레그램 가입 알림의 `승인 페이지 열기` 링크(`/settings?tab=users&status=PENDING` — 승인 대기 목록이 바로 열림) 또는 `/settings?tab=users`에서 대기 계정에 역할(`ADMIN`/`MANAGER`/`VIEWER`)과 허용 지점을 지정해 `승인`(`POST /admin/users/:id/approve`) 또는 `거절`(`POST /admin/users/:id/reject`) 처리한다.
-5. 앱 초기 진입 시 `GET /api/v1/admin/auth/me`로 현재 사용자(`id`, `email`, `name`, `provider`, `role`, `approvalStatus`, `branchIds`)를 로드하고, 명시적 로그아웃 시 `POST /api/v1/admin/auth/logout` 호출 후 캐시를 초기화하고 `BroadcastChannel`로 동일 브라우저의 모든 탭에 로그아웃을 전파한다.
+5. 앱 초기 진입 시 `GET /api/v1/admin/auth/me`로 현재 사용자(`id`, `email`, `name`, `provider`, `role`, `approvalStatus`, `branchIds`)를 로드하고, 명시적 로그아웃은 `로그아웃` 버튼 → 확인창(`logout-confirm-dialog`, `취소`/`로그아웃`)에서 확정해야 하며, 확정 시 `POST /api/v1/admin/auth/logout` 호출 후 캐시를 초기화하고 `BroadcastChannel`로 동일 브라우저의 모든 탭에 로그아웃을 전파한다.
 6. **Kakao `email = NULL` 계정 표시 규칙:** 카카오 OAuth에서 이메일을 미제공한 계정은 `email`이 `null`일 수 있다. 프로필 드롭다운, 사용자 관리 테이블, 활동 로그 등 모든 UI에서 빈칸 대신 **`이름 (Kakao · 이메일 미제공)`** 형태로 일관 표시하며, 내부 식별은 `id`를 사용한다.
 
 ### 2.2 역할별(RBAC) 메뉴 및 액션 매트릭스

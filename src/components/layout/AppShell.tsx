@@ -27,6 +27,7 @@ import { useAdminEvents, type SseStatus } from '../../features/notifications/use
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { formatKstFeedTime } from '../../utils/kst';
+import { ModalFrame } from '../ui/ModalFrame';
 import { useDialogLayer } from '../ui/useDialogLayer';
 
 const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
@@ -156,6 +157,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     };
   }, [openMenu]);
 
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
   async function handleLogout() {
     await logout.mutateAsync();
     broadcastLogout();
@@ -408,7 +410,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           <div className={`flex gap-1.5 ${collapsed ? 'flex-col items-center' : 'items-center'}`}>
             <button
               type="button"
-              onClick={() => void handleLogout()}
+              onClick={() => setLogoutConfirm(true)}
               disabled={logout.isPending}
               data-testid="logout-btn"
               title="로그아웃"
@@ -434,6 +436,31 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           </div>
         </div>
       </aside>
+
+      {logoutConfirm && (
+        <ModalFrame title="로그아웃" onClose={() => setLogoutConfirm(false)} busy={logout.isPending} testId="logout-confirm-dialog">
+          <p className="text-stone-700">로그아웃하시겠습니까? 열려 있는 다른 탭도 함께 로그아웃됩니다.</p>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => setLogoutConfirm(false)}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => void handleLogout()}
+              data-testid="logout-confirm-btn"
+              className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
+            >
+              {logout.isPending ? '로그아웃 중...' : '로그아웃'}
+            </button>
+          </div>
+        </ModalFrame>
+      )}
 
       <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
       {hqChannelMissing && (

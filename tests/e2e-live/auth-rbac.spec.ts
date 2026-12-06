@@ -65,6 +65,7 @@ test('logout ends the session; protected pages redirect to login again', async (
   await loginContext(context, ADMIN);
   await page.goto('/reservations');
   await page.getByTestId('logout-btn').click();
+  await page.getByTestId('logout-confirm-btn').click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/calendar');
   await expect(page).toHaveURL(/\/login$/);
