@@ -103,11 +103,12 @@ test('mail templates: create and delete a manual template', async ({ page }) => 
   await page.getByPlaceholder(/템플릿 이름/).fill(name);
   await page.getByPlaceholder(/메일 제목/).fill('Notice for [[customer_name]]');
   await page.getByPlaceholder(/HTML 본문/).fill('<p>Dear [[customer_name]], live QA.</p>');
+  await expect(page.getByTestId('mail-preview-subject')).toHaveText(/^Notice for /);
   await page.getByRole('button', { name: '등록' }).click();
-  await expect(page.getByText(name)).toBeVisible();
-  page.once('dialog', (d) => void d.accept());
-  await page.locator('div').filter({ hasText: name }).filter({ has: page.getByRole('button', { name: '삭제' }) }).last().getByRole('button', { name: '삭제' }).click();
-  await expect(page.getByText(name)).toBeHidden();
+  await expect(page.getByTestId('mail-template-list').getByText(name)).toBeVisible();
+  await page.getByTestId('mail-template-editor').getByRole('button', { name: '삭제' }).click();
+  await page.getByTestId('mail-template-delete-confirm').click();
+  await expect(page.getByTestId('mail-template-list').getByText(name)).toBeHidden();
 });
 
 test('telegram channels: saving HQ hides the ADMIN banner; restore to empty', async ({ page }) => {
