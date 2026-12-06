@@ -11,6 +11,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.76.2
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      jodit:
+        specifier: ^4.21.1
+        version: 4.21.1
       lucide-react:
         specifier: ^0.511.0
         version: 0.511.0(react@19.3.1)
@@ -939,6 +942,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jodit@4.21.1:
+    resolution: {integrity: sha512-5b5gLs6GwZNrzgT+vf3SJDCqORJpqHw9KJ6/zGotbFojw+BWmfKPj6WbpnP168O/9F0ztqENOUsbpzPIXW5e5w==}
 
   js-levenshtein@1.1.6:
     resolution: {integrity: sha512-X2BB11YZtrRqY4EnQcLX5Rh373zbK4alC1FW7D7MBhL2gtcC17cTnr6DmfHZeS0s2rTHjUTMMHfG7gO8SSdw+g==}
@@ -2214,6 +2220,8 @@ snapshots:
   is-potential-custom-element-name@1.0.1: {}
 
   jiti@2.7.0: {}
+
+  jodit@4.21.1: {}
 
   js-levenshtein@1.1.6: {}
 

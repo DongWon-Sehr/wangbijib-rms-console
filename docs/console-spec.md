@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.56  
-**최근작성일:** 2026.12.07 02:52:17  
+**버전:** Draft 0.57  
+**최근작성일:** 2026.12.07 07:11:01  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -23,7 +23,7 @@
 | **계승** | GNB 실시간 알림(Bell) & 실시간 푸시 | Fastify SSE(`GET /api/v1/admin/events`) 기반 1초 이내 자동 리페치 + 변경 행 하이라이트(+ 수동 새로고침 · 창 포커스 리페치), 경량 배지(`GET /admin/notifications/counts`) 및 클릭 시 지연 로딩(`GET /admin/notifications/items`) — 4종 이슈(이메일 오류·텔레그램 실패·방문임박·가입승인대기) |
 | **신규** | 예약 알림 피드 | 헤더 `예약 알림` 활동 피드(`GET /admin/notifications/activity`) — 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함) 최신순, 사용자별 미확인 배지(`admin_users.activity_feed_seen_at`) |
 | **계승** | 예약 상세·수정 및 3종 메모 | Radix UI / shadcn `Sheet`(데스크톱 우측 드로어 / 모바일 풀·바텀 시트) + `Dialog`, 고객 요청(`notes`, 읽기 전용), 매장 공유(`internalNotes`, 텔레그램 알림 포함), 비공개 메모(`privateNotes`, 콘솔 전용·텔레그램 비공개) 구분 |
-| **계승** | 이메일 오타 교정 및 템플릿 메일 | API 제공 오타 도메인 추천(`suggestedEmail`)·주소 변경 시 **관리 토큰 재발급(회전)** + 확정메일 재발송, 직원 수동 템플릿(명시적 `requiresAltBranch` 토글) 메일 발송 및 `확정 메일 재발송` 옵션 *(자동 발송 메일은 API 코드 내 버전 관리 템플릿으로 이전 — 콘솔 편집 불가)* |
+| **계승** | 이메일 오타 교정 및 템플릿 메일 | API 제공 오타 도메인 추천(`suggestedEmail`)·주소 변경 시 **관리 토큰 재발급(회전)** + 확정메일 재발송, 직원 수동 템플릿(명시적 `requiresAltBranch` 토글) 메일 발송 및 `확정 메일 재발송` 옵션 *(자동 발송 메일 문구는 DB(`mail_templates.system_code`) 한 곳에만 있음 — 콘솔 `설정 > 메일 템플릿` 에서 `ADMIN` 이 제목·본문만 수정, 삭제 불가)* |
 | **계승** | 지점별 슬롯 목록·날짜 지정 오버라이드 | 지점 슬롯 목록(`slot_defaults`) 기반 시간대×지점 피벗 테이블, 기본 슬롯(지점별 10분 단위 시간대 추가·삭제, `capacity >= 0` 숫자, 기본 `1`, `0` = 마감, `선택 지점에 일괄 적용`), 단일· **다중 날짜(`dates: string[]`)** 오버라이드(`capacity` `1` 열림 / `0` 임시 마감, `capacity: null`로 해제 시 행 삭제 후 기본값 복귀) |
 | **계승** | 활동 감사 로그 | 기간·검색·대상 유형·결과 필터, `changesJson` 경량 변경 필드 Diff 테이블 표시(민감 키 자동 제외) |
 | **제거** | Google Sheets 상시 동기화 | PostgreSQL 단일 저장소로 전환. 초기 이관된 과거 데이터는 별도 플래그나 읽기 전용 잠금 없이 방문·생성 일자로 자연스럽게 구분 조회 |
@@ -84,7 +84,8 @@
 | 설정 — 지점 텔레그램 채널 ID(`telegramChatId`) 조회·수정 | O | X (필드 숨김, API 응답 제외 · 수정 시 `403 FORBIDDEN`) | X (필드 숨김) |
 | 설정 — **텔레그램** 탭: 본사 예약(`HQ`)·알림(`ALERT`) 채널 및 지점별 채널 ID 조회·수정 (`GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code`) | O | X (탭 숨김) | X (탭 숨김) |
 | 설정 — 신규 지점 등록 | O | X | X |
-| 설정 — **직원 수동 메일 템플릿** CRUD *(자동 발송 메일은 API 코드에서 관리, 콘솔 비노출)* | O | **O (생성·수정·삭제 자유)** | O (조회만) |
+| 설정 — **직원 수동 메일 템플릿** CRUD | O | **O (생성·수정·삭제 자유)** | O (조회만) |
+| 설정 — **자동 발송 메일** 제목·본문 수정 *(삭제·비활성 불가)* | O | X (조회만) | X (조회만) |
 | 설정 — 사용자·가입 승인 및 지점 권한 관리 (마지막 `ADMIN` 보호) | O | X (탭 숨김) | X (탭 숨김) |
 | **활동 로그 (`/activity-logs`)** 조회 | O | X (메뉴 숨김) | X (메뉴 숨김) |
 
@@ -411,18 +412,25 @@
     - **Zod 클라이언트 유효성 검증:** 영업일(`isClosed = false`)은 `openTime < closeTime` 필수이며, 브레이크타임은 `breakStartTime`·`breakEndTime`이 **모두 `null`** 이거나 **`openTime < breakStartTime < breakEndTime <= closeTime`** 조건을 충족해야 저장된다.
     - 영업시간 외 슬롯은 자동 미노출되고 브레이크타임 구간 슬롯은 `BREAK_TIME`으로 비활성화된다. 상단에 `"공휴일에 일요일 영업시간을 쓰려면 '공휴일 일요일 영업시간 적용'을 켜세요. 그 밖의 명절·특수일 휴무 및 단축 영업은 슬롯 관리 탭의 다중 날짜 지정 오버라이드로 설정하세요"` 안내를 표시한다.
 
-#### 탭 3. 메일 템플릿 관리 (`tab=mail`, `ModalMailTemplate` 계승 · 직원 수동 템플릿 전용)
-**연동 API:** `GET/POST/PATCH/DELETE /admin/mail-templates`, `POST /admin/mail-templates/preview` (구현: `src/features/settings/MailTemplatesTab.tsx`)
-- **관리 범위:** 이 탭은 **직원 수동 발송 템플릿만** 관리한다. 자동 발송 메일(`BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `MANAGE_LINK_RESEND`, `PAYMENT_EXPIRED_VOIDED`, `BOOKING_TRANSFERRED`)은 API 코드베이스의 버전 관리 영문 템플릿(메일 코드당 1벌, 언어 개념 없음)으로 렌더링되며 DB에 저장되지 않고 콘솔에서 조회·편집할 수 없다(변경 시 배포 필요). 탭 상단에 이 안내 문구를 표시한다.
-- **권한:** **`MANAGER` 이상(`ADMIN`·`MANAGER`)이 생성·수정·삭제를 자유롭게 수행** 할 수 있으며 `VIEWER`는 조회만 가능하다(첫 템플릿을 읽기 전용으로 열고 미리보기는 사용 가능, `새 템플릿`·변수 버튼·저장·삭제 숨김).
-- **화면 구성 (현재 구현):** 좌측 목록 + 우측 편집기·미리보기(넓은 화면 3단, 좁으면 세로 배치).
-  - **목록:** `MANAGER+`는 맨 위 `[+ 새 템플릿]`. 항목은 템플릿명·제목, `비활성`(취소선)·`대체 지점` 배지. 클릭하면 편집기에 불러온다.
-  - **편집기:** 템플릿명(≤100자), 메일 제목(≤200자, 변수 지원), 본문 HTML `textarea`(고정폭), `대체 지점 선택 필수`(`requiresAltBranch`), 기존 템플릿은 `활성`(`isActive`, 끄면 드로어 수동 발송 목록에서 숨김) 체크박스. 새 템플릿은 `[등록]`, 기존 템플릿은 변경이 있을 때만 `[저장]`·`[되돌리기]`. `[삭제]`는 확인 `Dialog`(되돌릴 수 없음, 잠시 안 쓸 템플릿은 `활성` 해제 권장)를 거친다.
-  - **변수 삽입 버튼:** 그룹별(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력) 버튼(메일 본문이 영문이므로 레거시 배지처럼 변수 이름 `customer_name` 등을 그대로 표시하고 한글 설명은 마우스 오버)을 누르면 `[[변수]]`가 마지막으로 선택한 칸(제목 또는 본문)의 커서 위치에 들어간다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
-  - **`requiresAltBranch` 자동 체크:** 제목·본문에 `[[alt_` 변수가 있으면 자동으로 켜지고 해제할 수 없다(안내 표시). 변수가 없으면 직원이 직접 켜고 끈다. 저장 값은 명시적 불리언 필드다.
-  - **미리보기:** 입력 후 0.4초 뒤 `POST /admin/mail-templates/preview`로 서버 렌더링(샘플 고객 Jane Doe·4명·7일 뒤 18:30, 첫 번째 지점·대체 지점은 두 번째 지점 실제 정보, 실제 발송과 같은 이스케이프·브랜드 헤더/로고/푸터). 렌더링된 제목과 HTML을 **빈 `sandbox` iframe** 에 표시한다(스크립트·폼·동일 출처 접근 차단).
+#### 탭 3. 메일 템플릿 관리 (`tab=mail`, `ModalMailTemplate` 계승 · 자동 발송 메일 + 직원 수동 템플릿)
+**연동 API:** `GET /admin/system-mail-templates`, `PUT /admin/system-mail-templates/:code`, `GET /admin/mail-template-presets`, `GET/POST/PATCH/DELETE /admin/mail-templates`, `POST /admin/mail-templates/preview` (구현: `src/features/settings/MailTemplatesTab.tsx`, 에디터 `src/components/ui/RichHtmlEditor.tsx`)
+- **관리 범위:** 좌측 목록은 **`자동 발송 메일`** 과 **`수동 메일 템플릿`** 두 구역으로 나뉜다. 탭 상단 안내: 자동 발송 메일은 시스템이 자동으로 보내는 메일로 삭제할 수 없고 제목·본문만 수정할 수 있으며(관리자), 수동 템플릿은 직원이 예약 상세에서 골라 직접 보내는 메일이다.
+  - **자동 발송 메일:** `BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `BOOKING_TRANSFERRED`, `VISIT_REMINDER`, `MANAGE_LINK_RESEND`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `PAYMENT_EXPIRED_VOIDED` (API 반환 순서). 문구(영문, 언어 개념 없음)는 DB(`mail_templates` 의 `system_code` 행) 한 곳에만 있고 코드 기본값·수정본 구분이 없다. 콘솔은 `GET /admin/system-mail-templates` 의 `code`·`id`·`name`·`description`(한글)·`subject`·`bodyHtml`·`updatedAt`·`variables` 를 쓴다. 수동 템플릿 목록(`GET /admin/mail-templates`)에는 자동 메일 행이 섞이지 않는다(API가 거름).
+- **권한:** 수동 템플릿은 **`MANAGER` 이상(`ADMIN`·`MANAGER`)이 생성·수정·삭제를 자유롭게 수행** 하고, 자동 발송 메일은 **`ADMIN` 만** 제목·본문을 수정한다. 그 밖에는 읽기 전용(`읽기 전용` 배지, 변수 패널·저장 숨김, 툴바 비활성, 미리보기는 사용 가능). `VIEWER`는 첫 자동 발송 메일(없으면 첫 수동 템플릿)을 읽기 전용으로 연다.
+- **화면 구성 (현재 구현):** 좌측 목록 + 우측 편집기·미리보기(1600px 이상 3단, 그보다 좁으면 편집기 아래 미리보기).
+  - **목록:** `자동 발송 메일` 구역은 이름 + `자동` 배지·제목. `수동 메일 템플릿` 구역은 `MANAGER+`에게 맨 위 `[+ 새 템플릿]`, 항목은 템플릿명·제목, `비활성`(취소선)·`대체 지점` 배지. 클릭하면 편집기에 불러온다.
+  - **자동 발송 메일 편집기:** 이름(읽기 전용)·설명, 메일 제목(≤200자), 본문 리치 에디터, 해당 메일의 `variables` 로 제한된 변수 패널, 변경이 있을 때 `[저장]`(`PUT /admin/system-mail-templates/:code`, `{ subject, bodyHtml }`)·`[되돌리기]`. 삭제·`활성`·`대체 지점 선택 필수` 없음.
+  - **수동 템플릿 편집기:** 템플릿명(≤100자), 메일 제목(≤200자, 변수 지원), 본문 리치 에디터, `대체 지점 선택 필수`(`requiresAltBranch`), 기존 템플릿은 `활성`(`isActive`, 끄면 드로어 수동 발송 목록에서 숨김) 체크박스. 새 템플릿은 `[등록]`, 기존 템플릿은 변경이 있을 때만 `[저장]`·`[되돌리기]`. `[삭제]`는 확인 `Dialog`(되돌릴 수 없음, 잠시 안 쓸 템플릿은 `활성` 해제 권장)를 거친다. 본문이 비어 있으면 `[등록]`·`[저장]` 비활성.
+  - **메일 제목 입력:** 본문과 같이 `[[key]]` 를 영문 키 배지로 보여 주는 한 줄 입력(`TokenInput`, 가벼운 `contentEditable`). 서식·툴바 없음, `Enter` 무시, 붙여넣기는 평문만(줄바꿈은 공백), 끌어 놓기 막음, 최대 200자(넘는 입력은 받지 않음), 읽기 전용 지원. 저장 값은 순수 텍스트 + `[[key]]`(HTML 태그·엔티티 없음, `&`·`<` 는 문자 그대로). 변수 패널은 마지막 포커스가 제목이면 제목 커서 위치에 배지를 넣는다.
+  - **편집기 배치:** 위에서부터 [메일 제목] → [본문 에디터 | 변수 패널] 순서다. 변수 패널은 본문 오른쪽 약 220px 세로 패널(최대 높이 560px, 내부 스크롤, sticky)이고, 폼이 좁으면(컨테이너 672px 미만) 본문 아래로 내려간다. 편집기·미리보기는 1600px 이상 화면에서만 좌우로 놓고 그보다 좁으면 세로로 쌓는다.
+  - **본문 리치 에디터 (`RichHtmlEditor`, **Jodit** (`jodit`, MIT) 기반, 레거시 Summernote 대응, 메일 탭에서만 지연 로드):** 툴바는 문단 스타일(본문/제목 1/제목 2), 굵게·기울임·밑줄·취소선, 글자 색·배경 색, 왼쪽/가운데/오른쪽 정렬, 글머리/번호 목록, 링크, 표, 이미지(URL만), 구분선, `블록 ▾`, 서식 지우기, 실행 취소/다시 실행, 소스 보기(일반 `textarea`), 전체 화면. 한국어 번역(`language: 'ko'`). 파일 업로드·파일 브라우저·외부 CDN(Ace·js-beautify)은 끈다. 표·인라인 스타일·`data-if` 등 메일 HTML은 그대로 두며 `<b>`→`<strong>` 같은 태그 교체도 끈다. 본문 영역은 실제 메일 본문 칸처럼 보이게 꾸민다(최대 너비 560px 흰 카드, `-apple-system`/`Segoe UI` 14px, 줄 간격 1.6, 글자색 `#292524`). 표는 셀을 누르면 Jodit 셀 팝업(배경·정렬·셀 병합/분할·열 추가(이전/다음)·행 추가(위/아래)·머리글 행·행/열/표 삭제)이 뜬다. Jodit 기본 플러그인에 없는 `select`·`select-cells`(셀 팝업)·`resize-cells`·`table-keyboard-navigation` 을 따로 불러온다(이전에는 이 둘이 빠져 표 편집이 안 됐음). 새 열의 셀은 같은 행 옆 셀의 인라인 `style` 을 이어받고, 새 행은 기준 행을 복제하되 `data-if`(와 편집기용 툴팁)는 지워 빈 새 행이 메일에서 숨겨지지 않게 한다. 저장할 때는 Jodit 의 지연 동기화를 기다리지 않고 편집기에서 현재 값을 바로 읽는다(입력 직후 저장해도 마지막 글자가 빠지지 않음).
+  - **`블록 ▾` 프리셋:** `GET /admin/mail-template-presets`(`VIEWER+`, `{ key, name, html }[]`)로 받은 HTML을 커서 위치에 **편집 가능한 실제 HTML** 로 넣는다. 메뉴는 영문 `key`(`reservation_details`, `manage_button`)를 보여 주고 한글 `name` 은 보조 문구·툴팁으로 둔다. 예약 상세 표는 일반 `<table>`(라벨 + `[[reservation_code]]` 같은 인라인 변수)이라 Jodit 표 편집(행·열 추가·삭제)으로 고친다. `data-if="notes"` 같은 속성이 있는 행은 값이 비면 발송 시 서버가 뺀다 — 편집기에서는 행 첫 칸 글자 뒤에 작은 회색 `숨김` 태그(편집기 CSS, 저장 안 됨)와 행 툴팁 `notes 값이 없으면 메일에서 숨김` 으로 알린다. 표 셀 메뉴의 **`값 없으면 숨김`** 은 행 단위 켜기/끄기 토글로, 켜면 그 행에 든 변수(배지 + `href` 속의 토큰)를 자동으로 조건에 넣는다(여러 개면 `data-if="a,b"` — 모두 비었을 때만 숨김). 변수가 없는 행에서는 비활성이고, 저장 값에는 `data-if` 만 남는다(툴팁 속성은 저장 전에 제거). 관리 버튼은 `<p><a href="[[manage_url]]" style=…>Manage / Modify Reservation</a></p>` 이며 버튼 글자는 편집기에서 바로 고친다.
+  - **변수 표시:** 텍스트 속 `[[key]]` 는 영문 키가 적힌 편집 불가 배지(`<span data-var>`)로 보인다(예전 템플릿의 `[[reservation_details]]`·`[[manage_button]]` 도 일반 배지). Jodit 값 경계(`beforeSetNativeEditorValue`/`afterGetValueFromEditor`)에서 바꾸므로 저장 값·소스 보기·실행 취소 기록에는 항상 `[[key]]` 만 남고 배지 마크업은 남지 않는다. 태그 속성 안의 변수(`href="[[manage_url]]"` 등)는 배지로 바꾸지 않는다.
+  - **변수 패널:** 상단 검색칸(영문 키·한글 설명으로 목록 필터, 자동완성 아님 — `[[` 자동완성은 만들지 않음), 그룹(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력 / 계산 문단 / 기타)은 접기·펼치기, 항목은 영문 키 한 줄(고정폭, 넘치면 말줄임), 한글 설명은 마우스 오버로만 보여 준다. 누르면 마지막으로 선택한 칸에 즉시 들어간다 — 제목은 커서 위치에 `[[변수]]`, 본문은 커서 위치(포커스가 없었으면 마지막 커서, 그것도 없으면 본문 끝)에 배지, 소스 보기에서는 `textarea` 커서 위치에 원문 토큰. 계산 문단 `deposit_notice`(보증금 안내 문단)·`reservation_list`(예약 목록, 링크 재발송)는 해당 자동 발송 메일의 `variables` 에 있을 때만 보이며, 제목에서는 빈 값이 되므로 항상 본문에 들어간다(툴팁 `본문 전용`). `reservation_details`·`manage_button` 은 패널에 보이지 않는다(`블록 ▾` 프리셋으로 대체, 서버는 기존 템플릿 호환으로 계속 렌더링). 자동 발송 메일은 API `variables` 에 있는 것만, 수동 템플릿은 계산 문단을 뺀 전체를 보여 준다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
+  - **`requiresAltBranch` 자동 체크 (수동 템플릿):** 제목·본문에 `[[alt_` 변수가 있으면 자동으로 켜지고 해제할 수 없다(안내 표시). 변수가 없으면 직원이 직접 켜고 끈다. 저장 값은 명시적 불리언 필드다.
+  - **미리보기:** 입력 후 0.4초 뒤 `POST /admin/mail-templates/preview`(자동 발송 메일이면 `systemCode` 포함)로 서버 렌더링(샘플 고객 Jane Doe·4명·7일 뒤 18:30, 첫 번째 지점·대체 지점은 두 번째 지점 실제 정보, 실제 발송과 같은 이스케이프·브랜드 헤더/로고/푸터). 렌더링된 제목과 HTML을 **빈 `sandbox` iframe** 에 표시한다(스크립트·폼·동일 출처 접근 차단).
   - **미저장 경고:** 편집 중 다른 템플릿 선택·설정 탭 전환·경로 이동은 확인을 거친다(5.3절 공용 가드).
-- **HTML 보안:** 서버는 저장·미리보기 시 `<script>`·인라인 이벤트 핸들러·`javascript:` URI를 제거한다. 화이트리스트 기반 sanitize와 WYSIWYG(TipTap 등) 에디터는 아직 도입하지 않았다(새 의존성 필요 — 보류, api dev-checklist S-14).
+- **HTML 보안:** 서버는 저장·미리보기 시 `<script>`·인라인 이벤트 핸들러·`javascript:` URI를 제거한다. 화이트리스트 기반 sanitize는 아직 도입하지 않았다(새 의존성 필요 — 보류, api dev-checklist S-14). Jodit 링크 대화상자는 주소 형식을 제한하지 않으므로 이 서버 제거 규칙에 의존한다.
 - **수동 메일 발송 모달 연동:** 예약 상세 드로어의 수동 메일 발송 `Dialog`에서 이 탭의 활성 템플릿과 `확정 메일 재발송` 옵션을 선택할 수 있다(4.2절).
 
 #### 탭 4. 사용자 · 가입 승인 및 지점 권한 관리 (`tab=users`, `ADMIN` 전용)
@@ -537,7 +545,7 @@
 | 라우팅 | **React Router v7** | 선언적 라우트, `useSearchParams` 필터 단일 원천, `useBlocker` 미저장 이탈 경고, RBAC Route Guard |
 | 서버 상태 & 실시간 푸시 | **TanStack Query (React Query) v5 + Fastify SSE** | Query Key Factory 기반 정밀 캐시 무효화, `useAdminEvents()` SSE(`< 1초`) 실시간 푸시 + `refetchOnWindowFocus: true`, Mutation `retry: false` 기본화 |
 | 폼 / 검증 | **React Hook Form + Zod** | 예약 수정, 지점 다국어·요일별 영업시간(`operatingHours`), 다중 날짜 슬롯 일괄 입력 등 복잡한 폼의 Dirty 추적 및 유효성 검증 |
-| 리치 에디터 | **TipTap** (`React.lazy` 분할) | 기존 jQuery 기반 Summernote Lite 대체, HTML Sanitization 및 `[[manage_url]]` 치환 변수 보호 |
+| 리치 에디터 | **Jodit** (`jodit`, MIT, `React.lazy` 분할) | 기존 jQuery 기반 Summernote Lite 대체, 임의 메일 HTML 보존·소스 보기, `[[key]]` 변수 배지·`블록` 프리셋 |
 | 차트 | **Recharts** (`React.lazy` 분할) | `/analytics` 전용 동적 분할 로드로 초기 번들 영향 차단 |
 | 날짜/시간 | **date-fns + `@date-fns/tz`** | `Asia/Seoul (KST)` 고정 포맷팅 및 가승인 만료일(`depositExpiresAt`) 대비 날짜 연기 재승인 필요 여부(새 방문일 + 3일) 계산 |
 | API 타입 생성 | **`openapi-typescript` + `openapi-fetch`** | `wangbijib-rms-api` OpenAPI 3.1 스펙 기반 타입 안전 HTTP 클라이언트 자동 생성 및 CI 드리프트 차단 |
@@ -684,7 +692,7 @@ export const queryKeys = {
 - **`BroadcastChannel('wbj-console-sync')` 로그아웃 전파 (`logoutSync.ts`):** 한 탭에서 로그아웃하거나, 로그인 상태(`['admin','me']` 캐시 존재)에서 조회·변경이 `401 UNAUTHORIZED`를 받으면 즉시 전 탭에 브로드캐스트하여 SSE 연결을 닫고 캐시를 비운 뒤 `/login`으로 이동한다. 데이터 캐시는 탭 간에 브로드캐스트하지 않으며, 각 탭이 공유 SSE 스트림(위)의 이벤트로 자체 캐시를 갱신한다.
 
 #### 6) 코드 스플리팅 및 미저장 이탈 경고
-- **라우트·탭 코드 스플리팅:** `AnalyticsPage`(Recharts 포함)와 `MailTemplateTab`/`MailTemplateDialog`(TipTap 포함)은 `React.lazy` + `Suspense`로 분리하여 기본 예약 관리 화면(`/reservations`)의 초기 번들 크기를 최소화한다.
+- **라우트·탭 코드 스플리팅:** `AnalyticsPage`(Recharts 포함)와 `MailTemplatesTab` 의 `RichHtmlEditor`(Jodit)는 `React.lazy` + `Suspense`로 분리하여 기본 예약 관리 화면(`/reservations`)의 초기 번들 크기를 최소화한다.
 - **미저장 이탈 경고:** 라우터는 Data Router(`createBrowserRouter` + `RouterProvider`)를 사용해 `useBlocker`를 쓴다. React Router는 활성 blocker를 하나만 허용하고 예약 드로어는 모든 경로에 마운트되므로, Dirty 폼은 `useUnsavedChangesGuard(dirty)`로 공용 레지스트리에 등록하고 `App`의 단일 `UnsavedChangesBlocker`가 경로가 바뀌는 이동(뒤로 가기·메뉴·링크, 같은 경로의 쿼리 변경은 제외)을 `window.confirm`으로, 새로고침·탭 닫기를 `beforeunload`로 확인한다. 적용 대상: 예약 드로어 편집·지점 이동 폼(닫기 X/ESC도 확인, 이동을 확인하면 편집을 버리고 닫힘), 설정 `slots` 탭 기본 슬롯 편집 초안·날짜 지정 오버라이드 `Dialog`(필드를 바꾼 뒤 X/ESC 닫기도 확인, 지점 선택 변경 시 초안 폐기 확인), `branches` 탭 지점 설정 폼(필드 변경 후 저장 전), `mail` 탭 템플릿 편집기(새 템플릿 입력·기존 템플릿 수정, 다른 템플릿 선택 시에도 확인). 설정 탭 전환(`?tab=`)도 Dirty면 확인하며, 확인하면 입력을 버린다.
 - *(원 설계)* `ReservationSheet`, `SlotBatchDialog`, 지점 설정 `Dialog`, 메일 템플릿 편집 `Dialog`에서 폼이 Dirty 상태일 때 닫기(X/ESC/오버레이 클릭), React Router 이동(`useBlocker`), 브라우저 새로고침·탭 닫기(`beforeunload`) 시 확인 경고를 표시한다.
 
@@ -751,5 +759,5 @@ export const queryKeys = {
 | `ViewCalendar.html` | `features/calendar/CalendarPage.tsx` (`/calendar`) | **전면 재구축** (Google Calendar iFrame 제거 → 전용 `GET /admin/calendar` 기반 일/주/월 예약·잔여 슬롯 캘린더) |
 | `ViewSettings.html` | `features/settings/SettingsPage.tsx` (`/settings`) | 계승 + 확장 (슬롯·지점·메일·사용자·공휴일·텔레그램 6탭 구조, 지점별 슬롯 목록(`slot_defaults`)·다중 날짜 `PATCH /admin/slots/overrides`, 한국 공휴일 목록(`public_holidays`) 관리 및 지점별 `holidayUsesSundayHours`) |
 | `ModalSystemSettings.html` | `features/settings/*Dialog.tsx` (도메인별 `Dialog` 분리) | 계승 + 확장 (지점 `calendar_id` 제거 → `nameI18n`/`descriptionI18n`/`promoTextI18n`, 3단계 `bookingMode`, 마감 정책 및 요일별 영업시간·브레이크타임(`operatingHours`) 설정 UI 추가) |
-| `ModalMailTemplate.html` | `features/settings/MailTemplateDialog.tsx` | 계승 + 교체 (Summernote → TipTap 지연 로드, 직원 수동 템플릿 전용(자동 발송 메일은 API 코드로 이전), `requiresAltBranch` 토글, HTML Sanitization·`[[manage_url]]` 보호) |
+| `ModalMailTemplate.html` | `features/settings/MailTemplatesTab.tsx` + `components/ui/RichHtmlEditor.tsx` | 계승 + 교체 (Summernote → Jodit 기반 `RichHtmlEditor`(변수 배지·`블록` 프리셋·소스 보기), 자동 발송 메일 제목·본문 수정(`ADMIN`) + 직원 수동 템플릿, `requiresAltBranch` 토글, 속성 안 `[[manage_url]]` 등은 배지화하지 않음) |
 | `ViewActivityLog.html` | `features/activity-logs/ActivityLogsPage.tsx` (`/activity-logs`) | 계승 + 확장 (`GUEST`/`ADMIN`/`SYSTEM`/`WEBHOOK` 주체 필터, 서버 페이지네이션, `changesJson` 민감 키 제외 경량 Diff 표) |

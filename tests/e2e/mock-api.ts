@@ -266,6 +266,8 @@ export async function mockConsoleApi(
 
   await page.route('**/api/v1/admin/slots/effective**', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/mail-templates', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/admin/system-mail-templates', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/admin/mail-template-presets', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/emails/bounced**', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/analytics/overview**', (route) => route.fulfill({ json: { data: ANALYTICS_OVERVIEW } }));
 
