@@ -141,5 +141,6 @@ test('no-show without deposit then ADMIN restore to CONFIRMED (reason required)'
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('노쇼');
   await page.getByTestId('status-reason-input').fill('고객 방문 확인 — 오처리 복구');
   await page.getByTestId('restore-confirmed-btn').click();
+  await page.getByTestId('confirm-status-submit').click();
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('확정');
 });

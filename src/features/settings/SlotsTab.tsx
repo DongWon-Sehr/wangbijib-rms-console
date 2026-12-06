@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AdminMe } from '../../api/queries';
+import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
@@ -139,25 +140,22 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
     <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs" data-testid="slots-tab">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={branchId}
-            onChange={(e) => {
+          <Select
+            value={pivot ? ALL_BRANCHES : branchId}
+            onChange={(v) => {
               if (!confirmDiscard(draft !== null)) return;
-              setBranchId(e.target.value);
+              setBranchId(v);
               setDraft(null);
               setApplyTo([]);
             }}
             aria-label="지점 선택"
             data-testid="slots-branch-select"
-            className="rounded-lg border border-stone-200 px-2 py-1.5"
-          >
-            {accessibleBranches.length > 1 && <option value={ALL_BRANCHES}>전체 지점 (시간대 × 지점)</option>}
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.nameI18n.ko}
-              </option>
-            ))}
-          </select>
+            options={[
+              ...(accessibleBranches.length > 1 ? [{ value: ALL_BRANCHES, label: '전체 지점 (시간대 × 지점)' }] : []),
+              ...branches.map((b) => ({ value: b.id, label: b.nameI18n.ko })),
+            ]}
+            className="w-48 rounded-lg border-stone-200 bg-white px-2 py-1.5"
+          />
           <div className="flex items-center gap-1">
             <button
               type="button"

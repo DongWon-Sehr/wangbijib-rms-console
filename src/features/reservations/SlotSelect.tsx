@@ -1,4 +1,5 @@
 import { useEffectiveSlots } from '../../api/queries';
+import { Select } from '../../components/ui/Select';
 
 /**
  * Time picker from `/admin/slots/effective`: `HH:mm (잔여 n)`, full slots `(마감)` selectable only with overbooking.
@@ -38,18 +39,26 @@ export function SlotSelect({
     );
   }
   const known = slots.some((s) => s.slotTime === value);
+  const options = slots.map((s) => {
+    const left = s.effectiveCapacity - s.bookedTeams;
+    const full = left <= 0;
+    return {
+      value: s.slotTime,
+      label: `${s.slotTime} ${s.effectiveCapacity === 0 ? '(운영 안 함)' : full ? '(마감)' : `(잔여 ${left})`}`,
+      disabled: full && !allowFull && s.slotTime !== value,
+    };
+  });
+  // A stored time outside the slot list stays visible/selected; empty shows the placeholder (required blocks submit).
+  if (!known && value) options.unshift({ value, label: value, disabled: false });
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} className={className} required>
-      {!known && <option value={value}>{value || '시간 선택'}</option>}
-      {slots.map((s) => {
-        const left = s.effectiveCapacity - s.bookedTeams;
-        const full = left <= 0;
-        return (
-          <option key={s.slotTime} value={s.slotTime} disabled={full && !allowFull && s.slotTime !== value}>
-            {s.slotTime} {s.effectiveCapacity === 0 ? '(운영 안 함)' : full ? '(마감)' : `(잔여 ${left})`}
-          </option>
-        );
-      })}
-    </select>
+    <Select
+      value={value}
+      onChange={onChange}
+      options={options}
+      placeholder="시간 선택"
+      data-testid={testId}
+      className={className}
+      required
+    />
   );
 }

@@ -1,5 +1,17 @@
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, BarChart3, Bell, CalendarDays, ClipboardList, LogOut, RefreshCw, Settings, ShieldAlert } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  BarChart3,
+  Bell,
+  CalendarDays,
+  ChevronsLeft,
+  ChevronsRight,
+  ClipboardList,
+  LogOut,
+  ScrollText,
+  Settings,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
@@ -13,6 +25,7 @@ import {
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { apiJson } from '../../features/settings/api';
+import { roleLabel } from '../../features/auth/roles';
 import { formatKstFeedTime } from '../../utils/kst';
 import { useDialogLayer } from '../ui/useDialogLayer';
 
@@ -20,23 +33,29 @@ const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
   connecting: { text: '실시간 연결 중', dot: 'bg-amber-400' },
   connected: { text: '실시간 연결됨', dot: 'bg-emerald-500' },
   reconnecting: { text: '실시간 재연결 중', dot: 'bg-amber-500' },
-  limited: { text: '실시간 연결 대기 — 탭이 너무 많거나 세션 확인 중입니다. 수동 새로고침을 사용하세요', dot: 'bg-red-500' },
+  limited: { text: '실시간 연결 대기 — 탭이 너무 많거나 세션 확인 중입니다. 브라우저를 새로고침하세요', dot: 'bg-red-500' },
 };
 
-// Header popups use fixed coordinates: the right-hand button cluster wraps under the nav on narrow
-// screens, so `absolute right-0` under the button pushed the 320px panel off the left edge, and a
-// panel inside the sticky header can never be scrolled into view, so it must fit the viewport height.
+// Popups use fixed coordinates so they never clip inside the sticky top bar / sidebar, and must fit the viewport height.
 const MENU_W = 320;
 const NARROW = 640; // Tailwind `sm`
+const SIDEBAR = 768; // Tailwind `md`: left sidebar GNB from here, top bar below
 function menuPosition(anchor: HTMLElement): CSSProperties {
   const r = anchor.getBoundingClientRect();
   const vw = document.documentElement.clientWidth;
+  // Sidebar: open just outside the sidebar's right edge, level with the button.
+  if (vw >= SIDEBAR) {
+    const edge = anchor.closest('aside')?.getBoundingClientRect().right ?? r.right;
+    return { top: r.top, left: edge + 8, width: MENU_W, maxHeight: `calc(100dvh - ${r.top + 8}px)` };
+  }
   const top = r.bottom + 8;
   const maxHeight = `calc(100dvh - ${top + 8}px)`;
   // Narrow: full-width panel 8px from each edge. Otherwise right-aligned to the button, clamped into view.
   if (vw < NARROW) return { top, left: 8, right: 8, maxHeight };
   return { top, left: Math.min(Math.max(8, r.right - MENU_W), vw - 8 - MENU_W), width: MENU_W, maxHeight };
 }
+
+const COLLAPSE_KEY = 'console-gnb-collapsed';
 
 const CHANGE_BADGE: Record<'CREATED' | 'UPDATED' | 'CANCELLED', { text: string; cls: string }> = {
   CREATED: { text: '신규', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
@@ -45,20 +64,29 @@ const CHANGE_BADGE: Record<'CREATED' | 'UPDATED' | 'CANCELLED', { text: string; 
 };
 // An unexpected changeType from a newer API must not crash the whole header.
 const changeBadge = (t: string) => CHANGE_BADGE[t as keyof typeof CHANGE_BADGE] ?? CHANGE_BADGE.UPDATED;
-const ACTOR_LABEL: Record<string, string> = { GUEST: '고객', ADMIN: '관리자', SYSTEM: '시스템', WEBHOOK: '결제' };
-
-const ROLE_LABEL: Record<AdminMe['role'], string> = {
-  ADMIN: '최고관리자',
-  MANAGER: '지점관리자',
-  VIEWER: '열람전용',
+const ISSUE_BADGE: Record<string, { text: string; cls: string }> = {
+  bouncedEmails: { text: '반송', cls: 'border-rose-200 bg-rose-50 text-rose-800' },
+  failedTelegram: { text: '텔레그램', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+  pendingApprovalUsers: { text: '승인 대기', cls: 'border-violet-200 bg-violet-50 text-violet-800' },
 };
+/**
+ * Splits the API summary (`이메일 반송 — Name (email)`) into a title and a detail line; the badge already names the category.
+ * Unknown shapes fall back to the whole text as the title.
+ */
+function issueLines(category: string, summary: string): [string, string] {
+  const rest = summary.includes(' — ') ? summary.slice(summary.indexOf(' — ') + 3) : summary;
+  const m = /^(.*) \(([^()]*)\)$/.exec(rest);
+  if (!m) return [rest, ''];
+  // Telegram: `WBJ-XXXX (Name)` → name first, code as detail.
+  return category === 'failedTelegram' ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
+}
+const ACTOR_LABEL: Record<string, string> = { GUEST: '고객', ADMIN: '관리자', SYSTEM: '시스템', WEBHOOK: '결제' };
 
 export function AppShell({ me, children }: { me: AdminMe; children: ReactNode }) {
   const navigate = useNavigate();
   const logout = useLogout();
   const qc = useQueryClient();
   const sseStatus = useAdminEvents(true);
-  const fetching = useIsFetching({ queryKey: ['admin'] }) > 0;
 
   // Another tab logged out (or got 401): drop this tab's cache and go to login.
   useEffect(
@@ -78,6 +106,15 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       apiJson<Array<{ code: 'HQ' | 'ALERT'; chatId: string | null }>>('/admin/telegram-channels'),
   });
   const hqChannelMissing = tgChannelsQuery.data?.some((c) => c.code === 'HQ' && !c.chatId) ?? false;
+
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  function toggleCollapsed() {
+    setOpenMenu(null);
+    setCollapsed((c) => {
+      localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
+      return !c;
+    });
+  }
 
   const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
@@ -133,73 +170,50 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     }
   }
 
+  // One nav tree for both layouts: a horizontal scroller in the mobile top bar, a vertical list in the md+ sidebar.
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-3.5 sm:text-sm ${
-      isActive
-        ? 'bg-[#8B2635] text-white'
-        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-    }`;
+    `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-3.5 sm:text-sm md:w-full ${
+      collapsed ? 'md:justify-center md:px-0' : ''
+    } ${isActive ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'}`;
+  const label = (text: string) => <span className={collapsed ? 'md:sr-only' : ''}>{text}</span>;
+  const iconBtn =
+    'relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50';
 
   const bellBadge = countsQuery.data?.totalBadgeCount ?? 0;
   const activityBadge = activityQuery.data?.unreadCount ?? 0;
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[#F8F7F4]">
-      <header className="sticky top-0 z-30 border-b border-[#E7E2DA] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#8B2635] text-sm font-bold text-white">
-                W
-              </span>
-              <div className="leading-tight">
-                <div className="text-sm font-bold text-stone-900 sm:text-base">왕비집 RMS</div>
-                <div className="text-[11px] text-stone-500">관리자 콘솔</div>
-              </div>
-            </div>
-
-            <nav className="flex flex-wrap items-center gap-1" aria-label="주 메뉴">
-              <NavLink to="/reservations" className={navClass} data-testid="nav-reservations">
-                <ClipboardList className="h-4 w-4" aria-hidden="true" />
-                <span>예약 목록</span>
-              </NavLink>
-              <NavLink to="/calendar" className={navClass} data-testid="nav-calendar">
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />
-                <span>캘린더</span>
-              </NavLink>
-              <NavLink to="/analytics" className={navClass} data-testid="nav-analytics">
-                <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden md:inline">통계</span>
-              </NavLink>
-              <NavLink to="/settings" className={navClass} data-testid="nav-settings">
-                <Settings className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden md:inline">설정</span>
-              </NavLink>
-              {me.role === 'ADMIN' && (
-                <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs">
-                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden md:inline">로그</span>
-                </NavLink>
-              )}
-            </nav>
+      {/* No backdrop-filter at md+: it would make the sidebar the containing block of the fixed popups and clip them. */}
+      <aside
+        data-testid="gnb"
+        data-collapsed={collapsed}
+        className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#E7E2DA] bg-white/95 px-4 py-3 backdrop-blur md:fixed md:bg-white md:backdrop-blur-none md:inset-y-0 md:left-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-y-3 md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4 ${
+          collapsed ? 'md:w-16 md:px-2' : 'md:w-60'
+        }`}
+      >
+        <div className={`order-1 flex min-w-0 flex-1 items-center gap-2 md:order-none md:flex-none ${collapsed ? 'md:justify-center' : ''}`}>
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#8B2635] text-sm font-bold text-white">
+            W
+          </span>
+          <div className={`leading-tight ${collapsed ? 'md:hidden' : ''}`}>
+            <div className="text-sm font-bold text-stone-900 sm:text-base">왕비집 RMS</div>
+            <div className="text-[11px] text-stone-500">관리자 콘솔</div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-2 sm:gap-3" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => void qc.invalidateQueries({ queryKey: ['admin'] })}
-              title={`${SSE_LABEL[sseStatus].text} · 새로고침`}
-              aria-label={`새로고침 (${SSE_LABEL[sseStatus].text})`}
-              data-testid="global-refresh-btn"
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
-            >
-              <RefreshCw className={`h-4 w-4 ${fetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+        <div className={`order-2 flex items-center gap-2 md:order-none ${collapsed ? 'md:flex-col' : ''}`} ref={menuRef}>
+            {/* Screens update by push (SSE); only a broken connection is surfaced. */}
+            {sseStatus !== 'connected' && (
               <span
+                role="status"
+                title={SSE_LABEL[sseStatus].text}
+                aria-label={SSE_LABEL[sseStatus].text}
                 data-testid="sse-status-dot"
                 data-status={sseStatus}
-                className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${SSE_LABEL[sseStatus].dot}`}
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${SSE_LABEL[sseStatus].dot}`}
               />
-            </button>
+            )}
             {/* Activity feed button */}
             <div className="relative">
               <button
@@ -207,9 +221,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 onClick={(e) => toggleActivity(e.currentTarget)}
                 aria-label="예약 알림 피드"
                 data-testid="activity-feed-btn"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                className={iconBtn}
               >
-                <Activity className="h-4 w-4" />
+                <Bell className="h-4 w-4" />
                 {activityBadge > 0 && (
                   <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
                     {activityBadge > 99 ? '99+' : activityBadge}
@@ -277,9 +291,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 onClick={(e) => toggleMenu('bell', e.currentTarget)}
                 aria-label="이슈 알림"
                 data-testid="notification-bell-btn"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                className={iconBtn}
               >
-                <Bell className="h-4 w-4" />
+                <TriangleAlert className="h-4 w-4" />
                 {bellBadge > 0 && (
                   <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#8B2635] px-1 text-[10px] font-bold text-white">
                     {bellBadge > 99 ? '99+' : bellBadge}
@@ -295,13 +309,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 >
                   <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
                     <span className="text-sm font-bold text-stone-900">이슈 알림</span>
-                    {countsQuery.data && (
-                      <span className="text-right text-xs text-stone-500">
-                        반송 {countsQuery.data.counts.bouncedEmails} · 텔레그램{' '}
-                        {countsQuery.data.counts.failedTelegram} · 임박{' '}
-                        {countsQuery.data.counts.upcomingVisits}
-                      </span>
-                    )}
+                    {bellBadge > 0 && <span className="text-xs text-stone-500">{bellBadge}건</span>}
                   </div>
                   <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
@@ -309,57 +317,125 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                     ) : !itemsQuery.data?.length ? (
                       <p className="py-6 text-center text-stone-400">확인할 이슈가 없습니다.</p>
                     ) : (
-                      itemsQuery.data.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setOpenMenu(null);
-                            navigate(
-                              item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
-                            );
-                          }}
-                          className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
-                        >
-                          <div className="text-[13px] font-semibold break-words text-stone-900 sm:text-sm">{item.summary}</div>
-                          {item.branchNameKo && (
-                            <div className="mt-1 text-xs text-stone-500">
-                              {item.branchNameKo}
-                            </div>
-                          )}
-                        </button>
-                      ))
+                      itemsQuery.data.map((item) => {
+                        const badge = ISSUE_BADGE[item.category] ?? { text: '이슈', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
+                        const [title, detail] = issueLines(item.category, item.summary);
+                        const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            title={item.summary}
+                            data-testid="issue-item"
+                            onClick={() => {
+                              setOpenMenu(null);
+                              navigate(
+                                item.category === 'pendingApprovalUsers'
+                                  ? '/settings?tab=users&status=PENDING'
+                                  : item.reservationId
+                                    ? `/reservations/${item.reservationId}`
+                                    : '/reservations',
+                              );
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                          >
+                            <span
+                              data-testid="issue-badge"
+                              className={`w-[4.25rem] shrink-0 rounded-md border px-1 py-0.5 text-center text-[11px] font-bold ${badge.cls}`}
+                            >
+                              {badge.text}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px] font-semibold text-stone-900">{title}</span>
+                              {sub && <span className="mt-0.5 block truncate text-xs text-stone-500">{sub}</span>}
+                            </span>
+                          </button>
+                        );
+                      })
                     )}
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="hidden text-right sm:block">
-              <div className="text-xs font-bold text-stone-900" data-testid="admin-user-name">
+          </div>
+
+        <nav
+          className="order-4 -mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 md:order-none md:mx-0 md:flex-1 md:flex-col md:items-stretch md:overflow-visible md:px-0"
+          aria-label="주 메뉴"
+        >
+          <NavLink to="/reservations" className={navClass} data-testid="nav-reservations" title="예약 목록">
+            <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('예약 목록')}
+          </NavLink>
+          <NavLink to="/calendar" className={navClass} data-testid="nav-calendar" title="캘린더">
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('캘린더')}
+          </NavLink>
+          <NavLink to="/analytics" className={navClass} data-testid="nav-analytics" title="통계">
+            <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('통계')}
+          </NavLink>
+          {me.role === 'ADMIN' && (
+            <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs" title="로그">
+              <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {label('로그')}
+            </NavLink>
+          )}
+          {/* Settings and account sit at the bottom of the sidebar. */}
+          <div className="hidden md:block md:flex-1" aria-hidden="true" />
+          <NavLink to="/settings" className={navClass} data-testid="nav-settings" title="설정">
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('설정')}
+          </NavLink>
+          <NavLink to="/account" className={navClass} data-testid="nav-account" title="계정 설정">
+            <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label('계정 설정')}
+          </NavLink>
+        </nav>
+
+        <div className="order-3 md:order-none md:border-t md:border-stone-100 md:pt-3">
+          {!collapsed && (
+            <div className="mb-2 hidden px-1 md:block">
+              <div className="truncate text-xs font-bold text-stone-900" data-testid="admin-user-name">
                 {me.name}
               </div>
               <div className="text-[11px] text-stone-500">
-                {ROLE_LABEL[me.role]} · {me.branchIds.length}개 지점
+                {roleLabel(me.role, me.isSuperAdmin)} · {me.branchIds.length}개 지점
               </div>
             </div>
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-700 sm:hidden">
-              {ROLE_LABEL[me.role]}
-            </span>
+          )}
+          <div className={`flex gap-1.5 ${collapsed ? 'flex-col items-center' : 'items-center'}`}>
             <button
               type="button"
               onClick={() => void handleLogout()}
               disabled={logout.isPending}
               data-testid="logout-btn"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+              title="로그아웃"
+              aria-label="로그아웃"
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 md:min-h-9 ${
+                collapsed ? 'md:w-10 md:px-0' : 'md:flex-1'
+              }`}
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">로그아웃</span>
+              <span className={`hidden sm:inline ${collapsed ? 'md:hidden' : ''}`}>로그아웃</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              data-testid="gnb-collapse-btn"
+              aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+              aria-expanded={!collapsed}
+              title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+              className="hidden h-9 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50 md:inline-flex"
+            >
+              {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
             </button>
           </div>
         </div>
-      </header>
+      </aside>
 
+      <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
       {hqChannelMissing && (
         <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-900">
@@ -381,6 +457,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       )}
 
       <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      </div>
     </div>
   );
 }

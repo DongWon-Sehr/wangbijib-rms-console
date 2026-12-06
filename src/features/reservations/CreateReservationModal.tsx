@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { formatApiError } from '../../api/client';
 import { useCreateAdminReservation, type PublicBranch } from '../../api/queries';
+import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { guestNameError, normalizeGuestName } from './guestName';
@@ -24,7 +25,6 @@ export function CreateReservationModal({
   const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
   const [reservedDate, setReservedDate] = useState(() => addDaysYmd(getTodayKst(), 1));
   const [slotTime, setSlotTime] = useState('');
-  const [locale, setLocale] = useState<'en' | 'ko' | 'ja' | 'zh'>('en');
   const [pax, setPax] = useState(4);
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
@@ -58,7 +58,6 @@ export function CreateReservationModal({
           guestName: normalizeGuestName(guestName),
           guestEmail,
           guestPhone,
-          locale,
           internalNotes: internalNotes.trim() || null,
           allowOverbooking,
           reason: reason.trim() || null,
@@ -96,18 +95,14 @@ export function CreateReservationModal({
 
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">지점</span>
-            <select
+            <Select
               value={branchId || branches[0]?.id || ''}
-              onChange={(e) => setBranchId(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
+              onChange={setBranchId}
+              options={branches.map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
+              data-testid="create-branch-select"
+              className="w-full rounded-lg border-stone-300 bg-white px-3 py-2"
               required
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.nameI18n.ko}
-                </option>
-              ))}
-            </select>
+            />
           </label>
 
           <div className="grid grid-cols-3 gap-2">
@@ -191,20 +186,6 @@ export function CreateReservationModal({
             </label>
           </div>
 
-          <label className="block space-y-1">
-            <span className="font-semibold text-stone-700">고객 언어 (메일 발송 언어)</span>
-            <select
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as typeof locale)}
-              data-testid="create-locale-select"
-              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
-            >
-              <option value="en">English (en)</option>
-              <option value="ko">한국어 (ko)</option>
-              <option value="ja">日本語 (ja)</option>
-              <option value="zh">中文 (zh)</option>
-            </select>
-          </label>
 
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">내부 메모</span>

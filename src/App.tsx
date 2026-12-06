@@ -1,11 +1,14 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
+import { ApiError } from './api/client';
 import { useAdminMe } from './api/queries';
 import { AppShell } from './components/layout/AppShell';
+import { ReloadButton, secondaryBtn, StatusPage } from './components/ui/StatusPage';
 import { AuthStatusPage } from './features/auth/AuthStatusPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { OAuthCallbackPage } from './features/auth/OAuthCallbackPage';
 import { saveReturnTo } from './features/auth/returnTo';
+import { AccountPage } from './features/account/AccountPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ActivityLogsPage } from './features/logs/ActivityLogsPage';
 import { UnsavedChangesBlocker } from './components/ui/useUnsavedChangesGuard';
@@ -30,6 +33,11 @@ function ProtectedConsole() {
     );
   }
 
+  // Server/network failure is not a logout: show the error page instead of bouncing to /login.
+  if (meQuery.error && !(meQuery.error instanceof ApiError && meQuery.error.status < 500)) {
+    return <StatusPage fullScreen kind="error" actions={<ReloadButton />} />;
+  }
+
   if (meQuery.error || !meQuery.data) {
     saveReturnTo(location.pathname + location.search);
     return <Navigate to="/login" replace />;
@@ -50,9 +58,26 @@ function ProtectedConsole() {
           }
         />
         <Route path="/settings" element={<SettingsPage me={me} />} />
-        {me.role === 'ADMIN' && <Route path="/activity-logs" element={<ActivityLogsPage />} />}
+        <Route path="/account" element={<AccountPage me={me} />} />
+        <Route
+          path="/activity-logs"
+          element={me.role === 'ADMIN' ? <ActivityLogsPage /> : <Navigate to="/reservations" replace />}
+        />
         <Route path="/logs" element={<Navigate to="/activity-logs" replace />} />
-        <Route path="*" element={<Navigate to="/reservations" replace />} />
+        <Route path="/" element={<Navigate to="/reservations" replace />} />
+        <Route
+          path="*"
+          element={
+            <StatusPage
+              kind="notFound"
+              actions={
+                <Link to="/reservations" className={secondaryBtn}>
+                  예약 목록으로
+                </Link>
+              }
+            />
+          }
+        />
       </Routes>
       <ReservationRouteDrawer me={me} />
       <UnsavedChangesBlocker />

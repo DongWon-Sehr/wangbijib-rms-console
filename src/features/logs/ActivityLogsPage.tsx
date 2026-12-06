@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, RefreshCw, Search, ShieldAlert } from 'lucid
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { DetailDialog } from '../../components/ui/DetailDialog';
+import { Select } from '../../components/ui/Select';
 import { API_BASE_URL } from '../../config/env';
 import { addDaysYmd, getTodayKst, toKstDateTime } from '../../utils/kst';
 import { changeEntries, formatValue } from './changes';
@@ -100,45 +101,34 @@ export function ActivityLogsPage() {
           <h1 className="text-base font-bold text-stone-900">시스템 감사 로그</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select
+          <Select
             value={actorType}
-            onChange={(e) => setFilter({ actorType: e.target.value })}
+            onChange={(v) => setFilter({ actorType: v })}
             aria-label="수행 주체"
             data-testid="logs-actor-filter"
-            className="h-9 rounded-lg border border-stone-200 bg-white px-2.5"
-          >
-            <option value="">전체 주체</option>
-            {ACTOR_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <select
+            options={[{ value: '', label: '전체 주체' }, ...ACTOR_TYPES.map((t) => ({ value: t, label: t }))]}
+            className="h-9 w-32 rounded-lg border-stone-200 bg-white px-2.5"
+          />
+          <Select
             value={targetType}
-            onChange={(e) => setFilter({ targetType: e.target.value })}
+            onChange={(v) => setFilter({ targetType: v })}
             aria-label="대상 유형"
             data-testid="logs-target-filter"
-            className="h-9 rounded-lg border border-stone-200 bg-white px-2.5"
-          >
-            <option value="">전체 대상</option>
-            {TARGET_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <select
+            options={[{ value: '', label: '전체 대상' }, ...TARGET_TYPES.map((t) => ({ value: t, label: t }))]}
+            className="h-9 w-40 rounded-lg border-stone-200 bg-white px-2.5"
+          />
+          <Select
             value={status}
-            onChange={(e) => setFilter({ status: e.target.value })}
+            onChange={(v) => setFilter({ status: v })}
             aria-label="결과"
             data-testid="logs-status-filter"
-            className="h-9 rounded-lg border border-stone-200 bg-white px-2.5"
-          >
-            <option value="">전체 결과</option>
-            <option value="SUCCESS">SUCCESS</option>
-            <option value="FAILURE">FAILURE</option>
-          </select>
+            options={[
+              { value: '', label: '전체 결과' },
+              { value: 'SUCCESS', label: 'SUCCESS' },
+              { value: 'FAILURE', label: 'FAILURE' },
+            ]}
+            className="h-9 w-28 rounded-lg border-stone-200 bg-white px-2.5"
+          />
           <div className="flex h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2">
             <input
               type="date"

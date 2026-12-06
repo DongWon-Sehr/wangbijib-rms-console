@@ -100,7 +100,6 @@ function detail(extra: Record<string, unknown>) {
     guestEmail: 'jane@example.com',
     guestPhone: '+14155550199',
     guestCountryCode: 'US',
-    locale: 'en',
     status: 'CONFIRMED',
     isRead: true,
     emailBounceStatus: 'NONE',
@@ -375,7 +374,9 @@ test('VIEWER sees the deposit panel and send-log timeline read-only', async ({ p
   await expect(page.getByTestId('deposit-dead-badge')).toBeVisible();
   await expect(page.getByTestId('deposit-panel')).toBeVisible();
   await expect(page.getByTestId('payment-active')).toContainText('AUTH-2');
-  await expect(page.getByTestId('notification-log-timeline')).toContainText('jane@example.com');
+  // Raw send logs are super-admin only; a VIEWER gets the last-sent summary.
+  await expect(page.getByTestId('last-sent-summary')).toBeVisible();
+  await expect(page.getByTestId('notification-log-timeline')).toHaveCount(0);
   for (const id of ['deposit-void-btn', 'deposit-refund-btn', 'deposit-retry-btn', 'mark-cancelled-btn', 'mark-noshow-btn', 'open-edit-btn']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
@@ -387,6 +388,7 @@ test('send-log timeline clamps an ~8KB provider error; the detail dialog shows i
   const longError = `Brevo 400 invalid_parameter ${'y'.repeat(8000)}`;
   await mockConsoleApi(page, {
     authed: true,
+    isSuperAdmin: true,
     reservationExtra: {
       ...AUTHORIZED,
       emailLogs: [{ ...AUTHORIZED.emailLogs[0], status: 'FAILED', errorMessage: longError, providerMessageId: null }],

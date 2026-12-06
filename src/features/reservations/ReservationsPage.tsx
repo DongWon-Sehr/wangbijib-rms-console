@@ -5,9 +5,7 @@ import {
   ChevronRight,
   Copy,
   Plus,
-  RefreshCw,
   Search,
-  Send,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,21 +13,34 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
 import {
   useAdminReservations,
-  useNotificationCounts,
   useBouncedEmails,
   useBranches,
   type AdminMe,
   type ListReservationsQuery,
 } from '../../api/queries';
-import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
-import { addDaysYmd, getTodayKst, STATUS_BADGE_CLASSES, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
+import {
+  BranchMultiSelect,
+  MultiSelect,
+  NONE_SELECTED,
+  selectionFromParam,
+  selectionToParam,
+} from '../../components/ui/BranchMultiSelect';
+import { Select } from '../../components/ui/Select';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { addDaysYmd, getTodayKst, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
 import { CreateReservationModal } from './CreateReservationModal';
 import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 
 
-const TELEGRAM_FAILED = 'FAILED,PARTIAL_FAILED';
+const STATUS_FILTER_OPTIONS = ['CONFIRMED', 'NO_SHOW', 'CANCELLED'].map((s) => ({ value: s, label: STATUS_LABELS[s]! }));
+const DEPOSIT_OPTIONS = DEPOSIT_FILTER_OPTIONS.map(([value, label]) => ({ value, label }));
+/** URL holds a comma list of API values; an option (which may group several values) is selected when all its values are present. */
+const selectedOf = (options: { value: string }[], param: string) => {
+  const set = new Set(param.split(',').filter(Boolean));
+  return options.filter((o) => o.value.split(',').every((v) => set.has(v))).map((o) => o.value);
+};
 
 export function ReservationsPage({ me }: { me: AdminMe }) {
   const can = useCan(me);
@@ -37,7 +48,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
 
   // URL search params are the single source of truth (console-spec 3.2): API query names, replace-navigation.
   const [params, setSearchParams] = useSearchParams();
-  const selectedBranchIds = useMemo(() => (params.get('branchIds') ?? '').split(',').filter(Boolean), [params]);
+  const branchParam = params.get('branchIds') ?? '';
   const dateType = params.get('dateType') === 'created' ? 'created' : 'reserved';
   const dateFrom = params.get('dateFrom') ?? '';
   const dateTo = params.get('dateTo') ?? '';
@@ -47,8 +58,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const unreadOnly = params.get('unreadOnly') === 'true';
   const duplicatesOnly = params.get('duplicatesOnly') === 'true';
   const bouncedOnly = params.get('emailBounceStatus') === 'BOUNCED';
-  const telegramFailedOnly = params.get('telegramStatus') === TELEGRAM_FAILED;
-  const issueOnly = bouncedOnly || telegramFailedOnly;
+  const issueOnly = bouncedOnly;
   const includePast = params.get('includePast') === 'true';
   const sortBy = (params.get('sortBy') as 'reservedAt' | 'createdAt' | null) ?? 'createdAt';
   const sortOrder = params.get('sortOrder') === 'asc' ? 'asc' : 'desc';
@@ -72,6 +82,13 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   }
   const setPage = (p: number) => setParams({ page: p > 1 ? p : null }, false);
 
+  // Entering the page with no filters: request date, yesterday ~ today (KST).
+  useEffect(() => {
+    if (params.toString() !== '') return;
+    const today = getTodayKst();
+    setParams({ dateType: 'created', dateFrom: addDaysYmd(today, -1), dateTo: today });
+  }, []);
+
   // Search input is local and debounced 300ms into the URL.
   const [searchInput, setSearchInput] = useState(search);
   useEffect(() => setSearchInput(search), [search]);
@@ -93,10 +110,17 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     [branchesQuery.data, can],
   );
 
+  const selectedBranchIds = useMemo(
+    () => selectionFromParam(branchParam, permittedBranches.map((b) => ({ value: b.id, label: '' }))),
+    [branchParam, permittedBranches],
+  );
+  // A filter with nothing checked matches nothing: skip the request and show an empty list.
+  const noneSelected = [status, depositStatus, branchParam].includes(NONE_SELECTED);
+
   const todayKst = getTodayKst();
-  // Issue filters (email bounce / telegram failure) ignore the date range; without "지난 건 포함" they show today onward.
+  // The email-bounce filter ignores the date range; without "지난 건 포함" they show today onward.
   const queryParams: ListReservationsQuery = {
-    ...(selectedBranchIds.length > 0 ? { branchIds: selectedBranchIds.join(',') } : {}),
+    ...(branchParam ? { branchIds: branchParam } : {}),
     ...(issueOnly
       ? { dateType: 'reserved' as const, ...(includePast ? {} : { dateFrom: todayKst }) }
       : { dateType, ...(dateFrom ? { dateFrom } : {}), ...(dateTo ? { dateTo } : {}) }),
@@ -106,36 +130,47 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     ...(unreadOnly ? { unreadOnly: 'true' as const } : {}),
     ...(duplicatesOnly ? { duplicatesOnly: 'true' as const } : {}),
     ...(bouncedOnly ? { emailBounceStatus: 'BOUNCED' as const } : {}),
-    ...(telegramFailedOnly ? { telegramStatus: TELEGRAM_FAILED } : {}),
     sortBy,
     sortOrder,
     page,
     pageSize,
   };
 
-  const bouncedQuery = useBouncedEmails(selectedBranchIds);
-  const bouncedCount = (bouncedQuery.data ?? []).filter(
+  const bouncedQuery = useBouncedEmails(branchParam ? selectedBranchIds : []);
+  const bouncedCount = (branchParam === NONE_SELECTED ? [] : (bouncedQuery.data ?? [])).filter(
     (b) => b.emailBounceStatus === 'BOUNCED' && (includePast || b.reservedDate >= todayKst),
   ).length;
 
-  // Chip count = header Bell's failedTelegram (upcoming CONFIRMED, all permitted branches; shared query).
-  const telegramFailedCount = useNotificationCounts(true).data?.counts.failedTelegram ?? 0;
 
-  const listQuery = useAdminReservations(queryParams);
+  // Hold the list request until the entry defaults land in the URL (avoids a throwaway unfiltered request).
+  const listQuery = useAdminReservations(queryParams, params.toString() !== '' && !noneSelected);
   const highlights = useRowHighlights();
-  const rows = listQuery.data?.data ?? [];
-  const meta = listQuery.data?.meta;
+  const rows = noneSelected ? [] : (listQuery.data?.data ?? []);
+  const meta = noneSelected ? undefined : listQuery.data?.meta;
 
   function toggleSort(col: 'reservedAt' | 'createdAt') {
     setParams({ sortBy: col, sortOrder: sortBy === col && sortOrder === 'desc' ? 'asc' : 'desc' });
   }
 
-  function applyDatePreset(preset: 'today' | 'week' | 'all') {
-    const today = getTodayKst();
-    if (preset === 'today') setParams({ dateFrom: today, dateTo: today });
-    else if (preset === 'week') setParams({ dateFrom: today, dateTo: addDaysYmd(today, 6) });
-    else setParams({ dateFrom: null, dateTo: null });
+  // 7일 looks back for request dates and ahead for visit dates. A preset counts as active whenever the range matches it.
+  const presetRange = (preset: 'today' | 'week'): [string, string] =>
+    preset === 'today'
+      ? [todayKst, todayKst]
+      : dateType === 'created'
+        ? [addDaysYmd(todayKst, -6), todayKst]
+        : [todayKst, addDaysYmd(todayKst, 6)];
+  const isPresetActive = (preset: 'today' | 'week') => {
+    const [from, to] = presetRange(preset);
+    return !issueOnly && dateFrom === from && dateTo === to;
+  };
+  function applyDatePreset(preset: 'today' | 'week') {
+    const [from, to] = presetRange(preset);
+    setParams({ dateFrom: from, dateTo: to });
   }
+  const presetClass = (preset: 'today' | 'week') =>
+    `rounded-md px-1.5 py-1 text-[11px] font-semibold ${
+      isPresetActive(preset) ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100'
+    }`;
 
   function handleCopyEmail(e: React.MouseEvent, id: string, email: string) {
     e.stopPropagation();
@@ -163,22 +198,24 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
 
         {/* Combined Date Type + Date Range + Quick Presets */}
         <div className="flex flex-wrap items-center gap-1 rounded-xl border border-stone-200 bg-white px-2 py-1">
-          <select
+          <Select
             value={dateType}
-            onChange={(e) => setParams({ dateType: e.target.value === 'created' ? 'created' : null })}
+            onChange={(v) => setParams({ dateType: v === 'created' ? 'created' : null })}
             aria-label="날짜 기준"
-            className="h-8 bg-transparent pr-1 text-xs font-semibold text-stone-700 outline-none"
-          >
-            <option value="reserved">방문일</option>
-            <option value="created">예약요청일</option>
-          </select>
+            data-testid="date-type-select"
+            options={[
+              { value: 'reserved', label: '방문일' },
+              { value: 'created', label: '예약요청일' },
+            ]}
+            className="h-8 w-[5.5rem] rounded-md border-transparent bg-transparent px-1 font-semibold"
+          />
           <span className="h-4 w-px bg-stone-200" aria-hidden="true" />
           <input
             type="date"
             value={dateFrom}
             onChange={(e) => setParams({ dateFrom: e.target.value })}
             disabled={issueOnly}
-            title={issueOnly ? '이메일 오류·텔레그램 실패 필터는 날짜 범위를 무시합니다' : undefined}
+            title={issueOnly ? '이메일 오류 필터는 날짜 범위를 무시합니다' : undefined}
             aria-label="시작 날짜"
             className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
           />
@@ -195,62 +232,48 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <button
             type="button"
             onClick={() => applyDatePreset('today')}
-            className="rounded-md px-1.5 py-1 text-[11px] font-semibold text-stone-600 hover:bg-stone-100"
+            aria-pressed={isPresetActive('today')}
+            className={presetClass('today')}
           >
             오늘
           </button>
           <button
             type="button"
             onClick={() => applyDatePreset('week')}
-            className="rounded-md px-1.5 py-1 text-[11px] font-semibold text-stone-600 hover:bg-stone-100"
+            aria-pressed={isPresetActive('week')}
+            className={presetClass('week')}
           >
             7일
           </button>
-          {(dateFrom || dateTo) && (
-            <button
-              type="button"
-              onClick={() => applyDatePreset('all')}
-              className="rounded-md px-1.5 py-1 text-[11px] font-semibold text-[#8B2635] hover:bg-stone-100"
-            >
-              전체
-            </button>
-          )}
         </div>
 
         {/* Status */}
-        <select
-          value={status}
-          onChange={(e) => setParams({ status: e.target.value })}
-          aria-label="상태 필터"
-          className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 outline-none focus:border-[#8B2635]"
-        >
-          <option value="">전체 상태</option>
-          <option value="CONFIRMED">확정</option>
-          <option value="NO_SHOW">노쇼</option>
-          <option value="CANCELLED">취소</option>
-        </select>
+        <MultiSelect
+          options={STATUS_FILTER_OPTIONS}
+          selected={selectionFromParam(status, STATUS_FILTER_OPTIONS, (p) => selectedOf(STATUS_FILTER_OPTIONS, p))}
+          onChange={(v) => setParams({ status: selectionToParam(v, STATUS_FILTER_OPTIONS.length) })}
+          label="예약 상태"
+          renderOption={(o) => <StatusBadge status={o.value} />}
+          testId="status-filter"
+          className="w-36"
+        />
 
         {/* Deposit Status */}
-        <select
-          value={depositStatus}
-          onChange={(e) => setParams({ depositStatus: e.target.value })}
-          aria-label="예약금 필터"
-          className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-medium text-stone-700 outline-none focus:border-[#8B2635]"
-        >
-          <option value="">예약금 전체</option>
-          {DEPOSIT_FILTER_OPTIONS.map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <MultiSelect
+          options={DEPOSIT_OPTIONS}
+          selected={selectionFromParam(depositStatus, DEPOSIT_OPTIONS, (p) => selectedOf(DEPOSIT_OPTIONS, p))}
+          onChange={(v) => setParams({ depositStatus: selectionToParam(v, DEPOSIT_OPTIONS.length) })}
+          label="예약금 상태"
+          testId="deposit-filter"
+          className="w-40"
+        />
 
         {/* Branch Multi-Select */}
         <div className="w-full sm:w-44">
           <BranchMultiSelect
             branches={permittedBranches}
             selectedIds={selectedBranchIds}
-            onChange={(next) => setParams({ branchIds: next.join(',') })}
+            onChange={(next) => setParams({ branchIds: selectionToParam(next, permittedBranches.length) })}
           />
         </div>
 
@@ -282,21 +305,6 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         >
           <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
           이메일 오류 ({bouncedCount})
-        </button>
-        {/* Telegram failure filter chip (all roles) */}
-        <button
-          type="button"
-          onClick={() => setParams({ telegramStatus: telegramFailedOnly ? null : TELEGRAM_FAILED, includePast: null })}
-          data-testid="telegram-failed-btn"
-          aria-pressed={telegramFailedOnly}
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-            telegramFailedOnly
-              ? 'border-orange-400 bg-orange-100 text-orange-900'
-              : 'border-orange-200 bg-orange-50/70 text-orange-700 hover:bg-orange-100/70'
-          }`}
-        >
-          <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          텔레그램 실패 ({telegramFailedCount})
         </button>
         {issueOnly && (
           <label className="inline-flex h-10 shrink-0 items-center gap-1.5 text-xs font-semibold text-rose-800">
@@ -334,25 +342,14 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <span className="text-xs font-bold text-stone-700" data-testid="list-total">
             총 <span className="text-[#8B2635]">{meta?.total ?? 0}</span> 건
           </span>
-          <select
-            value={pageSize}
-            onChange={(e) => setParams({ pageSize: e.target.value === '50' ? null : e.target.value })}
+          <Select
+            value={String(pageSize)}
+            onChange={(v) => setParams({ pageSize: v === '50' ? null : v })}
             aria-label="페이지당 건수"
             data-testid="page-size-select"
-            className="h-10 rounded-xl border border-stone-200 bg-white px-2 text-xs font-medium text-stone-700"
-          >
-            <option value="50">50개씩</option>
-            <option value="100">100개씩</option>
-            <option value="200">200개씩</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => void listQuery.refetch()}
-            title="새로고침"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </button>
+            options={['50', '100', '200'].map((n) => ({ value: n, label: `${n}개씩` }))}
+            className="h-10 w-24 rounded-xl border-stone-200 bg-white px-2.5"
+          />
           {can.canCreateReservation && (
             <button
               type="button"
@@ -379,7 +376,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <thead className="border-b border-stone-200 bg-stone-50/80 text-stone-500">
             <tr>
               <th className="w-12 px-3 py-3 text-center font-semibold">NO.</th>
-              <th className="px-3 py-3 font-semibold">
+              <th className="px-3 py-3 text-center font-semibold">
                 <button
                   type="button"
                   onClick={() => toggleSort('reservedAt')}
@@ -388,17 +385,16 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   방문 일시 {sortBy === 'reservedAt' ? (sortOrder === 'desc' ? '↓' : '↑') : ''}
                 </button>
               </th>
-              <th className="px-3 py-3 font-semibold">지점</th>
-              <th className="px-3 py-3 font-semibold">고객명</th>
-              <th className="px-3 py-3 font-semibold">이메일</th>
+              <th className="px-3 py-3 text-center font-semibold">지점</th>
+              <th className="px-3 py-3 text-center font-semibold">고객명</th>
+              <th className="px-3 py-3 text-center font-semibold">이메일</th>
               <th className="px-3 py-3 text-center font-semibold">인원</th>
-              <th className="px-3 py-3 font-semibold">상태</th>
-              <th className="px-3 py-3 font-semibold">예약금</th>
-              <th className="px-3 py-3 font-semibold">텔레그램</th>
-              <th className="px-3 py-3 font-semibold">고객 메모</th>
-              <th className="px-3 py-3 font-semibold">관리자 메모</th>
-              <th className="px-3 py-3 font-semibold">비공개 메모</th>
-              <th className="px-3 py-3 font-semibold">
+              <th className="px-3 py-3 text-center font-semibold">상태</th>
+              <th className="px-3 py-3 text-center font-semibold">예약금</th>
+              <th className="px-3 py-3 text-center font-semibold">고객 메모</th>
+              <th className="px-3 py-3 text-center font-semibold">관리자 메모</th>
+              <th className="px-3 py-3 text-center font-semibold">비공개 메모</th>
+              <th className="px-3 py-3 text-center font-semibold">
                 <button
                   type="button"
                   onClick={() => toggleSort('createdAt')}
@@ -412,13 +408,13 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <tbody className="divide-y divide-stone-100">
             {listQuery.isLoading ? (
               <tr>
-                <td colSpan={13} className="py-12 text-center text-stone-400">
+                <td colSpan={12} className="py-12 text-center text-stone-400">
                   불러오는 중...
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={13} className="py-12 text-center text-stone-400">
+                <td colSpan={12} className="py-12 text-center text-stone-400">
                   조건에 맞는 예약이 없습니다.
                 </td>
               </tr>
@@ -444,11 +440,11 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                       {(page - 1) * pageSize + idx + 1}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
+                  <td className="whitespace-nowrap px-3 py-3.5 text-center">
                     <div className="font-mono font-bold text-stone-900">{r.reservedDate}</div>
                     <div className="font-mono text-[11px] text-stone-500">{r.slotTime}</div>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5 text-stone-700">{r.branchNameKo}</td>
+                  <td className="whitespace-nowrap px-3 py-3.5 text-center text-stone-700">{r.branchNameKo}</td>
                   <td className="px-3 py-3.5">
                     <div className="flex items-center gap-1.5">
                       <span className="max-w-[130px] truncate font-bold text-stone-900" title={r.guestName}>
@@ -487,22 +483,13 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                     </span>
                   </td>
                   <td className="px-3 py-3.5 text-center font-bold text-stone-900">{r.pax}</td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
-                    <span
-                      className={`inline-block rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
-                        STATUS_BADGE_CLASSES[r.status] ?? ''
-                      }`}
-                    >
-                      {STATUS_LABELS[r.status] ?? r.status}
-                    </span>
+                  <td className="whitespace-nowrap px-3 py-3.5 text-center">
+                    <StatusBadge status={r.status} />
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
+                  <td className="whitespace-nowrap px-3 py-3.5 text-center">
                     <span className="inline-block rounded-lg border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
                       {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
                     </span>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
-                    <TelegramBadge status={r.telegramStatus} lastSentAt={r.telegramLastSentAt} />
                   </td>
                   <td className="max-w-[140px] truncate px-3 py-3.5 text-stone-600" title={r.notes ?? ''}>
                     {r.notes || '-'}
@@ -519,7 +506,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   >
                     {r.privateNotes || '-'}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5 font-mono text-[11px] text-stone-500">
+                  <td className="whitespace-nowrap px-3 py-3.5 text-center font-mono text-[11px] text-stone-500">
                     {r.createdAt.slice(0, 10)}
                   </td>
                 </tr>
@@ -544,13 +531,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>
-              <span
-                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                  STATUS_BADGE_CLASSES[r.status] ?? ''
-                }`}
-              >
-                {STATUS_LABELS[r.status] ?? r.status}
-              </span>
+              <StatusBadge status={r.status} />
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <span>
@@ -571,9 +552,6 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
               </span>
               {r.emailBounceStatus === 'BOUNCED' && (
                 <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">메일 반송</span>
-              )}
-              {(r.telegramStatus === 'FAILED' || r.telegramStatus === 'PARTIAL_FAILED') && (
-                <TelegramBadge status={r.telegramStatus} lastSentAt={r.telegramLastSentAt} />
               )}
             </div>
             {(r.notes || r.internalNotes) && (
@@ -617,24 +595,5 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         onCreated={openReservation}
       />
     </section>
-  );
-}
-
-function TelegramBadge({ status, lastSentAt }: { status: string; lastSentAt: string | null }) {
-  const cls =
-    status === 'FAILED'
-      ? 'bg-red-100 text-red-700 border-red-200'
-      : status === 'PARTIAL_FAILED'
-        ? 'bg-orange-100 text-orange-700 border-orange-200'
-        : 'bg-stone-50 text-stone-500 border-stone-200';
-  return (
-    <span
-      data-testid="tg-badge"
-      title={`텔레그램 알림: ${status} · ${lastSentAt ? `최근 발송 ${toKstDateTime(lastSentAt)}` : '발송 기록 없음'}`}
-      className={`inline-block rounded-lg border px-1.5 py-0.5 text-[10px] font-bold ${cls}`}
-    >
-      <span className="sr-only">텔레그램 알림: </span>
-      {status}
-    </span>
   );
 }

@@ -10,9 +10,7 @@ export const ANALYTICS_OVERVIEW = {
   summary: {
     totalReservations: 1420,
     totalPax: 5180,
-    totalSlotCapacity: 2100,
     bookedTeams: 1242,
-    bookingRate: 0.591,
     confirmedCount: 1180,
     noShowCount: 62,
     cancelledCount: 178,
@@ -22,22 +20,22 @@ export const ANALYTICS_OVERVIEW = {
     depositNetSettlementUsd: 384.5,
   },
   byBranch: [
-    { branchId: BRANCH_2, branchNameKo: '왕비집 종로점', bookedTeams: 310, slotCapacity: 420, bookingRate: 0.738, noShowRate: 0.042, depositCapturedUsd: 200, depositNetSettlementUsd: 192.25 },
+    { branchId: BRANCH_2, branchNameKo: '왕비집 종로점', bookedTeams: 310, noShowRate: 0.042, depositCapturedUsd: 200, depositNetSettlementUsd: 192.25 },
   ],
-  bySlotTime: [{ slotTime: '18:00', bookedTeams: 245, slotCapacity: 270, bookingRate: 0.907 }],
+  bySlotTime: [{ slotTime: '18:00', bookedTeams: 245 }],
   byCountry: [
     { countryCode: 'US', reservations: 380, pax: 1420, share: 0.268 },
     { countryCode: 'UNKNOWN', reservations: 45, pax: 150, share: 0.032 },
   ],
   trend: [
-    { bucket: '2026-12-04', reservations: 48, pax: 176, confirmed: 41, noShow: 2, cancelled: 5, slotCapacity: 63, bookingRate: 0.683 },
-    { bucket: '2026-12-05', reservations: 24, pax: 80, confirmed: 20, noShow: 0, cancelled: 4, slotCapacity: 63, bookingRate: null },
+    { bucket: '2026-12-04', reservations: 48, pax: 176, confirmed: 41, noShow: 2, cancelled: 5 },
+    { bucket: '2026-12-05', reservations: 24, pax: 80, confirmed: 20, noShow: 0, cancelled: 4 },
   ],
 };
 
 export async function mockConsoleApi(
   page: Page,
-  { authed: startAuthed = false, role = 'ADMIN' as 'ADMIN' | 'MANAGER' | 'VIEWER', branchIds = [BRANCH_1, BRANCH_2], reservationExtra = {} as Record<string, unknown> } = {},
+  { authed: startAuthed = false, role = 'ADMIN' as 'ADMIN' | 'MANAGER' | 'VIEWER', branchIds = [BRANCH_1, BRANCH_2], reservationExtra = {} as Record<string, unknown>, isSuperAdmin = false } = {},
 ) {
   let authed = startAuthed;
   let version = 1;
@@ -98,7 +96,6 @@ export async function mockConsoleApi(
     guestEmail: 'jane@example.com',
     guestPhone: '+14155550199',
     guestCountryCode: 'US',
-    locale: 'en',
     status,
     depositStatus: 'NA',
     totalAuthorizedAmountUsd: 0,
@@ -117,6 +114,9 @@ export async function mockConsoleApi(
     transferredTo: null,
     payments: [],
     depositJobs: [],
+    lastEmailSentAt: null,
+    lastTelegramSentAt: null,
+    branchTelegramChannelUnset: false,
     emailLogs: [],
     telegramLogs: [],
     ...reservationExtra,
@@ -144,6 +144,7 @@ export async function mockConsoleApi(
           approvalStatus: 'APPROVED',
           providers: ['google'],
           branchIds,
+          isSuperAdmin,
         },
       },
     });
@@ -161,6 +162,7 @@ export async function mockConsoleApi(
           approvalStatus: 'APPROVED',
           providers: ['google'],
           branchIds,
+          isSuperAdmin,
         },
       },
     });
@@ -176,7 +178,7 @@ export async function mockConsoleApi(
       json: {
         data: {
           totalBadgeCount: 0,
-          counts: { bouncedEmails: 0, failedTelegram: 0, upcomingVisits: 0, pendingApprovalUsers: 0 },
+          counts: { bouncedEmails: 0, failedTelegram: 0, pendingApprovalUsers: 0 },
         },
       },
     }),

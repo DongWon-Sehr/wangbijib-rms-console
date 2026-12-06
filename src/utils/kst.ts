@@ -34,10 +34,11 @@ export const STATUS_LABELS: Record<string, string> = {
   CANCELLED: '취소',
 };
 
+// One color per status (text ≥ 4.5:1 on its tint): 확정 green, 노쇼 amber, 취소 rose (same as the feed's 취소 badge).
 export const STATUS_BADGE_CLASSES: Record<string, string> = {
   CONFIRMED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  NO_SHOW: 'bg-rose-50 text-rose-800 border-rose-200',
-  CANCELLED: 'bg-stone-100 text-stone-600 border-stone-200',
+  NO_SHOW: 'bg-amber-50 text-amber-800 border-amber-200',
+  CANCELLED: 'bg-rose-50 text-rose-800 border-rose-200',
 };
 
 /** ISO timestamp → `YYYY-MM-DD HH:mm:ss` in KST. */

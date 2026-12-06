@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { useMailTemplates, type AdminReservationDetail, type PublicBranch } from '../../api/queries';
 import { ModalFrame } from '../../components/ui/ModalFrame';
+import { Select } from '../../components/ui/Select';
 import { DialogButtons } from './DepositPanel';
 
 const SYSTEM = '__BOOKING_CONFIRMED';
 
 export type SendTemplateBody = { systemTemplate: 'BOOKING_CONFIRMED' } | { templateId: string; altBranchId?: string };
 
-/** Manual mail: `확정 메일 재발송` (system template in guest locale) or an active staff template, alt branch when required. */
+/** Manual mail: `확정 메일 재발송` (system template) or an active staff template, alt branch when required. */
 export function SendTemplateDialog({
   d,
   branches,
@@ -36,44 +37,34 @@ export function SendTemplateDialog({
     <ModalFrame title="메일 발송" onClose={onClose} busy={busy} testId="send-template-dialog">
       {error}
       <p className="text-stone-600">
-        수신자: <span className="font-semibold text-stone-900">{d.guestEmail}</span> (고객 언어 {d.locale})
+        수신자: <span className="font-semibold text-stone-900">{d.guestEmail}</span>
       </p>
-      <select
+      <Select
         value={choice}
-        onChange={(e) => {
-          setChoice(e.target.value);
+        onChange={(v) => {
+          setChoice(v);
           setAltBranchId('');
         }}
+        aria-label="메일 템플릿"
         data-testid="template-select"
-        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2"
-      >
-        <option value={SYSTEM}>확정 메일 재발송 (자동 템플릿)</option>
-        {templates.map((t) => (
-          <option key={t.id} value={t.id}>
-            [{t.locale}] {t.name}
-          </option>
-        ))}
-      </select>
+        options={[
+          { value: SYSTEM, label: '확정 메일 재발송 (자동 템플릿)' },
+          ...templates.map((t) => ({ value: t.id, label: t.name })),
+        ]}
+        className="w-full rounded-lg border-stone-300 bg-white px-2.5 py-2"
+      />
       {templatesQ.isError && <p className="text-red-700">직원 템플릿 목록을 불러오지 못했습니다. 확정 메일 재발송만 가능합니다.</p>}
-      {tpl && tpl.locale !== d.locale && (
-        <p className="text-amber-800">선택한 템플릿 언어({tpl.locale})가 고객 언어({d.locale})와 다릅니다.</p>
-      )}
       {needsAlt && (
         <label className="block space-y-1">
           <span className="font-semibold text-stone-700">대체 지점 (필수)</span>
-          <select
+          <Select
             value={altBranchId}
-            onChange={(e) => setAltBranchId(e.target.value)}
+            onChange={setAltBranchId}
+            placeholder="지점 선택"
             data-testid="alt-branch-select"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2"
-          >
-            <option value="">지점 선택</option>
-            {altBranches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.nameI18n.ko}
-              </option>
-            ))}
-          </select>
+            options={altBranches.map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
+            className="w-full rounded-lg border-stone-300 bg-white px-2.5 py-2"
+          />
         </label>
       )}
       <DialogButtons

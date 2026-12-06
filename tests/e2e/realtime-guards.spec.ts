@@ -52,5 +52,5 @@ test('SSE RESERVATION_CHANGED highlights the row; one stream shared across tabs,
   state.send = false;
   await a.close();
   await expect.poll(() => streams.get(b) ?? 0).toBeGreaterThan(0);
-  await expect(b.getByTestId('sse-status-dot')).not.toHaveAttribute('data-status', 'limited');
+  await expect(b.locator('[data-testid="sse-status-dot"][data-status="limited"]')).toHaveCount(0);
 });

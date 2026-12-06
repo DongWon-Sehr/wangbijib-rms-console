@@ -26,6 +26,7 @@ test('calendar month -> day drill-down, week view, chip opens drawer over the ca
   // Cancelled reservations are hidden unless toggled
   await page.goto(`/reservations/${r.id}`);
   await page.getByTestId('mark-cancelled-btn').click();
+  await page.getByTestId('confirm-status-submit').click();
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('취소');
   await page.goto(`/calendar?view=day&date=${r.date}&branchIds=${id}`);
   await expect(page.getByTestId(`cal-chip-${r.code}`)).toBeHidden();

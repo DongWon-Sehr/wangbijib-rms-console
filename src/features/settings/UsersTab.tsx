@@ -6,17 +6,18 @@ import { ApiError, formatApiError } from '../../api/client';
 import type { AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { ModalFrame } from '../../components/ui/ModalFrame';
+import { ROLE_LABEL, SUPER_ADMIN_LABEL, roleLabel } from '../auth/roles';
 import { apiJson } from './api';
 import {
   accessBody,
   accessOf,
   isLastActiveAdmin,
   LAST_ADMIN_MESSAGE,
+  SUPER_ADMIN_ONLY_MESSAGE,
   type Access,
   type AccessBody,
   type AdminUser,
   type ApprovalStatus,
-  type Role,
 } from './users';
 
 type Branch = { id: string; slug: string; nameI18n: { ko: string; en: string } };
@@ -34,7 +35,6 @@ const STATUS_BADGE: Record<ApprovalStatus, string> = {
   REJECTED: 'bg-stone-100 text-stone-600',
   DISABLED: 'bg-rose-100 text-rose-800',
 };
-const ROLE_LABEL: Record<Role, string> = { ADMIN: '최고관리자', MANAGER: '지점관리자', VIEWER: '열람전용' };
 
 type DialogState =
   | { kind: 'approve'; user: AdminUser }
@@ -133,6 +133,7 @@ export function UsersTab({ me, branches, onResult }: Props) {
 
       {shown.map((u) => {
         const lastAdmin = isLastActiveAdmin(users, u.id);
+        const superLocked = !!u.isSuperAdmin && !me.isSuperAdmin;
         return (
           <div
             key={u.id}
@@ -145,8 +146,11 @@ export function UsersTab({ me, branches, onResult }: Props) {
                 <span className="text-stone-500">{u.email ?? 'Kakao · 이메일 미제공'}</span>
                 <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE[u.approvalStatus]}`}>{u.approvalStatus}</span>
                 {u.approvalStatus !== 'PENDING' && (
-                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold text-stone-700">
-                    {u.role} · {ROLE_LABEL[u.role]}
+                  <span
+                    data-testid={`user-role-${u.id}`}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${u.isSuperAdmin ? 'bg-[#8B2635] text-white' : 'bg-stone-100 text-stone-700'}`}
+                  >
+                    {u.isSuperAdmin ? 'SUPER ADMIN' : u.role} · {roleLabel(u.role, u.isSuperAdmin)}
                   </span>
                 )}
                 {u.id === me.id && <span className="text-[10px] text-stone-400">(나)</span>}
@@ -177,14 +181,19 @@ export function UsersTab({ me, branches, onResult }: Props) {
               )}
               {u.approvalStatus === 'APPROVED' && (
                 <>
-                  <ActionButton testId={`edit-${u.id}`} onClick={() => setDialog({ kind: 'edit', user: u })}>
+                  <ActionButton
+                    testId={`edit-${u.id}`}
+                    disabled={superLocked}
+                    title={superLocked ? SUPER_ADMIN_ONLY_MESSAGE : undefined}
+                    onClick={() => setDialog({ kind: 'edit', user: u })}
+                  >
                     역할·지점 수정
                   </ActionButton>
                   <ActionButton
                     tone="danger"
                     testId={`disable-${u.id}`}
-                    disabled={lastAdmin}
-                    title={lastAdmin ? LAST_ADMIN_MESSAGE : undefined}
+                    disabled={lastAdmin || superLocked}
+                    title={superLocked ? SUPER_ADMIN_ONLY_MESSAGE : lastAdmin ? LAST_ADMIN_MESSAGE : undefined}
                     onClick={() => setDialog({ kind: 'disable', user: u })}
                   >
                     비활성화
@@ -244,7 +253,8 @@ export function UsersTab({ me, branches, onResult }: Props) {
           title={`역할·지점 수정 · ${dialog.user.name}`}
           user={dialog.user}
           branches={branches}
-          initial={accessOf(dialog.user, allIds)}
+          initial={accessOf(dialog.user, allIds, me.isSuperAdmin)}
+          allowSuper={me.isSuperAdmin}
           lockRole={isLastActiveAdmin(users, dialog.user.id)}
           confirmLabel="저장"
           notice="역할·지점 권한을 바꾸면 해당 사용자는 모든 기기에서 즉시 로그아웃되며 다시 로그인해야 합니다."
@@ -408,6 +418,7 @@ function AccessDialog({
   branches,
   initial,
   lockRole = false,
+  allowSuper = false,
   requireReason = false,
   confirmLabel,
   notice,
@@ -423,6 +434,8 @@ function AccessDialog({
   branches: Branch[];
   initial: Access;
   lockRole?: boolean;
+  /** Super admin editing: offers the SUPER ADMIN choice (role ADMIN + isSuperAdmin). */
+  allowSuper?: boolean;
   requireReason?: boolean;
   confirmLabel: string;
   notice?: string;
@@ -462,27 +475,37 @@ function AccessDialog({
       <fieldset className="space-y-1.5">
         <legend className="mb-1 font-semibold text-stone-700">역할</legend>
         <div className="flex flex-wrap gap-2">
-          {(['VIEWER', 'MANAGER', 'ADMIN'] as const).map((r) => (
-            <label
-              key={r}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 ${
-                access.role === r ? 'border-[#8B2635] bg-[#8B2635]/5' : 'border-stone-200'
-              } ${lockRole && r !== access.role ? 'cursor-not-allowed opacity-40' : ''}`}
-            >
-              <input
-                type="radio"
-                name="role"
-                value={r}
-                checked={access.role === r}
-                disabled={lockRole && r !== access.role}
-                onChange={() => set({ role: r })}
-                data-testid={`role-${r}`}
-                className="accent-[#8B2635]"
-              />
-              <span className="font-semibold">{r}</span>
-              <span className="text-stone-500">{ROLE_LABEL[r]}</span>
-            </label>
-          ))}
+          {([...(['VIEWER', 'MANAGER', 'ADMIN'] as const), ...(allowSuper ? (['SUPER_ADMIN'] as const) : [])] as const).map((r) => {
+            const current = access.role === 'ADMIN' && access.superAdmin ? 'SUPER_ADMIN' : access.role;
+            const locked = lockRole && r !== 'ADMIN' && r !== 'SUPER_ADMIN';
+            return (
+              <label
+                key={r}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 ${
+                  current === r ? 'border-[#8B2635] bg-[#8B2635]/5' : 'border-stone-200'
+                } ${locked ? 'cursor-not-allowed opacity-40' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="role"
+                  value={r}
+                  checked={current === r}
+                  disabled={locked}
+                  onChange={() =>
+                    set(
+                      r === 'SUPER_ADMIN'
+                        ? { role: 'ADMIN', superAdmin: true }
+                        : { role: r, ...(allowSuper ? { superAdmin: false } : {}) },
+                    )
+                  }
+                  data-testid={`role-${r}`}
+                  className="accent-[#8B2635]"
+                />
+                <span className="font-semibold">{r === 'SUPER_ADMIN' ? 'SUPER ADMIN' : r}</span>
+                <span className="text-stone-500">{r === 'SUPER_ADMIN' ? SUPER_ADMIN_LABEL : ROLE_LABEL[r]}</span>
+              </label>
+            );
+          })}
         </div>
         {lockRole && <p className="text-[11px] font-semibold text-amber-700">{LAST_ADMIN_MESSAGE}</p>}
       </fieldset>

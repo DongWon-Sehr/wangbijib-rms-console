@@ -8,9 +8,7 @@ export interface AnalyticsOverview {
   summary: {
     totalReservations: number;
     totalPax: number;
-    totalSlotCapacity: number;
     bookedTeams: number;
-    bookingRate: number | null;
     confirmedCount: number;
     noShowCount: number;
     cancelledCount: number;
@@ -23,13 +21,11 @@ export interface AnalyticsOverview {
     branchId: string;
     branchNameKo: string;
     bookedTeams: number;
-    slotCapacity: number;
-    bookingRate: number | null;
     noShowRate: number | null;
     depositCapturedUsd: number;
     depositNetSettlementUsd: number;
   }>;
-  bySlotTime: Array<{ slotTime: string; bookedTeams: number; slotCapacity: number; bookingRate: number | null }>;
+  bySlotTime: Array<{ slotTime: string; bookedTeams: number }>;
   byCountry: Array<{ countryCode: string; reservations: number; pax: number; share: number | null }>;
   trend: Array<{
     bucket: string;
@@ -38,8 +34,6 @@ export interface AnalyticsOverview {
     confirmed: number;
     noShow: number;
     cancelled: number;
-    slotCapacity: number;
-    bookingRate: number | null;
   }>;
 }
 

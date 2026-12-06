@@ -74,6 +74,7 @@ test('cross-app: booking UI reservation shows up live in console; admin cancel i
   const id = await findId(code);
   await page.goto(`/reservations/${id}`);
   await page.getByTestId('mark-cancelled-btn').click();
+  await page.getByTestId('confirm-status-submit').click();
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('취소');
   const token = await manageToken(code, email);
   await g.goto(`${BOOKING}/r/${token}`);

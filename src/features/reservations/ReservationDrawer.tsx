@@ -18,7 +18,9 @@ import {
   type PublicBranch,
 } from '../../api/queries';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
-import { STATUS_BADGE_CLASSES, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
+import { Select } from '../../components/ui/Select';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { isNoShowWindowOpen, requiresReauthorization, type DepositAction } from './deposit';
 import {
@@ -29,6 +31,7 @@ import {
   UNCERTAIN_PAYMENT_MESSAGE,
   type DepositProcessing,
 } from './DepositPanel';
+import { ConfirmStatusDialog, type StatusAction } from './ConfirmStatusDialog';
 import { DepositStatusDialog } from './DepositStatusDialog';
 import { guestNameError, normalizeGuestName } from './guestName';
 import { SendTemplateDialog } from './SendTemplateDialog';
@@ -71,6 +74,8 @@ export function ReservationDrawer({
   const [paymentUncertain, setPaymentUncertain] = useState(false);
   const [statusDialog, setStatusDialog] = useState<'NO_SHOW' | 'CANCELLED' | null>(null);
   const [statusDialogError, setStatusDialogError] = useState<string | null>(null);
+  // Every non-deposit status change goes through a confirm dialog (it notifies immediately).
+  const [confirmAction, setConfirmAction] = useState<StatusAction | null>(null);
   const [editing, setEditing] = useState(false);
   // Optimistic lock: PATCH with the version the edit form was opened on, not a newer refetched one.
   const [editVersion, setEditVersion] = useState<number | null>(null);
@@ -225,8 +230,7 @@ export function ReservationDrawer({
   const nameChanged = !!d && guestName !== d.guestName;
   const nameError = nameChanged ? guestNameError(guestName) : null;
   // Legacy names are kept as-is; the BRANCH channel counts as unset when its latest log was SKIPPED.
-  const latestBranchTg = d?.telegramLogs.find((l) => l.targetType === 'BRANCH');
-  const branchChannelUnset = latestBranchTg?.status === 'SKIPPED';
+  const branchChannelUnset = d?.branchTelegramChannelUnset ?? false;
   const tgCooldownLeft = Math.max(0, Math.ceil((tgCooldownUntil - nowMs) / 1000));
 
   async function handleSaveEdit(e: React.FormEvent) {
@@ -270,6 +274,8 @@ export function ReservationDrawer({
       setStatusReason('');
     } catch (err) {
       fail(err);
+    } finally {
+      setConfirmAction(null);
     }
   }
 
@@ -419,19 +425,12 @@ export function ReservationDrawer({
           {d && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  data-testid="drawer-status-badge"
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                    STATUS_BADGE_CLASSES[d.status] ?? 'bg-stone-100 text-stone-700'
-                  }`}
-                >
-                  {STATUS_LABELS[d.status] ?? d.status}
-                </span>
+                <StatusBadge status={d.status} testId="drawer-status-badge" className="px-2.5 text-xs" />
                 <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                   {d.branchNameKo}
                 </span>
                 <span className="text-xs text-stone-500">
-                  v{d.version} · 생성 {toKstDateTime(d.createdAt).slice(0, 16)} · 언어 {d.locale}
+                  v{d.version} · 생성 {toKstDateTime(d.createdAt).slice(0, 16)}
                 </span>
               </div>
 
@@ -658,19 +657,16 @@ export function ReservationDrawer({
                       className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs"
                     >
                       <p className="font-bold text-stone-900">지점 이동 (기존 예약 취소 + 새 예약 생성)</p>
-                      <select
+                      <Select
                         value={targetBranchId}
-                        onChange={(e) => setTargetBranchId(e.target.value)}
+                        onChange={setTargetBranchId}
+                        aria-label="이동할 지점"
                         data-testid="transfer-branch-select"
-                        className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2"
+                        options={transferableBranches.map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
+                        placeholder="지점 선택"
+                        className="w-full rounded-lg border-stone-300 bg-white px-2.5 py-2"
                         required
-                      >
-                        {transferableBranches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.nameI18n.ko}
-                          </option>
-                        ))}
-                      </select>
+                      />
                       <div className="grid grid-cols-2 gap-2">
                         <input
                           type="date"
@@ -901,14 +897,26 @@ export function ReservationDrawer({
                       </div>
                     )}
 
-                    <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
+                    {me.isSuperAdmin ? (
+                      <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
+                    ) : (
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-testid="last-sent-summary">
+                        <dt className="text-stone-500">최근 메일 발송</dt>
+                        <dd data-testid="last-email-sent-at">{d.lastEmailSentAt ? toKstDateTime(d.lastEmailSentAt) : '—'}</dd>
+                        <dt className="text-stone-500">최근 텔레그램 발송</dt>
+                        <dd data-testid="last-telegram-sent-at">{d.lastTelegramSentAt ? toKstDateTime(d.lastTelegramSentAt) : '—'}</dd>
+                      </dl>
+                    )}
                   </div>
 
               {canEdit && (
                 <div className="space-y-3">
                   {/* Status actions */}
-                  <div className="space-y-2 rounded-xl border border-stone-200 p-3.5 text-xs">
-                    <p className="font-bold text-stone-800">상태 변경</p>
+                  <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs" data-testid="danger-zone">
+                    <p className="font-bold text-red-800">Danger Zone · 상태 변경</p>
+                    <p className="text-red-800">
+                      상태를 바꾸면 즉시 저장되고 알림이 바로 발송됩니다. 취소는 고객 메일과 텔레그램, 노쇼는 텔레그램, 취소 복구는 확정 메일과 텔레그램이 나갑니다.
+                    </p>
                     {!(depositHeld && d.status === 'CONFIRMED') && (
                       <input
                         type="text"
@@ -916,7 +924,7 @@ export function ReservationDrawer({
                         value={statusReason}
                         onChange={(e) => setStatusReason(e.target.value)}
                         data-testid="status-reason-input"
-                        className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
+                        className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-2"
                       />
                     )}
                     <div className="flex flex-wrap gap-2">
@@ -927,7 +935,7 @@ export function ReservationDrawer({
                             disabled={statusMut.isPending || !noShowOpen}
                             title={noShowOpen ? undefined : '노쇼 처리는 방문 시각 10분 후부터 방문일+2일까지만 가능합니다'}
                             onClick={() => {
-                              if (!depositHeld) return void handleStatusChange('NO_SHOW');
+                              if (!depositHeld) return setConfirmAction('NO_SHOW');
                               setStatusDialogError(null);
                               setStatusDialog('NO_SHOW');
                             }}
@@ -940,7 +948,7 @@ export function ReservationDrawer({
                             type="button"
                             disabled={statusMut.isPending}
                             onClick={() => {
-                              if (!depositHeld) return void handleStatusChange('CANCELLED');
+                              if (!depositHeld) return setConfirmAction('CANCEL');
                               setStatusDialogError(null);
                               setStatusDialog('CANCELLED');
                             }}
@@ -960,11 +968,22 @@ export function ReservationDrawer({
                         <button
                           type="button"
                           disabled={statusMut.isPending}
-                          onClick={() => void handleStatusChange('CONFIRMED')}
+                          onClick={() => setConfirmAction('RESTORE_NO_SHOW')}
                           data-testid="restore-confirmed-btn"
                           className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
                         >
                           확정 복구 (ADMIN)
+                        </button>
+                      )}
+                      {d.status === 'CANCELLED' && can.canRestoreNoShow && !d.transferredTo && (
+                        <button
+                          type="button"
+                          disabled={statusMut.isPending}
+                          onClick={() => setConfirmAction('RESTORE_CANCELLED')}
+                          data-testid="restore-cancelled-btn"
+                          className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                        >
+                          취소 복구 (ADMIN)
                         </button>
                       )}
                     </div>
@@ -989,6 +1008,22 @@ export function ReservationDrawer({
                       setTemplateError(formatApiError(e));
                     }
                   }}
+                />
+              )}
+
+              {confirmAction && (
+                <ConfirmStatusDialog
+                  action={confirmAction}
+                  reservationCode={d.reservationCode}
+                  guestName={d.guestName}
+                  reason={statusReason}
+                  busy={statusMut.isPending}
+                  onClose={() => setConfirmAction(null)}
+                  onConfirm={() =>
+                    void handleStatusChange(
+                      confirmAction === 'CANCEL' ? 'CANCELLED' : confirmAction === 'NO_SHOW' ? 'NO_SHOW' : 'CONFIRMED',
+                    )
+                  }
                 />
               )}
 

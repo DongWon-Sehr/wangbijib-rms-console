@@ -117,7 +117,6 @@ test('create reservation modal -> CONFIRMED, confirmation mail logged, ESC close
   await page.getByTestId('create-guest-name').fill('Live Create Guest');
   await page.getByTestId('create-guest-email').fill(email);
   await page.getByTestId('create-guest-phone').fill(testPhone());
-  await page.getByTestId('create-locale-select').selectOption('ko');
   await page.getByTestId('submit-create-btn').click();
   await expect(modal).toBeHidden();
 
@@ -127,7 +126,7 @@ test('create reservation modal -> CONFIRMED, confirmation mail logged, ESC close
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('확정');
   const id = page.url().match(/reservations\/([0-9a-f-]{36})/)![1]!;
   const d = await detail(id);
-  expect(d).toMatchObject({ status: 'CONFIRMED', depositStatus: 'NA', locale: 'ko', pax: 5 });
+  expect(d).toMatchObject({ status: 'CONFIRMED', depositStatus: 'NA', pax: 5 });
   await expect.poll(async () => (await detail(id)).emailLogs.map((l: any) => l.systemTemplateCode)).toContain('BOOKING_CONFIRMED');
 
   await page.goto('/reservations');
@@ -141,6 +140,7 @@ test('cancel (no deposit) from the drawer sends the cancellation mail', async ({
   await page.goto(`/reservations/${r.id}`);
   await page.getByTestId('status-reason-input').fill('고객 전화 취소 요청');
   await page.getByTestId('mark-cancelled-btn').click();
+  await page.getByTestId('confirm-status-submit').click();
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('취소');
   const d = await detail(r.id);
   expect(d.status).toBe('CANCELLED');

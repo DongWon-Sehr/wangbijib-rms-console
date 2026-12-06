@@ -4,22 +4,25 @@ import { Settings } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
+import { Select } from '../../components/ui/Select';
 import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
+import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
 import type { OperatingHour } from './operatingHours';
 import { SlotsTab } from './SlotsTab';
 import { UsersTab } from './UsersTab';
 
-type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'users';
-const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean }> = [
+type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'users' | 'migration';
+const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean; superAdminOnly?: boolean }> = [
   { id: 'slots', label: '슬롯 관리' },
   { id: 'branches', label: '지점 · 영업시간' },
   { id: 'mail', label: '메일 템플릿' },
   { id: 'holidays', label: '공휴일' },
   { id: 'telegram', label: '텔레그램 채널', adminOnly: true },
   { id: 'users', label: '사용자 승인', adminOnly: true },
+  { id: 'migration', label: '마이그레이션', superAdminOnly: true },
 ];
 
 export function SettingsPage({ me }: { me: AdminMe }) {
@@ -29,7 +32,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const canEditBranch = (branchId: string) => can.isManagerOrAbove && can.canAccessBranch(branchId);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
+  const visibleTabs = TABS.filter((t) => (!t.adminOnly || isAdmin) && (!t.superAdminOnly || me.isSuperAdmin));
   const tab: Tab = visibleTabs.find((t) => t.id === params.get('tab'))?.id ?? 'slots';
   // Unsaved edits per form (branch-<id>, mail, slots); one route-level guard covers them all.
   const [dirtyForms, setDirtyForms] = useState<Record<string, boolean>>({});
@@ -105,7 +108,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         Array<{
           id: string;
           name: string;
-          locale: string;
           subject: string;
           requiresAltBranch: boolean;
           isActive: boolean;
@@ -241,15 +243,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               >
                 <label className="space-y-1">
                   <span className="text-stone-500">운영 모드</span>
-                  <select
+                  <Select
                     name="bookingMode"
                     defaultValue={b.bookingMode}
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-                  >
-                    <option value="ONLINE">ONLINE</option>
-                    <option value="WALK_IN_ONLY">WALK_IN_ONLY</option>
-                    <option value="HIDDEN">HIDDEN</option>
-                  </select>
+                    // No native change event reaches the fieldset's onChange, so mark dirty here.
+                    onChange={() => markDirty(`branch-${b.id}`, true)}
+                    data-testid={`booking-mode-${b.id}`}
+                    options={['ONLINE', 'WALK_IN_ONLY', 'HIDDEN'].map((m) => ({ value: m, label: m }))}
+                    className="w-full rounded-lg border-stone-200 bg-white px-2 py-1.5"
+                  />
                 </label>
                 <label className="space-y-1">
                   <span className="text-stone-500">최대 인원</span>
@@ -336,7 +338,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   method: 'POST',
                   body: JSON.stringify({
                     name: tplName,
-                    locale: 'en',
                     subject: tplSubject,
                     bodyHtml: tplBody,
                     requiresAltBranch: tplAlt,
@@ -403,10 +404,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 className="flex items-center justify-between rounded-xl border border-[#E7E2DA] bg-white px-4 py-3 text-xs"
               >
                 <div>
-                  <div className="font-bold text-stone-900">
-                    {t.name}{' '}
-                    <span className="font-mono text-[10px] text-stone-400">({t.locale})</span>
-                  </div>
+                  <div className="font-bold text-stone-900">{t.name}</div>
                   <div className="text-stone-500">{t.subject}</div>
                 </div>
                 {can.isManagerOrAbove && (
@@ -601,6 +599,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
             );
           })}
         </div>
+      )}
+
+      {tab === 'migration' && me.isSuperAdmin && (
+        <MigrationTab
+          onResult={(m, e) => {
+            setMsg(m);
+            setErr(e);
+          }}
+        />
       )}
 
       {tab === 'users' && isAdmin && (
