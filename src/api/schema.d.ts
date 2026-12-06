@@ -1356,6 +1356,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reservations/duplicate-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upcoming duplicate suspects grouped by shared email or phone (transitive) */
+        get: {
+            parameters: {
+                query?: {
+                    branchIds?: string;
+                    branchId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                key: string;
+                                matchedEmails: string[];
+                                matchedPhones: string[];
+                                reservations: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                    reservedDate: string;
+                                    slotTime: string;
+                                    pax: number;
+                                    guestName: string;
+                                    guestEmail: string;
+                                    guestPhone: string;
+                                    guestCountryCode: string;
+                                    /** @enum {string} */
+                                    status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                    /** @enum {string} */
+                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                    totalAuthorizedAmountUsd: number;
+                                    depositAmountUsd: number;
+                                    depositCapturedAmountUsd: number | null;
+                                    depositExpiresAt: string | null;
+                                    isRead: boolean;
+                                    isDuplicateSuspect: boolean;
+                                    /** @enum {string} */
+                                    emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                    /** @enum {string} */
+                                    telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                    telegramLastSentAt: string | null;
+                                    version: number;
+                                    notes: string | null;
+                                    internalNotes: string | null;
+                                    privateNotes: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reservations/{id}": {
         parameters: {
             query?: never;

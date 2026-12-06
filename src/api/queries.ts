@@ -109,6 +109,23 @@ export function useAdminReservations(query: ListReservationsQuery, enabled = tru
   });
 }
 
+export type DuplicateGroup =
+  paths['/api/v1/admin/reservations/duplicate-groups']['get']['responses']['200']['content']['application/json']['data'][number];
+
+/** Upcoming duplicate suspects grouped by shared email/phone (key under 'reservations' so mutations refresh it). */
+export function useDuplicateGroups(branchIds: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'reservations', 'duplicate-groups', branchIds],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/admin/reservations/duplicate-groups', {
+        params: { query: branchIds ? { branchIds } : {} },
+      });
+      return unwrap(res).data;
+    },
+  });
+}
+
 export function useAdminReservationDetail(id: string | null) {
   return useQuery({
     queryKey: queryKeys.reservation(id ?? ''),

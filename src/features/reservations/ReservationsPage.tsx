@@ -15,6 +15,7 @@ import {
   useAdminReservations,
   useBouncedEmails,
   useBranches,
+  useDuplicateGroups,
   type AdminMe,
   type ListReservationsQuery,
 } from '../../api/queries';
@@ -31,6 +32,7 @@ import { addDaysYmd, getTodayKst, STATUS_LABELS } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
 import { CreateReservationModal } from './CreateReservationModal';
+import { DuplicateGroups } from './DuplicateGroups';
 import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 
 
@@ -57,6 +59,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const search = params.get('search') ?? '';
   const unreadOnly = params.get('unreadOnly') === 'true';
   const duplicatesOnly = params.get('duplicatesOnly') === 'true';
+  // Duplicates open as groups (legacy view); dupView=list keeps the flat table.
+  const groupView = duplicatesOnly && params.get('dupView') !== 'list';
   const bouncedOnly = params.get('emailBounceStatus') === 'BOUNCED';
   const issueOnly = bouncedOnly;
   const includePast = params.get('includePast') === 'true';
@@ -146,6 +150,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const listQuery = useAdminReservations(queryParams, params.toString() !== '' && !noneSelected);
   const highlights = useRowHighlights();
   const rows = noneSelected ? [] : (listQuery.data?.data ?? []);
+  const groupsQuery = useDuplicateGroups(branchParam, groupView && !noneSelected);
   const meta = noneSelected ? undefined : listQuery.data?.meta;
 
   function toggleSort(col: 'reservedAt' | 'createdAt') {
@@ -280,7 +285,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         {/* Duplicate suspect filter chip */}
         <button
           type="button"
-          onClick={() => setParams({ duplicatesOnly: !duplicatesOnly })}
+          onClick={() => setParams({ duplicatesOnly: !duplicatesOnly, dupView: null })}
           data-testid="duplicates-only-btn"
           className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
             duplicatesOnly
@@ -291,6 +296,22 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <Users className="h-3.5 w-3.5" aria-hidden="true" />
           중복 의심 ({meta?.duplicateCount ?? 0})
         </button>
+        {duplicatesOnly && (
+          <div className="inline-flex h-10 shrink-0 items-center rounded-full border border-purple-200 bg-white p-0.5 text-xs font-semibold">
+            {(['groups', 'list'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={(v === 'groups') === groupView}
+                data-testid={`dup-view-${v}`}
+                onClick={() => setParams({ dupView: v === 'list' ? 'list' : null })}
+                className={`h-full rounded-full px-3 ${(v === 'groups') === groupView ? 'bg-purple-100 text-purple-900' : 'text-purple-700'}`}
+              >
+                {v === 'groups' ? '그룹 보기' : '목록 보기'}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Bounced email filter chip */}
         <button
@@ -370,6 +391,14 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
+      {groupView ? (
+        <DuplicateGroups
+          groups={noneSelected ? [] : (groupsQuery.data ?? [])}
+          loading={groupsQuery.isLoading}
+          onOpen={openReservation}
+        />
+      ) : (
+        <>
       {/* Desktop table (legacy column order including inline memo columns) */}
       <div className="hidden overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs md:block">
         <table className="w-full text-left text-xs">
@@ -586,6 +615,9 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+      )}
+
+        </>
       )}
 
       <CreateReservationModal
