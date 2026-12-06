@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.30  
-**최근작성일:** 2026.12.06 13:16:35  
+**버전:** Draft 0.31  
+**최근작성일:** 2026.12.07 02:52:17  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -72,6 +72,8 @@
 - [x] 메일 언어 개념 제거(2026.12.06) — 생성 모달 언어 선택·드로어 고객 언어·발송 다이얼로그 `[locale]` 접두/언어 불일치 안내·메일 템플릿 설정의 `locale` 전송/표시 제거, `schema.d.ts` 재생성(API `reservations.locale`·`mail_templates.locale` 삭제)
 - [ ] 공용 단일 선택 `Select` — 네이티브 `<select>` 17곳 교체(목록·수동 예약·드로어·메일 발송·슬롯·영업시간·지점 설정·통계·활동 로그), listbox 접근성·키보드(↑↓·Home/End·Enter/Space·ESC 포커스 복귀·type-ahead), `required`/`name` 폼 유지, 모달·드로어·모바일에서 잘리지 않는 `fixed` 팝업(위로 뒤집기·화면 클램프·내부 스크롤); 예약 상태 배지 공용 `StatusBadge`(확정 초록·노쇼 호박·취소 장미)를 목록·카드·드로어·상태 필터(옵션·트리거)에 적용; 목록 표 머리글 가운데 정렬(고객명·이메일·메모 셀은 왼쪽 유지). e2e 키보드 선택·모바일 팝업 화면 안 검사 추가. 구현 완료·커밋 전, 사용자 UI 검토 대기 (4.1절, 5.2절 UI 컴포넌트 규칙)
 - [x] 에러 코드 → 안내 문구 매핑
+- [x] 보증금 해제·환불 버튼을 Danger Zone으로 이동(`DepositActions`, 보증금 패널 보기 전용), 환불 건 반환 수수료·최종 부담 수수료·환불 후 정산액 표시(api `refundedFeeUsd`), 취소 복구 확인에 [환불] 안내 — `feat/deposit-actions-danger-zone` `dev` 배포 (e2e `deposit.spec.ts`)
+- [x] 메일 템플릿 변수 버튼을 영문 변수 이름(`customer_name` 등, 레거시 배지와 동일)으로 표시, 한글 설명은 마우스 오버 — `dev` 배포
 - [x] 드로어 `Danger Zone · 상태 변경` — 보증금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구) 확인 `ConfirmStatusDialog`(예약 요약·알림 영향·사유, 복구는 사유 필수), `[취소 복구 (ADMIN)]`(지점 이동 취소 건·비 `ADMIN` 숨김), 원본 알림 로그 타임라인 슈퍼 관리자 전용 + 그 외 `최근 메일 발송`·`최근 텔레그램 발송`(KST, `—`), 지점 채널 미설정 판정 `branchTelegramChannelUnset` (4.2절) — 로컬 미커밋
 - [x] 좌측 사이드바 GNB(`md+` 240px·접기 64px, `console-gnb-collapsed`, 팝업은 사이드바 오른쪽) / `md` 미만 상단 바 + 가로 스크롤 메뉴, 로그 아이콘 `ScrollText`, 계정 설정 `/account`(이름 수정 `PATCH /admin/auth/me`·내 접속 정보), e2e `account-gnb` (3.1·3.2절) — 로컬 미커밋
 - [x] 실서버 QA(로컬 실스택 Playwright) 발견 버그 수정 — ① 수정 폼 열린 동안 SSE·포커스 재조회가 입력값을 덮어쓰고 `PATCH`가 재조회된 최신 `version`을 보내 다른 직원 변경을 조용히 덮어쓰던 문제(편집 시작 시점 `version` 고정, 편집 중 재조회는 폼 유지, `[최신 데이터 불러오기]`는 폼을 최신 값으로 다시 채우고 새 `version` 고정), ② 발송 이력 타임라인 시각이 UTC 원문으로 표시되던 문제(KST 변환), ③ 설정 `apiJson`이 본문 없는 `DELETE`에도 `content-type: application/json`을 보내 Fastify `400`으로 공휴일·메일 템플릿 삭제가 실패하던 문제, ④ 활동 로그 필터 연속 변경 시 직전 필터(`search`)가 URL에서 사라지던 경합(함수형 `setSearchParams`). 회귀: `tests/e2e/drawer-gaps.spec.ts`·`tests/unit/live-qa-regressions.test.tsx` (4.2·4.4·4.5절)

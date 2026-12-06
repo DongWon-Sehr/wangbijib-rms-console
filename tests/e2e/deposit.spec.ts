@@ -315,6 +315,9 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   await expect(summary).toContainText('$192.52');
   await expect(page.getByTestId('payment-active')).toContainText('사유: 노쇼 · 위약금 100%');
 
+  // Irreversible money actions live in the Danger Zone, the deposit panel is read-only.
+  await expect(page.getByTestId('danger-zone').getByTestId('deposit-refund-btn')).toBeVisible();
+  await expect(page.getByTestId('deposit-panel').getByTestId('deposit-refund-btn')).toHaveCount(0);
   await page.getByTestId('deposit-refund-btn').click();
   await expect(page.getByTestId('deposit-refund-next')).toBeDisabled();
   await page.getByTestId('refund-rate-50').check();
@@ -331,6 +334,21 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   expect(reqs[0]!.headers()['idempotency-key']).toMatch(UUID);
   // Same payload after a non-mismatch error keeps the key
   expect(reqs[1]!.headers()['idempotency-key']).toBe(reqs[0]!.headers()['idempotency-key']);
+});
+
+test('refunded deposit shows the fee PayPal returned, the fee borne and the settlement after refund', async ({ page }) => {
+  const refunded = {
+    ...CAPTURED,
+    depositStatus: 'PARTIALLY_REFUNDED',
+    payments: [{ ...CAPTURED.payments[0], status: 'PARTIALLY_REFUNDED', refundedAmountUsd: 100, refundedFeeUsd: 3.44 }],
+  };
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: refunded });
+  await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
+  await expect(page.getByTestId('deposit-refund-fee-returned')).toContainText('$3.44');
+  await expect(page.getByTestId('deposit-fee-borne')).toContainText('$4.04'); // 7.48 - 3.44
+  await expect(page.getByTestId('deposit-settled-after-refund')).toContainText('$95.96'); // 192.52 - 100 + 3.44
+  await expect(page.getByTestId('payment-active')).toContainText('반환 수수료 $3.44');
+  await expect(page.getByTestId('danger-deposit')).toHaveCount(0);
 });
 
 test('date change past the hold validity is blocked client-side; server 409 REAUTHORIZATION_REQUIRED is mapped', async ({ page }) => {

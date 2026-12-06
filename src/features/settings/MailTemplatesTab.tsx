@@ -282,7 +282,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
             </label>
             {!readOnly && (
               <div className="space-y-1.5 rounded-xl bg-stone-50 p-2.5" data-testid="mail-template-vars">
-                <p className="text-stone-500">변수 삽입 — 클릭하면 마지막으로 선택한 칸(제목/본문)의 커서 위치에 들어갑니다.</p>
+                <p className="text-stone-500">변수 삽입 — 클릭하면 마지막으로 선택한 칸(제목/본문)의 커서 위치에 들어갑니다. 마우스를 올리면 설명이 보입니다.</p>
                 {TEMPLATE_VARIABLES.map((g) => (
                   <div key={g.group} className="flex flex-wrap items-center gap-1">
                     <span className="w-20 shrink-0 font-semibold text-stone-600">{g.group}</span>
@@ -290,13 +290,14 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                       <button
                         key={key}
                         type="button"
-                        title={`[[${key}]]`}
+                        title={label}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => insertVar(key)}
                         data-testid={`mail-var-${key}`}
-                        className="rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-stone-700 hover:border-[#8B2635] hover:text-[#8B2635]"
+                        className="rounded-md border border-stone-200 bg-white px-1.5 py-0.5 font-mono text-stone-700 hover:border-[#8B2635] hover:text-[#8B2635]"
                       >
-                        {label}
+                        {/* Mail bodies are English: show the variable itself (as the legacy badges did), Korean on hover. */}
+                        {key}
                       </button>
                     ))}
                   </div>

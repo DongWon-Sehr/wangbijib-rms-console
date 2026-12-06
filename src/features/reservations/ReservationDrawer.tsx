@@ -24,6 +24,7 @@ import { toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { isNoShowWindowOpen, requiresReauthorization, type DepositAction } from './deposit';
 import {
+  DepositActions,
   DepositPanel,
   depositResultNotice,
   DialogError,
@@ -736,7 +737,6 @@ export function ReservationDrawer({
                 onSelectReservation={onSelectReservation}
                 onResult={handleDepositResult}
                 onFailure={handleDepositFailure}
-                onRefresh={() => void detailQuery.refetch()}
               />
 
                   {/* Notifications & Logs (Stage 3) */}
@@ -913,7 +913,7 @@ export function ReservationDrawer({
                 <div className="space-y-3">
                   {/* Status actions */}
                   <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs" data-testid="danger-zone">
-                    <p className="font-bold text-red-800">Danger Zone · 상태 변경</p>
+                    <p className="font-bold text-red-800">Danger Zone · 상태 변경 · 보증금</p>
                     <p className="text-red-800">
                       상태를 바꾸면 즉시 저장되고 알림이 바로 발송됩니다. 취소는 고객 메일과 텔레그램, 노쇼는 텔레그램, 취소 복구는 확정 메일과 텔레그램이 나갑니다.
                     </p>
@@ -987,6 +987,14 @@ export function ReservationDrawer({
                         </button>
                       )}
                     </div>
+                    <DepositActions
+                      d={d}
+                      canAct={canEdit}
+                      retrying={depositRetryingId === d.id}
+                      onResult={handleDepositResult}
+                      onFailure={handleDepositFailure}
+                      onRefresh={() => void detailQuery.refetch()}
+                    />
                   </div>
                 </div>
               )}

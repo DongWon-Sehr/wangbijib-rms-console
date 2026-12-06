@@ -466,18 +466,19 @@ test('activity logs: default last-7-days period, target/status/search/date filte
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('logs-target-filter')).toHaveAttribute('data-value', 'RESERVATION');
   await chooseOption(page.getByTestId('logs-status-filter'), 'FAILURE');
-  await page.getByTestId('logs-date-from').fill('2026-12-01');
+  // A fixed date that is never the rolling 7-day default (a default value is not written to the URL).
+  await page.getByTestId('logs-date-from').fill('2026-11-01');
   await page.getByTestId('logs-search-filter').fill('jane');
   await page.getByTestId('logs-search-filter').press('Enter');
   await expect(page).toHaveURL(/targetType=RESERVATION/);
   await expect(page).toHaveURL(/status=FAILURE/);
-  await expect(page).toHaveURL(/dateFrom=2026-12-01/);
+  await expect(page).toHaveURL(/dateFrom=2026-11-01/);
   await expect(page).toHaveURL(/search=jane/);
   await expect.poll(() => requests.at(-1)!.searchParams.get('search')).toBe('jane');
   const q = requests.at(-1)!.searchParams;
   expect(q.get('targetType')).toBe('RESERVATION');
   expect(q.get('status')).toBe('FAILURE');
-  expect(q.get('dateFrom')).toBe('2026-12-01');
+  expect(q.get('dateFrom')).toBe('2026-11-01');
 
   await page.getByTestId('logs-period-toggle').click();
   await expect(page).toHaveURL(/period=all/);
@@ -553,6 +554,8 @@ test('mail templates: variable chips, live preview, alt-branch auto flag, edit a
 
   await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('지점 변경 문의');
   await page.getByPlaceholder(/메일 제목/).fill('Hi ');
+  await expect(page.getByTestId('mail-var-customer_name')).toHaveText('customer_name');
+  await expect(page.getByTestId('mail-var-customer_name')).toHaveAttribute('title', '고객명');
   await page.getByTestId('mail-var-customer_name').click(); // caret was in the subject
   await expect(page.getByPlaceholder(/메일 제목/)).toHaveValue('Hi [[customer_name]]');
   await page.getByPlaceholder(/HTML 본문/).fill('<p>Try ');
