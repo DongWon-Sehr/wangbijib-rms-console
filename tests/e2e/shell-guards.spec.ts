@@ -114,6 +114,7 @@ test('logout in one tab logs out the other tab (BroadcastChannel)', async ({ con
   await expect(b.getByTestId('logout-btn')).toBeVisible();
   loggedOut = true;
   await b.getByTestId('logout-btn').click();
+  await b.getByTestId('logout-confirm-btn').click();
   await expect(b).toHaveURL(/\/login$/);
   await expect(a).toHaveURL(/\/login$/);
 });

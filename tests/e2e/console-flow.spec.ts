@@ -38,8 +38,14 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
   await expect(page).toHaveURL(/\/calendar$/);
   await expect(page.getByTestId('cal-day-2026-12-24')).toBeVisible();
 
-  // Logout
+  // Logout asks first: cancel stays, confirm logs out
   await page.getByTestId('logout-btn').click();
+  await expect(page.getByTestId('logout-confirm-dialog')).toBeVisible();
+  await page.getByTestId('logout-confirm-dialog').getByRole('button', { name: '취소' }).click();
+  await expect(page.getByTestId('logout-confirm-dialog')).toBeHidden();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await page.getByTestId('logout-btn').click();
+  await page.getByTestId('logout-confirm-btn').click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
