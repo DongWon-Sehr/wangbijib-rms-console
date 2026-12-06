@@ -67,11 +67,28 @@ async function mockSettingsApi(page: Page) {
       json: { data: [{ branchId: BRANCH_1, overrideDate: date, slotTime: '18:00', capacity: 0, reason: '단체' }] },
     });
   });
-  await page.route('**/api/v1/admin/mail-templates', (route) =>
-    route.fulfill({
-      json: { data: [{ id: 't1', name: '대체 지점 안내', subject: 'Hi', requiresAltBranch: false, isActive: true }] },
-    }),
-  );
+  const templates: Array<Record<string, unknown>> = [
+    { id: 't1', name: '대체 지점 안내', subject: 'Hi', bodyHtml: '<p>Hello</p>', requiresAltBranch: false, isActive: true },
+  ];
+  await page.route('**/api/v1/admin/mail-templates', (route) => {
+    if (route.request().method() === 'POST') {
+      record(route);
+      const created = { id: 't2', ...route.request().postDataJSON(), isActive: true };
+      templates.push(created);
+      return route.fulfill({ status: 201, json: { data: created } });
+    }
+    return route.fulfill({ json: { data: templates } });
+  });
+  await page.route('**/api/v1/admin/mail-templates/*', (route) => {
+    record(route);
+    const body = route.request().postDataJSON() as { subject?: string; bodyHtml?: string } | null;
+    if (route.request().url().endsWith('/preview')) {
+      return route.fulfill({
+        json: { data: { subject: body!.subject!.replace('[[customer_name]]', 'Jane Doe'), html: `<html><body>${body!.bodyHtml}</body></html>` } },
+      });
+    }
+    return route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fulfill({ json: { data: {} } });
+  });
   await page.route('**/api/v1/admin/holidays**', (route) =>
     route.fulfill({ json: { data: [{ holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: true }] } }),
   );
@@ -525,4 +542,51 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   await expect(page).toHaveURL(/tab=holidays/);
   await page.getByTestId('settings-tab-mail').click();
   await expect(page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)')).toHaveValue('');
+});
+
+test('mail templates: variable chips, live preview, alt-branch auto flag, edit and confirmed delete', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  await page.goto('/settings?tab=mail');
+  const editor = page.getByTestId('mail-template-editor');
+  await expect(editor.getByText('새 수동 메일 템플릿 추가')).toBeVisible();
+
+  await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('지점 변경 문의');
+  await page.getByPlaceholder(/메일 제목/).fill('Hi ');
+  await page.getByTestId('mail-var-customer_name').click(); // caret was in the subject
+  await expect(page.getByPlaceholder(/메일 제목/)).toHaveValue('Hi [[customer_name]]');
+  await page.getByPlaceholder(/HTML 본문/).fill('<p>Try ');
+  await page.getByTestId('mail-var-alt_branch_name_en').click();
+  await expect(page.getByPlaceholder(/HTML 본문/)).toHaveValue('<p>Try [[alt_branch_name_en]]');
+  await expect(editor.getByRole('checkbox', { name: /대체 지점 선택 필수/ })).toBeChecked();
+  await expect(editor.getByRole('checkbox', { name: /대체 지점 선택 필수/ })).toBeDisabled();
+
+  await expect(page.getByTestId('mail-preview-subject')).toHaveText('Hi Jane Doe');
+  await expect(page.getByTestId('mail-preview-frame')).toHaveAttribute('sandbox', '');
+  await expect(page.frameLocator('[data-testid="mail-preview-frame"]').getByText('Try [[alt_branch_name_en]]')).toBeVisible();
+
+  await editor.getByRole('button', { name: '등록' }).click();
+  await expect(page.getByText('메일 템플릿을 등록했습니다.')).toBeVisible();
+  expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/mail-templates'))!.body).toEqual({
+    name: '지점 변경 문의',
+    subject: 'Hi [[customer_name]]',
+    bodyHtml: '<p>Try [[alt_branch_name_en]]',
+    requiresAltBranch: true,
+  });
+
+  await page.getByTestId('mail-template-item-t1').click();
+  await expect(page.getByPlaceholder(/HTML 본문/)).toHaveValue('<p>Hello</p>');
+  await expect(editor.getByRole('button', { name: '저장' })).toBeDisabled();
+  await page.getByTestId('mail-template-active').uncheck();
+  await editor.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('메일 템플릿을 저장했습니다.')).toBeVisible();
+  expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({ isActive: false, bodyHtml: '<p>Hello</p>' });
+
+  await editor.getByRole('button', { name: '삭제' }).click();
+  const dialog = page.getByTestId('mail-template-delete-dialog');
+  await expect(dialog).toContainText('대체 지점 안내');
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await page.getByTestId('mail-template-delete-confirm').click();
+  await expect(dialog).toBeHidden();
+  expect(calls.find((c) => c.method === 'DELETE')!.url).toContain('/mail-templates/t1');
 });

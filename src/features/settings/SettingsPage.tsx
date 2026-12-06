@@ -1,13 +1,14 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
 import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
+import { MailTemplatesTab } from './MailTemplatesTab';
 import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
 import type { OperatingHour } from './operatingHours';
@@ -46,11 +47,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const setTab = (next: Tab) => {
     if (!confirmDiscard(anyDirty)) return false;
     setDirtyForms({});
-    // Discard the mail draft too (its state outlives the tab).
-    setTplName('');
-    setTplSubject('');
-    setTplBody('');
-    setTplAlt(false);
     setParams({ tab: next });
     return true;
   };
@@ -93,27 +89,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       ),
   });
 
-  // Templates state
-  const [tplName, setTplName] = useState('');
-  const [tplSubject, setTplSubject] = useState('');
-  const [tplBody, setTplBody] = useState('');
-  const [tplAlt, setTplAlt] = useState(false);
-  const mailDirty = !!(tplName || tplSubject || tplBody || tplAlt);
-  useEffect(() => markDirty('mail', mailDirty), [mailDirty, markDirty]);
-  const templatesQ = useQuery({
-    queryKey: ['admin', 'ops', 'templates'],
-    enabled: tab === 'mail',
-    queryFn: () =>
-      apiJson<
-        Array<{
-          id: string;
-          name: string;
-          subject: string;
-          requiresAltBranch: boolean;
-          isActive: boolean;
-        }>
-      >('/admin/mail-templates'),
-  });
+  const markMailDirty = useCallback((dirty: boolean) => markDirty('mail', dirty), [markDirty]);
 
   // Telegram channels state
   const tgQ = useQuery({
@@ -326,105 +302,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
-      {/* Templates tab */}
       {tab === 'mail' && (
-        <div className="space-y-4">
-          {can.isManagerOrAbove && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void runAction(async () => {
-                await apiJson('/admin/mail-templates', {
-                  method: 'POST',
-                  body: JSON.stringify({
-                    name: tplName,
-                    subject: tplSubject,
-                    bodyHtml: tplBody,
-                    requiresAltBranch: tplAlt,
-                  }),
-                });
-                setTplName('');
-                setTplSubject('');
-                setTplBody('');
-                setTplAlt(false);
-                await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'templates'] });
-              }, '메일 템플릿을 등록했습니다.');
-            }}
-            className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs"
-          >
-            <p className="font-bold text-stone-900">새 수동 메일 템플릿 추가</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                required
-                placeholder="템플릿 이름 (예: 대체 지점 안내)"
-                value={tplName}
-                onChange={(e) => setTplName(e.target.value)}
-                className="rounded-lg border border-stone-200 px-2.5 py-2"
-              />
-              <input
-                required
-                placeholder="메일 제목 ([[customer_name]] 등 변수 지원)"
-                value={tplSubject}
-                onChange={(e) => setTplSubject(e.target.value)}
-                className="rounded-lg border border-stone-200 px-2.5 py-2"
-              />
-            </div>
-            <textarea
-              required
-              rows={3}
-              placeholder="HTML 본문 (예: <p>Dear [[customer_name]], ...</p>)"
-              value={tplBody}
-              onChange={(e) => setTplBody(e.target.value)}
-              className="w-full rounded-lg border border-stone-200 px-2.5 py-2 font-mono"
-            />
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={tplAlt}
-                  onChange={(e) => setTplAlt(e.target.checked)}
-                  className="accent-[#8B2635]"
-                />
-                <span>대체 지점 선택 필수 (`requiresAltBranch`)</span>
-              </label>
-              <button
-                type="submit"
-                className="rounded-lg bg-[#8B2635] px-3.5 py-1.5 font-semibold text-white"
-              >
-                등록
-              </button>
-            </div>
-          </form>
-          )}
-
-          <div className="space-y-2">
-            {(templatesQ.data ?? []).map((t) => (
-              <div
-                key={t.id}
-                className="flex items-center justify-between rounded-xl border border-[#E7E2DA] bg-white px-4 py-3 text-xs"
-              >
-                <div>
-                  <div className="font-bold text-stone-900">{t.name}</div>
-                  <div className="text-stone-500">{t.subject}</div>
-                </div>
-                {can.isManagerOrAbove && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void runAction(async () => {
-                      await apiJson(`/admin/mail-templates/${t.id}`, { method: 'DELETE' });
-                      await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'templates'] });
-                    }, '템플릿을 삭제했습니다.')
-                  }
-                  className="rounded-lg border border-rose-200 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-50"
-                >
-                  삭제
-                </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+        <MailTemplatesTab
+          me={me}
+          onDirtyChange={markMailDirty}
+          onResult={(m, e) => {
+            setMsg(m);
+            setErr(e);
+          }}
+        />
       )}
 
       {/* Holidays tab */}

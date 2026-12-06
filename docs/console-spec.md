@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.53  
-**최근작성일:** 2026.12.06 11:39:58  
+**버전:** Draft 0.54  
+**최근작성일:** 2026.12.06 13:07:44  
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -411,18 +411,18 @@
     - 영업시간 외 슬롯은 자동 미노출되고 브레이크타임 구간 슬롯은 `BREAK_TIME`으로 비활성화된다. 상단에 `"공휴일에 일요일 영업시간을 쓰려면 '공휴일 일요일 영업시간 적용'을 켜세요. 그 밖의 명절·특수일 휴무 및 단축 영업은 슬롯 관리 탭의 다중 날짜 지정 오버라이드로 설정하세요"` 안내를 표시한다.
 
 #### 탭 3. 메일 템플릿 관리 (`tab=mail`, `ModalMailTemplate` 계승 · 직원 수동 템플릿 전용)
-**연동 API:** `GET/POST/PATCH/DELETE /admin/mail-templates`
+**연동 API:** `GET/POST/PATCH/DELETE /admin/mail-templates`, `POST /admin/mail-templates/preview` (구현: `src/features/settings/MailTemplatesTab.tsx`)
 - **관리 범위:** 이 탭은 **직원 수동 발송 템플릿만** 관리한다. 자동 발송 메일(`BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `MANAGE_LINK_RESEND`, `PAYMENT_EXPIRED_VOIDED`, `BOOKING_TRANSFERRED`)은 API 코드베이스의 버전 관리 영문 템플릿(메일 코드당 1벌, 언어 개념 없음)으로 렌더링되며 DB에 저장되지 않고 콘솔에서 조회·편집할 수 없다(변경 시 배포 필요). 탭 상단에 이 안내 문구를 표시한다.
-- **명시적 대체 지점 토글 (`requiresAltBranch`):** 대체 지점 선택이 필요한 템플릿 여부는 본문 문자열(`[[alt_`) 탐지 대신 명시적 불리언 필드 **`requiresAltBranch`** 토글로 관리한다.
-- **목록 테이블:** 템플릿명(`templateName`), 대체 지점 필수(`requiresAltBranch`), 최종 수정일, 상태(`enabled`), 삭제 버튼(`MANAGER+`만 노출). 상단 `[템플릿 추가]` 버튼(`MANAGER+`).
-- **권한:** **`MANAGER` 이상(`ADMIN`·`MANAGER`)이 생성·수정·삭제를 자유롭게 수행** 할 수 있으며 `VIEWER`는 조회만 가능하다.
-- **수동 메일 발송 모달 연동:** 예약 상세 드로어의 수동 메일 발송 `Dialog`에서 이 탭의 템플릿과 `확정 메일 재발송` 옵션을 선택할 수 있다(4.2절).
-- **템플릿 편집 `Dialog` (TipTap 에디터 동적 로딩):**
-  - 필드: 템플릿명(`templateName`), 이메일 제목(`subject`, 치환 변수 지원), **대체 지점 필수 여부(`requiresAltBranch` 토글)**, 활성 여부(`enabled`).
-  - 치환 변수 빠른 삽입 버튼: `[[customer_name]]`, `[[pax]]`, `[[reservation_date]]`, `[[reservation_time]]`, `[[branch_name_en]]`, `[[branch_address]]`, `[[branch_google_link]]`, `[[deposit_amount]]`, `[[reservation_code]]`, `[[manage_url]]`, `[[alt_branch_name_en]]`, `[[alt_branch_address]]`, `[[alt_branch_google_link]]`.
-  - **TipTap HTML 보안 및 `href="[[manage_url]]"` 보호:**
-    - 붙여넣기 및 저장 시 허용 태그/속성 화이트리스트 기반 HTML Sanitization 적용(위험 태그·이벤트 핸들러·`javascript:` URI 제거).
-    - 링크 삽입·편집 시 `[[manage_url]]` 같은 치환 변수가 `https://[[manage_url]]`로 변조되거나 이스케이프되지 않도록 커스텀 Link 확장을 구성하고, 저장 전 샘플 데이터 적용 **[미리보기(Preview)]** 탭에서 실제 링크·치환 결과를 검증할 수 있게 한다.
+- **권한:** **`MANAGER` 이상(`ADMIN`·`MANAGER`)이 생성·수정·삭제를 자유롭게 수행** 할 수 있으며 `VIEWER`는 조회만 가능하다(첫 템플릿을 읽기 전용으로 열고 미리보기는 사용 가능, `새 템플릿`·변수 버튼·저장·삭제 숨김).
+- **화면 구성 (현재 구현):** 좌측 목록 + 우측 편집기·미리보기(넓은 화면 3단, 좁으면 세로 배치).
+  - **목록:** `MANAGER+`는 맨 위 `[+ 새 템플릿]`. 항목은 템플릿명·제목, `비활성`(취소선)·`대체 지점` 배지. 클릭하면 편집기에 불러온다.
+  - **편집기:** 템플릿명(≤100자), 메일 제목(≤200자, 변수 지원), 본문 HTML `textarea`(고정폭), `대체 지점 선택 필수`(`requiresAltBranch`), 기존 템플릿은 `활성`(`isActive`, 끄면 드로어 수동 발송 목록에서 숨김) 체크박스. 새 템플릿은 `[등록]`, 기존 템플릿은 변경이 있을 때만 `[저장]`·`[되돌리기]`. `[삭제]`는 확인 `Dialog`(되돌릴 수 없음, 잠시 안 쓸 템플릿은 `활성` 해제 권장)를 거친다.
+  - **변수 삽입 버튼:** 그룹별(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력) 한글 라벨 버튼을 누르면 `[[변수]]`가 마지막으로 선택한 칸(제목 또는 본문)의 커서 위치에 들어간다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
+  - **`requiresAltBranch` 자동 체크:** 제목·본문에 `[[alt_` 변수가 있으면 자동으로 켜지고 해제할 수 없다(안내 표시). 변수가 없으면 직원이 직접 켜고 끈다. 저장 값은 명시적 불리언 필드다.
+  - **미리보기:** 입력 후 0.4초 뒤 `POST /admin/mail-templates/preview`로 서버 렌더링(샘플 고객 Jane Doe·4명·7일 뒤 18:30, 첫 번째 지점·대체 지점은 두 번째 지점 실제 정보, 실제 발송과 같은 이스케이프·브랜드 헤더/로고/푸터). 렌더링된 제목과 HTML을 **빈 `sandbox` iframe** 에 표시한다(스크립트·폼·동일 출처 접근 차단).
+  - **미저장 경고:** 편집 중 다른 템플릿 선택·설정 탭 전환·경로 이동은 확인을 거친다(5.3절 공용 가드).
+- **HTML 보안:** 서버는 저장·미리보기 시 `<script>`·인라인 이벤트 핸들러·`javascript:` URI를 제거한다. 화이트리스트 기반 sanitize와 WYSIWYG(TipTap 등) 에디터는 아직 도입하지 않았다(새 의존성 필요 — 보류, api dev-checklist S-14).
+- **수동 메일 발송 모달 연동:** 예약 상세 드로어의 수동 메일 발송 `Dialog`에서 이 탭의 활성 템플릿과 `확정 메일 재발송` 옵션을 선택할 수 있다(4.2절).
 
 #### 탭 4. 사용자 · 가입 승인 및 지점 권한 관리 (`tab=users`, `ADMIN` 전용)
 **연동 API:** `GET/POST/PATCH /admin/users`, `POST /admin/users/:id/approve`, `POST /admin/users/:id/reject`, `POST /admin/users/:id/reopen`
@@ -684,7 +684,7 @@ export const queryKeys = {
 
 #### 6) 코드 스플리팅 및 미저장 이탈 경고
 - **라우트·탭 코드 스플리팅:** `AnalyticsPage`(Recharts 포함)와 `MailTemplateTab`/`MailTemplateDialog`(TipTap 포함)은 `React.lazy` + `Suspense`로 분리하여 기본 예약 관리 화면(`/reservations`)의 초기 번들 크기를 최소화한다.
-- **미저장 이탈 경고:** 라우터는 Data Router(`createBrowserRouter` + `RouterProvider`)를 사용해 `useBlocker`를 쓴다. React Router는 활성 blocker를 하나만 허용하고 예약 드로어는 모든 경로에 마운트되므로, Dirty 폼은 `useUnsavedChangesGuard(dirty)`로 공용 레지스트리에 등록하고 `App`의 단일 `UnsavedChangesBlocker`가 경로가 바뀌는 이동(뒤로 가기·메뉴·링크, 같은 경로의 쿼리 변경은 제외)을 `window.confirm`으로, 새로고침·탭 닫기를 `beforeunload`로 확인한다. 적용 대상: 예약 드로어 편집·지점 이동 폼(닫기 X/ESC도 확인, 이동을 확인하면 편집을 버리고 닫힘), 설정 `slots` 탭 기본 슬롯 편집 초안·날짜 지정 오버라이드 `Dialog`(필드를 바꾼 뒤 X/ESC 닫기도 확인, 지점 선택 변경 시 초안 폐기 확인), `branches` 탭 지점 설정 폼(필드 변경 후 저장 전), `mail` 탭 새 템플릿 입력. 설정 탭 전환(`?tab=`)도 Dirty면 확인하며, 확인하면 입력을 버린다.
+- **미저장 이탈 경고:** 라우터는 Data Router(`createBrowserRouter` + `RouterProvider`)를 사용해 `useBlocker`를 쓴다. React Router는 활성 blocker를 하나만 허용하고 예약 드로어는 모든 경로에 마운트되므로, Dirty 폼은 `useUnsavedChangesGuard(dirty)`로 공용 레지스트리에 등록하고 `App`의 단일 `UnsavedChangesBlocker`가 경로가 바뀌는 이동(뒤로 가기·메뉴·링크, 같은 경로의 쿼리 변경은 제외)을 `window.confirm`으로, 새로고침·탭 닫기를 `beforeunload`로 확인한다. 적용 대상: 예약 드로어 편집·지점 이동 폼(닫기 X/ESC도 확인, 이동을 확인하면 편집을 버리고 닫힘), 설정 `slots` 탭 기본 슬롯 편집 초안·날짜 지정 오버라이드 `Dialog`(필드를 바꾼 뒤 X/ESC 닫기도 확인, 지점 선택 변경 시 초안 폐기 확인), `branches` 탭 지점 설정 폼(필드 변경 후 저장 전), `mail` 탭 템플릿 편집기(새 템플릿 입력·기존 템플릿 수정, 다른 템플릿 선택 시에도 확인). 설정 탭 전환(`?tab=`)도 Dirty면 확인하며, 확인하면 입력을 버린다.
 - *(원 설계)* `ReservationSheet`, `SlotBatchDialog`, 지점 설정 `Dialog`, 메일 템플릿 편집 `Dialog`에서 폼이 Dirty 상태일 때 닫기(X/ESC/오버레이 클릭), React Router 이동(`useBlocker`), 브라우저 새로고침·탭 닫기(`beforeunload`) 시 확인 경고를 표시한다.
 
 ### 5.4 OpenAPI CI 드리프트 검증 및 테스트 전략
