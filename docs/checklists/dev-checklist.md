@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.29  
-**최근작성일:** 2026.12.06 13:07:44  
+**버전:** Draft 0.30  
+**최근작성일:** 2026.12.06 13:16:35  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -99,6 +99,7 @@
 ## 5. 운영 기능
 
 - [x] 시스템 설정 — 지점·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절)
+- [x] 중복 의심 그룹 보기(2026.12.06) — `중복 의심` 칩 기본 그룹 카드(`GET /admin/reservations/duplicate-groups`, 겹치는 이메일·연락처 표시·강조, 클릭 시 상세), `그룹 보기 / 목록 보기`(`dupView=list`) 전환. 회귀: `tests/e2e/duplicate-groups.spec.ts` (3.2절 6항)
 - [x] 메일 템플릿 편집 화면 개선(2026.12.06) — 목록·편집기(수정·`활성` 토글·`[되돌리기]`·삭제 확인 `Dialog`), 그룹별 변수 삽입 버튼(커서 위치), `POST /admin/mail-templates/preview` 실시간 미리보기(빈 `sandbox` iframe), `[[alt_` 사용 시 `requiresAltBranch` 자동 체크, 미저장 경고. 회귀: `tests/e2e/settings-logs.spec.ts` (4.4절 탭 3)
 - [x] 설정 — 요일별 영업시간·브레이크타임 편집(프리셋·검증), 슬롯 탭(기본 슬롯 편집, 단일·다중 날짜 지정 오버라이드), `?tab=` URL 동기화 (4.4절)
 - [x] 설정 — `VIEWER` 읽기 전용 접근(슬롯·지점·메일·공휴일 탭), 편집은 `MANAGER+` + 지점 권한 확인 (2.2·4.4절)
