@@ -89,6 +89,50 @@ async function mockSettingsApi(page: Page) {
     }
     return route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fulfill({ json: { data: {} } });
   });
+  const DETAILS =
+    '<table role="presentation" style="width:100%;border:1px solid #e7e2da;border-radius:10px;border-collapse:separate"><tbody><tr><td style="padding:8px 12px">Reservation Code</td><td style="padding:8px 12px"><strong>[[reservation_code]]</strong></td></tr><tr data-if="notes"><td style="padding:8px 12px">Special Request</td><td style="padding:8px 12px">[[notes]]</td></tr></tbody></table>';
+  const BUTTON =
+    '<p style="margin:20px 0;"><a href="[[manage_url]]" style="display:inline-block;background:#8b2635;color:#ffffff;padding:11px 18px;">Manage / Modify Reservation</a></p>';
+  await page.route('**/api/v1/admin/mail-template-presets', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { key: 'reservation_details', name: '예약 상세 표', html: DETAILS },
+          { key: 'manage_button', name: '예약 관리 버튼', html: BUTTON },
+        ],
+      },
+    }),
+  );
+  const systemTemplates = [
+    {
+      code: 'BOOKING_CONFIRMED',
+      name: '예약 확정',
+      description: '예약이 확정되면 고객에게 발송됩니다.',
+      subject: 'Booking confirmed',
+      bodyHtml: `<h2 style="color:#8b2635">Thanks [[customer_name]]</h2>${DETAILS}`,
+      id: 's1',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      variables: ['customer_name', 'reservation_code', 'notes', 'manage_url', 'deposit_notice', 'reservation_details', 'manage_button'],
+    },
+    {
+      code: 'VISIT_REMINDER',
+      name: '방문 전날 리마인더',
+      description: '방문 전날 발송됩니다.',
+      subject: 'See you tomorrow',
+      bodyHtml: '<p>Reminder</p>',
+      id: 's2',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      variables: ['customer_name', 'reservation_code'],
+    },
+  ];
+  await page.route('**/api/v1/admin/system-mail-templates', (route) => route.fulfill({ json: { data: systemTemplates } }));
+  await page.route('**/api/v1/admin/system-mail-templates/*', (route) => {
+    record(route);
+    const code = route.request().url().split('/').pop();
+    const t = systemTemplates.find((x) => x.code === code)!;
+    Object.assign(t, route.request().postDataJSON());
+    return route.fulfill({ json: { data: t } });
+  });
   await page.route('**/api/v1/admin/holidays**', (route) =>
     route.fulfill({ json: { data: [{ holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: true }] } }),
   );
@@ -545,40 +589,93 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   await expect(page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)')).toHaveValue('');
 });
 
-test('mail templates: variable chips, live preview, alt-branch auto flag, edit and confirmed delete', async ({ page }) => {
+const editorBody = (page: Page) => page.locator('[data-testid="rich-editor"] .jodit-wysiwyg');
+const sourceArea = (page: Page) => page.locator('[data-testid="rich-editor"] .jodit-source textarea');
+const sourceToggle = (page: Page) => page.locator('[data-testid="rich-editor"] .jodit-toolbar-button_source button');
+const insertPreset = async (page: Page, key: string) => {
+  await page.locator('[data-testid="rich-editor"] .jodit-toolbar-button_presets button').click();
+  await page.locator(`[data-preset="${key}"]`).click();
+};
+const NO_EDITOR_MARKUP = /data-var|contenteditable|data-if-hint|title=/;
+const subject = (page: Page) => page.getByTestId('mail-subject');
+const cellMenu = async (page: Page, cell: string, button: 'addcolumn' | 'addrow', item: string) => {
+  const td = editorBody(page).locator('td', { hasText: cell });
+  // Centre it so the mobile bottom nav can't cover it; force: the previous cell popup may overlap the cell.
+  await td.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await td.click({ force: true });
+  await page.locator(`.jodit-popup .jodit-toolbar-button_${button} button`).first().click();
+  await page.getByText(item, { exact: true }).click();
+};
+
+test('mail templates: variable panel (subject/body), presets, live preview, alt-branch auto flag, edit and confirmed delete', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const calls = await mockSettingsApi(page);
   await page.goto('/settings?tab=mail');
   const editor = page.getByTestId('mail-template-editor');
   await expect(editor.getByText('새 수동 메일 템플릿 추가')).toBeVisible();
+  await expect(editorBody(page)).toBeVisible();
+  // Placeholder is drawn inside the body (CSS) only while it is empty — no Jodit overlay.
+  await expect(editorBody(page)).toHaveAttribute('data-empty');
+  await expect(page.locator('.jodit-placeholder')).toHaveCount(0);
 
   await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('지점 변경 문의');
-  await page.getByPlaceholder(/메일 제목/).fill('Hi ');
+  // Subject: one-line plain text; variables show as badges, Enter is ignored, & and < stay characters.
+  await subject(page).click();
+  await page.keyboard.type('Hi & <b> ');
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('mail-var-customer_name')).toHaveText('customer_name');
   await expect(page.getByTestId('mail-var-customer_name')).toHaveAttribute('title', '고객명');
-  await page.getByTestId('mail-var-customer_name').click(); // caret was in the subject
-  await expect(page.getByPlaceholder(/메일 제목/)).toHaveValue('Hi [[customer_name]]');
-  await page.getByPlaceholder(/HTML 본문/).fill('<p>Try ');
-  await page.getByTestId('mail-var-alt_branch_name_en').click();
-  await expect(page.getByPlaceholder(/HTML 본문/)).toHaveValue('<p>Try [[alt_branch_name_en]]');
+  await page.getByTestId('mail-var-customer_name').click(); // caret is in the subject
+  await expect(subject(page).locator('span[data-var="customer_name"]')).toHaveText('customer_name');
+  await expect(subject(page)).toHaveText('Hi & <b> customer_name');
+  // Legacy block tokens and system-only computed paragraphs are not offered for manual templates.
+  for (const key of ['reservation_details', 'manage_button', 'deposit_notice']) {
+    await expect(page.getByTestId(`mail-var-${key}`)).toHaveCount(0);
+  }
+  await page.getByTestId('mail-var-search').fill('alt_');
+  await expect(page.getByTestId('mail-var-customer_name')).toHaveCount(0);
+  await expect(page.getByTestId('mail-var-alt_branch_name_en')).toBeVisible();
+
+  await editorBody(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.type('Try ');
+  await page.getByTestId('mail-var-alt_branch_name_en').click(); // body was focused last
+  await expect(editorBody(page).locator('span[data-var="alt_branch_name_en"]')).toHaveText('alt_branch_name_en');
+  await expect(subject(page)).toHaveText('Hi & <b> customer_name');
   await expect(editor.getByRole('checkbox', { name: /대체 지점 선택 필수/ })).toBeChecked();
   await expect(editor.getByRole('checkbox', { name: /대체 지점 선택 필수/ })).toBeDisabled();
 
-  await expect(page.getByTestId('mail-preview-subject')).toHaveText('Hi Jane Doe');
+  // 블록 preset inserts editable HTML; the href token stays raw (no badge inside attributes).
+  await insertPreset(page, 'manage_button');
+  const button = editorBody(page).locator('a', { hasText: 'Manage / Modify Reservation' });
+  await expect(button).toHaveAttribute('href', '[[manage_url]]');
+
+  await expect(page.getByTestId('mail-preview-subject')).toHaveText('Hi & <b> Jane Doe');
   await expect(page.getByTestId('mail-preview-frame')).toHaveAttribute('sandbox', '');
-  await expect(page.frameLocator('[data-testid="mail-preview-frame"]').getByText('Try [[alt_branch_name_en]]')).toBeVisible();
+  await expect(page.frameLocator('[data-testid="mail-preview-frame"]').getByText(/\[\[alt_branch_name_en\]\]/)).toBeVisible();
 
   await editor.getByRole('button', { name: '등록' }).click();
   await expect(page.getByText('메일 템플릿을 등록했습니다.')).toBeVisible();
-  expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/mail-templates'))!.body).toEqual({
-    name: '지점 변경 문의',
-    subject: 'Hi [[customer_name]]',
-    bodyHtml: '<p>Try [[alt_branch_name_en]]',
-    requiresAltBranch: true,
-  });
+  const post = calls.find((c) => c.method === 'POST' && c.url.endsWith('/mail-templates'))!.body as Record<string, string>;
+  expect(post).toMatchObject({ name: '지점 변경 문의', subject: 'Hi & <b> [[customer_name]]', requiresAltBranch: true });
+  expect(post.bodyHtml).toMatch(/Try(&nbsp;| )\[\[alt_branch_name_en\]\]/);
+  expect(post.bodyHtml).toContain('href="[[manage_url]]"');
+  expect(post.bodyHtml).not.toMatch(NO_EDITOR_MARKUP);
 
+  // Source view shows raw tokens; a variable click inserts the raw token at the textarea caret.
+  await sourceToggle(page).click();
+  await expect(sourceArea(page)).toHaveValue(/\[\[alt_branch_name_en\]\]/);
+  await expect(sourceArea(page)).not.toHaveValue(NO_EDITOR_MARKUP);
+  await sourceArea(page).fill('<p>Raw </p>');
+  await page.getByTestId('mail-var-search').fill('');
+  await page.getByTestId('mail-var-pax').click();
+  await expect(sourceArea(page)).toHaveValue('<p>Raw </p>[[pax]]');
+  await sourceToggle(page).click();
+  await expect(editorBody(page).locator('span[data-var="pax"]')).toBeVisible();
+
+  page.once('dialog', (d) => void d.accept()); // discard the unsaved source edit
   await page.getByTestId('mail-template-item-t1').click();
-  await expect(page.getByPlaceholder(/HTML 본문/)).toHaveValue('<p>Hello</p>');
+  await expect(editorBody(page)).toHaveText('Hello');
+  await expect(editorBody(page)).not.toHaveAttribute('data-empty');
   await expect(editor.getByRole('button', { name: '저장' })).toBeDisabled();
   await page.getByTestId('mail-template-active').uncheck();
   await editor.getByRole('button', { name: '저장' }).click();
@@ -592,4 +689,109 @@ test('mail templates: variable chips, live preview, alt-branch auto flag, edit a
   await page.getByTestId('mail-template-delete-confirm').click();
   await expect(dialog).toBeHidden();
   expect(calls.find((c) => c.method === 'DELETE')!.url).toContain('/mail-templates/t1');
+});
+
+test('mail templates: system templates edit subject/body only, data-if rows kept, load defaults, PUT', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const calls = await mockSettingsApi(page);
+  await page.goto('/settings?tab=mail');
+  const item = page.getByTestId('mail-system-item-BOOKING_CONFIRMED');
+  await expect(item).toContainText('자동');
+  await expect(page.getByText('수정됨')).toHaveCount(0); // one DB copy: no default/customized state any more
+  await item.click();
+
+  const editor = page.getByTestId('mail-template-editor');
+  await expect(page.getByTestId('mail-system-info')).toContainText('예약이 확정되면');
+  await expect(page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)')).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: '삭제' })).toHaveCount(0);
+  await expect(page.getByTestId('mail-template-active')).toHaveCount(0);
+  await expect(editor.getByRole('checkbox', { name: /대체 지점/ })).toHaveCount(0);
+  // Panel: only this template's variables; computed paragraph offered, legacy blocks hidden.
+  await expect(page.getByTestId('mail-var-deposit_notice')).toHaveAttribute('title', '보증금 안내 문단 (본문 전용)');
+  await expect(page.getByTestId('mail-var-reservation_details')).toHaveCount(0);
+  await expect(page.getByTestId('mail-var-manage_button')).toHaveCount(0);
+  await expect(page.getByTestId('mail-var-pax')).toHaveCount(0);
+  // Subject focused: a computed paragraph still goes to the body.
+  await subject(page).click();
+  await page.getByTestId('mail-var-deposit_notice').click();
+  await expect(subject(page)).toHaveText('Booking confirmed');
+  await expect(editorBody(page).locator('span[data-var="deposit_notice"]')).toBeVisible();
+
+  const row = editorBody(page).locator('tr[data-if="notes"]');
+  await expect(row).toHaveAttribute('title', 'notes 값이 없으면 메일에서 숨김');
+  await expect(editorBody(page).locator('span[data-var="reservation_code"]')).toBeVisible();
+
+  // Preview renders with the system code.
+  await expect.poll(() => calls.some((c) => c.url.endsWith('/preview') && (c.body as { systemCode?: string }).systemCode === 'BOOKING_CONFIRMED')).toBe(true);
+
+  // Table tools: clicking a cell opens the cell popup; new column/row keep the row's inline style, data-if stays put.
+  await cellMenu(page, 'Reservation Code', 'addcolumn', '다음 열에 삽입');
+  await cellMenu(page, 'Reservation Code', 'addrow', '아래 행에 삽입');
+  await expect(editorBody(page).locator('tr')).toHaveCount(3);
+  await expect(editorBody(page).locator('tr').first().locator('td')).toHaveCount(3);
+  // 값 없으면 숨김: a row toggle; the condition is the variables the row shows. Rows without variables can't use it.
+  const toggleHide = async (cell: string) => {
+    await editorBody(page).locator('h2').click(); // leave the table so the previous cell popup closes
+    const td = editorBody(page).locator('td', { hasText: cell });
+    await td.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await td.click({ force: true });
+    await page.locator('.jodit-popup .jodit-toolbar-button_hideIfEmpty button').first().click();
+  };
+  await toggleHide('Reservation Code');
+  await expect(editorBody(page).locator('tr[data-if="reservation_code"]')).toHaveAttribute('title', 'reservation_code 값이 없으면 메일에서 숨김');
+  await toggleHide('Special Request'); // was on (preset): off
+  await expect(editorBody(page).locator('tr[data-if="notes"]')).toHaveCount(0);
+  await toggleHide('Special Request'); // on again, from the row's own variable
+  await expect(editorBody(page).locator('tr[data-if="notes"]')).toHaveCount(1);
+  // The new (empty) row has no variable: the toggle is disabled there.
+  await editorBody(page).locator('h2').click();
+  await editorBody(page).locator('tr').nth(1).locator('td').first().click({ force: true });
+  await expect(page.locator('.jodit-popup .jodit-toolbar-button_hideIfEmpty button').first()).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  await editorBody(page).locator('h2').click({ position: { x: 3, y: 10 } });
+  await page.keyboard.press('Home');
+  await page.keyboard.type('Big ');
+  // Subject badge round-trip: add a variable at the end of the subject.
+  await subject(page).click();
+  await page.keyboard.press('End');
+  await page.getByTestId('mail-var-customer_name').click();
+  await editor.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('자동 발송 메일을 저장했습니다.')).toBeVisible();
+  const first = calls.find((c) => c.method === 'PUT')!;
+  expect(first.url).toContain('/system-mail-templates/BOOKING_CONFIRMED');
+  const body = (first.body as { bodyHtml: string }).bodyHtml;
+  expect(body).toContain('Big Thanks [[customer_name]]');
+  expect(body.match(/<tr/g)).toHaveLength(3);
+  expect(body.match(/data-if="notes"/g)).toHaveLength(1); // the new row is not conditional
+  expect(body).toContain('<tr data-if="reservation_code">'); // set from the cell menu, tooltip not saved
+  expect(body).toContain('<tr data-if="notes">');
+  expect(body).toContain('<td style="padding:8px 12px"><br></td>'); // new column cell copied its neighbour's style
+  expect((first.body as { subject: string }).subject).toBe('Booking confirmed[[customer_name]]');
+  expect(body).toContain('[[reservation_code]]');
+  expect(body).toContain('[[deposit_notice]]');
+  expect(body).not.toMatch(NO_EDITOR_MARKUP);
+
+  // No 기본값 불러오기 any more; 되돌리기 restores the saved copy without a request.
+  await expect(page.getByTestId('mail-system-load-default')).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: '저장' })).toBeDisabled();
+  await editorBody(page).locator('h2').click({ position: { x: 3, y: 10 } });
+  await page.keyboard.press('Home');
+  await page.keyboard.type('Oops ');
+  await editor.getByRole('button', { name: '되돌리기' }).click();
+  await expect(editorBody(page).locator('h2')).toHaveText('Big Thanks customer_name');
+  await expect(editor.getByRole('button', { name: '저장' })).toBeDisabled();
+  expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+});
+
+test('mail templates: MANAGER sees system templates read-only', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER' });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=mail');
+  await page.getByTestId('mail-system-item-VISIT_REMINDER').click();
+  const editor = page.getByTestId('mail-template-editor');
+  await expect(editor.getByText('읽기 전용')).toBeVisible();
+  await expect(editor.getByRole('button', { name: '저장' })).toHaveCount(0);
+  await expect(page.getByTestId('mail-template-vars')).toHaveCount(0);
+  await expect(editorBody(page)).not.toHaveAttribute('contenteditable', 'true');
 });

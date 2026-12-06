@@ -27,6 +27,7 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   VERSION_CONFLICT: '다른 직원이 먼저 예약을 수정했습니다. 새로고침 후 다시 시도해 주세요.',
   SLOT_FULL: '선택한 시간대의 예약 정원이 마감되었습니다. 정원 초과 허용을 체크해 진행할 수 있습니다.',
   BRANCH_CLOSED: '선택한 날짜는 해당 지점 휴무일입니다.',
+  ACTIVE_RESERVATION_EXISTS: '같은 이메일 또는 전화번호로 방문 예정인 예약(결제 대기 포함)이 이미 있습니다. 고객당 방문 예정 예약은 1건만 둘 수 있습니다.',
   MAX_PAX_EXCEEDED: '지점 최대 인원을 초과했습니다. 정원 초과 허용을 체크해 진행할 수 있습니다.',
   NO_SHOW_WINDOW_INVALID: '노쇼 처리는 방문 시각 10분 후부터 방문일+2일까지만 가능합니다.',
   NOT_FOUND: '요청한 대상을 찾을 수 없습니다.',

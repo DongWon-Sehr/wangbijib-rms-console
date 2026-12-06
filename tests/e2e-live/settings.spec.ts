@@ -101,8 +101,9 @@ test('mail templates: create and delete a manual template', async ({ page }) => 
   const name = `QA 템플릿 ${uniq()}`;
   await page.goto('/settings?tab=mail');
   await page.getByPlaceholder(/템플릿 이름/).fill(name);
-  await page.getByPlaceholder(/메일 제목/).fill('Notice for [[customer_name]]');
-  await page.getByPlaceholder(/HTML 본문/).fill('<p>Dear [[customer_name]], live QA.</p>');
+  await page.getByTestId('mail-subject').fill('Notice for [[customer_name]]');
+  await page.locator('[data-testid="rich-editor"] .jodit-toolbar-button_source button').click();
+  await page.locator('[data-testid="rich-editor"] .jodit-source textarea').fill('<p>Dear [[customer_name]], live QA.</p>');
   await expect(page.getByTestId('mail-preview-subject')).toHaveText(/^Notice for /);
   await page.getByRole('button', { name: '등록' }).click();
   await expect(page.getByTestId('mail-template-list').getByText(name)).toBeVisible();

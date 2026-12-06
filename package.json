@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.76.2",
+    "jodit": "^4.21.1",
     "lucide-react": "^0.511.0",
     "openapi-fetch": "^0.13.8",
     "react": "^19.1.0",
