@@ -159,7 +159,6 @@ export async function seedPublic(opts: { branch: string; daysAhead: number; pax:
         guestEmail: email,
         guestPhone: phone,
         notes: opts.notes,
-        locale: 'en',
         policyAgreed: true,
         policyVersion: '2026-12-v1',
         turnstileToken: `local-turnstile-token-${uniq()}`,
@@ -216,7 +215,6 @@ export async function seedAdmin(opts: { branch: string; daysAhead: number; pax?:
         guestName: guestName(),
         guestEmail: email,
         guestPhone: phone,
-        locale: 'en',
       },
     }),
   );

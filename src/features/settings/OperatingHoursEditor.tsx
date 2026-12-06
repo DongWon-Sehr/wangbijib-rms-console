@@ -1,6 +1,7 @@
 import { formatApiError } from '../../api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Select } from '../../components/ui/Select';
 import { apiJson } from './api';
 import {
   copyDay,
@@ -56,18 +57,13 @@ export function OperatingHoursEditor({ branchId, branchName, hours, canEdit, onR
         <span className="font-bold text-stone-800">요일별 영업시간 · 브레이크타임</span>
         {canEdit && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              value={baseDay}
-              onChange={(e) => setBaseDay(Number(e.target.value))}
+            <Select
+              value={String(baseDay)}
+              onChange={(v) => setBaseDay(Number(v))}
               aria-label="기준 요일"
-              className="rounded-lg border border-stone-200 px-1.5 py-1"
-            >
-              {DAY_LABELS.map((l, i) => (
-                <option key={l} value={i}>
-                  기준: {l}
-                </option>
-              ))}
-            </select>
+              options={DAY_LABELS.map((l, i) => ({ value: String(i), label: `기준: ${l}` }))}
+              className="w-24 rounded-lg border-stone-200 bg-white px-1.5 py-1"
+            />
             <button
               type="button"
               onClick={() => setRows((r) => copyDay(r, baseDay, [0, 1, 2, 3, 4, 5, 6]))}

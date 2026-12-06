@@ -294,14 +294,10 @@ export interface paths {
                         guestEmail: string;
                         guestPhone: string;
                         notes?: string | null;
-                        /**
-                         * @default en
-                         * @enum {string}
-                         */
-                        locale?: "en" | "ko" | "ja" | "zh";
                         policyAgreed: boolean;
                         policyVersion: string;
                         turnstileToken: string;
+                        resumePendingToken?: string | null;
                     };
                 };
             };
@@ -327,9 +323,52 @@ export interface paths {
                                     currency: "USD";
                                     amount: string;
                                 } | null;
+                                pendingToken: string | null;
                             };
                         };
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/reservations/{code}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a PENDING_PAYMENT hold early (idempotent) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        pendingToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -492,7 +531,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 notes: string | null;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
@@ -601,7 +639,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 notes: string | null;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
@@ -827,6 +864,7 @@ export interface paths {
                                 approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
+                                isSuperAdmin: boolean;
                             };
                         };
                     };
@@ -885,6 +923,7 @@ export interface paths {
                                 approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
+                                isSuperAdmin: boolean;
                             };
                         };
                     };
@@ -932,6 +971,7 @@ export interface paths {
                                 approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
+                                isSuperAdmin: boolean;
                             };
                         };
                     };
@@ -943,7 +983,47 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update my display name (nickname) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                                isSuperAdmin: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/admin/auth/logout": {
@@ -1095,7 +1175,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 guestCountryCode: string;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
@@ -1152,11 +1231,6 @@ export interface paths {
                         /** Format: email */
                         guestEmail: string;
                         guestPhone: string;
-                        /**
-                         * @default en
-                         * @enum {string}
-                         */
-                        locale?: "en" | "ko" | "ja" | "zh";
                         internalNotes?: string | null;
                         privateNotes?: string | null;
                         /** @default false */
@@ -1187,7 +1261,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 guestCountryCode: string;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
@@ -1242,6 +1315,9 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                 }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
                                 emailLogs: {
                                     id: string;
                                     templateId: string | null;
@@ -1320,7 +1396,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 guestCountryCode: string;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
@@ -1375,6 +1450,9 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                 }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
                                 emailLogs: {
                                     id: string;
                                     templateId: string | null;
@@ -1463,7 +1541,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 guestCountryCode: string;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
@@ -1518,6 +1595,9 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                 }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
                                 emailLogs: {
                                     id: string;
                                     templateId: string | null;
@@ -1655,7 +1735,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 guestCountryCode: string;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
@@ -1710,6 +1789,9 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                 }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
                                 emailLogs: {
                                     id: string;
                                     templateId: string | null;
@@ -1802,7 +1884,6 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 guestCountryCode: string;
-                                locale: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
@@ -1857,6 +1938,9 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                 }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
                                 emailLogs: {
                                     id: string;
                                     templateId: string | null;
@@ -1958,7 +2042,6 @@ export interface paths {
                                 counts: {
                                     bouncedEmails: number;
                                     failedTelegram: number;
-                                    upcomingVisits: number;
                                     pendingApprovalUsers: number;
                                 };
                             };
@@ -1986,7 +2069,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    category?: "bouncedEmails" | "failedTelegram" | "upcomingVisits" | "pendingApprovalUsers";
+                    category?: "bouncedEmails" | "failedTelegram" | "pendingApprovalUsers";
                     limit?: number;
                 };
                 header?: never;
@@ -2006,7 +2089,7 @@ export interface paths {
                                 items: {
                                     id: string;
                                     /** @enum {string} */
-                                    category: "bouncedEmails" | "failedTelegram" | "upcomingVisits" | "pendingApprovalUsers";
+                                    category: "bouncedEmails" | "failedTelegram" | "pendingApprovalUsers";
                                     reservationId: string | null;
                                     reservationCode: string | null;
                                     branchId: string | null;
@@ -3224,11 +3307,6 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        /**
-                         * @default en
-                         * @enum {string}
-                         */
-                        locale?: "en" | "ko" | "ja" | "zh";
                         subject: string;
                         bodyHtml: string;
                         /** @default false */
@@ -3299,8 +3377,6 @@ export interface paths {
                 content: {
                     "application/json": {
                         name?: string;
-                        /** @enum {string} */
-                        locale?: "en" | "ko" | "ja" | "zh";
                         subject?: string;
                         bodyHtml?: string;
                         requiresAltBranch?: boolean;
@@ -3663,6 +3739,7 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         role?: "ADMIN" | "MANAGER" | "VIEWER";
+                        isSuperAdmin?: boolean;
                         /** @enum {string} */
                         approvalStatus?: "APPROVED" | "DISABLED";
                         reason?: string | null;
@@ -3723,6 +3800,52 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/migration/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import the legacy GAS reservation sheet CSV: preview (rolled back) or apply (super admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        mode: "preview" | "apply";
+                        csv: string;
+                        krwPerUsd?: number;
+                        paxOverrides?: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;

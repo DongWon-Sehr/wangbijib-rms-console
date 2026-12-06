@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectInViewport, expectNoHorizontalOverflow, expectPageScrollLocked, expectScrollsInternally } from './layout';
 import { BRANCH_1, mockConsoleApi, RES_1 } from './mock-api';
+import { openList } from './select';
 
 // Layout (not behaviour) checks for every overlay on phones; behaviour lives in the other specs.
 test.skip(({ isMobile }) => !isMobile, 'mobile layout only');
@@ -60,7 +61,7 @@ for (const size of [...PORTRAIT, LANDSCAPE]) {
     ] as const) {
       await page.getByTestId(btn).click();
       const el = page.getByTestId(panel);
-      await expect(el).toContainText('반송 메일 20');
+      await expect(el).toContainText('address19@example.com'); // last of 20 items
       await expectInViewport(page, el);
       await expectScrollsInternally(el);
       // Narrow panel covers the page: the page behind is locked; wide dropdown leaves it alone.
@@ -222,4 +223,40 @@ test('no page scrolls sideways at 360px (selects, date inputs, filters)', async 
     await page.waitForLoadState('networkidle');
     await expectNoHorizontalOverflow(page);
   }
+});
+
+test('select dropdowns stay on screen: filter bar, create modal, long list in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  for (const id of ['status-filter', 'deposit-filter']) {
+    await page.getByTestId(`${id}-trigger`).scrollIntoViewIfNeeded();
+    await page.getByTestId(`${id}-trigger`).click();
+    await expectInViewport(page, page.getByTestId(`${id}-panel`));
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId(`${id}-panel`)).toHaveCount(0);
+  }
+  for (const id of ['page-size-select']) {
+    const trigger = page.getByTestId(id);
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    await expectInViewport(page, openList(trigger));
+    await page.keyboard.press('Escape');
+    await expect(openList(trigger)).toHaveCount(0);
+  }
+
+  await page.getByTestId('open-create-btn').click();
+  const branch = page.getByTestId('create-branch-select');
+  await branch.scrollIntoViewIfNeeded();
+  await branch.click();
+  await expectInViewport(page, openList(branch));
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('create-reservation-modal')).toBeVisible();
+
+  await page.setViewportSize(LANDSCAPE);
+  await page.goto('/activity-logs');
+  const target = page.getByTestId('logs-target-filter');
+  await target.click();
+  await expectInViewport(page, openList(target));
+  await expectScrollsInternally(openList(target));
 });

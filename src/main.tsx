@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { ApiError } from './api/client';
 import { App } from './App';
+import { ErrorPage } from './components/ui/ErrorPage';
 import { broadcastLogout } from './features/auth/logoutSync';
 import './index.css';
 
@@ -35,7 +36,17 @@ const queryClient = new QueryClient({
 });
 
 // Data router so the drawer can block in-app navigation while an edit is dirty (useBlocker).
-const router = createBrowserRouter([{ path: '*', element: <App /> }]);
+const router = createBrowserRouter([{ path: '*', element: <App />, errorElement: <ErrorPage /> }]);
+
+// After a deploy an open tab may request a chunk that no longer exists: reload once to pick up the new build.
+// The timestamp guard stops a reload loop if the file is really missing; the error page shows instead.
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('chunk-reload-at') ?? 0);
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem('chunk-reload-at', String(Date.now()));
+  e.preventDefault();
+  window.location.reload();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

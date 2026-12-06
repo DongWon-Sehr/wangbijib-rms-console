@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
 import {
@@ -9,8 +9,12 @@ import {
   type AdminMe,
   type EffectiveBranchDay,
 } from '../../api/queries';
-import { useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
-import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
+import {
+  BranchMultiSelect,
+  NONE_SELECTED,
+  selectionFromParam,
+  selectionToParam,
+} from '../../components/ui/BranchMultiSelect';
 import {
   addDaysYmd,
   getMonthRange,
@@ -20,8 +24,6 @@ import {
 } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights, type ChangeType } from '../notifications/rowHighlight';
-import { OverrideDialog } from '../settings/SlotsTab';
-import type { SlotOverride } from '../settings/slots';
 
 interface MonthDayRow {
   date: string;
@@ -84,7 +86,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   const rawView = params.get('view');
   const view: 'month' | 'week' | 'day' = rawView === 'week' || rawView === 'day' ? rawView : 'month';
   const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : todayKst;
-  const selectedBranchIds = useMemo(() => (params.get('branchIds') ?? '').split(',').filter(Boolean), [params]);
+  const branchParam = params.get('branchIds') ?? '';
   const showCancelled = params.get('showCancelled') === 'true';
   function setParams(patch: Record<string, string | null>) {
     setSearchParams(
@@ -110,6 +112,12 @@ export function CalendarPage({ me }: { me: AdminMe }) {
     () => (branchesQuery.data ?? []).filter((b) => can.canAccessBranch(b.id)),
     [branchesQuery.data, can],
   );
+  const selectedBranchIds = useMemo(
+    () => selectionFromParam(branchParam, permittedBranches.map((b) => ({ value: b.id, label: '' }))),
+    [branchParam, permittedBranches],
+  );
+  // No branch checked = nothing to show (empty grid, no request).
+  const noneSelected = branchParam === NONE_SELECTED;
 
   const range = useMemo(() => {
     if (view === 'month') return getMonthRange(anchorDate);
@@ -121,21 +129,24 @@ export function CalendarPage({ me }: { me: AdminMe }) {
     };
   }, [view, anchorDate]);
 
-  const calQuery = useAdminCalendar({
-    view,
-    dateFrom: range.from,
-    dateTo: range.to,
-    ...(selectedBranchIds.length > 0 ? { branchIds: selectedBranchIds.join(',') } : {}),
-    // Spec default hides cancelled; the toggle adds them. Unpaid holds are never returned to staff.
-    status: showCancelled ? 'CONFIRMED,NO_SHOW,CANCELLED' : 'CONFIRMED,NO_SHOW',
-  });
+  const calQuery = useAdminCalendar(
+    {
+      view,
+      dateFrom: range.from,
+      dateTo: range.to,
+      ...(branchParam && !noneSelected ? { branchIds: branchParam } : {}),
+      // Spec default hides cancelled; the toggle adds them. Unpaid holds are never returned to staff.
+      status: showCancelled ? 'CONFIRMED,NO_SHOW,CANCELLED' : 'CONFIRMED,NO_SHOW',
+    },
+    !noneSelected,
+  );
 
-  const days = calQuery.data?.days ?? [];
+  const days = noneSelected ? [] : (calQuery.data?.days ?? []);
   const highlights = useRowHighlights();
 
-  // Day view: branch columns with effective capacity (console-spec 4.3) + quick override dialog.
+  // Day view: branch columns with effective capacity, read-only (console-spec 4.3).
   const dayBranches = useMemo(
-    () => (selectedBranchIds.length ? permittedBranches.filter((b) => selectedBranchIds.includes(b.id)) : permittedBranches),
+    () => permittedBranches.filter((b) => selectedBranchIds.includes(b.id)),
     [permittedBranches, selectedBranchIds],
   );
   const effectiveQ = useEffectiveSlotsByBranch(
@@ -143,10 +154,6 @@ export function CalendarPage({ me }: { me: AdminMe }) {
     anchorDate,
     view === 'day',
   );
-  const [ovTarget, setOvTarget] = useState<{ branchId: string; slotTime: string; current?: SlotOverride } | null>(null);
-  const [ovDirty, setOvDirty] = useState(false);
-  useUnsavedChangesGuard(ovTarget !== null && ovDirty);
-  const [notice, setNotice] = useState<{ msg: string | null; err: string | null } | null>(null);
 
   const monthDayMap = useMemo(() => {
     const map = new Map<string, MonthDayRow>();
@@ -178,7 +185,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             <BranchMultiSelect
               branches={permittedBranches}
               selectedIds={selectedBranchIds}
-              onChange={(next) => setParams({ branchIds: next.join(',') || null })}
+              onChange={(next) => setParams({ branchIds: selectionToParam(next, permittedBranches.length) })}
             />
           </div>
 
@@ -346,9 +353,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           branches={dayBranches}
           effective={effectiveQ.data ?? []}
           highlights={highlights}
-          canEdit={(id) => can.isManagerOrAbove && can.canAccessBranch(id)}
           onChip={(id) => navigate(`/reservations/${id}`, { state: { background: location } })}
-          onCell={setOvTarget}
         />
       ) : days.length === 0 ? (
         <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
@@ -400,33 +405,6 @@ export function CalendarPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
-      {notice && (notice.msg || notice.err) && (
-        <div
-          role={notice.err ? 'alert' : 'status'}
-          data-testid="calendar-notice"
-          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
-            notice.err ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-          }`}
-        >
-          {notice.err ?? notice.msg}
-        </div>
-      )}
-
-      {ovTarget && (
-        <OverrideDialog
-          branchId={ovTarget.branchId}
-          date={anchorDate}
-          allTimes={(effectiveQ.data ?? []).find((r) => r.branchId === ovTarget.branchId)?.slots.map((s) => s.slotTime) ?? []}
-          slotTime={ovTarget.slotTime}
-          current={ovTarget.current}
-          onClose={() => {
-            setOvTarget(null);
-            setOvDirty(false);
-          }}
-          onResult={(msg, err) => setNotice({ msg, err })}
-          onDirtyChange={setOvDirty}
-        />
-      )}
     </section>
   );
 }
@@ -434,7 +412,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 /** api returns every branch per day (console-spec 4.3); the cell lists only branches with reservations. */
 const bookedBranches = (day: MonthDayRow) => day.byBranch.filter((b) => b.totalPax > 0);
 
-/** Month cell badges: occupancy, group deposits, date overrides, closed day (console-spec 4.3). */
+/** Month cell badges: group deposits, date overrides, closed day (console-spec 4.3). */
 function MonthBadges({ day }: { day: MonthDayRow }) {
   const booked = day.byBranch.reduce((n, b) => n + (b.bookedTeams ?? 0), 0);
   const capacity = day.byBranch.reduce((n, b) => n + (b.slotCapacity ?? 0), 0);
@@ -442,15 +420,10 @@ function MonthBadges({ day }: { day: MonthDayRow }) {
   const override = day.byBranch.some((b) => b.hasSlotOverride);
   // Effective capacity 0 across all branches = closed (operating hours, holiday or full-day override).
   const closed = day.byBranch.length > 0 && capacity === 0 && booked === 0;
-  if (!capacity && !deposits && !override && !closed) return null;
+  if (!deposits && !override && !closed) return null;
   return (
     <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold" data-testid={`cal-badges-${day.date}`}>
       {closed && <span className="rounded bg-stone-100 px-1 text-stone-500">휴무</span>}
-      {capacity > 0 && (
-        <span className={`rounded px-1 ${booked >= capacity ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-          점유 {booked}/{capacity}
-        </span>
-      )}
       {deposits > 0 && <span className="rounded bg-blue-50 px-1 text-blue-700">보증금 {deposits}</span>}
       {override && <span className="rounded bg-amber-100 px-1 text-amber-800">날짜 지정</span>}
     </div>
@@ -463,17 +436,13 @@ function DayBranchGrid({
   branches,
   effective,
   highlights,
-  canEdit,
   onChip,
-  onCell,
 }: {
   day: WeekDayRow | undefined;
   branches: Array<{ id: string; nameI18n: { ko: string } }>;
   effective: EffectiveBranchDay[];
   highlights: Readonly<Record<string, ChangeType>>;
-  canEdit: (branchId: string) => boolean;
   onChip: (reservationId: string) => void;
-  onCell: (target: { branchId: string; slotTime: string; current?: SlotOverride }) => void;
 }) {
   const chips = (day?.slots ?? []).flatMap((s) => s.reservations.map((r) => ({ ...r, slotTime: s.slotTime })));
   const times = [
@@ -532,30 +501,9 @@ function DayBranchGrid({
                 const testId = `day-cell-${b.id}-${t}`;
                 return (
                   <td key={b.id} className="px-2 py-1.5">
-                    {c && !closed && canEdit(b.id) ? (
-                      <button
-                        type="button"
-                        data-testid={testId}
-                        title="날짜 지정 오버라이드 수정"
-                        onClick={() =>
-                          onCell({
-                            branchId: b.id,
-                            slotTime: t,
-                            current:
-                              c.source === 'OVERRIDE'
-                                ? { overrideDate: day?.date ?? '', slotTime: t, capacity: c.effectiveCapacity, reason: c.reason ?? null }
-                                : undefined,
-                          })
-                        }
-                        className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold hover:ring-1 hover:ring-stone-300 ${tone}`}
-                      >
-                        {label}
-                      </button>
-                    ) : (
-                      <span data-testid={testId} className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${tone}`}>
-                        {label}
-                      </span>
-                    )}
+                    <span data-testid={testId} className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${tone}`}>
+                      {label}
+                    </span>
                     <div className="mt-1 flex flex-col gap-1">
                       {cellChips.map((r) => {
                         const hl = highlightProps(highlights[r.id]);
@@ -583,7 +531,7 @@ function DayBranchGrid({
         </tbody>
       </table>
       <p className="mt-2 text-[11px] text-stone-500">
-        셀 = 점유(확정 + 결제 진행 중 임시 점유)/적용 정원 · 주황 점 = 날짜 지정 오버라이드. 정원을 눌러 그 지점·시간대의 오버라이드를 수정합니다.
+        셀 = 점유(확정 + 결제 진행 중 임시 점유)/적용 정원 · 주황 점 = 날짜 지정 오버라이드. 정원 변경은 설정 → 슬롯 관리에서 합니다.
       </p>
     </div>
   );

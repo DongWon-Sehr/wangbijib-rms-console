@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1 } from './mock-api';
+import { chooseOption } from './select';
 
 const hours = (open = '11:00') =>
   [0, 1, 2, 3, 4, 5, 6].map((d) => ({
@@ -68,7 +69,7 @@ async function mockSettingsApi(page: Page) {
   });
   await page.route('**/api/v1/admin/mail-templates', (route) =>
     route.fulfill({
-      json: { data: [{ id: 't1', name: '대체 지점 안내', locale: 'en', subject: 'Hi', requiresAltBranch: false, isActive: true }] },
+      json: { data: [{ id: 't1', name: '대체 지점 안내', subject: 'Hi', requiresAltBranch: false, isActive: true }] },
     }),
   );
   await page.route('**/api/v1/admin/holidays**', (route) =>
@@ -179,7 +180,7 @@ test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch',
   const form = page.getByTestId(`branch-form-${BRANCH_1}`);
   await expect(form.getByText('읽기 전용')).toBeVisible();
   await expect(form.getByRole('button', { name: '저장' })).toHaveCount(0);
-  await expect(form.locator('select[name="bookingMode"]')).toBeDisabled();
+  await expect(form.getByTestId(`booking-mode-${BRANCH_1}`)).toBeDisabled();
   await expect(form.getByLabel('월요일 영업 시작')).toBeDisabled();
 
   await page.getByTestId('settings-tab-mail').click();
@@ -274,7 +275,7 @@ test('slots tab: branch × time pivot, close warning with booked count, apply de
   expect(puts[0]!.body).toEqual(puts[1]!.body);
 
   // Pivot: all branches as columns, union of times as rows.
-  await page.getByTestId('slots-branch-select').selectOption('__all__');
+  await chooseOption(page.getByTestId('slots-branch-select'), '__all__');
   const pivot = page.getByTestId('slots-pivot');
   await expect(pivot).toBeVisible();
   await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-18:00`)).toHaveText('2/2');
@@ -300,7 +301,7 @@ test('MANAGER: only assigned branch is editable', async ({ page }) => {
 
   await page.getByTestId('settings-tab-slots').click();
   await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
-  await page.getByTestId('slots-branch-select').selectOption(BRANCH_2);
+  await chooseOption(page.getByTestId('slots-branch-select'), BRANCH_2);
   await expect(page.getByTestId('slots-readonly-note')).toBeVisible();
 });
 
@@ -336,7 +337,7 @@ test('activity logs: URL-synced filters, full detail dialog, reservation link', 
   });
 
   await page.goto('/activity-logs');
-  await page.getByTestId('logs-actor-filter').selectOption('ADMIN');
+  await chooseOption(page.getByTestId('logs-actor-filter'), 'ADMIN');
   await expect(page).toHaveURL(/actorType=ADMIN/);
   await page.getByTestId('logs-action-filter').fill('reservation_update');
   await page.getByTestId('logs-action-filter').press('Enter');
@@ -351,7 +352,7 @@ test('activity logs: URL-synced filters, full detail dialog, reservation link', 
 
   // reload keeps filters
   await page.reload();
-  await expect(page.getByTestId('logs-actor-filter')).toHaveValue('ADMIN');
+  await expect(page.getByTestId('logs-actor-filter')).toHaveAttribute('data-value', 'ADMIN');
 
   // Detail dialog: full details text + diff, sensitive key hidden, ESC closes
   await page.getByTestId('log-row-log-1').locator('td').nth(2).click();
@@ -369,7 +370,7 @@ test('activity logs: URL-synced filters, full detail dialog, reservation link', 
   // Reservation link opens the drawer over the logs; closing returns to the filtered logs
   await page.getByTestId('log-row-log-1').locator('td').nth(2).click();
   await detail.getByTestId('log-detail-reservation-link').click();
-  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}$`));
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}(\\?[^/]*)?$`));
   await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/activity-logs\?.*actorType=ADMIN/);
@@ -393,9 +394,10 @@ test('reservation drawer: full notification timeline with detail view', async ({
   const telegramLogs = [
     { id: 't1', targetType: 'HQ', eventType: 'RESERVATION_CREATED', status: 'SENT', errorMessage: null, sentAt: null, createdAt: '2026-11-30T00:00:00.000Z' },
   ];
-  await mockConsoleApi(page, { authed: true, reservationExtra: { emailLogs, telegramLogs } });
+  await mockConsoleApi(page, { authed: true, isSuperAdmin: true, reservationExtra: { emailLogs, telegramLogs } });
   await page.goto(`/reservations/${RES_1}`);
   const drawer = page.getByTestId('reservation-drawer');
+  await expect(drawer.getByTestId('last-sent-summary')).toHaveCount(0);
   await expect(drawer.getByTestId('notification-log-item')).toHaveCount(5);
   await drawer.getByTestId('notification-log-toggle').click();
   await expect(drawer.getByTestId('notification-log-item')).toHaveCount(8);
@@ -414,6 +416,18 @@ test('reservation drawer: full notification timeline with detail view', async ({
   await expect(drawer).toBeHidden();
 });
 
+test('reservation drawer: non-super admin sees only last sent times, no log timeline', async ({ page }) => {
+  await mockConsoleApi(page, {
+    authed: true,
+    reservationExtra: { lastEmailSentAt: '2026-12-05T03:04:00.000Z', lastTelegramSentAt: null },
+  });
+  await page.goto(`/reservations/${RES_1}`);
+  const drawer = page.getByTestId('reservation-drawer');
+  await expect(drawer.getByTestId('last-email-sent-at')).toHaveText('2026-12-05 12:04:00');
+  await expect(drawer.getByTestId('last-telegram-sent-at')).toHaveText('—');
+  await expect(drawer.getByTestId('notification-log-item')).toHaveCount(0);
+});
+
 test('activity logs: default last-7-days period, target/status/search/date filters in URL and request', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const requests: URL[] = [];
@@ -428,8 +442,13 @@ test('activity logs: default last-7-days period, target/status/search/date filte
   const to = first.searchParams.get('dateTo')!;
   expect((Date.parse(to) - Date.parse(from)) / 86_400_000).toBe(6);
 
-  await page.getByTestId('logs-target-filter').selectOption('RESERVATION');
-  await page.getByTestId('logs-status-filter').selectOption('FAILURE');
+  // Keyboard type-ahead: "res" jumps to RESERVATION, Enter selects.
+  await page.getByTestId('logs-target-filter').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('res');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('logs-target-filter')).toHaveAttribute('data-value', 'RESERVATION');
+  await chooseOption(page.getByTestId('logs-status-filter'), 'FAILURE');
   await page.getByTestId('logs-date-from').fill('2026-12-01');
   await page.getByTestId('logs-search-filter').fill('jane');
   await page.getByTestId('logs-search-filter').press('Enter');

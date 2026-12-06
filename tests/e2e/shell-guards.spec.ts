@@ -38,13 +38,13 @@ test('dirty edit: accepting the prompt leaves; clean drawer leaves freely', asyn
   await openDirtyDrawer(page);
   page.once('dialog', (d) => void d.accept());
   await page.goBack();
-  await expect(page).toHaveURL(/\/reservations$/);
+  await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
   await expect(page.getByTestId('reservation-drawer')).toHaveCount(0);
 
   await page.locator(ROW).first().click();
   await expect(page.getByTestId('open-edit-btn')).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/reservations$/);
+  await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
 });
 
 test('ADMIN sees the Telegram-not-configured banner; MANAGER does not', async ({ page }) => {
@@ -68,26 +68,20 @@ test('MANAGER: no Telegram channel request or banner', async ({ page }) => {
     return route.fulfill({ json: { data: [{ code: 'HQ', chatId: null }] } });
   });
   await page.goto('/reservations');
-  await expect(page.getByTestId('global-refresh-btn')).toBeVisible();
+  await expect(page.getByTestId('notification-bell-btn')).toBeVisible();
   await expect(page.getByTestId('telegram-missing-banner')).toHaveCount(0);
   expect(asked).toBe(false);
 });
 
-test('manual refresh refetches; SSE 429 (stream limit) shows the limited dot', async ({ page }) => {
+test('no manual refresh buttons; SSE 429 (stream limit) shows the limited dot', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await page.route('**/api/v1/admin/events', (route) =>
     route.fulfill({ status: 429, json: { error: { code: 'RATE_LIMITED', message: 'x', details: { maxConnections: 5 } } } }),
   );
-  let listCalls = 0;
-  page.on('request', (r) => {
-    if (new URL(r.url()).pathname.endsWith('/admin/reservations')) listCalls += 1;
-  });
   await page.goto('/reservations');
   await expect(page.getByTestId('sse-status-dot')).toHaveAttribute('data-status', 'limited');
-  await expect(page).toHaveURL(/\/reservations$/);
-  const before = listCalls;
-  await page.getByTestId('global-refresh-btn').click();
-  await expect.poll(() => listCalls).toBeGreaterThan(before);
+  await expect(page.getByTestId('global-refresh-btn')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '새로고침' })).toHaveCount(0);
 });
 
 test('SSE closed with 401 after logout elsewhere sends the user to login', async ({ page }) => {

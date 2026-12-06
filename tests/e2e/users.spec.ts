@@ -271,3 +271,37 @@ test('pre-register 409 EMAIL_ALREADY_REGISTERED and unknown branch / account sta
   await expect(page.getByTestId('user-reason-dialog')).toContainText('현재 계정 상태에서는 처리할 수 없습니다');
   await expect.poll(() => gets).toBe(3);
 });
+
+test('super admin: SUPER ADMIN role choice sends role ADMIN + isSuperAdmin; plain ADMIN cannot edit a super admin', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
+  const calls = await mockUsersApi(page);
+  await page.goto('/settings?tab=users');
+  await page.getByTestId(`edit-${MANAGER}`).click();
+  const dlg = page.getByTestId('user-access-dialog');
+  await dlg.getByTestId('role-SUPER_ADMIN').check();
+  await expect(dlg.getByTestId('admin-all-branches-note')).toBeVisible();
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg).toBeHidden();
+  expect(calls.at(-1)!.body).toEqual({ role: 'ADMIN', isSuperAdmin: true });
+});
+
+test('plain ADMIN: no SUPER ADMIN choice, super admin rows are locked', async ({ page }) => {
+  await page.route('**/api/v1/admin/users**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: {
+            data: [
+              { id: ME, email: 'owner@wangbijib.com', name: '왕비집 관리자', role: 'ADMIN', approvalStatus: 'APPROVED', branchIds: [] },
+              { id: MANAGER, email: 'boss@wangbijib.com', name: '대표', role: 'ADMIN', isSuperAdmin: true, approvalStatus: 'APPROVED', branchIds: [] },
+            ],
+          },
+        })
+      : route.fallback(),
+  );
+  await page.goto('/settings?tab=users');
+  await expect(page.getByTestId(`user-role-${MANAGER}`)).toContainText('슈퍼관리자');
+  await expect(page.getByTestId(`edit-${MANAGER}`)).toBeDisabled();
+  await expect(page.getByTestId(`disable-${MANAGER}`)).toBeDisabled();
+  await page.getByTestId(`edit-${ME}`).click();
+  await expect(page.getByTestId('user-access-dialog').getByTestId('role-SUPER_ADMIN')).toHaveCount(0);
+});

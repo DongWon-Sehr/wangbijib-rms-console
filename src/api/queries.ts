@@ -32,7 +32,9 @@ export const queryKeys = {
 export function useAdminMe() {
   return useQuery({
     queryKey: queryKeys.me,
-    retry: false,
+    // A 401/403 is final; a dropped connection (API restart, flaky network) retries twice before the error page.
+    retry: (count, err) => count < 2 && !(err instanceof ApiError && err.status < 500),
+    retryDelay: 1000,
     staleTime: 60_000,
     queryFn: async () => {
       const res = await apiClient.GET('/api/v1/admin/auth/me');
@@ -57,6 +59,17 @@ export async function completeOAuth(
       ? await apiClient.POST('/api/v1/admin/auth/google', { body })
       : await apiClient.POST('/api/v1/admin/auth/kakao', { body });
   return unwrap(res).data;
+}
+
+export function useUpdateMyName() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const res = await apiClient.PATCH('/api/v1/admin/auth/me', { body: { name } });
+      return unwrap(res).data;
+    },
+    onSuccess: (me) => qc.setQueryData(queryKeys.me, me),
+  });
 }
 
 export function useLogout() {
@@ -236,7 +249,7 @@ export function useNotificationCounts(enabled = true) {
 }
 
 export function useNotificationItems(
-  category?: 'bouncedEmails' | 'failedTelegram' | 'upcomingVisits' | 'pendingApprovalUsers',
+  category?: 'bouncedEmails' | 'failedTelegram' | 'pendingApprovalUsers',
   enabled = true,
 ) {
   return useQuery({
@@ -438,7 +451,6 @@ export function useEffectiveSlots(branchId: string, date: string) {
 export interface MailTemplate {
   id: string;
   name: string;
-  locale: string;
   subject: string;
   requiresAltBranch: boolean;
   isActive: boolean;

@@ -116,4 +116,4 @@ export const CAPTURE_REASON_LABELS: Record<string, string> = {
   ADMIN_MANUAL: '관리자 예외',
 };
 
-export const formatUsd = (v: number) => `$${v.toFixed(2)}`;
+export const formatUsd = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

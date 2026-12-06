@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.26  
-**최근작성일:** 2026.12.06 08:14:19
+**버전:** Draft 0.27  
+**최근작성일:** 2026.12.06 10:40:08  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.05 17:02):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·언어·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **현재 상태 (2026.12.05 17:02):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 같은 날 `feat/shared-select`(공용 `Select`로 네이티브 `<select>` 교체, 상태 배지 색 통일, 목록 머리글 가운데 정렬)도 구현 완료·커밋 전, UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -23,7 +23,7 @@
 | `ADMIN`/`MANAGER`(지점 1개)/`VIEWER` 메뉴·액션·지점 범위, 로그아웃 | 통과 | |
 | 목록 검색·상태/지점/기간 필터·페이지 크기 URL 유지·새로고침, 행 → `/reservations/:id` → ESC 복귀 | 통과 | |
 | 드로어 수정(날짜·슬롯·인원·메모) 저장, 두 직원 동시 수정 `VERSION_CONFLICT` 배너·재조회 | 통과 | 버그 ① 수정 후 (#28) |
-| 수동 예약 생성(언어·확정 메일 기록), ESC | 통과 | |
+| 수동 예약 생성(확정 메일 기록), ESC | 통과 | |
 | 취소(보증금 없음)·취소 메일, 수동 메일(자동 템플릿)·타임라인 KST 시각, 이메일 오타 교정·토큰 회전 | 통과 | 버그 ② 수정 후 (#28) |
 | 텔레그램 재발송 | 통과(제한) | 로컬은 chat ID 없음 → 발송 skip, 상태 `PENDING` 유지. 실제 발송은 dev 수동 확인 |
 | 9인+ D-3 취소 `VOID`·고객 `/r/:token` 취소 표시 | 통과 | `FakePaymentAdapter` |
@@ -60,7 +60,7 @@
 - [x] 예약 목록 필터·검색·정렬·페이지·페이지 크기(50/100/200) URL 동기화(드로어 열고 닫아도 유지), 데스크톱 텔레그램 열·모바일 이슈 배지, 이메일 오류 칩 건수(`/admin/emails/bounced`)·날짜 무시·`지난 건 포함`, 보증금 필터 전체 상태 (4.1절)
 - [x] 캘린더 일간 뷰(`view=day`), 취소·만료 표시 토글(기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW` — 2026.12.06 `취소 표시`·기본 `CONFIRMED,NO_SHOW`로 변경, 아래 직원 노출 범위 항목), `view`·`date`·`branchIds`·`showCancelled` URL 동기화, 월간 날짜 클릭 → 일간 (4.3절)
 - [x] 목록 `텔레그램 실패 (N)` 칩 — `telegramStatus=FAILED,PARTIAL_FAILED` URL 파라미터(api #50), 건수는 헤더 Bell `failedTelegram`, 이메일 오류 칩과 같이 날짜 무시·`지난 건 포함` (4.1절)
-- [x] 캘린더 일간 뷰 지점별 가로축 표(`/admin/slots/effective` 점유/정원·영업 외·오버라이드 점), 정원 클릭 오버라이드 빠른 수정 `Dialog`(`MANAGER+`), 월간 셀 점유/정원·보증금 건수·`날짜 지정` 배지 (4.3절)
+- [x] 캘린더 일간 뷰 지점별 가로축 표(`/admin/slots/effective` 점유/정원·영업 외·오버라이드 점), 월간 셀 보증금 건수·`날짜 지정` 배지 (4.3절)
 - [ ] 직원 화면 노출 범위 (api `feat/hide-unpaid-holds` 연동) — 확정된 적 있는 예약만 표시: 목록 상태 필터 3종(`CONFIRMED`/`NO_SHOW`/`CANCELLED`, `결제 대기`·`만료` 옵션 제거), 상태 라벨·배지와 보증금 `PENDING` 라벨 제거, 캘린더 기본 `CONFIRMED,NO_SHOW`·`취소 표시` 토글(만료 없음), 월간 `점유`·주간 슬롯 헤더는 확정 예약만, 일간 셀·슬롯 탭 피벗·임시 마감 확인은 `GET /admin/slots/effective` 기준 범례 `점유(확정 + 결제 진행 중 임시 점유)/적용 정원`, `텔레그램 실패 (N)` 칩 건수 `CONFIRMED`만, 텔레그램 배지 `TG` 접두어 제거(툴팁·스크린 리더 `텔레그램 알림:`), e2e(`list-calendar`·`settings-logs`) 갱신 — 구현 완료, 커밋 전(UI 검토 대기) (4.1·4.3·4.4절)
 - [x] 모달 ESC·포커스 규칙 — 공용 훅 `useDialogLayer`로 최상위 레이어만 ESC 닫힘, 요청 진행 중 ESC 무시, 포커스 트랩·초기 포커스·복귀, Dirty 수정 폼 닫기 확인, 배경 클릭으로 드로어 닫지 않음 (4.2절)
 - [x] 예약 상세 딥링크 `/reservations/:id` — 목록·캘린더·Bell·활동 피드에서 push, 닫기 시 복귀, `4xx` 토스트 후 목록, 비로그인 진입 시 로그인 후 원래 경로 복귀 (3.2절)
@@ -68,8 +68,12 @@
 - [x] 미저장 이탈 경고 — Data Router(`createBrowserRouter`) 전환, 예약 드로어 Dirty 시 경로 이동(`useBlocker`, 뒤로 가기·링크)·새로고침/탭 닫기(`beforeunload`) 확인, 확인 시 편집 폐기 (5.3절 6항)
 - [x] 설정 탭 미저장 경고 — 슬롯 기본값 초안·오버라이드 `Dialog`·지점 폼·메일 템플릿 입력, 경로 이동·새로고침·설정 탭 전환·`Dialog` 닫기 확인. 드로어와 함께 단일 `UnsavedChangesBlocker` + `useUnsavedChangesGuard` 레지스트리로 통합(React Router blocker 1개 제한) (5.3절 6항)
 - [x] 드로어 보강 — `409 VERSION_CONFLICT` 충돌 배너 + `[최신 데이터 불러오기]`, 예약번호·이메일·연락처 복사, 잔여 슬롯 드롭다운(`/admin/slots/effective`, 마감은 초과 허용 시만), 고객명 영문 규칙(변경 시만 전송), 수동 템플릿 메일 `Dialog`(활성 템플릿·대체 지점 필수), 텔레그램 대상 체크박스·지점 채널 미설정 처리·60초 쿨다운·`429` 동기화, 이메일 교정 토큰 회전 확인, SSE 시 열린 상세·잔여 슬롯 재조회 (4.2절)
-- [x] 수동 예약 모달 — 잔여 슬롯 드롭다운, 고객 언어 선택, 영문 이름 인라인 검증, 보증금 미적용 안내 (4.1절)
+- [x] 수동 예약 모달 — 잔여 슬롯 드롭다운, 영문 이름 인라인 검증, 보증금 미적용 안내 (4.1절)
+- [x] 메일 언어 개념 제거(2026.12.06) — 생성 모달 언어 선택·드로어 고객 언어·발송 다이얼로그 `[locale]` 접두/언어 불일치 안내·메일 템플릿 설정의 `locale` 전송/표시 제거, `schema.d.ts` 재생성(API `reservations.locale`·`mail_templates.locale` 삭제)
+- [ ] 공용 단일 선택 `Select` — 네이티브 `<select>` 17곳 교체(목록·수동 예약·드로어·메일 발송·슬롯·영업시간·지점 설정·통계·활동 로그), listbox 접근성·키보드(↑↓·Home/End·Enter/Space·ESC 포커스 복귀·type-ahead), `required`/`name` 폼 유지, 모달·드로어·모바일에서 잘리지 않는 `fixed` 팝업(위로 뒤집기·화면 클램프·내부 스크롤); 예약 상태 배지 공용 `StatusBadge`(확정 초록·노쇼 호박·취소 장미)를 목록·카드·드로어·상태 필터(옵션·트리거)에 적용; 목록 표 머리글 가운데 정렬(고객명·이메일·메모 셀은 왼쪽 유지). e2e 키보드 선택·모바일 팝업 화면 안 검사 추가. 구현 완료·커밋 전, 사용자 UI 검토 대기 (4.1절, 5.2절 UI 컴포넌트 규칙)
 - [x] 에러 코드 → 안내 문구 매핑
+- [x] 드로어 `Danger Zone · 상태 변경` — 보증금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구) 확인 `ConfirmStatusDialog`(예약 요약·알림 영향·사유, 복구는 사유 필수), `[취소 복구 (ADMIN)]`(지점 이동 취소 건·비 `ADMIN` 숨김), 원본 알림 로그 타임라인 슈퍼 관리자 전용 + 그 외 `최근 메일 발송`·`최근 텔레그램 발송`(KST, `—`), 지점 채널 미설정 판정 `branchTelegramChannelUnset` (4.2절) — 로컬 미커밋
+- [x] 좌측 사이드바 GNB(`md+` 240px·접기 64px, `console-gnb-collapsed`, 팝업은 사이드바 오른쪽) / `md` 미만 상단 바 + 가로 스크롤 메뉴, 로그 아이콘 `ScrollText`, 계정 설정 `/account`(이름 수정 `PATCH /admin/auth/me`·내 접속 정보), e2e `account-gnb` (3.1·3.2절) — 로컬 미커밋
 - [x] 실서버 QA(로컬 실스택 Playwright) 발견 버그 수정 — ① 수정 폼 열린 동안 SSE·포커스 재조회가 입력값을 덮어쓰고 `PATCH`가 재조회된 최신 `version`을 보내 다른 직원 변경을 조용히 덮어쓰던 문제(편집 시작 시점 `version` 고정, 편집 중 재조회는 폼 유지, `[최신 데이터 불러오기]`는 폼을 최신 값으로 다시 채우고 새 `version` 고정), ② 발송 이력 타임라인 시각이 UTC 원문으로 표시되던 문제(KST 변환), ③ 설정 `apiJson`이 본문 없는 `DELETE`에도 `content-type: application/json`을 보내 Fastify `400`으로 공휴일·메일 템플릿 삭제가 실패하던 문제, ④ 활동 로그 필터 연속 변경 시 직전 필터(`search`)가 URL에서 사라지던 경합(함수형 `setSearchParams`). 회귀: `tests/e2e/drawer-gaps.spec.ts`·`tests/unit/live-qa-regressions.test.tsx` (4.2·4.4·4.5절)
 
 ## 3. 알림 · 실시간
@@ -101,15 +105,24 @@
 - [x] 예약 드로어 이메일·텔레그램 발송 이력 — 최근 5건 + 전체 보기, 항목 상세 `Dialog`(잘림 없음) (4.2절)
 - [x] 활동 로그 기간(기본 최근 7일)·대상 유형·결과·검색 필터 — api #35 반영 후 URL 동기화로 추가, 상세 `Dialog`에 `ip`·`changesJson` 표시 (4.5절)
 - [x] 사용자 탭 — 상태 탭(대기 건수 배지), 승인 `Dialog`(역할 기본 `VIEWER`, `전체 지점` 또는 검색형 지점 멀티셀렉트·칩, `ADMIN`은 전 지점 안내), 역할·지점 수정 `Dialog`(같은 UI 재사용, 세션 무효화 안내), 거절(사유 5자+)·재심사·직접 승인(사유)·비활성화·재활성화(사유) 확인 `Dialog`, 마지막 활성 `ADMIN` 보호 표시, API 타입 재생성 (4.4절 탭 4)
+- [x] 사용자 탭 슈퍼 관리자 — 역할 선택 `SUPER ADMIN · 슈퍼관리자`(로그인 사용자가 슈퍼 관리자일 때만, `{ role: 'ADMIN', isSuperAdmin: true }`), `SUPER ADMIN` 배지, 비 슈퍼 관리자는 슈퍼 관리자 행 수정·비활성화 비활성, 역할 라벨 `관리자`/`슈퍼관리자`/`지점관리자`/`열람전용` (4.4절 탭 4) — 로컬 미커밋
 - [x] 사용자 탭 `[사전 계정 등록]`(`POST /admin/users` — 이메일 소문자·이름·역할·지점, `409 EMAIL_ALREADY_REGISTERED`), `400 details.unknownBranchIds`·`409 INVALID_ACCOUNT_STATE` 안내 + `409` 시 목록 재조회 (4.4절 탭 4)
 - [x] 통계 화면 `GET /admin/analytics/overview` 이전 — 레거시 필드(`count`·`depositAuthorizedUsd`) 사용 제거, api 별칭 `/admin/analytics` 제거 가능 (4.6절)
 - [x] 예약 상세 `emailLogs[].providerMessageId`·전체 오류(최대 8KB, api #48) 반영 — 발송 이력 타임라인은 오류 3줄 요약(툴팁 전문), 항목 상세 `Dialog`에서 전문. 공휴일 탭 `adminOverride` `관리자 지정` 배지, `[동기화]` 결과(추가·갱신·비활성화 건수), `502 HOLIDAY_SYNC_FAILED` 안내 (4.2·4.4절)
 - [x] 슬롯 탭 `전체 지점` 시간대 × 지점 피벗 표(`/admin/slots/effective`, 셀 클릭 오버라이드), 기본 슬롯 `선택 지점에 일괄 적용`(지점별 순차 `PUT`·결과), 임시 마감 시 기존 예약 건수 확인 창 (4.4절 탭 1)
 - [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 5종(비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
-- [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대 + 예약율 선)·지점별·시간대별·국가별(상위 10 가로 막대) 차트 + 상세 표 (4.6절)
+- [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대)·지점별·시간대별·국가별 차트 + 상세 표 (4.6절)
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
-- [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 예약 없는 날 `점유 0/N`, 유효 정원 0인 날 `휴무` (4.3절)
+- [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 유효 정원 0인 날 `휴무` (4.3절)
+- [x] 설정 `마이그레이션` 탭(슈퍼 관리자 `isSuperAdmin` 전용) — 예약 데이터 CSV 선택(10 MB 사전 검사) → 미리보기 요약·제외/시각 보정 표 → 확인 `Dialog` 후 가져오기, 누락 컬럼 이름 안내, 완료 후 예약·캘린더·통계 쿼리 무효화, e2e(`tests/e2e/migration.spec.ts`) (4.4절 탭 7)
+  - [x] 원화 의심 금액 표(원화·변환 USD) + 필수 `적용 환율 (실행일 기준, 원/USD)` 입력(양수 검증) → 환율 포함 재미리보기, `인원 입력 필요` 표 + 행별 인원 입력(1~100) → `paxOverrides`, 미리보기한 값 그대로일 때만 `[가져오기]` 활성, 확인 창에 환율·인원 입력 건수 표시, e2e 갱신 — 로컬 미커밋
 - [x] 파비콘·apple-touch-icon — booking과 같은 로고(`public/favicon.png` 48px, `public/apple-touch-icon.png` 180px), CSP `img-src 'self'` 범위라 헤더 변경 없음
+- [x] 예약 목록 UI 피드백(2026.12.06, 로컬 검토): 진입 기본 필터 `예약요청일` 어제~오늘, `오늘`·`7일`(예약요청일은 지난 7일·방문일은 앞으로 7일) 범위 일치 시 선택 표시·`전체` 버튼 제거, 상태·예약금 필터 다중 선택(`MultiSelect`, 기본 전체 선택·`전체 선택`/`전체 선택 해제` 단일 토글(전체 선택일 때만 해제 문구)·0개 선택 가능(`(0/N)`, URL `none`, 결과 없음·요청 생략)·`전체 예약 상태`/`예약 상태 (n/N)` 표기·X 버튼 없음, 지점 필터도 동일), 텔레그램 컬럼·`텔레그램 실패` 칩 제거, 수동 새로고침 버튼(헤더·목록) 제거(SSE 푸시, 연결 문제 시에만 상태 점), 헤더 아이콘 예약 알림 `Bell`·이슈 알림 `TriangleAlert`
+- [x] 캘린더 UI 피드백(2026.12.06, 로컬 검토): 월간 `점유 n/N` 배지 제거(`휴무`·`보증금`·`날짜 지정`만), 일간 정원 셀 오버라이드 빠른 수정 제거(캘린더 조회 전용, 수정은 설정 → 슬롯 관리), 캘린더·통계 지점 필터도 0개 선택 시 빈 화면(요청 생략)
+- [x] 공통 상태 화면 `StatusPage`(예약 사이트와 동일 디자인): 404 페이지(셸 안, 기존 무조건 리다이렉트 대체), 세션 확인 5xx 시 오류 화면(로그인 튕김 방지), e2e `error-page` 3건
+- [x] 공통 오류 화면 `ErrorPage`(라우터 `errorElement`, 원문·모듈명 비노출) + 배포 후 청크 로드 실패 시 1회 자동 새로고침(`vite:preloadError`, 10초 루프 방지), e2e `error-page` — dev 통계 진입 `Failed to fetch dynamically imported module` 대응
+- [x] 통계 정리(2026.12.06, 로컬 검토): 예약율 KPI·선·열 제거(슬롯 정원 변동), 시간대별은 유효 예약 팀 수, 국가별 상위 5개국 도넛·막대·범례 색상 통일(많은 순, `기타` 마지막)·표 상위 5개국 + `더보기`, 천 단위 쉼표(`formatUsd` 포함), e2e
+- [x] 이슈 알림 패널 정리(2026.12.06, 로컬 검토): `방문 임박` 카테고리 제거(api `upcomingVisits` 삭제, 텔레그램 자동화로 불필요), 종류 배지 + 이름/세부 2줄 말줄임(줄바꿈 제거), 헤더 총 건수, `승인 대기` → 사용자 대기 탭, e2e `issue-panel`
 
 ## 6. 전환
 

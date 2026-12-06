@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectInViewport } from './layout';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1 } from './mock-api';
+import { chooseOption, openList } from './select';
 
 const SLOTS = [
   { slotTime: '17:00', effectiveCapacity: 2, bookedTeams: 2, source: 'DEFAULT' },
@@ -50,10 +52,18 @@ test('edit form: slot dropdown with remaining seats, full slot only with overboo
   await page.goto(`/reservations/${RES_1}`);
   await page.getByTestId('open-edit-btn').click();
   const slot = page.getByTestId('edit-slot-select');
-  await expect(slot.locator('option[value="18:00"]')).toHaveText('18:00 (잔여 1)');
-  await expect(slot.locator('option[value="17:00"]')).toHaveText('17:00 (마감)');
-  await expect(slot.locator('option[value="17:00"]')).toBeDisabled();
-  await expect(slot.locator('option[value="19:00"]')).toHaveText('19:00 (운영 안 함)');
+  const list = openList(slot);
+  await slot.click();
+  await expectInViewport(page, list);
+  await expect(list.locator('[data-value="18:00"]')).toHaveText('18:00 (잔여 1)');
+  await expect(list.locator('[data-value="17:00"]')).toHaveText('17:00 (마감)');
+  await expect(list.locator('[data-value="17:00"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(list.locator('[data-value="19:00"]')).toHaveText('19:00 (운영 안 함)');
+  // ESC closes only the dropdown (topmost layer), not the drawer, and focus returns to the trigger.
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(slot).toBeFocused();
+  await expect(drawer(page)).toBeVisible();
 
   // Unchanged name is not sent (legacy names stay as-is)
   await page.getByTestId('save-edit-btn').click();
@@ -63,8 +73,10 @@ test('edit form: slot dropdown with remaining seats, full slot only with overboo
 
   await page.getByTestId('open-edit-btn').click();
   await drawer(page).getByText('정원 초과 허용 (사유 필수)').click();
-  await expect(slot.locator('option[value="17:00"]')).toBeEnabled();
-  await slot.selectOption('17:00');
+  await slot.click();
+  await expect(list.locator('[data-value="17:00"]')).not.toHaveAttribute('aria-disabled');
+  await page.keyboard.press('Escape');
+  await chooseOption(slot, '17:00');
   await page.getByPlaceholder('정원 초과 허용 사유 입력').fill('단골 요청');
   await page.getByTestId('edit-guest-name').fill('홍길동');
   await expect(page.getByTestId('edit-guest-name-error')).toContainText('영문');
@@ -82,9 +94,9 @@ test('manual template mail: system resend or active template, alt branch require
     route.fulfill({
       json: {
         data: [
-          { id: '66666666-6666-4666-8666-666666666602', name: 'Alt Branch', locale: 'en', subject: 's', requiresAltBranch: true, isActive: true },
-          { id: '66666666-6666-4666-8666-666666666603', name: 'Old', locale: 'en', subject: 's', requiresAltBranch: false, isActive: false },
-          { id: '66666666-6666-4666-8666-666666666604', name: '안내', locale: 'ko', subject: 's', requiresAltBranch: false, isActive: true },
+          { id: '66666666-6666-4666-8666-666666666602', name: 'Alt Branch', subject: 's', requiresAltBranch: true, isActive: true },
+          { id: '66666666-6666-4666-8666-666666666603', name: 'Old', subject: 's', requiresAltBranch: false, isActive: false },
+          { id: '66666666-6666-4666-8666-666666666604', name: '안내', subject: 's', requiresAltBranch: false, isActive: true },
         ],
       },
     }),
@@ -99,18 +111,23 @@ test('manual template mail: system resend or active template, alt branch require
   await page.goto(`/reservations/${RES_1}`);
   await page.getByTestId('open-template-btn').click();
   const select = page.getByTestId('template-select');
-  await expect(select.locator('option')).toHaveText(['확정 메일 재발송 (자동 템플릿)', '[en] Alt Branch', '[ko] 안내']);
+  await select.click();
+  await expect(openList(select).getByRole('option')).toHaveText(['확정 메일 재발송 (자동 템플릿)', 'Alt Branch', '안내']);
+  await page.keyboard.press('Escape');
   await page.getByTestId('send-template-confirm').click();
   await expect(page.getByTestId('drawer-notice')).toContainText('메일을 발송했습니다 (jane@example.com)');
 
   await page.getByTestId('open-template-btn').click();
-  await select.selectOption({ label: '[ko] 안내' });
-  await expect(page.getByTestId('send-template-dialog')).toContainText('고객 언어(en)와 다릅니다');
-  await select.selectOption({ label: '[en] Alt Branch' });
+  await expect(page.getByTestId('send-template-dialog')).not.toContainText('고객 언어');
+  await chooseOption(select, { label: 'Alt Branch' });
   await expect(page.getByTestId('send-template-confirm')).toBeDisabled();
-  await expect(page.getByTestId('alt-branch-select').locator('option')).toHaveText(['지점 선택', '왕비집 종로점']);
+  const alt = page.getByTestId('alt-branch-select');
+  await expect(alt).toHaveText('지점 선택');
+  await alt.click();
+  await expect(openList(alt).getByRole('option')).toHaveText(['왕비집 종로점']);
   await page.screenshot({ path: test.info().outputPath('template-dialog.png') });
-  await page.getByTestId('alt-branch-select').selectOption(BRANCH_2);
+  await page.keyboard.press('Escape');
+  await chooseOption(alt, BRANCH_2);
   await page.getByTestId('send-template-confirm').click();
   await expect(page.getByTestId('send-template-dialog')).toBeHidden();
   expect(bodies).toEqual([
@@ -124,6 +141,7 @@ test('telegram resend: target checkboxes, unset branch channel, 60s cooldown, 42
     authed: true,
     reservationExtra: {
       telegramStatus: 'PARTIAL_FAILED',
+      branchTelegramChannelUnset: true,
       telegramLogs: [
         { id: 't1', targetType: 'BRANCH', eventType: 'BOOKING_CONFIRMED', status: 'SKIPPED', errorMessage: null, sentAt: null, createdAt: '2026-12-05T00:00:00.000Z' },
         { id: 't2', targetType: 'HQ', eventType: 'BOOKING_CONFIRMED', status: 'FAILED', errorMessage: 'bot kicked', sentAt: null, createdAt: '2026-12-05T00:00:00.000Z' },
@@ -200,7 +218,7 @@ test('email correction asks before rotating the manage token; copy buttons copy 
   }
 });
 
-test('create modal: slot dropdown, locale select, English-only name validation', async ({ page }) => {
+test('create modal: slot dropdown, no locale select, English-only name validation', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSlots(page);
   let body: Record<string, unknown> | undefined;
@@ -213,18 +231,29 @@ test('create modal: slot dropdown, locale select, English-only name validation',
   const modal = page.getByTestId('create-reservation-modal');
   await expect(modal).toContainText('보증금(PayPal)이 적용되지 않습니다');
   // Text-input fallback renders until effective slots load.
-  await expect(page.getByTestId('create-slot-select').locator('option[value="18:00"]')).toBeAttached();
-  await page.getByTestId('create-slot-select').selectOption('18:00');
-  await expect(page.getByTestId('create-slot-select').locator('option[value="17:00"]')).toBeDisabled();
+  const slot = page.getByTestId('create-slot-select');
+  await expect(slot).toHaveAttribute('aria-haspopup', 'listbox');
+  await expect(slot).toHaveText('시간 선택');
+  // Keyboard: open with ArrowDown, skip the disabled 17:00 (and 19:00), Enter selects 18:00.
+  await slot.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(openList(slot)).toBeVisible();
+  await expect(openList(slot).locator('[data-value="17:00"]')).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(slot).toHaveAttribute('data-value', '18:00');
+  await expect(slot).toBeFocused();
   await page.getByTestId('create-guest-name').fill('김철수');
   await expect(page.getByTestId('create-guest-name-error')).toBeVisible();
   await expect(page.getByTestId('submit-create-btn')).toBeDisabled();
   await page.getByTestId('create-guest-name').fill("Mary-Jane  O'Brien");
   await page.getByTestId('create-guest-email').fill('mj@example.com');
-  await page.getByTestId('create-locale-select').selectOption('ja');
+  await expect(page.getByTestId('create-locale-select')).toHaveCount(0);
   await page.getByTestId('submit-create-btn').click();
   await expect(modal).toBeHidden();
-  expect(body).toMatchObject({ branchId: BRANCH_1, slotTime: '18:00', locale: 'ja', guestName: "Mary-Jane O'Brien" });
+  expect(body).toMatchObject({ branchId: BRANCH_1, slotTime: '18:00', guestName: "Mary-Jane O'Brien" });
+  expect(body).not.toHaveProperty('locale');
 });
 
 test('a background refetch keeps the open edit form and its lock version (no silent overwrite)', async ({ page }) => {
