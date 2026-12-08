@@ -1,7 +1,7 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
@@ -52,6 +52,11 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   };
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(null), 2000);
+    return () => clearTimeout(t);
+  }, [msg]);
 
   // Branch edit state
   const branchesQ = useQuery({
@@ -75,6 +80,10 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         }>
       >('/admin/branches'),
   });
+
+  // Branches tab shows one branch at a time, like the slots tab.
+  const [pickedBranchId, setPickedBranchId] = useState('');
+  const shownBranch = (branchesQ.data ?? []).find((b) => b.id === pickedBranchId) ?? branchesQ.data?.[0];
 
   // Holidays state
   const [holidayYear, setHolidayYear] = useState(() => new Date().getFullYear());
@@ -141,14 +150,21 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         </div>
       </div>
 
-      {msg && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
-          {msg}
-        </div>
-      )}
-      {err && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
-          {err}
+      {/* Results show as a toast so they are seen wherever the page is scrolled. Errors stay until closed. */}
+      {(msg || err) && (
+        <div
+          role={err ? 'alert' : 'status'}
+          data-testid="settings-toast"
+          className={`fixed bottom-20 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg sm:bottom-6 ${
+            err ? 'bg-rose-700 text-white' : 'toast-fade border border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          {err ?? msg}
+          {err && (
+            <button type="button" onClick={() => setErr(null)} aria-label="닫기" className="font-bold opacity-80 hover:opacity-100">
+              ×
+            </button>
+          )}
         </div>
       )}
 
@@ -167,7 +183,19 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       {/* Branches tab */}
       {tab === 'branches' && (
         <div className="space-y-3">
-          {(branchesQ.data ?? []).map((b) => (
+          <Select
+            value={shownBranch?.id ?? ''}
+            onChange={(v) => {
+              if (!confirmDiscard(anyDirty)) return;
+              setDirtyForms({});
+              setPickedBranchId(v);
+            }}
+            aria-label="지점 선택"
+            data-testid="branches-branch-select"
+            options={(branchesQ.data ?? []).map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
+            className="w-48 rounded-lg border-stone-200 bg-white px-2 py-1.5 text-xs"
+          />
+          {(shownBranch ? [shownBranch] : []).map((b) => (
             <form
               key={b.id}
               data-testid={`branch-form-${b.id}`}
@@ -199,7 +227,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <span className="text-sm font-bold text-stone-900">{b.nameI18n.ko}</span>
-                  <span className="ml-2 font-mono text-stone-400">{b.slug}</span>
                 </div>
                 {canEditBranch(b.id) ? (
                   <button
@@ -218,14 +245,19 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 className="grid gap-3 disabled:opacity-80 sm:grid-cols-4"
               >
                 <label className="space-y-1">
-                  <span className="text-stone-500">운영 모드</span>
+                  <span className="text-stone-500">노출 상태</span>
                   <Select
                     name="bookingMode"
                     defaultValue={b.bookingMode}
                     // No native change event reaches the fieldset's onChange, so mark dirty here.
                     onChange={() => markDirty(`branch-${b.id}`, true)}
                     data-testid={`booking-mode-${b.id}`}
-                    options={['ONLINE', 'WALK_IN_ONLY', 'HIDDEN'].map((m) => ({ value: m, label: m }))}
+                    // Labels only; the API values stay ONLINE / WALK_IN_ONLY / HIDDEN.
+                    options={[
+                      { value: 'ONLINE', label: 'SHOW_ACTIVE' },
+                      { value: 'WALK_IN_ONLY', label: 'SHOW_WALK-IN-ONLY' },
+                      { value: 'HIDDEN', label: 'HIDDEN' },
+                    ]}
                     className="w-full rounded-lg border-stone-200 bg-white px-2 py-1.5"
                   />
                 </label>

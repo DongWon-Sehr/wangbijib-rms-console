@@ -14,7 +14,15 @@ import 'jodit/esm/plugins/table-keyboard-navigation/table-keyboard-navigation.js
 import 'jodit/esm/plugins/source/source.js';
 import 'jodit/es2021/jodit.min.css';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { editorHtmlToTokens, rowVariables, setCondition, tokensToEditorHtml, variableNode } from './mailTokens';
+import {
+  editorHtmlToTokens,
+  nodesToPlainTokens,
+  plainTokensToNodes,
+  rowVariables,
+  setCondition,
+  tokensToEditorHtml,
+  variableNode,
+} from './mailTokens';
 
 /** Editable HTML snippet offered in the toolbar's 블록 menu (GET /admin/mail-template-presets). */
 export interface MailPreset {
@@ -87,6 +95,34 @@ function markEmpty(jodit: Jodit, placeholder?: string) {
   el.toggleAttribute('data-empty', !el.textContent?.trim() && !el.querySelector('img,table,hr,a,[data-var]'));
 }
 
+/**
+ * Jodit's link form keeps the URL in a plain <input>, which can only show `[[key]]` as raw text.
+ * Hide it behind an editable one-line box that shows variables as badges and writes the raw
+ * tokens back, so Jodit still reads `input.value` on submit.
+ */
+function showTokensAsBadges(input: HTMLInputElement) {
+  if (input.dataset.tokenized) return;
+  input.dataset.tokenized = '1';
+  const box = document.createElement('div');
+  box.contentEditable = 'true';
+  box.className = `${input.className} mail-token-input`;
+  box.setAttribute('role', 'textbox');
+  box.setAttribute('aria-label', 'URL');
+  box.append(...plainTokensToNodes(input.value));
+  box.addEventListener('input', () => (input.value = nodesToPlainTokens(box)));
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); // one line; Enter submits like the input did
+    input.form?.requestSubmit();
+  });
+  box.addEventListener('paste', (e) => {
+    e.preventDefault();
+    document.execCommand('insertText', false, (e.clipboardData?.getData('text/plain') ?? '').replace(/\s+/g, ' '));
+  });
+  input.hidden = true;
+  input.after(box);
+}
+
 export function RichHtmlEditor({ value, onChange, readOnly = false, placeholder, presets = [], ref, onFocus }: Props) {
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const joditRef = useRef<Jodit | null>(null);
@@ -140,6 +176,8 @@ export function RichHtmlEditor({ value, onChange, readOnly = false, placeholder,
       sourceEditor: 'area',
       beautifyHTML: false,
       uploader: { url: '', insertImageAsBase64URI: false, showTabInFileSelector: false },
+      // Link form: no class name / nofollow / new-tab fields, they mean nothing in a mail. Existing classes on links are left as is.
+      link: { modeClassName: false as never /* typed 'input' | 'select'; falsy = no field */, noFollowCheckbox: false, openInNewTabCheckbox: false },
       askBeforePasteHTML: false,
       askBeforePasteFromWord: false,
       // Keep the author's markup (<b>, empty spacer cells) instead of Jodit's normalized form.
@@ -229,7 +267,13 @@ export function RichHtmlEditor({ value, onChange, readOnly = false, placeholder,
       if (sel?.rangeCount && jodit.editor.contains(sel.anchorNode)) savedRange.current = sel.getRangeAt(0).cloneRange();
     };
     jodit.ed.addEventListener('selectionchange', onSel);
+    // The link form is built on every open, and filled in before it is attached: catch it when it appears.
+    const linkForms = new MutationObserver(() =>
+      document.querySelectorAll<HTMLInputElement>('.jodit-ui-form input[data-ref="url_input"]').forEach(showTokensAsBadges),
+    );
+    linkForms.observe(document.body, { childList: true, subtree: true });
     return () => {
+      linkForms.disconnect();
       jodit.ed.removeEventListener('selectionchange', onSel);
       jodit.destruct();
       joditRef.current = null;

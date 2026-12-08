@@ -113,7 +113,7 @@ export function TokenInput({ value, onChange, readOnly = false, placeholder, max
         document.execCommand('insertText', false, text);
       }}
       onDrop={(e) => e.preventDefault()}
-      className={`block min-h-[38px] w-full overflow-x-auto whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-2 leading-5 outline-none focus:border-stone-400 empty:before:text-stone-400 empty:before:content-[attr(data-placeholder)] ${readOnly ? 'bg-stone-50 text-stone-600' : 'bg-white'}`}
+      className={`block min-h-[38px] w-full overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-stone-200 px-2.5 py-2 leading-5 outline-none focus:border-stone-400 empty:before:text-stone-400 empty:before:content-[attr(data-placeholder)] ${readOnly ? 'bg-stone-50 text-stone-600' : 'bg-white'}`}
     />
   );
 }

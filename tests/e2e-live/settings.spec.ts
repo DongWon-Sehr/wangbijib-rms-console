@@ -43,23 +43,25 @@ test('slots: add a default slot, close one date with an override, clear it, rest
       .poll(async () => (await json<any[]>(await req.get(`admin/slots/defaults?branchId=${id}`))).map((s) => s.slotTime))
       .toContain('21:50');
 
-    // Single-cell override: close 12:00 on the date
+    // Custom slot dialog: close 12:00 on the date
     await page.getByTestId('slots-date').fill(date);
-    await page.getByTestId('slot-cell-12:00').click();
+    await page.getByTestId('open-batch-override-btn').click();
     await expect(page.getByTestId('override-dialog')).toBeVisible();
-    await page.getByTestId('override-capacity').fill('0');
+    await page.getByTestId('slot-cap-12:00').fill('0');
     await page.getByTestId('override-save-btn').click();
     await expect(page.getByTestId('override-dialog')).toBeHidden();
     const ov = await json<any[]>(await req.get(`admin/slots/overrides?branchId=${id}&dateFrom=${date}&dateTo=${date}`));
     expect(ov.some((o) => o.slotTime === '12:00' && o.capacity === 0)).toBe(true);
     expect(await effective('12:00')).not.toBeNull();
 
-    // ESC closes the override dialog; clear removes the override
-    await page.getByTestId('slot-cell-12:00').click();
+    // ESC closes the dialog; reset + saving the default value removes the override
+    await page.getByTestId('open-batch-override-btn').click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('override-dialog')).toBeHidden();
-    await page.getByTestId('slot-cell-12:00').click();
-    await page.getByTestId('override-clear-btn').click();
+    await page.getByTestId('open-batch-override-btn').click();
+    await page.getByTestId('reset-caps-btn').click();
+    await page.getByTestId('hour-toggle-12').click();
+    await page.getByTestId('override-save-btn').click();
     await expect(page.getByTestId('override-dialog')).toBeHidden();
     await expect
       .poll(async () => (await json<any[]>(await req.get(`admin/slots/overrides?branchId=${id}&dateFrom=${date}&dateTo=${date}`))).length)
@@ -100,16 +102,17 @@ test('holidays: add + delete a manual holiday; API sync without DATA_GO_KR key f
 test('mail templates: create and delete a manual template', async ({ page }) => {
   const name = `QA 템플릿 ${uniq()}`;
   await page.goto('/settings?tab=mail');
+  await page.getByTestId('mail-template-new').click();
   await page.getByPlaceholder(/템플릿 이름/).fill(name);
   await page.getByTestId('mail-subject').fill('Notice for [[customer_name]]');
   await page.locator('[data-testid="rich-editor"] .jodit-toolbar-button_source button').click();
   await page.locator('[data-testid="rich-editor"] .jodit-source textarea').fill('<p>Dear [[customer_name]], live QA.</p>');
   await expect(page.getByTestId('mail-preview-subject')).toHaveText(/^Notice for /);
   await page.getByRole('button', { name: '등록' }).click();
-  await expect(page.getByTestId('mail-template-list').getByText(name)).toBeVisible();
+  await expect(page.getByTestId('mail-template-select')).toContainText(name);
   await page.getByTestId('mail-template-editor').getByRole('button', { name: '삭제' }).click();
   await page.getByTestId('mail-template-delete-confirm').click();
-  await expect(page.getByTestId('mail-template-list').getByText(name)).toBeHidden();
+  await expect(page.getByTestId('mail-template-select')).not.toContainText(name);
 });
 
 test('telegram channels: saving HQ hides the ADMIN banner; restore to empty', async ({ page }) => {

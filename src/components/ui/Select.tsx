@@ -57,7 +57,6 @@ export function Select({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [style, setStyle] = useState<CSSProperties>({});
-  const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const typed = useRef({ text: '', at: 0 });
@@ -119,7 +118,9 @@ export function Select({
     window.addEventListener('resize', place);
     document.addEventListener('scroll', onScroll, true);
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      // Not the root: it is a block that can be wider than the trigger, and its empty part is still "outside".
+      const t = e.target as Node;
+      if (!triggerRef.current?.contains(t) && !listRef.current?.contains(t)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     listRef.current?.focus({ preventScroll: true });
@@ -162,7 +163,7 @@ export function Select({
   }
 
   return (
-    <div ref={rootRef} className="relative min-w-0">
+    <div className="relative min-w-0">
       <button
         ref={triggerRef}
         type="button"

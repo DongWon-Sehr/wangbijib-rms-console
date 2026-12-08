@@ -52,9 +52,31 @@ html {
   line-height: 1.6;
   color: #292524;
 }
+/* Link form URL field shown with variable badges (see showTokensAsBadges): one line, clipped like an input. */
+.jodit-ui-input__input.mail-token-input {
+  display: block;
+  /* A div does not centre its text like an <input>: match the 32px field (30px inside its borders). */
+  line-height: 30px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: text;
+}
+/* The badge keeps its own height inside the taller line. */
+.jodit-ui-input__input.mail-token-input > * {
+  line-height: 1.2;
+  vertical-align: middle;
+}
+/* Success toast: shown at once, fades out over the end of its 2s (timer in SettingsPage). */
+.toast-fade {
+  animation: toast-fade 2s forwards;
+}
+@keyframes toast-fade {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
 /* Rows hidden in the mail when their values are empty (data-if): a small tag after the first cell's text, tooltip on the row. */
 .mail-editor-body tr[data-if] > :first-child::after {
-  content: '숨김';
+  content: 'IF VALUE';
   display: inline-block;
   margin-left: 6px;
   padding: 0 4px;
