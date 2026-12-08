@@ -1,6 +1,6 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
@@ -39,9 +39,6 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const accessibleBranches = branches.filter((b) => can.canAccessBranch(b.id));
   const canEditBranch = (id: string) => can.isManagerOrAbove && can.canAccessBranch(id);
   const [applyTo, setApplyTo] = useState<string[]>([]);
-  const [pivotTarget, setPivotTarget] = useState<{ branchId: string; slotTime: string; current?: SlotOverride } | null>(
-    null,
-  );
 
   const [date, setDate] = useState(getTodayKst);
   const canEdit = can.isManagerOrAbove && !!branchId && can.canAccessBranch(branchId);
@@ -67,11 +64,11 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const [draft, setDraft] = useState<SlotDefault[] | null>(null);
   const [newTime, setNewTime] = useState('');
   const [savingDefaults, setSavingDefaults] = useState(false);
-  const [overrideTarget, setOverrideTarget] = useState<{ batch: boolean; slotTime?: string } | null>(null);
+  const [overrideOpen, setOverrideOpen] = useState(false);
 
   const rows = draft ?? defaults;
   const [overrideDirty, setOverrideDirty] = useState(false);
-  const dirty = draft !== null || ((overrideTarget !== null || pivotTarget !== null) && overrideDirty);
+  const dirty = draft !== null || (overrideOpen && overrideDirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -173,6 +170,9 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
               data-testid="slots-date"
               className="rounded-lg border border-stone-200 px-2 py-1"
             />
+            <span className={`w-12 text-center text-sm font-bold ${weekdayClass(date)}`} data-testid="slots-weekday">
+              {weekdayOf(date)}요일
+            </span>
             <button
               type="button"
               onClick={() => setDate((d) => addDaysYmd(d, 1))}
@@ -187,11 +187,11 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => setOverrideTarget({ batch: true })}
+              onClick={() => setOverrideOpen(true)}
               data-testid="open-batch-override-btn"
               className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-900"
             >
-              날짜 지정 오버라이드 일괄 설정
+              커스텀 슬롯 설정
             </button>
             {draft ? (
               <>
@@ -281,17 +281,17 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
           date={date}
           rows={pivotQ.data ?? []}
           loading={pivotQ.isLoading}
-          canEditBranch={canEditBranch}
-          onCell={(target) => setPivotTarget(target)}
         />
       ) : (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-left">
+        <table className="w-full min-w-[420px] text-center">
           <thead className="border-b border-stone-200 text-stone-500">
             <tr>
               <th className="py-2 pr-3 font-semibold">시간대</th>
               <th className="py-2 pr-3 font-semibold">기본 정원</th>
-              <th className="py-2 pr-3 font-semibold">{date} 적용 정원</th>
+              <th className="py-2 pr-3 font-semibold">
+                {date} <span className={weekdayClass(date)}>({weekdayOf(date)})</span> 적용 정원
+              </th>
               {draft && <th className="py-2 font-semibold">삭제</th>}
             </tr>
           </thead>
@@ -354,20 +354,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
                       )}
                     </td>
                     <td className="py-2 pr-3">
-                      {canEdit && !draft ? (
-                        <button
-                          type="button"
-                          onClick={() => setOverrideTarget({ batch: false, slotTime: s.slotTime })}
-                          data-testid={`slot-cell-${s.slotTime}`}
-                          className={`rounded-lg border px-2 py-1 text-left hover:bg-stone-50 ${
-                            ov ? 'border-amber-300' : 'border-stone-200'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ) : (
-                        <span data-testid={`slot-cell-${s.slotTime}`}>{label}</span>
-                      )}
+                      <span data-testid={`slot-cell-${s.slotTime}`}>{label}</span>
                     </td>
                     {draft && (
                       <td className="py-2">
@@ -391,31 +378,17 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
 
       )}
 
-      {pivotTarget && (
-        <OverrideDialog
-          branchId={pivotTarget.branchId}
-          date={date}
-          allTimes={(pivotQ.data ?? []).find((r) => r.branchId === pivotTarget.branchId)?.slots.map((s) => s.slotTime) ?? []}
-          slotTime={pivotTarget.slotTime}
-          current={pivotTarget.current}
-          onClose={() => {
-            setPivotTarget(null);
-            setOverrideDirty(false);
-          }}
-          onResult={onResult}
-          onDirtyChange={setOverrideDirty}
-        />
-      )}
-
-      {overrideTarget && (
+      {overrideOpen && (
         <OverrideDialog
           branchId={branchId}
           date={date}
           allTimes={defaults.map((d) => d.slotTime)}
-          slotTime={overrideTarget.slotTime}
-          current={overrideTarget.slotTime ? overrideFor(overrideTarget.slotTime) : undefined}
+          defaultCaps={Object.fromEntries(defaults.map((d) => [d.slotTime, String(d.capacity)]))}
+          initialCaps={Object.fromEntries(
+            defaults.map((d) => [d.slotTime, String(overrideFor(d.slotTime)?.capacity ?? d.capacity)]),
+          )}
           onClose={() => {
-            setOverrideTarget(null);
+            setOverrideOpen(false);
             setOverrideDirty(false);
           }}
           onResult={onResult}
@@ -434,27 +407,25 @@ function SlotsPivotTable({
   date,
   rows,
   loading,
-  canEditBranch,
-  onCell,
 }: {
   branches: Array<{ id: string; nameI18n: { ko: string } }>;
   date: string;
   rows: EffectiveBranchDay[];
   loading: boolean;
-  canEditBranch: (id: string) => boolean;
-  onCell: (target: { branchId: string; slotTime: string; current?: SlotOverride }) => void;
 }) {
   const { times, cellFor } = pivotSlots(rows);
   if (loading) return <p className="py-8 text-center text-stone-400">불러오는 중...</p>;
   if (!times.length) return <p className="py-8 text-center text-stone-400">등록된 슬롯이 없습니다.</p>;
   return (
     <div className="overflow-x-auto" data-testid="slots-pivot">
-      <table className="w-full text-left">
+      <table className="w-full text-center">
         <thead className="border-b border-stone-200 text-stone-500">
           <tr>
-            <th className="sticky left-0 bg-white py-2 pr-3 font-semibold">{date}</th>
+            <th className="sticky left-0 bg-white px-3 py-2 text-center font-semibold">
+              {date} <span className={weekdayClass(date)}>({weekdayOf(date)})</span>
+            </th>
             {branches.map((b) => (
-              <th key={b.id} className="whitespace-nowrap px-2 py-2 font-semibold">
+              <th key={b.id} className="whitespace-nowrap px-2 py-2 text-center font-semibold">
                 {b.nameI18n.ko.replace(/^왕비집\s*/, '')}
               </th>
             ))}
@@ -463,52 +434,32 @@ function SlotsPivotTable({
         <tbody className="divide-y divide-stone-100">
           {times.map((t) => (
             <tr key={t} className={t.endsWith(':00') ? 'border-t-2 border-stone-200' : ''}>
-              <td className="sticky left-0 bg-white py-1.5 pr-3 font-mono font-bold text-stone-900">{t}</td>
+              <td className="sticky left-0 bg-white px-3 py-1.5 text-center font-mono font-bold text-stone-900">{t}</td>
               {branches.map((b) => {
                 const c = cellFor(b.id, t);
                 if (!c) return <td key={b.id} className="px-2" />;
                 const closedByHours = c.source === 'OPERATING_HOURS';
-                const label = (
+                const label = closedByHours ? (
+                  '영업시간 외'
+                ) : (
                   <>
-                    <span className="font-mono font-bold">{c.bookedTeams}/{c.effectiveCapacity}</span>
+                    <span className="font-mono font-bold">{c.effectiveCapacity}</span>
                     {c.source === 'OVERRIDE' && (
                       <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-bold text-amber-800">날짜 지정</span>
                     )}
                     {c.effectiveCapacity === 0 && (
                       <span className="ml-1 rounded bg-stone-100 px-1 py-0.5 text-[10px] font-semibold text-stone-500">
-                        {closedByHours ? '영업 외' : c.source === 'OVERRIDE' ? '임시 마감' : '마감'}
+                        {c.source === 'OVERRIDE' ? '임시 마감' : '마감'}
                       </span>
                     )}
                   </>
                 );
                 const testId = `pivot-cell-${b.id}-${t}`;
                 return (
-                  <td key={b.id} className="px-2 py-1">
-                    {canEditBranch(b.id) && !closedByHours ? (
-                      <button
-                        type="button"
-                        data-testid={testId}
-                        onClick={() =>
-                          onCell({
-                            branchId: b.id,
-                            slotTime: t,
-                            current:
-                              c.source === 'OVERRIDE'
-                                ? { overrideDate: date, slotTime: t, capacity: c.effectiveCapacity, reason: c.reason ?? null }
-                                : undefined,
-                          })
-                        }
-                        className={`rounded-lg border px-1.5 py-0.5 text-left hover:bg-stone-50 ${
-                          c.source === 'OVERRIDE' ? 'border-amber-300' : 'border-stone-200'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ) : (
-                      <span data-testid={testId} className={closedByHours ? 'text-stone-400' : ''}>
-                        {label}
-                      </span>
-                    )}
+                  <td key={b.id} className="px-2 py-1 text-center">
+                    <span data-testid={testId} className={closedByHours ? 'text-stone-400' : ''}>
+                      {label}
+                    </span>
                   </td>
                 );
               })}
@@ -516,63 +467,81 @@ function SlotsPivotTable({
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11px] text-stone-500">셀 = 점유(확정 + 결제 진행 중 임시 점유)/적용 정원. 셀을 눌러 그 지점·시간대의 날짜 지정 오버라이드를 수정합니다.</p>
+      <p className="mt-2 text-[11px] text-stone-500">셀 = 그 날짜에 적용되는 정원. 정원 변경은 지점을 선택한 뒤 커스텀 슬롯 설정에서 합니다.</p>
     </div>
   );
 }
+
+/** `2026-12-08` -> `화` (the date string is a KST calendar day, so UTC parsing keeps the weekday). */
+const weekdayOf = (ymd: string) => '일월화수목금토'[new Date(`${ymd}T00:00:00Z`).getUTCDay()] ?? '';
+const weekdayClass = (ymd: string) =>
+  ({ 일: 'text-rose-600', 토: 'text-blue-600' })[weekdayOf(ymd)] ?? 'text-stone-900';
 
 export interface OverrideDialogProps {
   branchId: string;
   date: string;
   allTimes: string[];
-  /** Set for the single-cell dialog; undefined = multi-date batch dialog. */
-  slotTime?: string;
-  current?: SlotOverride;
+  /** Capacity now in effect per slot time on `date`, shown in each slot's input. */
+  initialCaps?: Record<string, string>;
+  /** The branch's default capacity per slot time; saving this value removes the override instead. */
+  defaultCaps?: Record<string, string>;
   onClose: () => void;
   onResult: (msg: string | null, err: string | null) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
 
-export function OverrideDialog({ branchId, date, allTimes, slotTime, current, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
+export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, defaultCaps = {}, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
   const qc = useQueryClient();
-  const batch = !slotTime;
   const [dateFrom, setDateFrom] = useState(date);
   const [dateTo, setDateTo] = useState(date);
-  const [selected, setSelected] = useState<string[]>(slotTime ? [slotTime] : []);
-  const [capacity, setCapacity] = useState(String(current?.capacity ?? 0));
-  const [reason, setReason] = useState(current?.reason ?? '');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [capacity, setCapacity] = useState('0');
+  // Per-slot capacity, starting from what is in effect on the viewed date.
+  const [caps, setCaps] = useState<Record<string, string>>(initialCaps);
+  const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty =
     dateFrom !== date ||
     dateTo !== date ||
-    selected.join() !== (slotTime ?? '') ||
-    capacity !== String(current?.capacity ?? 0) ||
-    reason !== (current?.reason ?? '');
+    selected.length > 0 ||
+    capacity !== '0' ||
+    allTimes.some((t) => (caps[t] ?? '') !== (initialCaps[t] ?? '')) ||
+    reason !== '';
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const requestClose = () => {
     if (!saving && confirmDiscard(dirty)) onClose();
   };
   const panelRef = useDialogLayer(true, requestClose);
 
-  const dates = batch ? datesBetween(dateFrom, dateTo) : [date];
+  const dates = datesBetween(dateFrom, dateTo);
 
-  async function submit(cap: number | null) {
+  /** Saves every checked slot with its own capacity. */
+  async function submit() {
     if (!dates) return setError(`날짜 범위를 확인해 주세요 (최대 ${MAX_OVERRIDE_DATES}일).`);
     if (selected.length === 0) return setError('시간대를 1개 이상 선택해 주세요.');
-    if (cap !== null && !(Number.isInteger(cap) && cap >= 0 && cap <= 50)) {
-      return setError('정원은 0~50 사이 정수여야 합니다.');
+    // One PATCH per distinct capacity: the API takes a single capacity per call.
+    const groups = new Map<number | null, string[]>();
+    for (const t of selected) {
+      // An empty input on a checked slot is rejected below (NaN).
+      // Default value = no override: send null so the row is removed (back to the default slot).
+      const c = !caps[t] ? NaN : caps[t] === defaultCaps[t] ? null : Number(caps[t]);
+      groups.set(c, [...(groups.get(c) ?? []), t]);
     }
+    if ([...groups.keys()].some((c) => c !== null && !(Number.isInteger(c) && c >= 0 && c <= 50))) {
+      return setError('정원은 0~50 사이 정수여야 합니다. 체크한 시간대의 빈 칸을 확인해 주세요.');
+    }
+    const closing = groups.get(0) ?? [];
     setSaving(true);
     setError(null);
     try {
       // console-spec 4.4: closing slots that already hold bookings asks first (bookings are not cancelled).
-      if (cap === 0) {
+      if (closing.length > 0) {
         const booked = bookedInSelection(
           await fetchEffectiveSlots([branchId], dates[0]!, dates[dates.length - 1]!),
           branchId,
           dates,
-          selected,
+          closing,
         );
         const total = booked.reduce((n, b) => n + b.bookedTeams, 0);
         if (
@@ -591,16 +560,19 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
           return;
         }
       }
-      await apiJson('/admin/slots/overrides', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          branchId,
-          dates,
-          slotTimes: selected,
-          capacity: cap,
-          ...(reason.trim() ? { reason: reason.trim() } : {}),
-        }),
-      });
+      for (const [cap, slotTimes] of groups) {
+        await apiJson('/admin/slots/overrides', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            branchId,
+            dates,
+            slotTimes,
+            capacity: cap,
+            ...(reason.trim() ? { reason: reason.trim() } : {}),
+          }),
+        });
+      }
+      const cap = groups.size === 1 ? [...groups.keys()][0]! : undefined;
       await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'slot-overrides', branchId] });
       // Pivot, calendar and remaining-seat pickers read effective slots.
       void qc.invalidateQueries({ queryKey: ['admin', 'slots'] });
@@ -608,7 +580,9 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
       onResult(
         cap === null
           ? '날짜 지정 오버라이드를 해제했습니다 (기본값 복귀).'
-          : `날짜 지정 오버라이드를 저장했습니다 (정원 ${cap}).`,
+          : cap === undefined
+            ? `날짜 지정 오버라이드를 저장했습니다 (${selected.length}개 시간대).`
+            : `날짜 지정 오버라이드를 저장했습니다 (정원 ${cap}).`,
         null,
       );
       onClose();
@@ -619,6 +593,10 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
   }
 
   const applyPreset = (p: SlotPreset) => setSelected(presetSlotTimes(allTimes, p));
+  // One row per hour ("11" -> 11:30, 11:40, ...), in the order the times arrive.
+  const hourRows = [...new Set(allTimes.map((t) => t.slice(0, 2)))].map(
+    (hour) => [hour, allTimes.filter((t) => t.startsWith(hour))] as const,
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
@@ -633,7 +611,7 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id="override-dialog-title" className="text-sm font-bold text-stone-900">
-            {batch ? '날짜 지정 오버라이드 일괄 설정' : `${date} ${slotTime} 오버라이드`}
+            커스텀 슬롯 설정
           </h2>
           <button type="button" onClick={requestClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
             <X className="h-4 w-4" />
@@ -645,8 +623,7 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
               {error}
             </div>
           )}
-          {batch && (
-            <>
+          <>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-stone-700">날짜 범위</span>
                 <input
@@ -683,28 +660,74 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
                   >
                     종일
                   </button>
-                  <button type="button" onClick={() => setSelected([])} className="rounded-lg px-2 py-1 text-stone-500 underline">
-                    선택 해제
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCaps(defaultCaps);
+                      setSelected([]);
+                    }}
+                    data-testid="reset-caps-btn"
+                    className="rounded-lg border border-stone-300 px-2 py-1 font-semibold"
+                  >
+                    초기화
                   </button>
                 </div>
-                <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto rounded-lg border border-stone-100 p-2">
-                  {allTimes.map((t) => (
-                    <label key={t} className="inline-flex items-center gap-1 rounded bg-stone-50 px-1.5 py-0.5 font-mono">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(t)}
-                        onChange={(e) => setSelected(e.target.checked ? [...selected, t] : selected.filter((x) => x !== t))}
-                        className="accent-[#8B2635]"
-                      />
-                      {t}
-                    </label>
-                  ))}
+                <div className="space-y-1 rounded-lg border border-stone-100 p-2" data-testid="batch-hour-rows">
+                  {hourRows.map(([hour, times]) => {
+                    const picked = times.filter((t) => selected.includes(t)).length;
+                    const all = picked === times.length;
+                    return (
+                      <div key={hour} className="flex items-center gap-2">
+                        {/* 3-state row toggle: none -> all, partial -> all, all -> none */}
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={all ? true : picked > 0 ? 'mixed' : false}
+                          aria-label={`${hour}시 전체 선택`}
+                          data-testid={`hour-toggle-${hour}`}
+                          onClick={() =>
+                            setSelected(all ? selected.filter((x) => !times.includes(x)) : [...new Set([...selected, ...times])])
+                          }
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                            all ? 'border-[#8B2635] bg-[#8B2635] text-white' : 'border-stone-400 bg-white text-[#8B2635]'
+                          }`}
+                        >
+                          {picked > 0 && <Check className="h-3 w-3" strokeWidth={3} />}
+                        </button>
+                        <div className="flex flex-wrap gap-1">
+                          {times.map((t) => (
+                            <label key={t} className="inline-flex items-center gap-1 rounded bg-stone-50 px-1.5 py-0.5 font-mono">
+                              <input
+                                type="checkbox"
+                                checked={selected.includes(t)}
+                                onChange={(e) => setSelected(e.target.checked ? [...selected, t] : selected.filter((x) => x !== t))}
+                                className="accent-[#8B2635]"
+                              />
+                              {t}
+                              <input
+                                type="number"
+                                min={0}
+                                max={50}
+                                value={caps[t] ?? ''}
+                                onChange={(e) => {
+                                  setCaps({ ...caps, [t]: e.target.value });
+                                  if (!selected.includes(t)) setSelected([...selected, t]);
+                                }}
+                                aria-label={`${t} 정원`}
+                                data-testid={`slot-cap-${t}`}
+                                className="w-9 rounded border border-stone-200 bg-white px-1 text-center"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            </>
-          )}
+          </>
           <label className="flex items-center gap-2">
-            <span className="font-semibold text-stone-700">정원</span>
+            <span className="font-semibold text-stone-700">정원 (일괄)</span>
             <input
               type="number"
               min={0}
@@ -714,7 +737,16 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
               data-testid="override-capacity"
               className="w-20 rounded-lg border border-stone-200 px-2 py-1"
             />
-            <span className="text-stone-500">0 = 임시 마감</span>
+            <button
+                type="button"
+                disabled={capacity === '' || selected.length === 0}
+                onClick={() => setCaps({ ...caps, ...Object.fromEntries(selected.map((t) => [t, capacity])) })}
+                data-testid="apply-cap-btn"
+                className="rounded-lg border border-stone-300 px-2 py-1 font-semibold disabled:opacity-40"
+              >
+                체크한 시간대에 적용
+              </button>
+            <span className="text-stone-500">0 = 마감</span>
           </label>
           <input
             type="text"
@@ -725,33 +757,15 @@ export function OverrideDialog({ branchId, date, allTimes, slotTime, current, on
             className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5"
           />
           <p className="rounded-lg bg-stone-50 px-3 py-2 text-[11px] text-stone-500">
-            기본값 복귀(해제)를 선택하면 오버라이드 행이 삭제되어 평소 기본 슬롯 정원으로 돌아갑니다. 특정 날짜만
-            마감하려면 정원을 0으로 저장하세요. 임시 마감은 신규 예약만 막으며 기존 확정 예약은 자동 취소되지
-            않습니다.
+            체크한 시간대만 저장됩니다. 초기화는 모든 칸을 기본 슬롯 정원으로 되돌리고 체크를 풉니다(화면만 바뀜).
+            기본 정원과 같은 값으로 저장하면 그 날짜의 커스텀 설정이 해제됩니다. 정원 0은 신규 예약만 막으며 기존 확정
+            예약은 자동 취소되지 않습니다.
           </p>
           <div className="flex flex-wrap justify-end gap-2 pt-1">
             <button
               type="button"
               disabled={saving}
-              onClick={() => void submit(null)}
-              data-testid="override-clear-btn"
-              className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold disabled:opacity-50"
-            >
-              기본값 복귀(해제)
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void submit(0)}
-              data-testid="override-close-btn"
-              className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-semibold text-rose-800 disabled:opacity-50"
-            >
-              임시 마감(0)
-            </button>
-            <button
-              type="button"
-              disabled={saving || capacity === ''}
-              onClick={() => void submit(Number(capacity))}
+              onClick={() => void submit()}
               data-testid="override-save-btn"
               className="rounded-lg bg-[#8B2635] px-3.5 py-1.5 font-semibold text-white disabled:opacity-50"
             >

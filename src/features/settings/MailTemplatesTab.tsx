@@ -1,3 +1,4 @@
+import { Select } from '../../components/ui/Select';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -29,6 +30,8 @@ export interface SystemMailTemplate {
   description: string;
   subject: string;
   bodyHtml: string;
+  /** false = this automatic mail is not sent. Absent on older API responses = on. */
+  isActive?: boolean;
   updatedAt: string;
   variables: string[];
 }
@@ -97,6 +100,7 @@ function variableGroups(allowed?: string[]) {
 
 const EMPTY = { name: '', subject: '', bodyHtml: '', requiresAltBranch: false, isActive: true };
 type Draft = typeof EMPTY;
+const SHOW_INACTIVE_KEY = 'wbj.mailTemplates.showInactive';
 const NEW = 'new';
 const SYS = 'sys:'; // selection ids of system templates are `sys:<code>`
 const usesAltBranch = (d: Pick<Draft, 'subject' | 'bodyHtml'>) => /\[\[alt_/.test(d.subject + d.bodyHtml);
@@ -128,16 +132,28 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
   });
   const [varSearch, setVarSearch] = useState('');
 
-  // VIEWER has no "new" form: it opens the first template read-only.
-  const [selectedId, setSelectedId] = useState<string | null>(canEditCustom ? NEW : null);
-  const firstId = systemTemplates[0] ? SYS + systemTemplates[0].code : templates[0]?.id;
+  // Nothing picked yet = the first template in the list.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The dropdown hides switched-off templates unless "비활성 포함" is ticked (ticked for you when you save one as inactive).
+  // Remembered across reloads, so a template you just switched off is still listed after a refresh.
+  const [showInactive, setShowInactiveState] = useState(() => localStorage.getItem(SHOW_INACTIVE_KEY) === '1');
+  const setShowInactive = (on: boolean) => {
+    localStorage.setItem(SHOW_INACTIVE_KEY, on ? '1' : '0');
+    setShowInactiveState(on);
+  };
+  const allOptions = [
+    ...systemTemplates.map((t) => ({ value: SYS + t.code, label: t.name, isActive: t.isActive ?? true })),
+    ...templates.map((t) => ({ value: t.id, label: t.name, isActive: t.isActive })),
+  ];
+  const options = allOptions.filter((o) => showInactive || o.isActive);
+  const firstId = options[0]?.value;
   const activeId = selectedId ?? firstId ?? null;
   const system = systemTemplates.find((t) => SYS + t.code === activeId);
   const selected = templates.find((t) => t.id === activeId);
   // System templates: ADMIN only, and only subject/body (no delete, active flag or alt-branch flag).
   const canEdit = system ? can.isAdmin : canEditCustom;
   const original: Draft = system
-    ? { ...EMPTY, name: system.name, subject: system.subject, bodyHtml: system.bodyHtml }
+    ? { ...EMPTY, name: system.name, subject: system.subject, bodyHtml: system.bodyHtml, isActive: system.isActive ?? true }
     : selected
       ? { ...EMPTY, ...selected, bodyHtml: selected.bodyHtml ?? '' }
       : EMPTY;
@@ -147,8 +163,11 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
   useEffect(() => setDraft((JSON.parse(originalKey) as [string, Draft])[1]), [originalKey]);
 
   const altLocked = !system && usesAltBranch(draft);
-  const effective = { ...draft, requiresAltBranch: draft.requiresAltBranch || altLocked };
-  const dirty = canEdit && JSON.stringify(effective) !== JSON.stringify(original);
+  // "Alt branch required" is derived, not asked: true exactly when an alt-branch variable is used.
+  const effective = { ...draft, requiresAltBranch: altLocked };
+  const dirty =
+    canEdit &&
+    JSON.stringify(effective) !== JSON.stringify({ ...original, requiresAltBranch: !system && usesAltBranch(original) });
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
@@ -158,15 +177,34 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
     onResult(null, null);
   };
 
-  // Variable chips insert at the caret of the field last focused (body by default).
+  // The variable picker inserts at the caret of the subject or body.
   const subjectRef = useRef<TokenInputHandle>(null);
   const bodyRef = useRef<RichHtmlEditorHandle>(null);
-  const lastField = useRef<'subject' | 'bodyHtml'>('bodyHtml');
+  // Which field holds the caret right now; null (button disabled) when it is anywhere else, e.g. the template name.
+  const [activeField, setActiveField] = useState<'subject' | 'bodyHtml' | null>(null);
+  const [varsOpen, setVarsOpen] = useState(false);
+  const varsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onIn = (e: FocusEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el || varsRef.current?.contains(el)) return; // the picker's own search box keeps the field
+      setActiveField(el.closest('[data-testid="mail-subject"]') ? 'subject' : el.closest('.jodit-wysiwyg, .jodit-source') ? 'bodyHtml' : null);
+    };
+    const onOut = (e: FocusEvent) => {
+      if (!e.relatedTarget) setActiveField(null);
+    };
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => {
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+    };
+  }, []);
   const insertVar = (key: string) => {
-    // Goes to the field focused last (chips keep focus via mousedown preventDefault).
     // Computed paragraphs render empty in subjects, so they always go to the body.
-    if (lastField.current === 'subject' && !COMPUTED_VARS.has(key)) subjectRef.current?.insertVariable(key);
+    if (activeField === 'subject' && !COMPUTED_VARS.has(key)) subjectRef.current?.insertVariable(key);
     else bodyRef.current?.insertVariable(key);
+    setVarsOpen(false);
   };
 
   // Debounced server render (same escaping/brand layout as a real send).
@@ -197,11 +235,17 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
     onResult(null, null);
     // Jodit syncs on a debounce: take the body straight from the editor so the last keystrokes are saved.
     const bodyHtml = bodyRef.current?.getValue() ?? draft.bodyHtml;
-    const payload = { ...draft, bodyHtml, requiresAltBranch: draft.requiresAltBranch || (!system && usesAltBranch({ ...draft, bodyHtml })) };
+    const payload = { ...draft, bodyHtml, requiresAltBranch: !system && usesAltBranch({ ...draft, bodyHtml }) };
     try {
+      // Pin what is being saved, and keep it listed if it was just switched off.
+      if (activeId && activeId !== NEW) setSelectedId(activeId);
+      if (!draft.isActive) setShowInactive(true);
       if (system) {
-        const { subject } = draft;
-        await apiJson(`/admin/system-mail-templates/${system.code}`, { method: 'PUT', body: JSON.stringify({ subject, bodyHtml }) });
+        const { subject, isActive } = draft;
+        await apiJson(`/admin/system-mail-templates/${system.code}`, {
+          method: 'PUT',
+          body: JSON.stringify({ subject, bodyHtml, isActive }),
+        });
         await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'system-templates'] });
         onResult('자동 발송 메일을 저장했습니다.', null);
       } else if (selected) {
@@ -212,7 +256,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
         const { name, subject, requiresAltBranch } = payload;
         const created = await apiJson<MailTemplate>('/admin/mail-templates', {
           method: 'POST',
-          body: JSON.stringify({ name, subject, bodyHtml, requiresAltBranch }),
+          body: JSON.stringify({ name, subject, bodyHtml, requiresAltBranch, isActive: draft.isActive }),
         });
         await refresh();
         setSelectedId(created.id);
@@ -232,7 +276,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
       await apiJson(`/admin/mail-templates/${t.id}`, { method: 'DELETE' });
       await refresh();
       setConfirmDelete(null);
-      setSelectedId(canEditCustom ? NEW : null);
+      setSelectedId(null);
       onResult('템플릿을 삭제했습니다.', null);
     } catch (e) {
       setDeleteError(formatApiError(e));
@@ -251,73 +295,72 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
         자동으로 보내는 메일입니다. 삭제할 수 없고 제목·본문만 수정할 수 있습니다(관리자). <span className="font-semibold text-stone-800">수동 메일 템플릿</span> 은
         직원이 예약 상세에서 골라 직접 보내는 메일입니다.
       </p>
-      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-      {/* Template list */}
-      <div className="space-y-2" data-testid="mail-template-list">
-        <p className="px-1 pt-1 font-bold text-stone-700">자동 발송 메일</p>
-        {systemTemplates.map((t) => (
-          <button
-            key={t.code}
-            type="button"
-            onClick={() => select(SYS + t.code)}
-            data-testid={`mail-system-item-${t.code}`}
-            aria-current={SYS + t.code === activeId || undefined}
-            className={`block w-full rounded-xl border bg-white px-3 py-2.5 text-left ${
-              SYS + t.code === activeId ? 'border-[#8B2635] ring-1 ring-[#8B2635]' : 'border-[#E7E2DA] hover:bg-stone-50'
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-stone-900">{t.name}</span>
-              <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] text-sky-700">자동</span>
-            </div>
-            <div className="mt-0.5 truncate text-stone-500">{t.subject}</div>
-          </button>
-        ))}
-        {systemQ.isError && <p className="px-1 text-rose-700">{formatApiError(systemQ.error)}</p>}
-        <p className="px-1 pt-2 font-bold text-stone-700">수동 메일 템플릿</p>
+      <div className="space-y-3">
+      {/* Template picker: one dropdown, like the slots and branches tabs. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={activeId ?? ''}
+          onChange={select}
+          placeholder={activeId === NEW ? '새 수동 템플릿' : '템플릿 선택'}
+          aria-label="템플릿 선택"
+          data-testid="mail-template-select"
+          options={options.map(({ value, label }) => ({ value, label }))}
+          renderOption={(o) => {
+            const auto = o.value.startsWith(SYS);
+            const inactive = !allOptions.find((x) => x.value === o.value)?.isActive;
+            return (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                    auto ? 'bg-sky-50 text-sky-700' : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  {auto ? '자동' : '수동'}
+                </span>
+                <span className={`truncate ${inactive ? 'text-stone-400' : ''}`}>{o.label}</span>
+                {inactive && <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">비활성</span>}
+              </span>
+            );
+          }}
+          className="w-72 max-w-full rounded-lg border-stone-200 bg-white px-2 py-1.5"
+        />
+        <label className="flex items-center gap-1.5 text-stone-600">
+          <input
+            type="checkbox"
+            checked={showInactive}
+            onChange={(e) => {
+              const on = e.target.checked;
+              // Hiding inactive ones while one of them is open: move to the first active template.
+              const current = allOptions.find((o) => o.value === activeId);
+              if (!on && current && !current.isActive) {
+                if (!confirmDiscard(dirty)) return;
+                setSelectedId(allOptions.find((o) => o.isActive)?.value ?? null);
+              }
+              setShowInactive(on);
+            }}
+            className="accent-[#8B2635]"
+            data-testid="mail-template-show-inactive"
+          />
+          비활성 포함
+        </label>
         {canEditCustom && (
           <button
             type="button"
             onClick={() => select(NEW)}
             data-testid="mail-template-new"
-            className={`flex w-full items-center gap-1.5 rounded-xl border px-3 py-2.5 font-semibold ${
-              activeId === NEW ? 'border-[#8B2635] bg-[#8B2635]/5 text-[#8B2635]' : 'border-dashed border-stone-300 text-stone-600 hover:bg-stone-50'
+            className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-semibold ${
+              activeId === NEW ? 'border-[#8B2635] bg-[#8B2635]/5 text-[#8B2635]' : 'border-stone-300 text-stone-700 hover:bg-stone-50'
             }`}
           >
-            <Plus className="h-4 w-4" /> 새 템플릿
+            <Plus className="h-3.5 w-3.5" /> 새 수동 템플릿
           </button>
-        )}
-        {templates.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => select(t.id)}
-            data-testid={`mail-template-item-${t.id}`}
-            aria-current={t.id === activeId || undefined}
-            className={`block w-full rounded-xl border bg-white px-3 py-2.5 text-left ${
-              t.id === activeId ? 'border-[#8B2635] ring-1 ring-[#8B2635]' : 'border-[#E7E2DA] hover:bg-stone-50'
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className={`font-bold ${t.isActive ? 'text-stone-900' : 'text-stone-400 line-through'}`}>{t.name}</span>
-              {!t.isActive && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">비활성</span>}
-              {t.requiresAltBranch && (
-                <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">대체 지점</span>
-              )}
-            </div>
-            <div className="mt-0.5 truncate text-stone-500">{t.subject}</div>
-          </button>
-        ))}
-        {templatesQ.isSuccess && templates.length === 0 && (
-          <p className="rounded-xl border border-dashed border-stone-300 px-3 py-4 text-center text-stone-500">
-            등록된 수동 메일 템플릿이 없습니다.
-          </p>
         )}
       </div>
+      {systemQ.isError && <p className="px-1 text-rose-700">{formatApiError(systemQ.error)}</p>}
 
       {/* Editor + preview */}
       {activeId && (
-        <div className="grid gap-4 min-[1600px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid gap-3 min-[1400px]:grid-cols-[minmax(0,3fr)_minmax(380px,2fr)]">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -331,62 +374,41 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                 {system ? '자동 발송 메일' : selected ? (readOnly ? '템플릿 보기' : '템플릿 수정') : '새 수동 메일 템플릿 추가'}
               </p>
               {readOnly && <span className="rounded bg-stone-100 px-2 py-0.5 text-stone-500">읽기 전용</span>}
-            </div>
-            {system ? (
-              <div className="space-y-1 rounded-xl bg-stone-50 px-3 py-2.5" data-testid="mail-system-info">
-                <p className="text-sm font-bold text-stone-900">{system.name}</p>
-                <p className="text-stone-600">{system.description}</p>
-              </div>
-            ) : (
-            <label className="block space-y-1">
-              <span className="font-semibold text-stone-700">템플릿 이름</span>
-              <input
-                required
-                disabled={readOnly}
-                maxLength={100}
-                placeholder="템플릿 이름 (예: 대체 지점 안내)"
-                value={draft.name}
-                onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-                className={inputCls}
-              />
-            </label>
-            )}
-            <div className="space-y-1">
-              <span className="font-semibold text-stone-700">메일 제목</span>
-              <TokenInput
-                ref={subjectRef}
-                readOnly={readOnly}
-                maxLength={200}
-                ariaLabel="메일 제목"
-                testId="mail-subject"
-                placeholder="메일 제목 (변수는 오른쪽 목록에서 넣습니다)"
-                value={draft.subject}
-                onFocus={() => (lastField.current = 'subject')}
-                onChange={(subject) => setDraft((d) => ({ ...d, subject }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <span className="font-semibold text-stone-700">본문</span>
-              {/* Editor | variable panel side by side when the form is wide enough, panel below otherwise. */}
-              <div className="grid items-start gap-2 @2xl:grid-cols-[minmax(0,1fr)_220px]">
-                <Suspense fallback={<p className="rounded-lg border border-stone-200 px-3 py-10 text-center text-stone-500">편집기를 불러오는 중...</p>}>
-                  <RichHtmlEditor
-                    ref={bodyRef}
-                    readOnly={readOnly}
-                    presets={presetsQ.data ?? []}
-                    placeholder="본문을 입력하세요. 변수는 오른쪽 목록, 표·버튼은 툴바의 블록 메뉴로 넣습니다."
-                    value={draft.bodyHtml}
-                    onFocus={() => (lastField.current = 'bodyHtml')}
-                    onChange={(bodyHtml) => setDraft((d) => ({ ...d, bodyHtml }))}
-                  />
-                </Suspense>
-                {!readOnly && (
-                  <div
-                    data-testid="mail-template-vars"
-                    className="flex max-h-[560px] flex-col rounded-xl border border-stone-200 bg-stone-50 @2xl:sticky @2xl:top-4"
+              {!readOnly && (
+                <div
+                  ref={varsRef}
+                  className="relative"
+                  onKeyDown={(e) => e.key === 'Escape' && setVarsOpen(false)}
+                >
+                  {/* mousedown is cancelled so the caret stays in the subject/body while picking. */}
+                  <button
+                    type="button"
+                    disabled={!activeField}
+                    title={activeField ? undefined : '메일 제목이나 본문에 커서를 둔 뒤 누르세요'}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setVarSearch('');
+                      setVarsOpen((o) => !o);
+                    }}
+                    data-testid="mail-var-add"
+                    className="flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
                   >
+                    <Plus className="h-3.5 w-3.5" /> 변수 삽입
+                  </button>
+                  {varsOpen && activeField && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setVarsOpen(false);
+                        }}
+                      />
+                      <div
+                        data-testid="mail-template-vars"
+                        className="absolute right-0 z-50 mt-1 flex max-h-80 w-64 flex-col rounded-xl border border-stone-200 bg-stone-50 shadow-lg"
+                      >
                     <div className="border-b border-stone-200 p-2">
-                      <p className="mb-1.5 font-semibold text-stone-700">변수</p>
                       <label className="flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2 py-1">
                         <Search className="h-3.5 w-3.5 shrink-0 text-stone-400" />
                         <input
@@ -426,31 +448,64 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                           </details>
                         );
                       })}
-                      <p className="px-1.5 pt-1 text-[11px] text-stone-400">클릭하면 마지막으로 선택한 칸(제목/본문)의 커서 위치에 들어갑니다.</p>
                     </div>
-                  </div>
-                )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+            {system ? (
+              <div className="space-y-1 rounded-xl bg-stone-50 px-3 py-2.5" data-testid="mail-system-info">
+                <p className="text-sm font-bold text-stone-900">{system.name}</p>
+                <p className="text-stone-600">{system.description}</p>
+              </div>
+            ) : (
+            <label className="block space-y-1">
+              <span className="font-semibold text-stone-700">템플릿 이름</span>
+              <input
+                required
+                disabled={readOnly}
+                maxLength={100}
+                placeholder="템플릿 이름 (예: 대체 지점 안내)"
+                value={draft.name}
+                onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+                className={inputCls}
+              />
+            </label>
+            )}
+            <div className="space-y-1">
+              <span className="font-semibold text-stone-700">메일 제목</span>
+              <TokenInput
+                ref={subjectRef}
+                readOnly={readOnly}
+                maxLength={200}
+                ariaLabel="메일 제목"
+                testId="mail-subject"
+                placeholder="메일 제목 (변수는 위의 변수 삽입 버튼으로 넣습니다)"
+                value={draft.subject}
+                onChange={(subject) => setDraft((d) => ({ ...d, subject }))}
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="font-semibold text-stone-700">본문</span>
+              <div>
+                <Suspense fallback={<p className="rounded-lg border border-stone-200 px-3 py-10 text-center text-stone-500">편집기를 불러오는 중...</p>}>
+                  <RichHtmlEditor
+                    ref={bodyRef}
+                    readOnly={readOnly}
+                    presets={presetsQ.data ?? []}
+                    placeholder="본문을 입력하세요. 변수는 위의 변수 삽입 버튼, 표·버튼은 툴바의 블록 메뉴로 넣습니다."
+                    value={draft.bodyHtml}
+                    onChange={(bodyHtml) => setDraft((d) => ({ ...d, bodyHtml }))}
+                  />
+                </Suspense>
               </div>
               <span className="block text-stone-500">
                 브랜드 헤더·로고·푸터는 발송 시 자동으로 감쌉니다. 본문만 작성하세요. &lt;script&gt; 등은 저장 시 제거됩니다.
               </span>
             </div>
-            {!system && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                disabled={readOnly || altLocked}
-                checked={effective.requiresAltBranch}
-                onChange={(e) => setDraft((d) => ({ ...d, requiresAltBranch: e.target.checked }))}
-                className="accent-[#8B2635]"
-              />
-              <span>
-                대체 지점 선택 필수
-                {altLocked && <span className="text-stone-500"> — 대체 지점 변수를 사용해 자동 설정됨</span>}
-              </span>
-            </label>
-            )}
-            {selected && (
+            {(
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -460,7 +515,11 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                   className="accent-[#8B2635]"
                   data-testid="mail-template-active"
                 />
-                <span>활성 (끄면 예약 상세의 수동 발송 목록에서 숨겨집니다)</span>
+                <span>
+                  {system
+                    ? '활성 (끄면 이 메일은 자동으로 발송되지 않습니다)'
+                    : '활성 (끄면 예약 상세의 수동 발송 목록에서 숨겨집니다)'}
+                </span>
               </label>
             )}
             {canEdit && (
