@@ -13,7 +13,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   useActivityFeed,
   useLogout,
@@ -85,6 +85,9 @@ const ACTOR_LABEL: Record<string, string> = { GUEST: '고객', ADMIN: '관리자
 
 export function AppShell({ me, children }: { me: AdminMe; children: ReactNode }) {
   const navigate = useNavigate();
+  // The mail template editor lays out list | editor | variables | preview side by side, so it gets the full width.
+  const { pathname, search } = useLocation();
+  const wide = pathname === '/settings' && new URLSearchParams(search).get('tab') === 'mail';
   const logout = useLogout();
   const qc = useQueryClient();
   const sseStatus = useAdminEvents(true);
@@ -483,7 +486,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      <main className={`mx-auto px-4 py-6 ${wide ? 'max-w-[1920px]' : 'max-w-7xl'}`}>{children}</main>
       </div>
     </div>
   );
