@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.60
-**최근작성일:** 2026.12.14 01:35:44
+**버전:** Draft 0.61
+**최근작성일:** 2026.12.14 01:40:50
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -153,7 +153,8 @@
 | `/reservations` | `ReservationsPage` | `VIEWER+` | **URL Search Params 단일 원천** (`GET /admin/reservations` 쿼리명 그대로: `?branchIds=&dateType=&dateFrom=&dateTo=&status=&depositStatus=&emailBounceStatus=&search=&unreadOnly=&duplicatesOnly=&sortBy=&sortOrder=&page=&pageSize=` + 화면 전용 `dupView=`·`includePast=`) |
 | `/reservations/:id` | `ReservationsPage` + `ReservationDrawer` (`ReservationRouteDrawer` 가 라우트에 연결) | `VIEWER+` | 예약 상세 드로어 딥링크 지원 (텔레그램·알림·캘린더·로그에서 직접 진입). api 텔레그램 링크 형식은 `{CONSOLE_ORIGIN}/reservations/<예약 UUID>`. 목록·Bell·활동 피드에서 열면 이 경로로 push하고 닫으면 `/reservations`로 돌아간다(목록 필터 상태 유지). 캘린더 칩에서 열면 캘린더를 배경으로 유지하고 닫으면 캘린더로 돌아간다. 상세 조회가 `4xx`(없음·권한 없음·잘못된 ID)면 토스트 후 `/reservations`로 이동 |
 | `/calendar` | `CalendarPage` | `VIEWER+` | 일/주/월 캘린더 및 슬롯 잔여 현황 (`GET /admin/calendar`) |
-| `/analytics` | `AnalyticsPage` | `VIEWER+` | 유효 예약·노쇼율·취소율·국가별 예약 분포 통계 대시보드 ( **코드 스플리팅** ) |
+| `/analytics/deposits` | `AnalyticsTabs` → `AnalyticsPage` | `VIEWER+` | 통계 `예약 보증금` 탭 — 유효 예약·노쇼율·취소율·국가별 예약 분포 통계 대시보드 ( **코드 스플리팅** ). `/analytics` 와 그 밖의 하위 경로는 쿼리를 유지한 채 이 경로로 넘긴다 |
+| `/analytics/card-payments` | `AnalyticsTabs` → `CardPaymentStats` | `VIEWER+` | 통계 `해외 카드 결제` 탭 — 임시로 외부(Apps Script) 페이지를 `iframe` 으로 표시(4.6절) |
 | `/settings` | `SettingsPage` | `VIEWER+` | 탭 쿼리 `?tab=slots|branches|mail|users|holidays|telegram|migration` (`mail` 탭 에디터 **코드 스플리팅** ) |
 | `/account` | `AccountPage` | `VIEWER+` | **계정 설정** — 이름(닉네임) 수정 폼(`PATCH /admin/auth/me`, 1~50자)과 읽기 전용 **내 접속 정보** (이메일, 로그인 수단, 권한, 접근 지점) |
 | `/activity-logs` | `ActivityLogsPage` | `ADMIN` | 비 `ADMIN` 접근 시 `/reservations` 리다이렉트. 구 경로 `/logs`는 `/activity-logs`로 리다이렉트 |
@@ -515,6 +516,10 @@
 
 ### 4.6 예약 통계 뷰 (`/analytics`, 신규 · 코드 스플리팅)
 
+**탭 구성 (`AnalyticsTabs`):** 화면 상단에 `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`) 탭을 두며, 탭마다 주소가 다르다(GNB `통계` 는 두 경로 모두에서 활성). 아래 내용은 `예약 보증금` 탭이다.
+
+**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 띄운다. `false` 이거나 조회가 실패하면 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시한다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
+
 **연동 API:** `GET /admin/analytics/overview`
 
 - **필터 바 (URL Search Params 동기화, `?preset=7d|30d|month|custom&dateFrom=&dateTo=&groupBy=day|week|month&branchIds=`):**
@@ -574,7 +579,7 @@ wangbijib-rms-console/
 │   │   ├── account/              # AccountPage
 │   │   ├── reservations/         # ReservationsPage, ReservationDrawer, ReservationRouteDrawer, DepositPanel, DepositStatusDialog, ConfirmStatusDialog, CreateReservationModal, SendTemplateDialog, NotificationLogTimeline, DuplicateGroups, SlotSelect, deposit.ts, guestName.ts
 │   │   ├── calendar/             # CalendarPage
-│   │   ├── analytics/            # AnalyticsPage (lazy), analytics.ts
+│   │   ├── analytics/            # AnalyticsTabs(탭·해외 카드 결제 iframe), AnalyticsPage (lazy), analytics.ts
 │   │   ├── settings/             # SettingsPage(지점·공휴일·텔레그램 탭 포함), SlotsTab, MailTemplatesTab, UsersTab, MigrationTab, OperatingHoursEditor, api.ts, slots.ts, operatingHours.ts, users.ts
 │   │   ├── logs/                 # ActivityLogsPage, changes.ts
 │   │   └── notifications/        # useAdminEvents (SSE), rowHighlight
@@ -726,7 +731,7 @@ export const queryKeys = {
 - **보안 및 OAuth 시크릿 배제 원칙:**
   - `VITE_*` 접두사가 붙은 모든 값은 클라이언트 번들에 평문으로 포함되므로 **API 시크릿 키·비공개 토큰·자격증명을 절대 등록하지 않는다.**
   - Google / Kakao OAuth의 `Client ID`, `Client Secret`, `Redirect URI`는 백엔드(`wangbijib-rms-api`)의 `GET /api/v1/admin/auth/oauth/:provider/start`에서 전담 관리하므로, Console 프론트엔드에는 OAuth 관련 시크릿이나 클라이언트 키가 필요하지 않다.
-- **보안 응답 헤더 (`public/_headers`):** CSP(`default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`(카메라·마이크·위치 차단), `X-Robots-Tag: noindex, nofollow` 를 모든 경로에 적용한다. 외부 스크립트·연결 도메인을 추가할 때는 CSP를 함께 갱신한다.
+- **보안 응답 헤더 (`public/_headers`):** CSP(`default-src 'self'`, `frame-src https://script.google.com https://*.googleusercontent.com`(통계 `해외 카드 결제` 탭 임시 `iframe` 전용), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`(카메라·마이크·위치 차단), `X-Robots-Tag: noindex, nofollow` 를 모든 경로에 적용한다. 외부 스크립트·연결 도메인을 추가할 때는 CSP를 함께 갱신한다.
 
 ---
 

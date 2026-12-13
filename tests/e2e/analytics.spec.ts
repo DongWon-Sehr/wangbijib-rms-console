@@ -134,3 +134,32 @@ test('country panel: top 5 in donut, legend and bars (same colors, most first, �
   await expect(rows).toHaveCount(8);
   await expect(page.getByTestId('analytics-country-more')).toHaveText('접기');
 });
+
+test('tabs: /analytics keeps old links, card-payments embeds the external page when the API says it is available', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const reportUrl = 'https://script.google.com/macros/s/test/exec';
+  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ json: { data: { url: reportUrl, available: true } } }));
+  await page.route('https://script.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>card stats</p>' }));
+
+  await page.goto('/analytics?preset=month');
+  await expect(page).toHaveURL(/\/analytics\/deposits\?preset=month$/);
+  await expect(page.getByTestId('analytics-kpis')).toBeVisible();
+
+  await page.getByTestId('analytics-tab-card-payments').click();
+  await expect(page).toHaveURL(/\/analytics\/card-payments$/);
+  await expect(page.getByTestId('card-payments-frame')).toHaveAttribute('src', reportUrl);
+  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-current', 'page');
+});
+
+test('card-payments: shared 500 page when the external page is unavailable or the check fails', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ json: { data: { url: 'https://script.google.com/x', available: false } } }));
+  await page.goto('/analytics/card-payments');
+  await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error');
+  await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
+  await expect(page.getByTestId('analytics-tab-deposits')).toBeVisible();
+
+  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'x' } } }));
+  await page.reload();
+  await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error');
+});
