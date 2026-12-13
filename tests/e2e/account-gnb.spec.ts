@@ -19,7 +19,26 @@ test('sidebar GNB: settings/account at the bottom, collapse persists across relo
   await page.route('**/health', (route) => route.fulfill({ json: { data: { version: '9.9.9', status: 'ok' } } }));
   await page.reload();
   await expect(page.getByTestId('app-version')).toHaveText(`v${pkg.version}`);
-  await expect(page.getByTestId('app-version')).toHaveAttribute('title', `console v${pkg.version} · api v9.9.9`);
+  // Logo (app icon) and app title both lead back to the home screen.
+  await expect(page.getByTestId('gnb-home-logo').locator('img')).toHaveAttribute('src', '/brand/wangbijib-logo.png');
+  for (const id of ['gnb-home-logo', 'gnb-home-title']) {
+    await page.goto('/calendar');
+    await page.getByTestId(id).click();
+    await expect(page).toHaveURL(/\/reservations/);
+  }
+  // Custom tooltip: two lines (UI / API), shown on hover, pinned by a click on the info icon until a click elsewhere.
+  const tip = page.getByTestId('app-version-tip');
+  await expect(tip).toBeHidden();
+  await page.getByTestId('app-version').hover();
+  await expect(tip).toBeVisible();
+  expect(await tip.innerText()).toBe(`UI v${pkg.version}\nAPI v9.9.9`);
+  await page.getByTestId('admin-user-name').hover();
+  await expect(tip).toBeHidden();
+  await page.getByTestId('app-version-info').click();
+  await page.getByTestId('admin-user-name').hover();
+  await expect(tip).toBeVisible();
+  await page.getByTestId('admin-user-name').click();
+  await expect(tip).toBeHidden();
 
   await page.getByTestId('gnb-collapse-btn').click();
   await expect(gnb).toHaveAttribute('data-collapsed', 'true');

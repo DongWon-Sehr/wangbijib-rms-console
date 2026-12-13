@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.61
-**최근작성일:** 2026.12.14 01:40:50
+**버전:** Draft 0.62
+**최근작성일:** 2026.12.14 06:09:59
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -99,7 +99,8 @@
 
 - **GNB — 좌측 사이드바 (`md+`) / 상단 바 (`< md`) (현재 구현, 2026.12.06 상단 헤더에서 이동):**
   - **사이드바 (`md`(768px) 이상):** 화면 왼쪽 고정, 폭 240px, 접으면 64px 아이콘 전용(상태는 `localStorage` `console-gnb-collapsed`에 저장, 맨 아래 접기 토글 버튼). 위→아래 순서: 브랜드(클릭 시 `/reservations`) → 알림 버튼(`예약 알림 피드`, `이슈 알림`) → 주 메뉴(`예약 목록`, `캘린더`, `통계`, `로그`[`ADMIN`] — 로그 아이콘은 `ScrollText`) → 하단에 `설정`, `계정 설정`, 사용자 이름 + `역할 라벨 · N개 지점`(사이드바를 접으면 숨김), `로그아웃`, 접기 토글. 알림 팝업은 사이드바 오른쪽에 연다.
-  - **앱 버전 표기 (2026.12.13):** 브랜드의 `관리자 콘솔` 옆에 콘솔 버전을 `v0.2.0` 형식(작은 회색 고정폭 글씨, `app-version`)으로 표시한다. 값은 콘솔 `package.json` 의 `version`(빌드 시 포함)이며, 마우스를 올리면 툴팁으로 `console v0.2.0 · api v0.2.0` 을 보여 준다 — api 버전은 `GET /health` 의 `version`(API `package.json`)이고 받지 못하면 `확인 불가`. 사이드바를 접으면 브랜드 글자와 함께 숨는다. 버전 규칙은 `AGENTS.md` "앱 버전".
+  - **브랜드 로고·홈 이동 (2026.12.14):** 브랜드 영역의 로고는 앱 로고 이미지(`/brand/wangbijib-logo.png`, `gnb-home-logo`)이고, 로고와 앱 이름 `왕비집 RMS`(`gnb-home-title`)는 모두 홈(`/` → 예약 목록)으로 가는 링크다.
+  - **앱 버전 표기 (2026.12.13):** 브랜드의 `관리자 콘솔` 옆에 콘솔 버전을 `v0.2.0` 형식(작은 회색 고정폭 글씨, `app-version`)으로 표시한다. 값은 콘솔 `package.json` 의 `version`(빌드 시 포함)이며, 버전 뒤에 ⓘ 아이콘(`app-version-info`)을 둔다. 버전이나 아이콘에 마우스를 올리면(키보드 포커스 포함) 자체 툴팁(`app-version-tip`, 브라우저 기본 `title` 아님)으로 `UI v0.2.0` / `API v0.2.0` 을 두 줄로 보여 주고, 아이콘을 클릭하면 다른 곳을 클릭할 때까지 계속 보인다 — api 버전은 `GET /health` 의 `version`(API `package.json`)이고 받지 못하면 `확인 불가`. 사이드바를 접으면 브랜드 글자와 함께 숨는다. 버전 규칙은 `AGENTS.md` "앱 버전".
   - **상단 바 (`md` 미만):** 브랜드·알림 버튼·로그아웃 1행 + `설정`·`계정 설정`을 포함한 가로 스크롤 메뉴 행.
   - **역할 라벨:** `ADMIN` `관리자`(기존 `최고관리자`), 슈퍼 관리자 `슈퍼관리자`, `MANAGER` `지점관리자`, `VIEWER` `열람전용`(`src/features/auth/roles.ts`).
   - **유틸리티 (알림·연결 상태):**
@@ -361,6 +362,8 @@
 
 - **현재 구현 (콘솔):** 탭은 `?tab=` URL로 동기화하며 기본 탭은 `slots`다. `VIEWER`도 `/settings`에 진입해 `slots`·`branches`·`mail`·`holidays` 탭을 **읽기 전용** 으로 본다(입력 비활성, 저장·추가·삭제 버튼 미렌더링 — 공휴일 행의 `활성`/`비활성` 상태 버튼만 비활성 상태로 보임). 지점 저장·영업시간 저장·슬롯 수정은 `MANAGER+` 이면서 해당 지점 권한이 있을 때만 렌더링하고, 저장 직전에도 지점 권한을 다시 확인한다. 공휴일 탭 변경 컨트롤과 `telegram`·`users` 탭은 `ADMIN` 전용, `migration` 탭은 슈퍼 관리자 전용이다. 권한 없는 탭을 `?tab=`으로 직접 열면 기본 탭(`slots`)으로 돌아간다. 저장·삭제 결과는 화면 아래 토스트로 보여 준다: 성공은 연한 초록 배경으로 2초 뒤 흐려지며 사라지고, 오류는 빨간 배경으로 `×` 를 누를 때까지 남는다.
 
+> **탭 이름 (2026.12.14):** 화면의 탭 이름은 모두 `… 관리` 로 통일한다 — `슬롯 관리` / `지점 · 영업시간 관리` / `메일 템플릿 관리` / `공휴일 관리` / `텔레그램 채널 관리` / `사용자 관리`(이전 `사용자 승인`) / `마이그레이션 관리`. 이 문서의 다른 곳에 남은 짧은 이름(`지점 · 영업시간` 탭 등)은 같은 탭을 가리킨다.
+
 #### 탭 1. 슬롯 관리 (`tab=slots`)
 **연동 API:** `GET/PUT /admin/slots/defaults`, `GET/PATCH /admin/slots/overrides`
 - **메일 템플릿 탭 (2026.12.08 개편):** 템플릿은 목록 대신 드롭다운(`자동`/`수동` 뱃지 + 이름)으로 고르고, 드롭다운 옆 `비활성 포함` 체크박스(기본 해제, 브라우저에 기억)를 켜야 비활성 템플릿이 흐리게 + `비활성` 뱃지로 목록에 나온다(비활성으로 저장하면 자동으로 켜짐). 첫 진입 시 맨 위 템플릿을 보여 준다. 수동 템플릿 추가는 드롭다운 옆 `[새 수동 템플릿]` 버튼이다. 드롭다운 아래는 `편집기 | 미리보기`(폭 1400px 이상에서 좌우, 그보다 좁으면 위아래)이며 이 탭에서만 본문 최대 폭을 1920px로 넓힌다. 변수 목록 패널은 없애고 편집기 상단 `[변수 삽입]` 버튼의 떠 있는 선택 창(검색 + 그룹)으로 넣는다: 커서가 메일 제목이나 본문에 있을 때만 활성화되고(템플릿 이름 칸에서는 비활성), 고르면 그 커서 위치에 들어가고 창이 닫힌다. 본문 링크 편집 창은 URL·표시 텍스트만 받고(Class name·No follow·새 탭 열기 칸 없음) URL 칸도 변수를 뱃지로 보여 준다. 조건부 행 뱃지는 `IF VALUE`. `활성` 체크박스는 새 템플릿을 포함한 모든 템플릿에 있고, 자동 발송 메일도 켜고 끌 수 있다(끄면 그 메일은 자동 발송되지 않음, `PUT /admin/system-mail-templates/:code` 의 `isActive`, ADMIN). `대체 지점 선택 필수` 체크박스와 목록의 `대체 지점` 표시는 없애고, 제목·본문에 대체 지점 변수(`[[alt_…]]`)가 하나라도 있으면 저장 시 `requiresAltBranch: true`, 없으면 `false` 로 보낸다.
@@ -388,7 +391,9 @@
   - **기존 확정 예약 보호 경고:** 확정(`CONFIRMED`) 예약이 있는 시간대를 `임시 마감(0)`으로 저장할 때, 영향받는 날짜·시간대와 기존 확정 예약 건수를 표시하는 확인 `Dialog`를 띄운다(기존 예약은 자동 취소되지 않으며 신규 예약만 차단됨을 명시).
 - **슬롯 평가 우선순위 (4단계):** (1) `branches.bookingMode` (`ONLINE`인 지점만 온라인 예약 가능) → (2) `branch_operating_hours` (정기 휴무 / 영업시간 외 미노출 / 브레이크타임 `BREAK_TIME`; 활성 공휴일(`public_holidays.is_active`)이면서 지점 `holidayUsesSundayHours = true`이면 일요일(`dayOfWeek = 0`) 행을 적용하고, 그 외에는 공휴일을 무시) → (3) `slot_overrides` (행 존재 시 `capacity >= 0` 우선, `capacity: null` 해제 시 행 삭제 후 기본값 복귀) → (4) `slot_defaults` (`capacity >= 0`, 기본 `1`, `0` = 마감). `slot_defaults`에 없는 시간대는 해당 지점에 존재하지 않는다.
 
-#### 탭 2. 지점 · 영업시간 (`tab=branches`, `SettingsPage` 인라인 폼 + `OperatingHoursEditor`)
+#### 탭 2. 지점 · 영업시간 관리 (`tab=branches`, `SettingsPage` 인라인 폼 + `OperatingHoursEditor`)
+
+- **Google Maps Embed URL 입력 (2026.12.14):** Google 지도 `지도 퍼가기` 의 HTML(`<iframe src="…" …></iframe>`)을 그대로 붙여 넣으면 `src` 주소만 남긴다(`&amp;` 는 `&` 로 복원). 주소만 넣으면 그대로 둔다.
 - **현재 구현 (콘솔):** 지점 드롭다운으로 고른 한 지점의 인라인 폼에서 `노출 상태`(`bookingMode`), `최대 인원`(`maxPax`, 클라이언트 범위 검증 없음), `예약 마감 (시간 전)`(`bookingCutoffHours`), `사전예약 최대일`(`maxAdvanceDays`), `Google Maps Embed URL`(`googleMapEmbedUrl`), `지점 텔레그램 Chat ID`(`telegramChatId`, `ADMIN`만), `공휴일 일요일 영업시간 적용`(`holidayUsesSundayHours`) 만 수정한다(`[저장]` → `PATCH /admin/branches/:id`). 정책 폼 아래에 7요일 영업시간 편집기(휴무 토글, 영업·브레이크 시간, 기준 요일 `[전요일 동일 적용]`·`[평일·주말 분리]`(월→월~금, 토→토·일), 아래 검증 규칙 실시간 표시)를 두고 별도 `[영업시간 저장]`(`PUT /admin/branches/:id/operating-hours`)으로 저장한다.
 - **콘솔 미구현 (구현 예정):** 아래 목록 테이블, 등록/수정 `Dialog`, `[지점 추가]`(신규 지점 등록 `POST /admin/branches`)와 다국어 지점명·소개·프로모션(`nameI18n`/`descriptionI18n`/`promoTextI18n`), `slug`, 노출 순서, 신규 배지, 주소, `googleMapLink`, `modifyCutoffMinutes`, `cancelCutoffMinutes` 편집은 아직 콘솔 화면에 없다(API는 지원). 아래 설계는 그 구현 예정 범위를 포함한다.
 **연동 API:** `GET /admin/branches`, `PATCH /admin/branches/:id`, `PUT /admin/branches/:id/operating-hours` (`POST /admin/branches` 는 콘솔 미구현)
@@ -435,7 +440,7 @@
 - **HTML 보안:** 서버는 저장·미리보기 시 `<script>`·인라인 이벤트 핸들러·`javascript:` URI를 제거한다. 화이트리스트 기반 sanitize는 아직 도입하지 않았다(새 의존성 필요 — 보류, api dev-checklist S-14). Jodit 링크 대화상자는 주소 형식을 제한하지 않으므로 이 서버 제거 규칙에 의존한다.
 - **수동 메일 발송 모달 연동:** 예약 상세 드로어의 수동 메일 발송 `Dialog`에서 이 탭의 활성 템플릿과 `확정 메일 재발송` 옵션을 선택할 수 있다(4.2절).
 
-#### 탭 4. 사용자 · 가입 승인 및 지점 권한 관리 (`tab=users`, `ADMIN` 전용)
+#### 탭 4. 사용자 관리 · 가입 승인 및 지점 권한 (`tab=users`, `ADMIN` 전용)
 **연동 API:** `GET/POST/PATCH /admin/users`, `POST /admin/users/:id/approve`, `POST /admin/users/:id/reject`, `POST /admin/users/:id/reopen`
 - **상단 상태 필터 탭:** `전체` / `승인 대기(PENDING)`(미처리 건수 빨강 배지) / `승인됨(APPROVED)` / `거절(REJECTED)` / `비활성(DISABLED)` + 우측 `[사전 계정 등록]` 버튼.
 - **목록 (카드형 행):** 이름, 이메일(`email === null`인 Kakao 계정은 `Kakao · 이메일 미제공` 표시), 승인 상태 배지(`PENDING` 주황 / `APPROVED` 초록 / `REJECTED` 회색 / `DISABLED` 빨강 — 문구는 상태 코드 그대로), 역할 배지(`ADMIN · 관리자` 형식, 슈퍼 관리자 행은 `SUPER ADMIN · 슈퍼관리자`, `PENDING` 행은 역할 배지 숨김), `지점: …`, 가입 신청일. OAuth 제공자 배지는 없다(목록 API에 제공자 정보 없음). `REJECTED` 행은 거절 사유(`rejectedReason`, 내부 전용)·거절일(`rejectedAt`)과 "거절 후 90일 경과 시 자동 삭제" 안내를 함께 표시한다.
@@ -468,7 +473,7 @@
 - **`[공휴일 API 동기화]` (`POST /admin/holidays/sync`, 본문 `{ year }`):** 선택 연도를 즉시 재동기화하고 결과(`{연도}년 공휴일 동기화 완료 — 추가·갱신 N건, 비활성화 M건`)를 표시한다. 실패(`502 HOLIDAY_SYNC_FAILED`) 시 다음 정기 실행에서 재시도됨을 안내한다(본사 알림 채널 `[시스템]` 실패 알림은 서버가 발송).
 - 모든 변경은 감사 로그(대상 `HOLIDAY`, 작업 `HOLIDAY_UPSERT` / `HOLIDAY_DELETE` / `HOLIDAY_SYNC`)에 기록되며 서버가 SSE `SLOT_CHANGED`를 발행해 캘린더·슬롯 화면이 갱신된다.
 
-#### 탭 6. 텔레그램 채널 (`tab=telegram`, `SettingsPage` 내 — `ADMIN` 전용)
+#### 탭 6. 텔레그램 채널 관리 (`tab=telegram`, `SettingsPage` 내 — `ADMIN` 전용)
 
 **연동 API:** `GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code` (`{ chatId: string | null }`)
 
@@ -478,7 +483,7 @@
 - **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `/opt/wangbijib/.env`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다(화면에 경고 문구·저장 확인 `Dialog` 는 없음 — 구현 예정).
 - 변경은 감사 로그(대상 `TELEGRAM`, 작업 `TELEGRAM_CHANNEL_UPDATE`; 지점 채널은 `BRANCH_UPDATE`)에 기록된다.
 
-#### 탭 7. 마이그레이션 (`tab=migration`, `MigrationTab` — 슈퍼 관리자 전용)
+#### 탭 7. 마이그레이션 관리 (`tab=migration`, `MigrationTab` — 슈퍼 관리자 전용)
 
 **연동 API:** `POST /admin/migration/reservations` (`{ mode: "preview" | "apply", csv, krwPerUsd?, paxOverrides? }` — api reservation-api.md 8.6절)
 
@@ -518,7 +523,7 @@
 
 **탭 구성 (`AnalyticsTabs`):** 화면 상단에 `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`) 탭을 두며, 탭마다 주소가 다르다(GNB `통계` 는 두 경로 모두에서 활성). 아래 내용은 `예약 보증금` 탭이다.
 
-**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 띄운다. `false` 이거나 조회가 실패하면 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시한다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
+**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 **숨긴 채로** 불러온다. 서버 확인만으로는 이 브라우저가 실제로 받는 화면(Google 로그인 상태, 삽입 거부, Apps Script 가 `200` 으로 내려 주는 자체 오류 페이지)을 알 수 없으므로, 콘솔이 `iframe` 안에 하위 프레임이 생겼는지(`contentWindow.length > 0` — 정상 Apps Script 페이지는 항상 샌드박스 `iframe` 을 품고, 오류 페이지·거부된 프레임에는 없음)를 0.25초마다 최대 10초 확인하고, 확인된 뒤에만 화면에 보여 준다. 확인 중에는 불러오는 중 문구를 표시한다. `available: false`, 조회 실패, 10초 안에 확인되지 않은 경우 모두 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시하며, 브라우저의 원본 오류 화면(`refused to connect` 등)은 노출하지 않는다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
 
 **연동 API:** `GET /admin/analytics/overview`
 

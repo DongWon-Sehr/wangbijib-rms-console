@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.36  
-**최근작성일:** 2026.12.14 01:40:50  
+**버전:** Draft 0.37  
+**최근작성일:** 2026.12.14 06:09:59  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -50,7 +50,9 @@
 - [ ] OpenAPI 타입 CI 드리프트 검증 — `ci.yml` 에 재생성·`git diff` 단계 없음, 구현 예정 (5.4절)
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 데스크톱·모바일 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
-- [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 툴팁에 api 버전(`GET /health` `version`) — `AGENTS.md` "앱 버전" 규칙
+- [x] 설정 탭 이름 `… 관리` 통일(`사용자 승인` → `사용자 관리`), Google Maps Embed URL 칸에 퍼가기 HTML 붙여 넣으면 `src` 만 추출 (`settings-logs.spec.ts`)
+- [x] GNB 브랜드: 앱 로고 이미지, 로고·앱 이름 클릭 시 홈 이동 (`account-gnb.spec.ts`)
+- [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 자체 툴팁에 `UI`·`API` 버전 두 줄(`GET /health` `version`), ⓘ 아이콘 클릭 시 다른 곳을 클릭할 때까지 고정 — `AGENTS.md` "앱 버전" 규칙
 - [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
 - [x] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포 (`dev-admin.` CNAME 전환 대기)
 
@@ -123,7 +125,7 @@
 - [x] 슬롯 탭 `전체 지점` 시간대 × 지점 피벗 표(`/admin/slots/effective`, 셀 클릭 오버라이드), 기본 슬롯 `선택 지점에 일괄 적용`(지점별 순차 `PUT`·결과), 임시 마감 시 기존 예약 건수 확인 창 (4.4절 탭 1)
 - [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 4종(유효 예약·노쇼율·취소율·보증금 순승인액 — 예약율 KPI는 2026.12.06 제거, 비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
 - [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대)·지점별·시간대별·국가별 차트 + 상세 표 (4.6절)
-- [x] 통계 탭 분리 — `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`), `/analytics` 는 쿼리 유지 리다이렉트. 카드 결제 탭은 임시로 Apps Script 페이지 `iframe`(`GET /admin/analytics/card-payments` 의 `available` 확인 후 표시, 아니면 500 공통 화면), CSP `frame-src` 추가 (`analytics.spec.ts`)
+- [x] 통계 탭 분리 — `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`), `/analytics` 는 쿼리 유지 리다이렉트. 카드 결제 탭은 임시로 Apps Script 페이지 `iframe`(`GET /admin/analytics/card-payments` 의 `available` 확인 후 표시, 아니면 500 공통 화면), CSP `frame-src` 추가 (`analytics.spec.ts`). `iframe` 은 숨긴 채 불러와 하위 프레임이 생긴 것을 확인한 뒤에만 표시 — Apps Script 오류 페이지(`200`)·삽입 거부·연결 거부·`403` 은 10초 뒤 500 공통 화면(2026.12.14 수정)
 - [ ] 해외 카드 결제 통계 직접 구현(임시 `iframe`·api `card-payments` 경로 제거)
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
 - [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 유효 정원 0인 날 `휴무` (4.3절)
