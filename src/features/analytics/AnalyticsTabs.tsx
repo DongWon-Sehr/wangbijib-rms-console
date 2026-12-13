@@ -12,7 +12,8 @@ const TABS = [
   { path: 'deposits', label: '예약 보증금' },
   { path: 'card-payments', label: '해외 카드 결제' },
 ];
-const FRAME_CHECK_TICKS = 40; // x 250 ms = 10 s
+const FRAME_CHECK_TICKS = 100; // x 100 ms = 10 s, only reached when the frame never finishes loading
+const FRAME_SETTLE_MS = 100;
 const loading = <div className="p-8 text-center text-sm text-stone-500">통계 화면을 불러오는 중...</div>;
 
 // shortcut: temporary Apps Script page in an iframe, replace with a native page when card-payment analytics are built.
@@ -39,7 +40,7 @@ function CardPaymentStats() {
       else if (++ticks >= FRAME_CHECK_TICKS) setState('failed');
       else return;
       clearInterval(timer);
-    }, 250);
+    }, 100);
     return () => clearInterval(timer);
   }, [url]);
 
@@ -53,6 +54,11 @@ function CardPaymentStats() {
         src={url}
         title="해외 카드 결제 통계"
         data-testid="card-payments-frame"
+        // Loaded without a nested frame = an error page or a refused frame: fail now instead of waiting out the timer.
+        onLoad={(e) => {
+          const win = e.currentTarget.contentWindow;
+          setTimeout(() => setState((s) => (s === 'checking' && !(win && win.length > 0) ? 'failed' : s)), FRAME_SETTLE_MS);
+        }}
         className={state === 'ok' ? 'h-[calc(100vh-11rem)] w-full rounded-xl border border-stone-200 bg-white' : 'invisible absolute h-px w-px'}
       />
     </>

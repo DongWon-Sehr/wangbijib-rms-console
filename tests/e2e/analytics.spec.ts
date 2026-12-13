@@ -172,7 +172,7 @@ for (const [name, report] of BROKEN_REPORTS) {
     await page.goto('/analytics/card-payments');
     // The frame is never visible: hidden while checking, removed on failure.
     await expect(page.getByTestId('card-payments-frame')).toBeHidden();
-    await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error', { timeout: 15_000 });
+    await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error', { timeout: 2_000 }); // on frame load, not the 10 s fallback
     await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
     await expect(page.getByTestId('analytics-tab-deposits')).toBeVisible();
   });
