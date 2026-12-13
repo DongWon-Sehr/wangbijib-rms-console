@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.64
-**최근작성일:** 2026.12.14 07:21:34
+**버전:** Draft 0.65
+**최근작성일:** 2026.12.14 08:34:28
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -82,6 +82,7 @@
 | 설정 — **공휴일** 목록 조회 (`GET /admin/holidays?year=`) | O | O | O (조회만) |
 | 설정 — 공휴일 수동 추가·삭제·활성/비활성 전환·`[공휴일 API 동기화]` | O | X (조회만) | X (조회만) |
 | 설정 — 지점 텔레그램 채널 ID(`telegramChatId`) 조회·수정 | O | X (필드 숨김, API 응답 제외 · 수정 시 `403 FORBIDDEN`) | X (필드 숨김) |
+| 설정 — **결제 연동 관리** 탭: 결제사(PayPal·Stripe) 켜기·끄기 (`GET /admin/payment-providers`, `PATCH /admin/payment-providers/:code`) | O | X (탭 숨김) | X (탭 숨김) |
 | 설정 — **텔레그램** 탭: 본사 예약(`HQ`)·알림(`ALERT`) 채널 ID 조회·수정 (`GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code` — 지점별 채널 ID는 `지점 · 영업시간` 탭에서 수정) | O | X (탭 숨김) | X (탭 숨김) |
 | 설정 — 신규 지점 등록 *(API만 제공 — 콘솔 화면은 구현 예정)* | O | X | X |
 | 설정 — **직원 수동 메일 템플릿** CRUD | O | **O (생성·수정·삭제 자유)** | O (조회만) |
@@ -362,7 +363,7 @@
 
 - **현재 구현 (콘솔):** 탭은 `?tab=` URL로 동기화하며 기본 탭은 `slots`다. `VIEWER`도 `/settings`에 진입해 `slots`·`branches`·`mail`·`holidays` 탭을 **읽기 전용** 으로 본다(입력 비활성, 저장·추가·삭제 버튼 미렌더링 — 공휴일 행의 `활성`/`비활성` 상태 버튼만 비활성 상태로 보임). 지점 저장·영업시간 저장·슬롯 수정은 `MANAGER+` 이면서 해당 지점 권한이 있을 때만 렌더링하고, 저장 직전에도 지점 권한을 다시 확인한다. 공휴일 탭 변경 컨트롤과 `telegram`·`users` 탭은 `ADMIN` 전용, `migration` 탭은 슈퍼 관리자 전용이다. 권한 없는 탭을 `?tab=`으로 직접 열면 기본 탭(`slots`)으로 돌아간다. 저장·삭제 결과는 화면 아래 토스트로 보여 준다: 성공은 연한 초록 배경으로 2초 뒤 흐려지며 사라지고, 오류는 빨간 배경으로 `×` 를 누를 때까지 남는다.
 
-> **탭 이름 (2026.12.14):** 화면의 탭 이름은 `마이그레이션` 을 빼고 모두 `… 관리` 로 통일한다 — `슬롯 관리` / `지점 · 영업시간 관리` / `메일 템플릿 관리` / `공휴일 관리` / `텔레그램 채널 관리` / `사용자 관리`(이전 `사용자 승인`) / `마이그레이션`. 이 문서의 다른 곳에 남은 짧은 이름(`지점 · 영업시간` 탭 등)은 같은 탭을 가리킨다.
+> **탭 이름 (2026.12.14):** 화면의 탭 이름은 `마이그레이션` 을 빼고 모두 `… 관리` 로 통일한다 — `슬롯 관리` / `지점 · 영업시간 관리` / `메일 템플릿 관리` / `공휴일 관리` / `텔레그램 채널 관리` / `결제 연동 관리` / `사용자 관리`(이전 `사용자 승인`) / `마이그레이션`. 이 문서의 다른 곳에 남은 짧은 이름(`지점 · 영업시간` 탭 등)은 같은 탭을 가리킨다.
 
 #### 탭 1. 슬롯 관리 (`tab=slots`)
 **연동 API:** `GET/PUT /admin/slots/defaults`, `GET/PATCH /admin/slots/overrides`
@@ -472,6 +473,16 @@
 - **수동 추가 (`POST /admin/holidays`, 상단 인라인 입력 + `[추가]`):** 날짜 + 이름 입력, `source = MANUAL`로 저장. 자동 동기화는 `MANUAL` 행을 덮어쓰거나 삭제하지 않는다.
 - **`[공휴일 API 동기화]` (`POST /admin/holidays/sync`, 본문 `{ year }`):** 선택 연도를 즉시 재동기화하고 결과(`{연도}년 공휴일 동기화 완료 — 추가·갱신 N건, 비활성화 M건`)를 표시한다. 실패(`502 HOLIDAY_SYNC_FAILED`) 시 다음 정기 실행에서 재시도됨을 안내한다(본사 알림 채널 `[시스템]` 실패 알림은 서버가 발송).
 - 모든 변경은 감사 로그(대상 `HOLIDAY`, 작업 `HOLIDAY_UPSERT` / `HOLIDAY_DELETE` / `HOLIDAY_SYNC`)에 기록되며 서버가 SSE `SLOT_CHANGED`를 발행해 캘린더·슬롯 화면이 갱신된다.
+
+#### 탭 6-1. 결제 연동 관리 (`tab=payments`, `PaymentProvidersTab` — `ADMIN` 전용, 2026.12.14)
+
+**연동 API:** `GET /admin/payment-providers`, `PATCH /admin/payment-providers/:code` (`{ enabled: boolean }`)
+
+- 9인 이상 예약의 카드 보증금을 받을 결제사(PayPal·Stripe)를 한 줄씩 보여 준다: 이름, 상태 배지(`사용 중` / `꺼짐`), 마지막 연동 확인 시각(KST) 또는 `서버에 API 키가 없습니다…` 안내, 버튼(`연동 확인 후 켜기` / `끄기`).
+- API 키는 서버 환경변수로만 관리하며 이 화면에서 보거나 입력하지 않는다.
+- **켜기:** 서버가 결제사를 실제로 호출해 확인하고(`확인 중…`), 통과해야 켜진다. 실패하면 꺼진 상태로 두고 `연동 확인에 실패해 켜지 않았습니다. 서버의 API 키를 확인해 주세요. (결제사가 준 사유)` 를 표시한다. 서버에 키가 없는 결제사는 버튼이 비활성이다.
+- **끄기:** 켜진 결제사가 하나뿐이면 `끄기` 버튼이 비활성이다(최소 1곳 유지).
+- 둘 다 켜면 고객이 예약 단계에서 하나를 고른다. 이미 받은 보증금은 설정과 관계없이 결제한 결제사에서 처리된다.
 
 #### 탭 6. 텔레그램 채널 관리 (`tab=telegram`, `SettingsPage` 내 — `ADMIN` 전용)
 
@@ -649,6 +660,7 @@ export const queryKeys = {
 | 지점 수정(`holidayUsesSundayHours` 포함) / 영업시간(`operatingHours`) 저장 | `['admin','ops','branches']` |
 | 공휴일 수동 추가 / 활성 전환 / 삭제 / `[공휴일 API 동기화]` (`/admin/holidays*`) | `['admin','ops','holidays']` |
 | 본사 텔레그램 채널 수정 (`PATCH /admin/telegram-channels/:code`) | `['admin','ops','telegram-channels']` |
+| 결제사 켜기·끄기 (`PATCH /admin/payment-providers/:code`) | `['admin','ops','payment-providers']` |
 | 메일 템플릿 저장·삭제 / 자동 발송 메일 저장 | `['admin','ops','templates']` / `['admin','ops','system-templates']` |
 | 예약 알림 피드 확인 (`POST /admin/notifications/activity/seen`) | `['admin','notifications','activity']` |
 | 사용자 승인 / 거절 / 권한·상태 수정 | `['admin','ops','users']` |
