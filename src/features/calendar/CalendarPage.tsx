@@ -24,6 +24,7 @@ import {
 } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights, type ChangeType } from '../notifications/rowHighlight';
+import { Spinner } from '../../components/ui/Spinner';
 
 interface MonthDayRow {
   date: string;
@@ -62,6 +63,8 @@ interface WeekDayRow {
 }
 
 const WEEKDAYS_MON_FIRST = ['월', '화', '수', '목', '금', '토', '일'];
+/** `2026-12-24` -> `2026-12-24 (목)` */
+const withWeekday = (ymd: string) => `${ymd} (${'일월화수목금토'[new Date(`${ymd}T12:00:00Z`).getUTCDay()]})`;
 
 function buildMonthGridCells(monthFrom: string, monthTo: string): Array<string | null> {
   const startDow = new Date(`${monthFrom}T12:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
@@ -121,11 +124,11 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 
   const range = useMemo(() => {
     if (view === 'month') return getMonthRange(anchorDate);
-    if (view === 'day') return { from: anchorDate, to: anchorDate, label: anchorDate };
+    if (view === 'day') return { from: anchorDate, to: anchorDate, label: withWeekday(anchorDate) };
     return {
       from: anchorDate,
       to: addDaysYmd(anchorDate, 6),
-      label: `${anchorDate} ~ ${addDaysYmd(anchorDate, 6)}`,
+      label: `${withWeekday(anchorDate)} ~ ${withWeekday(addDaysYmd(anchorDate, 6))}`,
     };
   }, [view, anchorDate]);
 
@@ -266,7 +269,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
       )}
 
       {calQuery.isLoading ? (
-        <p className="py-12 text-center text-sm text-stone-400">캘린더 불러오는 중...</p>
+        <Spinner label="캘린더 불러오는 중..." />
       ) : view === 'month' ? (
         <div className="overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs">
           {/* 7-column weekday header (Mon..Sun) */}
@@ -367,7 +370,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
               className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs"
             >
               <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-                <h2 className="font-mono text-sm font-bold text-stone-900">{day.date}</h2>
+                <h2 className="font-mono text-sm font-bold text-stone-900">{withWeekday(day.date)}</h2>
                 <span className="text-xs font-semibold text-stone-600">
                   {day.totalReservations}팀 · {day.totalPax}명
                 </span>
@@ -376,7 +379,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                 {day.slots.map((slot) => (
                   <div key={slot.slotTime} className="flex flex-col gap-2 sm:flex-row sm:items-start">
                     <div className="w-20 shrink-0 font-mono text-xs font-bold text-stone-600">
-                      {slot.slotTime} ({slot.bookedTeams}/{slot.effectiveCapacity})
+                      {slot.slotTime}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {slot.reservations.map((r) => {
@@ -430,7 +433,7 @@ function MonthBadges({ day }: { day: MonthDayRow }) {
   );
 }
 
-/** Day view: rows = slot times (union), columns = branches; cell = booked/capacity + reservation chips. */
+/** Day view: rows = slot times (union), columns = branches; cell = closed / blocked marker + reservation chips. */
 function DayBranchGrid({
   day,
   branches,
@@ -480,17 +483,12 @@ function DayBranchGrid({
                 const c = cellOf(b.id, t);
                 const cellChips = chips.filter((r) => r.slotTime === t && r.branchId === b.id);
                 const closed = c?.source === 'OPERATING_HOURS';
-                const full = c ? c.effectiveCapacity === 0 || c.bookedTeams >= c.effectiveCapacity : false;
-                const tone = !c
-                  ? 'text-stone-300'
-                  : closed
-                    ? 'bg-stone-100 text-stone-400'
-                    : full
-                      ? 'bg-red-50 text-red-700'
-                      : 'bg-emerald-50 text-emerald-700';
+                // No booked/capacity counts here: only whether the slot can take bookings at all.
+                const blocked = !closed && c?.effectiveCapacity === 0;
+                const tone = !c ? 'text-stone-300' : closed ? 'bg-stone-100 text-stone-400' : blocked ? 'bg-red-50 text-red-700' : '';
                 const label = c ? (
                   <>
-                    {closed ? '영업 외' : `${c.bookedTeams} / ${c.effectiveCapacity}팀`}
+                    {closed ? '영업 외' : blocked ? '마감' : ''}
                     {c.source === 'OVERRIDE' && (
                       <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="날짜 지정" />
                     )}

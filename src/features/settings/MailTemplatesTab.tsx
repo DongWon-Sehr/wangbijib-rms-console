@@ -10,6 +10,7 @@ import { TokenInput, type TokenInputHandle } from '../../components/ui/TokenInpu
 import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
+import { Spinner } from '../../components/ui/Spinner';
 
 // Jodit is large: load it only when the mail tab opens.
 const RichHtmlEditor = lazy(() => import('../../components/ui/RichHtmlEditor').then((m) => ({ default: m.RichHtmlEditor })));
@@ -490,7 +491,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
             <div className="space-y-1">
               <span className="font-semibold text-stone-700">본문</span>
               <div>
-                <Suspense fallback={<p className="rounded-lg border border-stone-200 px-3 py-10 text-center text-stone-500">편집기를 불러오는 중...</p>}>
+                <Suspense fallback={<Spinner label="편집기를 불러오는 중..." className="rounded-lg border border-stone-200 py-10" />}>
                   <RichHtmlEditor
                     ref={bodyRef}
                     readOnly={readOnly}
