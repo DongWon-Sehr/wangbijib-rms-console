@@ -38,23 +38,23 @@ describe('deposit policy helpers', () => {
     expect(captureAmountUsd(200, 'CAPTURE_100')).toBe(200);
   });
 
-  it('requires re-authorization when (new date + 3d) 04:00 KST passes the hold expiry', () => {
-    // auto-void for 2026-12-28 is 2026-12-31 04:00 KST = 2026-12-30T19:00Z
-    expect(requiresReauthorization('2026-12-28', '2026-12-30T19:00:00.000Z')).toBe(false);
-    expect(requiresReauthorization('2026-12-28', '2026-12-30T18:59:59.000Z')).toBe(true);
-    expect(requiresReauthorization('2026-12-29', '2026-12-30T19:00:00.000Z')).toBe(true);
+  it('requires re-authorization when (new date + 2d) 04:00 KST passes the hold expiry', () => {
+    // margin for 2026-12-29 is 2026-12-31 04:00 KST = 2026-12-30T19:00Z
+    expect(requiresReauthorization('2026-12-29', '2026-12-30T19:00:00.000Z')).toBe(false);
+    expect(requiresReauthorization('2026-12-29', '2026-12-30T18:59:59.000Z')).toBe(true);
+    expect(requiresReauthorization('2026-12-30', '2026-12-30T19:00:00.000Z')).toBe(true);
     expect(requiresReauthorization('2026-12-29', null)).toBe(false);
     expect(requiresReauthorization('', '2026-12-30T19:00:00.000Z')).toBe(false);
   });
 
-  it('opens the NO_SHOW window from visit + 10 min through D+2 (KST)', () => {
+  it('opens the NO_SHOW window from visit + 10 min through D+1 (KST)', () => {
     const at = (iso: string) => new Date(iso);
     // visit 2026-12-20 18:00 KST = 09:00Z
     expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-20T09:09:59.000Z'))).toBe(false);
     expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-20T09:10:00.000Z'))).toBe(true);
-    // 2026-12-22 23:59 KST still open, 2026-12-23 00:00 KST closed
-    expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-22T14:59:00.000Z'))).toBe(true);
-    expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-22T15:00:00.000Z'))).toBe(false);
+    // 2026-12-21 23:59 KST still open, 2026-12-22 00:00 KST closed
+    expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-21T14:59:00.000Z'))).toBe(true);
+    expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-21T15:00:00.000Z'))).toBe(false);
   });
 
   it('labels expiry as D-n / D-day / D+n in KST', () => {
