@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.34  
-**최근작성일:** 2026.12.13 23:39:31  
+**버전:** Draft 0.36  
+**최근작성일:** 2026.12.14 01:40:50  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -46,7 +46,8 @@
 
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([console-spec.md](../console-spec.md) 5.1·5.2절)
 - [ ] `.env.example` 기준 로컬 `.env` 설정 (5.5절)
-- [x] `openapi.json` 기반 API 타입 생성, CI 드리프트 검증 (5.4절)
+- [x] `openapi.json` 기반 API 타입 생성(`pnpm api:gen` → `src/api/schema.d.ts`) (5.4절)
+- [ ] OpenAPI 타입 CI 드리프트 검증 — `ci.yml` 에 재생성·`git diff` 단계 없음, 구현 예정 (5.4절)
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 데스크톱·모바일 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
 - [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 툴팁에 api 버전(`GET /health` `version`) — `AGENTS.md` "앱 버전" 규칙
@@ -60,9 +61,9 @@
 - [x] 예약 목록 뷰 — 검색·필터·개인 읽음 상태 (4.1절)
 - [x] 예약 상세·수정 드로어 — 관리자 생성·수정(영문 이름 규칙, 정원 초과 허용 + 사유), 상태 변경, 지점 이동 (4.2절)
 - [x] 캘린더 뷰 월·주·일 (4.3절)
-- [x] 예약 목록 필터·검색·정렬·페이지·페이지 크기(50/100/200) URL 동기화(드로어 열고 닫아도 유지), 데스크톱 텔레그램 열·모바일 이슈 배지, 이메일 오류 칩 건수(`/admin/emails/bounced`)·날짜 무시·`지난 건 포함`, 보증금 필터 전체 상태 (4.1절)
+- [x] 예약 목록 필터·검색·정렬·페이지·페이지 크기(50/100/200) URL 동기화(드로어 열고 닫아도 유지), 데스크톱 텔레그램 열(2026.12.06 제거 — 아래 UI 피드백 항목)·모바일 이슈 배지(예약금·메일 반송), 이메일 오류 칩 건수(`/admin/emails/bounced`)·날짜 무시·`지난 건 포함`, 보증금 필터 전체 상태 (4.1절)
 - [x] 캘린더 일간 뷰(`view=day`), 취소·만료 표시 토글(기본 `CONFIRMED,PENDING_PAYMENT,NO_SHOW` — 2026.12.06 `취소 표시`·기본 `CONFIRMED,NO_SHOW`로 변경, 아래 직원 노출 범위 항목), `view`·`date`·`branchIds`·`showCancelled` URL 동기화, 월간 날짜 클릭 → 일간 (4.3절)
-- [x] 목록 `텔레그램 실패 (N)` 칩 — `telegramStatus=FAILED,PARTIAL_FAILED` URL 파라미터(api #50), 건수는 헤더 Bell `failedTelegram`, 이메일 오류 칩과 같이 날짜 무시·`지난 건 포함` (4.1절)
+- [x] 목록 `텔레그램 실패 (N)` 칩 — `telegramStatus=FAILED,PARTIAL_FAILED` URL 파라미터(api #50), 건수는 헤더 Bell `failedTelegram`, 이메일 오류 칩과 같이 날짜 무시·`지난 건 포함` (4.1절) — *2026.12.06 칩 제거(아래 UI 피드백 항목), 현재 코드에 없음*
 - [x] 캘린더 일간 뷰 지점별 가로축 표(`/admin/slots/effective` 점유/정원·영업 외·오버라이드 점), 월간 셀 보증금 건수·`날짜 지정` 배지 (4.3절)
 - [x] 직원 화면 노출 범위 (api #64 연동, console #39) — 확정된 적 있는 예약만 표시: 목록 상태 필터 3종(`CONFIRMED`/`NO_SHOW`/`CANCELLED`, `결제 대기`·`만료` 옵션 제거), 상태 라벨·배지와 보증금 `PENDING` 라벨 제거, 캘린더 기본 `CONFIRMED,NO_SHOW`·`취소 표시` 토글(만료 없음), 월간 `점유`·주간 슬롯 헤더는 확정 예약만, 일간 셀·슬롯 탭 피벗·임시 마감 확인은 `GET /admin/slots/effective` 기준 범례 `점유(확정 + 결제 진행 중 임시 점유)/적용 정원`, `텔레그램 실패 (N)` 칩 건수 `CONFIRMED`만, 텔레그램 배지 `TG` 접두어 제거(툴팁·스크린 리더 `텔레그램 알림:`), e2e(`list-calendar`·`settings-logs`) 갱신 — dev·prod 배포 (4.1·4.3·4.4절)
 - [x] 모달 ESC·포커스 규칙 — 공용 훅 `useDialogLayer`로 최상위 레이어만 ESC 닫힘, 요청 진행 중 ESC 무시, 포커스 트랩·초기 포커스·복귀, Dirty 수정 폼 닫기 확인, 배경 클릭으로 드로어 닫지 않음 (4.2절)
@@ -84,7 +85,7 @@
 ## 3. 알림 · 실시간
 
 - [x] SSE 구독 `GET /admin/events` — 캐시 무효화 (5.3절)
-- [x] 헤더 SSE 상태 점(연결됨/재연결 중/연결 제한 — `401`·`429` 스트림 수 초과 시 세션 재확인·60초 후 재연결)·전역 새로고침 버튼, `ADMIN` 본사 텔레그램 채널 미설정 배너, `BroadcastChannel` 로그아웃·`401` 탭 전파, 로그아웃 확인창(`취소`/`로그아웃`), 조회 `429` 1회 지연 재시도·대기 시간 안내 (3.1절, 5.3절 3·5항)
+- [x] 헤더 SSE 상태 점(연결됨/재연결 중/연결 제한 — `401`·`429` 스트림 수 초과 시 세션 재확인·60초 후 재연결)·전역 새로고침 버튼(2026.12.06 제거 — 현재 코드에 없음), `ADMIN` 본사 텔레그램 채널 미설정 배너, `BroadcastChannel` 로그아웃·`401` 탭 전파, 로그아웃 확인창(`취소`/`로그아웃`), 조회 `429` 1회 지연 재시도·대기 시간 안내 (3.1절, 5.3절 3·5항)
 - [x] 권한 가드 `canDo`/`useCan().can`/`<Can>` 액션 매트릭스 + 단위 테스트 (5.3절 4항)
 - [x] 변경 하이라이트(목록 행·모바일 카드·캘린더 칩 3초 플래시, `changeType` 색상, `prefers-reduced-motion` 시 테두리), 탭 간 SSE 스트림 공유(Web Locks 리더 탭 1개만 스트림 + `BroadcastChannel` 이벤트·상태 전달, 리더 종료 시 다음 탭 승계) (5.3절 5항)
 - [x] 헤더 "예약 알림" 활동 피드 및 이슈 Bell 팝오버
@@ -96,17 +97,18 @@
 
 - [x] 보증금 상세 — 결제 이력(`INITIAL` / `INCREMENTAL`), 상태 배지(`VOID_PENDING` 포함) (4.2절)
 - [x] Void · 50%/100% 환불 · 실패 작업 재시도 처리 UI (4.2절) — Void 확인 `Dialog`(가승인액·수수료 $0), Refund 2단계 확인 `Dialog`(100%/50% 라디오·예상 환불액·사유 5자+), void·refund·retry `Idempotency-Key`(동작별 유지, 성공·`IDEMPOTENCY_MISMATCH` 시 교체), `409 CONFLICT` `details.reason` 문구 매핑. api #36 승인 구현 반영, 실서버 PayPal 샌드박스 승인·환불은 QA에서 검증 필요(검증 필요)
-- [x] 노쇼·관리자 취소 시 위약금 선택(`depositAction`: VOID / CAPTURE_50 / CAPTURE_100) `DepositStatusDialog` — D-Day 정책 기본값·옵션별 예상 승인액·예외 경고, 노쇼 10분 유예 체크·`CAPTURE_100` 고정, 사유 5자+, 2단계 확인, `depositProcessing` `COMPLETED`/`RETRYING` 안내·`재시도 중` 배지, 응답 없음 시 `[상태 재조회]`, 노쇼 버튼 방문 +10분 ~ D+2 밖 비활성
-- [x] `409 REAUTHORIZATION_REQUIRED` 전용 안내 + 예약 수정·지점 이동 폼 사전 경고·저장 차단(`(새 방문일 + 3일) 04:00 KST > depositExpiresAt`)
-- [x] 보증금 결제 상세 — 실승인액·환불액·수수료·정산액, 만료일 `D-n`, D+3 자동 해제 안내, 최신 결제 건 + 접힌 이전 이력, 식별자 복사, `VIEWER`·미할당 지점 `MANAGER` 읽기 전용
+- [x] 노쇼·관리자 취소 시 위약금 선택(`depositAction`: VOID / CAPTURE_50 / CAPTURE_100) `DepositStatusDialog` — D-Day 정책 기본값·옵션별 예상 승인액·예외 경고, 노쇼 10분 유예 체크·`CAPTURE_100` 고정, 사유 5자+, 2단계 확인, `depositProcessing` `COMPLETED`/`RETRYING` 안내·`재시도 중` 배지, 응답 없음 시 `[상태 재조회]`, 노쇼 버튼 방문 +10분 ~ D+1 밖 비활성
+- [x] `409 REAUTHORIZATION_REQUIRED` 전용 안내 + 예약 수정·지점 이동 폼 사전 경고·저장 차단(`(새 방문일 + 2일) 04:00 KST > depositExpiresAt`)
+- [x] 보증금 결제 상세 — 실승인액·환불액·수수료·정산액, 만료일 `D-n`, D+2 자동 해제 안내, 최신 결제 건 + 접힌 이전 이력, 식별자 복사, `VIEWER`·미할당 지점 `MANAGER` 읽기 전용
 - [x] `[재시도]` 는 상세 `depositJobs[]`(api #50)에 `DEAD` 작업이 있을 때만 노출 + `결제 처리 실패` 배지·오류(3줄, 전문은 툴팁), `PENDING`/`RUNNING` 작업은 `재시도 중` 배지 + 시도 횟수·다음 시도 시각·오류 (4.2절)
 
 ## 5. 운영 기능
 
-- [x] 시스템 설정 — 지점·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절)
+- [x] 시스템 설정 — 지점·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절) — 지점 탭은 정책 7개 항목·영업시간만 편집
+- [ ] 지점 신규 등록(`POST /admin/branches`)·다국어 지점 정보·`slug`·주소·셀프 변경/취소 마감 편집 화면, 공휴일 이름 수정 — 콘솔 미구현, 구현 예정 (4.4절 탭 2·5)
 - [x] 중복 의심 그룹 보기(2026.12.06) — `중복 의심` 칩 기본 그룹 카드(`GET /admin/reservations/duplicate-groups`, 겹치는 이메일·연락처 표시·강조, 클릭 시 상세), `그룹 보기 / 목록 보기`(`dupView=list`) 전환. 회귀: `tests/e2e/duplicate-groups.spec.ts` (3.2절 6항)
-- [x] 메일 템플릿 편집 화면 개선(2026.12.06) — 목록·편집기(수정·`활성` 토글·`[되돌리기]`·삭제 확인 `Dialog`), 그룹별 변수 삽입 버튼(커서 위치), `POST /admin/mail-templates/preview` 실시간 미리보기(빈 `sandbox` iframe), `[[alt_` 사용 시 `requiresAltBranch` 자동 체크, 미저장 경고. 회귀: `tests/e2e/settings-logs.spec.ts` (4.4절 탭 3)
-- [x] 자동 발송 메일 편집 + 리치 에디터(2026.12.07) — 메일 템플릿 탭을 `자동 발송 메일`(`GET/PUT /admin/system-mail-templates`, `ADMIN` 만 제목·본문 수정, `자동` 배지, 문구는 DB 한 곳(기본값 불러오기·수정됨 없음), 메일별 `variables` 로 변수 버튼 제한, 미리보기 `systemCode`)과 `수동 메일 템플릿` 두 구역으로 분리. 본문을 **Jodit** 기반 `RichHtmlEditor`(메일용 툴바, 업로드·외부 CDN 끔, 지연 로드, 메일 카드 모양 본문)로 교체. 변수는 영문 키 배지, 저장 값은 항상 `[[key]]`(속성 안 변수는 원문 유지). 툴바 `블록 ▾` 프리셋(`GET /admin/mail-template-presets`, 예약 상세 `<table>`·관리 버튼을 편집 가능한 HTML로 삽입, `data-if` 행 툴팁 표시 후 보존, 점선 표시는 없음, 표 셀 메뉴 `값 없으면 숨김` 행 토글(행의 변수 자동, 변수 없는 행 비활성) + 첫 칸 `숨김` 태그 — e2e `settings-logs.spec.ts`, unit `mail-tokens.test.ts`). 배치는 제목 → [본문 | 오른쪽 변수 패널(검색·그룹 접기, 영문 키, 한글은 툴팁)], 계산 문단(`deposit_notice`, `reservation_list` 는 이후 삭제)은 해당 메일 `variables` 에만 노출·항상 본문 삽입, `reservation_details`·`manage_button` 은 패널에서 제외. 저장 시 편집기 값을 즉시 읽어 마지막 입력 누락 방지. 표 셀 팝업(행·열 추가/삭제·병합 — `select`·`select-cells` 플러그인 누락이 원인) 복구, 새 열은 옆 셀 스타일 상속·새 행은 `data-if` 제거. 메일 제목도 배지 표시 한 줄 입력(`TokenInput`, 평문 + `[[key]]`, Enter·서식 차단). 회귀: `tests/e2e/settings-logs.spec.ts`, `tests/unit/mail-tokens.test.ts` (4.4절 탭 3) — console #49 `dev` · #50 prod 배포(2026.12.07)
+- [x] 메일 템플릿 편집 화면 개선(2026.12.06) — 목록·편집기(수정·`활성` 토글·`[되돌리기]`·삭제 확인 `Dialog`), 그룹별 변수 삽입 버튼(커서 위치), `POST /admin/mail-templates/preview` 실시간 미리보기(빈 `sandbox` iframe), `[[alt_` 사용 시 `requiresAltBranch` 자동 산출(체크박스 없음 — 2026.12.08 개편), 미저장 경고. 목록은 드롭다운, 변수 버튼은 `[변수 삽입]` 선택 창으로 바뀜. 회귀: `tests/e2e/settings-logs.spec.ts` (4.4절 탭 3)
+- [x] 자동 발송 메일 편집 + 리치 에디터(2026.12.07) — 메일 템플릿 탭을 `자동 발송 메일`(`GET/PUT /admin/system-mail-templates`, `ADMIN` 만 제목·본문 수정, `자동` 배지, 문구는 DB 한 곳(기본값 불러오기·수정됨 없음), 메일별 `variables` 로 변수 버튼 제한, 미리보기 `systemCode`)과 `수동 메일 템플릿` 두 구역으로 분리. 본문을 **Jodit** 기반 `RichHtmlEditor`(메일용 툴바, 업로드·외부 CDN 끔, 지연 로드, 메일 카드 모양 본문)로 교체. 변수는 영문 키 배지, 저장 값은 항상 `[[key]]`(속성 안 변수는 원문 유지). 툴바 `블록 ▾` 프리셋(`GET /admin/mail-template-presets`, 예약 상세 `<table>`·관리 버튼을 편집 가능한 HTML로 삽입, `data-if` 행 툴팁 표시 후 보존, 점선 표시는 없음, 표 셀 메뉴 `값 없으면 숨김` 행 토글(행의 변수 자동, 변수 없는 행 비활성) + 첫 칸 `숨김` 태그 — e2e `settings-logs.spec.ts`, unit `mail-tokens.test.ts`). 배치는 제목 → 본문, 변수는 편집기 상단 `[변수 삽입]` 선택 창(검색·그룹 접기, 영문 키, 한글은 툴팁 — 오른쪽 변수 패널은 2026.12.08 개편으로 제거), 계산 문단(`deposit_notice`, `reservation_list` 는 이후 삭제)은 해당 메일 `variables` 에만 노출·항상 본문 삽입, `reservation_details`·`manage_button` 은 선택 창에서 제외. 저장 시 편집기 값을 즉시 읽어 마지막 입력 누락 방지. 표 셀 팝업(행·열 추가/삭제·병합 — `select`·`select-cells` 플러그인 누락이 원인) 복구, 새 열은 옆 셀 스타일 상속·새 행은 `data-if` 제거. 메일 제목도 배지 표시 한 줄 입력(`TokenInput`, 평문 + `[[key]]`, Enter·서식 차단). 회귀: `tests/e2e/settings-logs.spec.ts`, `tests/unit/mail-tokens.test.ts` (4.4절 탭 3) — console #49 `dev` · #50 prod 배포(2026.12.07)
 - [x] 고객당 방문 예정 예약 1건(2026.12.07, console #49 `dev` · #50 prod 배포): 수동 생성·수정(전화번호)·취소 복구·이메일 교정에서 API `409 ACTIVE_RESERVATION_EXISTS` → "같은 이메일 또는 전화번호로 방문 예정인 예약(결제 대기 포함)이 이미 있습니다" 안내(`src/api/client.ts`). 메일 편집기 placeholder는 Jodit 오버레이(`showPlaceholder: false`) 대신 본문 CSS `data-empty`/`data-placeholder` 로 그려 테두리·불러온 내용과 겹치지 않음(e2e 확인). 링크 재발송 메일은 예약 1건 기준이라 계산 문단 `reservation_list` 제거
 - [x] 설정 — 요일별 영업시간·브레이크타임 편집(프리셋·검증), 슬롯 탭(기본 슬롯 편집, 단일·다중 날짜 지정 오버라이드), `?tab=` URL 동기화 (4.4절)
 - [x] 설정 — `VIEWER` 읽기 전용 접근(슬롯·지점·메일·공휴일 탭), 편집은 `MANAGER+` + 지점 권한 확인 (2.2·4.4절)
@@ -119,8 +121,10 @@
 - [x] 통계 화면 `GET /admin/analytics/overview` 이전 — 레거시 필드(`count`·`depositAuthorizedUsd`) 사용 제거, api 별칭 `/admin/analytics` 제거 가능 (4.6절)
 - [x] 예약 상세 `emailLogs[].providerMessageId`·전체 오류(최대 8KB, api #48) 반영 — 발송 이력 타임라인은 오류 3줄 요약(툴팁 전문), 항목 상세 `Dialog`에서 전문. 공휴일 탭 `adminOverride` `관리자 지정` 배지, `[동기화]` 결과(추가·갱신·비활성화 건수), `502 HOLIDAY_SYNC_FAILED` 안내 (4.2·4.4절)
 - [x] 슬롯 탭 `전체 지점` 시간대 × 지점 피벗 표(`/admin/slots/effective`, 셀 클릭 오버라이드), 기본 슬롯 `선택 지점에 일괄 적용`(지점별 순차 `PUT`·결과), 임시 마감 시 기존 예약 건수 확인 창 (4.4절 탭 1)
-- [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 5종(비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
+- [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 4종(유효 예약·노쇼율·취소율·보증금 순승인액 — 예약율 KPI는 2026.12.06 제거, 비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
 - [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대)·지점별·시간대별·국가별 차트 + 상세 표 (4.6절)
+- [x] 통계 탭 분리 — `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`), `/analytics` 는 쿼리 유지 리다이렉트. 카드 결제 탭은 임시로 Apps Script 페이지 `iframe`(`GET /admin/analytics/card-payments` 의 `available` 확인 후 표시, 아니면 500 공통 화면), CSP `frame-src` 추가 (`analytics.spec.ts`)
+- [ ] 해외 카드 결제 통계 직접 구현(임시 `iframe`·api `card-payments` 경로 제거)
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
 - [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 유효 정원 0인 날 `휴무` (4.3절)
 - [x] 설정 `마이그레이션` 탭(슈퍼 관리자 `isSuperAdmin` 전용) — 예약 데이터 CSV 선택(10 MB 사전 검사) → 미리보기 요약·제외/시각 보정 표 → 확인 `Dialog` 후 가져오기, 누락 컬럼 이름 안내, 완료 후 예약·캘린더·통계 쿼리 무효화, e2e(`tests/e2e/migration.spec.ts`) (4.4절 탭 7)

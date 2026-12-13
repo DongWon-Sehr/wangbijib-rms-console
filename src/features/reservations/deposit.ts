@@ -29,18 +29,18 @@ export function captureAmountUsd(authorizedUsd: number, action: DepositAction): 
   return Math.round(authorizedUsd * DEPOSIT_ACTION_RATE[action]) / 100;
 }
 
-/** The hold must outlive the D+3 04:00 KST auto-void of the new visit date, else the card needs re-authorization. */
+/** The hold must outlive the D+2 04:00 KST margin (auto-void starts D+2 00:00 KST) of the new visit date, else the card needs re-authorization. */
 export function requiresReauthorization(nextReservedDate: string, depositExpiresAt: string | null | undefined): boolean {
   // Empty/partial date input (form not synced yet or cleared) cannot be judged; the server re-checks on save.
   if (!depositExpiresAt || !/^\d{4}-\d{2}-\d{2}$/.test(nextReservedDate)) return false;
-  const autoVoidAt = new Date(`${addDaysYmd(nextReservedDate, 3)}T04:00:00+09:00`).getTime();
+  const autoVoidAt = new Date(`${addDaysYmd(nextReservedDate, 2)}T04:00:00+09:00`).getTime();
   return autoVoidAt > new Date(depositExpiresAt).getTime();
 }
 
-/** NO_SHOW is allowed from visit time + 10 min through visit date + 2 days (KST), same as the server. */
+/** NO_SHOW is allowed from visit time + 10 min through visit date + 1 day (KST), same as the server. */
 export function isNoShowWindowOpen(reservedDate: string, slotTime: string, now = new Date()): boolean {
   const visitAt = new Date(`${reservedDate}T${slotTime}:00+09:00`).getTime();
-  return now.getTime() >= visitAt + 10 * 60_000 && getTodayKst(now) <= addDaysYmd(reservedDate, 2);
+  return now.getTime() >= visitAt + 10 * 60_000 && getTodayKst(now) <= addDaysYmd(reservedDate, 1);
 }
 
 /** `D-12`, `D-day`, `D+1` relative to today (KST) for an ISO timestamp. */

@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { ApiError } from './api/client';
 import { useAdminMe } from './api/queries';
@@ -14,10 +13,9 @@ import { ActivityLogsPage } from './features/logs/ActivityLogsPage';
 import { UnsavedChangesBlocker } from './components/ui/useUnsavedChangesGuard';
 import { ReservationRouteDrawer } from './features/reservations/ReservationRouteDrawer';
 import { ReservationsPage } from './features/reservations/ReservationsPage';
+import { AnalyticsTabs } from './features/analytics/AnalyticsTabs';
 import { SettingsPage } from './features/settings/SettingsPage';
 
-// Recharts lives only in the analytics chunk (console-spec 5.3 6).
-const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 
 function ProtectedConsole() {
   const meQuery = useAdminMe();
@@ -49,14 +47,7 @@ function ProtectedConsole() {
       <Routes location={background ?? location}>
         <Route path="/reservations/:id?" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
-        <Route
-          path="/analytics"
-          element={
-            <Suspense fallback={<div className="p-8 text-center text-sm text-stone-500">통계 화면을 불러오는 중...</div>}>
-              <AnalyticsPage me={me} />
-            </Suspense>
-          }
-        />
+        <Route path="/analytics/*" element={<AnalyticsTabs me={me} />} />
         <Route path="/settings" element={<SettingsPage me={me} />} />
         <Route path="/account" element={<AccountPage me={me} />} />
         <Route
