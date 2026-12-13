@@ -851,3 +851,17 @@ test('mail templates: MANAGER sees system templates read-only', async ({ page })
   await expect(page.getByTestId('mail-var-add')).toHaveCount(0);
   await expect(editorBody(page)).not.toHaveAttribute('contenteditable', 'true');
 });
+
+test('branches tab: pasting the Google Maps embed HTML keeps only the embed URL; tab names end with 관리', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=branches');
+  const input = page.getByTestId(`branch-form-${BRANCH_1}`).locator('input[name="googleMapEmbedUrl"]');
+  await input.fill('<iframe src="https://www.google.com/maps/embed?pb=!1m18&amp;hl=ko" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>');
+  await expect(input).toHaveValue('https://www.google.com/maps/embed?pb=!1m18&hl=ko');
+  await input.fill('https://www.google.com/maps/embed?pb=plain');
+  await expect(input).toHaveValue('https://www.google.com/maps/embed?pb=plain');
+
+  await expect(page.getByTestId('settings-tab-users')).toHaveText('사용자 관리');
+  for (const tab of await page.locator('[data-testid^="settings-tab-"]').all()) await expect(tab).toHaveText(/ 관리$/);
+});

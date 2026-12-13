@@ -18,12 +18,12 @@ import { UsersTab } from './UsersTab';
 type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'users' | 'migration';
 const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean; superAdminOnly?: boolean }> = [
   { id: 'slots', label: '슬롯 관리' },
-  { id: 'branches', label: '지점 · 영업시간' },
-  { id: 'mail', label: '메일 템플릿' },
-  { id: 'holidays', label: '공휴일' },
-  { id: 'telegram', label: '텔레그램 채널', adminOnly: true },
-  { id: 'users', label: '사용자 승인', adminOnly: true },
-  { id: 'migration', label: '마이그레이션', superAdminOnly: true },
+  { id: 'branches', label: '지점 · 영업시간 관리' },
+  { id: 'mail', label: '메일 템플릿 관리' },
+  { id: 'holidays', label: '공휴일 관리' },
+  { id: 'telegram', label: '텔레그램 채널 관리', adminOnly: true },
+  { id: 'users', label: '사용자 관리', adminOnly: true },
+  { id: 'migration', label: '마이그레이션 관리', superAdminOnly: true },
 ];
 
 export function SettingsPage({ me }: { me: AdminMe }) {
@@ -294,7 +294,12 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                     type="text"
                     name="googleMapEmbedUrl"
                     defaultValue={b.googleMapEmbedUrl ?? ''}
-                    placeholder="https://www.google.com/maps/embed?pb=..."
+                    placeholder="https://www.google.com/maps/embed?pb=... (지도 퍼가기 HTML을 붙여 넣어도 됩니다)"
+                    // Google's "Embed a map" gives a whole <iframe> snippet: keep only its src.
+                    onChange={(e) => {
+                      const src = /<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i.exec(e.currentTarget.value)?.[1];
+                      if (src) e.currentTarget.value = src.replaceAll('&amp;', '&');
+                    }}
                     className="w-full rounded-lg border border-stone-200 px-2 py-1.5 font-mono"
                   />
                 </label>
