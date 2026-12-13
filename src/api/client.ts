@@ -35,6 +35,9 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   VALIDATION_ERROR: '입력값을 다시 확인해 주세요.',
   RATE_LIMITED: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
   LAST_ADMIN_PROTECTED: '최소 1명의 활성 ADMIN 계정이 유지되어야 합니다.',
+  PROVIDER_NOT_CONFIGURED: '서버에 이 결제사의 API 키가 설정되어 있지 않습니다.',
+  PROVIDER_CHECK_FAILED: '연동 확인에 실패해 켜지 않았습니다. 서버의 API 키를 확인해 주세요.',
+  LAST_PROVIDER: '결제사는 최소 1곳이 켜져 있어야 합니다.',
   REAUTHORIZATION_REQUIRED:
     '새 날짜가 보증금 승인 유효기간을 넘습니다. 원래 날짜로 두거나, 고객이 관리 링크에서 직접 날짜를 변경(카드 재승인)하도록 안내하세요.',
   IDEMPOTENCY_MISMATCH: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',

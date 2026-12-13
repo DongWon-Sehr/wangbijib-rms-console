@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.37  
-**최근작성일:** 2026.12.14 06:09:59  
+**버전:** Draft 0.38  
+**최근작성일:** 2026.12.14 08:34:28  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -51,6 +51,7 @@
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 데스크톱·모바일 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
 - [x] 설정 탭 이름 `… 관리` 통일(`사용자 승인` → `사용자 관리`), Google Maps Embed URL 칸에 퍼가기 HTML 붙여 넣으면 `src` 만 추출 (`settings-logs.spec.ts`)
+- [x] 설정 `결제 연동 관리` 탭(`ADMIN`): PayPal·Stripe 켜기(연동 확인 통과 시)·끄기, 마지막 1곳 끄기 차단, 키 없는 결제사 안내 (`settings-logs.spec.ts`)
 - [x] GNB 브랜드: 앱 로고 이미지, 로고·앱 이름 클릭 시 홈 이동 (`account-gnb.spec.ts`)
 - [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 자체 툴팁에 `UI`·`API` 버전 두 줄(`GET /health` `version`), ⓘ 아이콘 클릭 시 다른 곳을 클릭할 때까지 고정 — `AGENTS.md` "앱 버전" 규칙
 - [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)

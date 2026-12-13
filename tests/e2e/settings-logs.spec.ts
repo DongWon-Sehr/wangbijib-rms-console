@@ -865,3 +865,43 @@ test('branches tab: pasting the Google Maps embed HTML keeps only the embed URL;
   await expect(page.getByTestId('settings-tab-users')).toHaveText('사용자 관리');
   for (const tab of await page.locator('[data-testid^="settings-tab-"]:not([data-testid$="-migration"])').all()) await expect(tab).toHaveText(/ 관리$/);
 });
+
+test('payments tab (ADMIN): Stripe turns on only after a passing check; the last provider cannot be turned off', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  const state = { paypal: true, stripe: false };
+  let stripeCheckOk = false;
+  const list = () => [
+    { code: 'paypal', configured: true, enabled: state.paypal, checkedAt: null },
+    { code: 'stripe', configured: true, enabled: state.stripe, checkedAt: state.stripe ? '2026-12-14T01:00:00.000Z' : null },
+  ];
+  await page.route('**/api/v1/admin/payment-providers', (r) => r.fulfill({ json: { data: list() } }));
+  await page.route('**/api/v1/admin/payment-providers/*', async (r) => {
+    const code = r.request().url().split('/').pop() as 'paypal' | 'stripe';
+    const { enabled } = r.request().postDataJSON() as { enabled: boolean };
+    if (code === 'stripe' && enabled && !stripeCheckOk) {
+      await r.fulfill({ status: 422, json: { error: { code: 'PROVIDER_CHECK_FAILED', message: 'Connection check failed: Invalid API Key' } } });
+      return;
+    }
+    state[code] = enabled;
+    await r.fulfill({ json: { data: list().find((p) => p.code === code) } });
+  });
+
+  await page.goto('/settings?tab=payments');
+  await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('사용 중');
+  await expect(page.getByTestId('payment-provider-state-stripe')).toHaveText('꺼짐');
+  // The only enabled provider cannot be switched off.
+  await expect(page.getByTestId('payment-provider-toggle-paypal')).toBeDisabled();
+
+  await page.getByTestId('payment-provider-toggle-stripe').click();
+  await expect(page.getByText('연동 확인에 실패해 켜지 않았습니다. 서버의 API 키를 확인해 주세요. (Connection check failed: Invalid API Key)')).toBeVisible();
+  await expect(page.getByTestId('payment-provider-state-stripe')).toHaveText('꺼짐');
+
+  stripeCheckOk = true;
+  await page.getByTestId('payment-provider-toggle-stripe').click();
+  await expect(page.getByTestId('payment-provider-state-stripe')).toHaveText('사용 중');
+  await expect(page.getByTestId('payment-provider-stripe')).toContainText('마지막 연동 확인: 2026-12-14 10:00:00');
+  await page.getByTestId('payment-provider-toggle-paypal').click();
+  await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('꺼짐');
+  await expect(page.getByTestId('payment-provider-toggle-stripe')).toBeDisabled();
+});
