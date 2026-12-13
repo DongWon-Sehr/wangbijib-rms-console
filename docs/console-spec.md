@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.63
-**최근작성일:** 2026.12.14 06:29:02
+**버전:** Draft 0.64
+**최근작성일:** 2026.12.14 07:21:34
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -362,7 +362,7 @@
 
 - **현재 구현 (콘솔):** 탭은 `?tab=` URL로 동기화하며 기본 탭은 `slots`다. `VIEWER`도 `/settings`에 진입해 `slots`·`branches`·`mail`·`holidays` 탭을 **읽기 전용** 으로 본다(입력 비활성, 저장·추가·삭제 버튼 미렌더링 — 공휴일 행의 `활성`/`비활성` 상태 버튼만 비활성 상태로 보임). 지점 저장·영업시간 저장·슬롯 수정은 `MANAGER+` 이면서 해당 지점 권한이 있을 때만 렌더링하고, 저장 직전에도 지점 권한을 다시 확인한다. 공휴일 탭 변경 컨트롤과 `telegram`·`users` 탭은 `ADMIN` 전용, `migration` 탭은 슈퍼 관리자 전용이다. 권한 없는 탭을 `?tab=`으로 직접 열면 기본 탭(`slots`)으로 돌아간다. 저장·삭제 결과는 화면 아래 토스트로 보여 준다: 성공은 연한 초록 배경으로 2초 뒤 흐려지며 사라지고, 오류는 빨간 배경으로 `×` 를 누를 때까지 남는다.
 
-> **탭 이름 (2026.12.14):** 화면의 탭 이름은 모두 `… 관리` 로 통일한다 — `슬롯 관리` / `지점 · 영업시간 관리` / `메일 템플릿 관리` / `공휴일 관리` / `텔레그램 채널 관리` / `사용자 관리`(이전 `사용자 승인`) / `마이그레이션 관리`. 이 문서의 다른 곳에 남은 짧은 이름(`지점 · 영업시간` 탭 등)은 같은 탭을 가리킨다.
+> **탭 이름 (2026.12.14):** 화면의 탭 이름은 `마이그레이션` 을 빼고 모두 `… 관리` 로 통일한다 — `슬롯 관리` / `지점 · 영업시간 관리` / `메일 템플릿 관리` / `공휴일 관리` / `텔레그램 채널 관리` / `사용자 관리`(이전 `사용자 승인`) / `마이그레이션`. 이 문서의 다른 곳에 남은 짧은 이름(`지점 · 영업시간` 탭 등)은 같은 탭을 가리킨다.
 
 #### 탭 1. 슬롯 관리 (`tab=slots`)
 **연동 API:** `GET/PUT /admin/slots/defaults`, `GET/PATCH /admin/slots/overrides`
@@ -483,7 +483,7 @@
 - **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `/opt/wangbijib/.env`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다(화면에 경고 문구·저장 확인 `Dialog` 는 없음 — 구현 예정).
 - 변경은 감사 로그(대상 `TELEGRAM`, 작업 `TELEGRAM_CHANNEL_UPDATE`; 지점 채널은 `BRANCH_UPDATE`)에 기록된다.
 
-#### 탭 7. 마이그레이션 관리 (`tab=migration`, `MigrationTab` — 슈퍼 관리자 전용)
+#### 탭 7. 마이그레이션 (`tab=migration`, `MigrationTab` — 슈퍼 관리자 전용)
 
 **연동 API:** `POST /admin/migration/reservations` (`{ mode: "preview" | "apply", csv, krwPerUsd?, paxOverrides? }` — api reservation-api.md 8.6절)
 
@@ -523,7 +523,7 @@
 
 **탭 구성 (`AnalyticsTabs`):** 화면 상단에 `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`) 탭을 두며, 탭마다 주소가 다르다(GNB `통계` 는 두 경로 모두에서 활성). 아래 내용은 `예약 보증금` 탭이다.
 
-**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 **숨긴 채로** 불러온다. 서버 확인만으로는 이 브라우저가 실제로 받는 화면(Google 로그인 상태, 삽입 거부, Apps Script 가 `200` 으로 내려 주는 자체 오류 페이지)을 알 수 없으므로, 콘솔이 `iframe` 안에 하위 프레임이 생겼는지(`contentWindow.length > 0` — 정상 Apps Script 페이지는 항상 샌드박스 `iframe` 을 품고, 오류 페이지·거부된 프레임에는 없음)를 0.25초마다 최대 10초 확인하고, 확인된 뒤에만 화면에 보여 준다. 확인 중에는 불러오는 중 문구를 표시한다. `available: false`, 조회 실패, 10초 안에 확인되지 않은 경우 모두 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시하며, 브라우저의 원본 오류 화면(`refused to connect` 등)은 노출하지 않는다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
+**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 **숨긴 채로** 불러온다. 서버 확인만으로는 이 브라우저가 실제로 받는 화면(Google 로그인 상태, 삽입 거부, Apps Script 가 `200` 으로 내려 주는 자체 오류 페이지)을 알 수 없으므로, 콘솔이 `iframe` 안에 하위 프레임이 생겼는지(`contentWindow.length > 0` — 정상 Apps Script 페이지는 항상 샌드박스 `iframe` 을 품고, 오류 페이지·거부된 프레임에는 없음)를 확인한 뒤에만 화면에 보여 준다. `iframe` 의 `load` 가 끝난 시점(+0.1초)에 하위 프레임이 없으면 바로 실패로 판정하고(2026.12.14 — 10초를 기다리지 않음), `load` 자체가 오지 않는 경우에만 10초 뒤 실패로 본다. 확인 중에는 불러오는 중 문구를 표시한다. `available: false`, 조회 실패, 10초 안에 확인되지 않은 경우 모두 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시하며, 브라우저의 원본 오류 화면(`refused to connect` 등)은 노출하지 않는다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
 
 **연동 API:** `GET /admin/analytics/overview`
 

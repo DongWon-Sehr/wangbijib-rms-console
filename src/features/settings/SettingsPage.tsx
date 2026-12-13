@@ -23,7 +23,7 @@ const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean; superAdminOnly?
   { id: 'holidays', label: '공휴일 관리' },
   { id: 'telegram', label: '텔레그램 채널 관리', adminOnly: true },
   { id: 'users', label: '사용자 관리', adminOnly: true },
-  { id: 'migration', label: '마이그레이션 관리', superAdminOnly: true },
+  { id: 'migration', label: '마이그레이션', superAdminOnly: true },
 ];
 
 export function SettingsPage({ me }: { me: AdminMe }) {
