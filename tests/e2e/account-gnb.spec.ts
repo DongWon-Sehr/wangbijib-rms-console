@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import pkg from '../../package.json' with { type: 'json' };
 import { mockConsoleApi } from './mock-api';
 
 test('sidebar GNB: settings/account at the bottom, collapse persists across reloads (desktop)', async ({ page, isMobile }) => {
@@ -14,6 +15,11 @@ test('sidebar GNB: settings/account at the bottom, collapse persists across relo
   expect(await y('nav-settings')).toBeGreaterThan(await y('nav-logs'));
   expect(await y('nav-account')).toBeGreaterThan(await y('nav-settings'));
   await expect(page.getByTestId('admin-user-name')).toBeVisible();
+  // App version: console package.json next to the logo, API version (GET /health) in the tooltip.
+  await page.route('**/health', (route) => route.fulfill({ json: { data: { version: '9.9.9', status: 'ok' } } }));
+  await page.reload();
+  await expect(page.getByTestId('app-version')).toHaveText(`v${pkg.version}`);
+  await expect(page.getByTestId('app-version')).toHaveAttribute('title', `console v${pkg.version} · api v9.9.9`);
 
   await page.getByTestId('gnb-collapse-btn').click();
   await expect(gnb).toHaveAttribute('data-collapsed', 'true');

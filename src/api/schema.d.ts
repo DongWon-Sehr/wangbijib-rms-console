@@ -29,6 +29,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: {
+                                version: string;
                                 /** @enum {string} */
                                 status: "ok" | "error";
                                 /** @enum {string} */
@@ -47,6 +48,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             data: {
+                                version: string;
                                 /** @enum {string} */
                                 status: "ok" | "error";
                                 /** @enum {string} */
