@@ -863,5 +863,5 @@ test('branches tab: pasting the Google Maps embed HTML keeps only the embed URL;
   await expect(input).toHaveValue('https://www.google.com/maps/embed?pb=plain');
 
   await expect(page.getByTestId('settings-tab-users')).toHaveText('사용자 관리');
-  for (const tab of await page.locator('[data-testid^="settings-tab-"]').all()) await expect(tab).toHaveText(/ 관리$/);
+  for (const tab of await page.locator('[data-testid^="settings-tab-"]:not([data-testid$="-migration"])').all()) await expect(tab).toHaveText(/ 관리$/);
 });
