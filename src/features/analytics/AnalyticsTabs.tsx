@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
 import { ReloadButton, StatusPage } from '../../components/ui/StatusPage';
@@ -12,25 +12,50 @@ const TABS = [
   { path: 'deposits', label: '예약 보증금' },
   { path: 'card-payments', label: '해외 카드 결제' },
 ];
+const FRAME_CHECK_TICKS = 40; // x 250 ms = 10 s
 const loading = <div className="p-8 text-center text-sm text-stone-500">통계 화면을 불러오는 중...</div>;
 
 // shortcut: temporary Apps Script page in an iframe, replace with a native page when card-payment analytics are built.
 function CardPaymentStats() {
-  // The browser cannot see errors inside a cross-origin iframe, so the API checks the page first.
   const q = useQuery({
     queryKey: ['admin', 'analytics', 'card-payments'],
     retry: false,
     queryFn: () => apiJson<{ url: string; available: boolean }>('/admin/analytics/card-payments'),
   });
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [state, setState] = useState<'checking' | 'ok' | 'failed'>('checking');
+  const url = q.data?.available ? q.data.url : null;
+
+  // The API check cannot see what this browser gets (sign-in state, framing refusal, the script's own error page
+  // served as 200). A real Apps Script page always nests its sandbox iframe, while a refused frame, a browser error
+  // page or an Apps Script error page has none, and `contentWindow.length` is readable across origins. The frame
+  // stays hidden until that check passes, so a raw browser error is never shown.
+  useEffect(() => {
+    if (!url) return;
+    setState('checking');
+    let ticks = 0;
+    const timer = setInterval(() => {
+      if ((frame.current?.contentWindow?.length ?? 0) > 0) setState('ok');
+      else if (++ticks >= FRAME_CHECK_TICKS) setState('failed');
+      else return;
+      clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [url]);
+
   if (q.isLoading) return loading;
-  if (!q.data?.available) return <StatusPage kind="error" actions={<ReloadButton />} />;
+  if (!url || state === 'failed') return <StatusPage kind="error" actions={<ReloadButton />} />;
   return (
-    <iframe
-      src={q.data.url}
-      title="해외 카드 결제 통계"
-      data-testid="card-payments-frame"
-      className="h-[calc(100vh-11rem)] w-full rounded-xl border border-stone-200 bg-white"
-    />
+    <>
+      {state === 'checking' && loading}
+      <iframe
+        ref={frame}
+        src={url}
+        title="해외 카드 결제 통계"
+        data-testid="card-payments-frame"
+        className={state === 'ok' ? 'h-[calc(100vh-11rem)] w-full rounded-xl border border-stone-200 bg-white' : 'invisible absolute h-px w-px'}
+      />
+    </>
   );
 }
 

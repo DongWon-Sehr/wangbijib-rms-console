@@ -135,11 +135,18 @@ test('country panel: top 5 in donut, legend and bars (same colors, most first, �
   await expect(page.getByTestId('analytics-country-more')).toHaveText('접기');
 });
 
-test('tabs: /analytics keeps old links, card-payments embeds the external page when the API says it is available', async ({ page }) => {
+const REPORT_URL = 'https://script.google.com/macros/s/test/exec';
+// A real Apps Script page nests its sandbox iframe; error pages and refused frames have none.
+const GAS_PAGE = '<iframe srcdoc="<p>card stats</p>"></iframe>';
+
+async function mockCardPayments(page: Page, report: Parameters<Page['route']>[1] | null, available = true) {
   await mockConsoleApi(page, { authed: true });
-  const reportUrl = 'https://script.google.com/macros/s/test/exec';
-  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ json: { data: { url: reportUrl, available: true } } }));
-  await page.route('https://script.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>card stats</p>' }));
+  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ json: { data: { url: REPORT_URL, available } } }));
+  if (report) await page.route('https://script.google.com/**', report);
+}
+
+test('tabs: /analytics keeps old links; card-payments shows the external page once it has really loaded', async ({ page }) => {
+  await mockCardPayments(page, (r) => r.fulfill({ contentType: 'text/html', body: GAS_PAGE }));
 
   await page.goto('/analytics?preset=month');
   await expect(page).toHaveURL(/\/analytics\/deposits\?preset=month$/);
@@ -147,17 +154,35 @@ test('tabs: /analytics keeps old links, card-payments embeds the external page w
 
   await page.getByTestId('analytics-tab-card-payments').click();
   await expect(page).toHaveURL(/\/analytics\/card-payments$/);
-  await expect(page.getByTestId('card-payments-frame')).toHaveAttribute('src', reportUrl);
+  await expect(page.getByTestId('card-payments-frame')).toBeVisible();
+  await expect(page.getByTestId('card-payments-frame')).toHaveAttribute('src', REPORT_URL);
+  await expect(page.getByTestId('status-page')).toHaveCount(0);
   await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-current', 'page');
 });
 
-test('card-payments: shared 500 page when the external page is unavailable or the check fails', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true });
-  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ json: { data: { url: 'https://script.google.com/x', available: false } } }));
+const BROKEN_REPORTS: Array<[string, Parameters<Page['route']>[1]]> = [
+  ['an Apps Script error page served as 200', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Error</title><div>Error: owner only</div>' })],
+  ['a page that refuses framing', (r) => r.fulfill({ contentType: 'text/html', body: GAS_PAGE, headers: { 'X-Frame-Options': 'DENY' } })],
+  ['a refused connection', (r) => r.abort('connectionrefused')],
+  ['a 403', (r) => r.fulfill({ status: 403, body: '' })],
+];
+for (const [name, report] of BROKEN_REPORTS) {
+  test(`card-payments: shared 500 page, never the raw frame, for ${name}`, async ({ page }) => {
+    await mockCardPayments(page, report);
+    await page.goto('/analytics/card-payments');
+    // The frame is never visible: hidden while checking, removed on failure.
+    await expect(page.getByTestId('card-payments-frame')).toBeHidden();
+    await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error', { timeout: 15_000 });
+    await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
+    await expect(page.getByTestId('analytics-tab-deposits')).toBeVisible();
+  });
+}
+
+test('card-payments: shared 500 page when the API says unavailable or the check fails', async ({ page }) => {
+  await mockCardPayments(page, null, false);
   await page.goto('/analytics/card-payments');
   await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error');
   await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
-  await expect(page.getByTestId('analytics-tab-deposits')).toBeVisible();
 
   await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'x' } } }));
   await page.reload();

@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.61
-**최근작성일:** 2026.12.14 01:40:50
+**버전:** Draft 0.62
+**최근작성일:** 2026.12.14 06:01:44
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -518,7 +518,7 @@
 
 **탭 구성 (`AnalyticsTabs`):** 화면 상단에 `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`) 탭을 두며, 탭마다 주소가 다르다(GNB `통계` 는 두 경로 모두에서 활성). 아래 내용은 `예약 보증금` 탭이다.
 
-**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 띄운다. `false` 이거나 조회가 실패하면 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시한다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
+**`해외 카드 결제` 탭 (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 **숨긴 채로** 불러온다. 서버 확인만으로는 이 브라우저가 실제로 받는 화면(Google 로그인 상태, 삽입 거부, Apps Script 가 `200` 으로 내려 주는 자체 오류 페이지)을 알 수 없으므로, 콘솔이 `iframe` 안에 하위 프레임이 생겼는지(`contentWindow.length > 0` — 정상 Apps Script 페이지는 항상 샌드박스 `iframe` 을 품고, 오류 페이지·거부된 프레임에는 없음)를 0.25초마다 최대 10초 확인하고, 확인된 뒤에만 화면에 보여 준다. 확인 중에는 불러오는 중 문구를 표시한다. `available: false`, 조회 실패, 10초 안에 확인되지 않은 경우 모두 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시하며, 브라우저의 원본 오류 화면(`refused to connect` 등)은 노출하지 않는다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
 
 **연동 API:** `GET /admin/analytics/overview`
 
