@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.62
-**최근작성일:** 2026.12.14 06:09:59
+**버전:** Draft 0.63
+**최근작성일:** 2026.12.14 06:29:02
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -204,7 +204,7 @@
 | 예약 상태 | 공용 `StatusBadge`(확정 초록·노쇼 호박·취소 장미, 5.2절) 읽기 전용 표시. 목록에는 인라인 상태 선택이 없으며, 상태 변경(노쇼·취소·복구 및 보증금 처리 확인 `Dialog`)은 예약 상세 드로어(4.2절)에서만 한다. |
 | 예약금 | 회색 칩 하나에 문구만 표시 — `가승인 $금액` / `승인 $금액` / `부분 승인 ($가승인액 중 $승인액)` / 그 외 상태 라벨(`가승인 취소`·`승인 거절`·`부분 환불`·`전액 환불`). 상태별 색상 배지·`penaltyRate`·환불액 요약은 목록에 없음(상세 드로어에서 확인). 인원이 8인 이하로 축소되었더라도 `depositStatus === 'AUTHORIZED'`이면 동일 표시 |
 | 메모 3종 | 고객 메모(`notes`), 관리자 메모(`internalNotes`), 비공개 메모(`privateNotes`) 각 말줄임 + hover 툴팁 (`VIEWER` 포함 전 역할 열람 가능) |
-| 예약요청일 (`createdAt`) | `YYYY-MM-DD` (`createdAt` 문자열 앞 10자 — KST 변환 없음) |
+| 예약요청일 (`createdAt`) | `YYYY-MM-DD` (`createdAt` 을 KST 로 바꾼 날짜 — 2026.12.14 수정) |
 
 - **데스크톱 표 정렬 (현재 구현):** 머리글(`th`)은 모두 가운데 정렬한다. 셀은 짧은 값인 NO.·방문 일시·지점·인원·상태·예약금·예약요청일을 가운데 정렬하고, 길이가 들쭉날쭉하고 말줄임되는 고객명(+예약번호·`중복` 배지)·이메일(+복사 버튼)·메모 3종은 읽기 쉽도록 왼쪽 정렬을 유지한다.
 - **행 클릭 및 개인 읽음 처리 (`reservation_reads`):** 행(또는 모바일 카드) 클릭 시 예약 상세 드로어(`ReservationDrawer`)를 연다. 현재 로그인 사용자 기준 미열람(`isRead === false`) 상태이면 **`ADMIN`, `MANAGER`, `VIEWER` 모든 역할에서** `POST /admin/reservations/:id/read`를 호출해 해당 직원의 개인 읽음 상태만 갱신한다. 각 직원은 자신만의 독립된 읽음 상태를 가지므로 다른 직원의 미열람 배지에 영향을 주지 않으며, `VIEWER`는 개인 읽음 표시 외의 모든 공유 데이터 수정·발송 액션이 여전히 차단된다.
