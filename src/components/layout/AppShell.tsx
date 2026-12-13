@@ -223,11 +223,13 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         }`}
       >
         <div className={`order-1 flex min-w-0 flex-1 items-center gap-2 md:order-none md:flex-none ${collapsed ? 'md:justify-center' : ''}`}>
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#8B2635] text-sm font-bold text-white">
-            W
-          </span>
+          <Link to="/" data-testid="gnb-home-logo" aria-label="홈으로" className="min-w-0 shrink-0 md:shrink">
+            <img src="/brand/wangbijib-logo.png" alt="" className="h-7 w-auto max-w-full object-contain" />
+          </Link>
           <div className={`leading-tight ${collapsed ? 'md:hidden' : ''}`}>
-            <div className="text-sm font-bold text-stone-900 sm:text-base">왕비집 RMS</div>
+            <Link to="/" data-testid="gnb-home-title" className="block text-sm font-bold text-stone-900 hover:text-[#8B2635] sm:text-base">
+              왕비집 RMS
+            </Link>
             <div className="text-[11px] text-stone-500">
               관리자 콘솔{' '}
               <span ref={versionRef} className="group relative inline-flex items-center gap-1 align-middle">

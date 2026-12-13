@@ -19,6 +19,13 @@ test('sidebar GNB: settings/account at the bottom, collapse persists across relo
   await page.route('**/health', (route) => route.fulfill({ json: { data: { version: '9.9.9', status: 'ok' } } }));
   await page.reload();
   await expect(page.getByTestId('app-version')).toHaveText(`v${pkg.version}`);
+  // Logo (app icon) and app title both lead back to the home screen.
+  await expect(page.getByTestId('gnb-home-logo').locator('img')).toHaveAttribute('src', '/brand/wangbijib-logo.png');
+  for (const id of ['gnb-home-logo', 'gnb-home-title']) {
+    await page.goto('/calendar');
+    await page.getByTestId(id).click();
+    await expect(page).toHaveURL(/\/reservations/);
+  }
   // Custom tooltip: two lines (UI / API), shown on hover, pinned by a click on the info icon until a click elsewhere.
   const tip = page.getByTestId('app-version-tip');
   await expect(tip).toBeHidden();
