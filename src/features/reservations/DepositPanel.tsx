@@ -219,7 +219,7 @@ export function DepositPanel({
       )}
       {d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED' && visitPassed && (
         <p data-testid="deposit-auto-void-notice" className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-blue-900">
-          D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)
+          D+2 자동 해제 예정(노쇼는 D+1까지 마킹)
         </p>
       )}
       {d.depositStatus === 'EXPIRED' && (

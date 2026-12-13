@@ -933,7 +933,7 @@ export function ReservationDrawer({
                           <button
                             type="button"
                             disabled={statusMut.isPending || !noShowOpen}
-                            title={noShowOpen ? undefined : '노쇼 처리는 방문 시각 10분 후부터 방문일+2일까지만 가능합니다'}
+                            title={noShowOpen ? undefined : '노쇼 처리는 방문 시각 10분 후부터 방문일+1일까지만 가능합니다'}
                             onClick={() => {
                               if (!depositHeld) return setConfirmAction('NO_SHOW');
                               setStatusDialogError(null);
@@ -961,7 +961,7 @@ export function ReservationDrawer({
                       )}
                       {d.status === 'CONFIRMED' && !noShowOpen && (
                         <p data-testid="noshow-window-hint" className="basis-full text-stone-500">
-                          노쇼 처리는 방문 시각 10분 후부터 방문일+2일(KST)까지만 가능합니다.
+                          노쇼 처리는 방문 시각 10분 후부터 방문일+1일(KST)까지만 가능합니다.
                         </p>
                       )}
                       {d.status === 'NO_SHOW' && can.canRestoreNoShow && (
@@ -1056,7 +1056,7 @@ export function ReservationDrawer({
 function ReauthWarning() {
   return (
     <p role="alert" data-testid="reauth-warning" className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-red-800">
-      새 날짜가 보증금 승인 유효기간(새 방문일 + 3일)을 넘어 저장할 수 없습니다. 고객이 관리 링크에서 직접 날짜를 변경(카드
+      새 날짜가 보증금 승인 유효기간(새 방문일 + 2일)을 넘어 저장할 수 없습니다. 고객이 관리 링크에서 직접 날짜를 변경(카드
       재승인)하도록 안내하세요.
     </p>
   );

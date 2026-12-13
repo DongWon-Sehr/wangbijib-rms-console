@@ -286,10 +286,10 @@ test('void: lost response reuses the Idempotency-Key, success rotates it', async
   expect(keys[2]).not.toBe(keys[0]);
 });
 
-test('visit passed: D+3 auto-void notice; payment history collapsed with copyable ids', async ({ page }) => {
+test('visit passed: D+2 auto-void notice; payment history collapsed with copyable ids', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
   await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
-  await expect(page.getByTestId('deposit-auto-void-notice')).toHaveText('D+3 자동 해제 예정(노쇼 시 3일 이내 마킹)');
+  await expect(page.getByTestId('deposit-auto-void-notice')).toHaveText('D+2 자동 해제 예정(노쇼는 D+1까지 마킹)');
   const active = page.getByTestId('payment-active');
   await expect(active).toContainText('추가 가승인(증원');
   await expect(active).toContainText('authorizationId: AUTH-2');
@@ -352,8 +352,8 @@ test('refunded deposit shows the fee PayPal returned, the fee borne and the sett
 });
 
 test('date change past the hold validity is blocked client-side; server 409 REAUTHORIZATION_REQUIRED is mapped', async ({ page }) => {
-  // auto-void of 2026-12-26 = 2026-12-29 04:00 KST = 2026-12-28T19:00Z
-  const extra = { ...AUTHORIZED, depositExpiresAt: '2026-12-28T19:00:00.000Z' };
+  // hold must cover 2026-12-26 + 2d 04:00 KST = 2026-12-28 04:00 KST = 2026-12-27T19:00Z
+  const extra = { ...AUTHORIZED, depositExpiresAt: '2026-12-27T19:00:00.000Z' };
   await mockConsoleApi(page, { authed: true, reservationExtra: extra });
   await page.route('**/api/v1/admin/reservations/*', (route) =>
     route.request().method() === 'PATCH'
