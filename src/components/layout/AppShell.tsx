@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+// AGENTS.md "앱 버전": package.json is the single source of the console version.
+import { version as consoleVersion } from '../../../package.json';
 import {
   useActivityFeed,
   useLogout,
@@ -22,6 +24,7 @@ import {
   useNotificationItems,
   type AdminMe,
 } from '../../api/queries';
+import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { apiJson } from '../../features/settings/api';
@@ -110,6 +113,17 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       apiJson<Array<{ code: 'HQ' | 'ALERT'; chatId: string | null }>>('/admin/telegram-channels'),
   });
   const hqChannelMissing = tgChannelsQuery.data?.some((c) => c.code === 'HQ' && !c.chatId) ?? false;
+
+  // The API version comes from its own package.json via GET /health (served at the API root, not under /api/v1).
+  const apiVersionQuery = useQuery({
+    queryKey: ['health', 'version'],
+    staleTime: 300_000,
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE_URL.replace(/\/api\/v1$/, '')}/health`);
+      return ((await res.json()) as { data?: { version?: string } }).data?.version ?? null;
+    },
+  });
+  const apiVersion = apiVersionQuery.data ? `v${apiVersionQuery.data}` : '확인 불가';
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   function toggleCollapsed() {
@@ -203,7 +217,16 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           </span>
           <div className={`leading-tight ${collapsed ? 'md:hidden' : ''}`}>
             <div className="text-sm font-bold text-stone-900 sm:text-base">왕비집 RMS</div>
-            <div className="text-[11px] text-stone-500">관리자 콘솔</div>
+            <div className="text-[11px] text-stone-500">
+              관리자 콘솔{' '}
+              <span
+                data-testid="app-version"
+                title={`console v${consoleVersion} · api ${apiVersion}`}
+                className="font-mono text-stone-400"
+              >
+                v{consoleVersion}
+              </span>
+            </div>
           </div>
         </div>
 
