@@ -6,6 +6,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
+  Info,
   LogOut,
   ScrollText,
   Settings,
@@ -124,6 +125,16 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     },
   });
   const apiVersion = apiVersionQuery.data ? `v${apiVersionQuery.data}` : '확인 불가';
+  const [versionPinned, setVersionPinned] = useState(false);
+  const versionRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!versionPinned) return;
+    const close = (e: MouseEvent) => {
+      if (!versionRef.current?.contains(e.target as Node)) setVersionPinned(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [versionPinned]);
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   function toggleCollapsed() {
@@ -219,12 +230,34 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <div className="text-sm font-bold text-stone-900 sm:text-base">왕비집 RMS</div>
             <div className="text-[11px] text-stone-500">
               관리자 콘솔{' '}
-              <span
-                data-testid="app-version"
-                title={`console v${consoleVersion} · api ${apiVersion}`}
-                className="font-mono text-stone-400"
-              >
-                v{consoleVersion}
+              <span ref={versionRef} className="group relative inline-flex items-center gap-1 align-middle">
+                <span data-testid="app-version" className="font-mono text-stone-400">
+                  v{consoleVersion}
+                </span>
+                {/* Hover or focus shows the tip; a click pins it until a click elsewhere. */}
+                <button
+                  type="button"
+                  data-testid="app-version-info"
+                  aria-label="버전 정보"
+                  aria-expanded={versionPinned}
+                  aria-describedby="app-version-tip"
+                  onClick={() => setVersionPinned((v) => !v)}
+                  className="text-stone-400 hover:text-stone-600"
+                >
+                  <Info className="h-3 w-3" aria-hidden="true" />
+                </button>
+                <span
+                  id="app-version-tip"
+                  role="tooltip"
+                  data-testid="app-version-tip"
+                  className={`absolute left-0 top-full z-40 mt-1 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-white shadow-lg ${
+                    versionPinned ? 'block' : 'hidden group-focus-within:block group-hover:block'
+                  }`}
+                >
+                  UI v{consoleVersion}
+                  <br />
+                  API {apiVersion}
+                </span>
               </span>
             </div>
           </div>

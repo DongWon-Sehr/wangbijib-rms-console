@@ -3,7 +3,7 @@
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
 **버전:** Draft 0.62
-**최근작성일:** 2026.12.14 06:01:44
+**최근작성일:** 2026.12.14 06:04:14
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -99,7 +99,7 @@
 
 - **GNB — 좌측 사이드바 (`md+`) / 상단 바 (`< md`) (현재 구현, 2026.12.06 상단 헤더에서 이동):**
   - **사이드바 (`md`(768px) 이상):** 화면 왼쪽 고정, 폭 240px, 접으면 64px 아이콘 전용(상태는 `localStorage` `console-gnb-collapsed`에 저장, 맨 아래 접기 토글 버튼). 위→아래 순서: 브랜드(클릭 시 `/reservations`) → 알림 버튼(`예약 알림 피드`, `이슈 알림`) → 주 메뉴(`예약 목록`, `캘린더`, `통계`, `로그`[`ADMIN`] — 로그 아이콘은 `ScrollText`) → 하단에 `설정`, `계정 설정`, 사용자 이름 + `역할 라벨 · N개 지점`(사이드바를 접으면 숨김), `로그아웃`, 접기 토글. 알림 팝업은 사이드바 오른쪽에 연다.
-  - **앱 버전 표기 (2026.12.13):** 브랜드의 `관리자 콘솔` 옆에 콘솔 버전을 `v0.2.0` 형식(작은 회색 고정폭 글씨, `app-version`)으로 표시한다. 값은 콘솔 `package.json` 의 `version`(빌드 시 포함)이며, 마우스를 올리면 툴팁으로 `console v0.2.0 · api v0.2.0` 을 보여 준다 — api 버전은 `GET /health` 의 `version`(API `package.json`)이고 받지 못하면 `확인 불가`. 사이드바를 접으면 브랜드 글자와 함께 숨는다. 버전 규칙은 `AGENTS.md` "앱 버전".
+  - **앱 버전 표기 (2026.12.13):** 브랜드의 `관리자 콘솔` 옆에 콘솔 버전을 `v0.2.0` 형식(작은 회색 고정폭 글씨, `app-version`)으로 표시한다. 값은 콘솔 `package.json` 의 `version`(빌드 시 포함)이며, 버전 뒤에 ⓘ 아이콘(`app-version-info`)을 둔다. 버전이나 아이콘에 마우스를 올리면(키보드 포커스 포함) 자체 툴팁(`app-version-tip`, 브라우저 기본 `title` 아님)으로 `UI v0.2.0` / `API v0.2.0` 을 두 줄로 보여 주고, 아이콘을 클릭하면 다른 곳을 클릭할 때까지 계속 보인다 — api 버전은 `GET /health` 의 `version`(API `package.json`)이고 받지 못하면 `확인 불가`. 사이드바를 접으면 브랜드 글자와 함께 숨는다. 버전 규칙은 `AGENTS.md` "앱 버전".
   - **상단 바 (`md` 미만):** 브랜드·알림 버튼·로그아웃 1행 + `설정`·`계정 설정`을 포함한 가로 스크롤 메뉴 행.
   - **역할 라벨:** `ADMIN` `관리자`(기존 `최고관리자`), 슈퍼 관리자 `슈퍼관리자`, `MANAGER` `지점관리자`, `VIEWER` `열람전용`(`src/features/auth/roles.ts`).
   - **유틸리티 (알림·연결 상태):**
