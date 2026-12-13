@@ -28,7 +28,7 @@ import {
 } from '../../components/ui/BranchMultiSelect';
 import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { addDaysYmd, getTodayKst, STATUS_LABELS } from '../../utils/kst';
+import { addDaysYmd, getTodayKst, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
 import { CreateReservationModal } from './CreateReservationModal';
@@ -536,7 +536,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                     {r.privateNotes || '-'}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center font-mono text-[11px] text-stone-500">
-                    {r.createdAt.slice(0, 10)}
+                    {toKstDateTime(r.createdAt).slice(0, 10)}
                   </td>
                 </tr>
               ))
