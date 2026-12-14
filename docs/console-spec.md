@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.68
-**최근작성일:** 2026.12.14 16:45:18
+**버전:** Draft 0.69
+**최근작성일:** 2026.12.14 17:43:47
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -280,7 +280,7 @@
    - **`DepositPanel` 표시 항목 (예약당 활성 가승인 1건):**
      - **요약 헤더:**
        - **대표 상태 배지:** `AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED`(승인 거절 — 매장 손실, 재청구 버튼 없음) / `TRANSFERRED`(지점 이동으로 가승인이 새 예약으로 이전됨 — 모든 금전 액션 비활성, `이동된 예약 WBJ-…` 링크 표시) (결제 처리 재시도 중이면 `재시도 중` 배지 병기, `DEAD` 작업 존재 시 경고 배지)
-       - **Stripe 카드 저장 후 가승인 (`CARD_SAVED` / `AUTH_FAILED`):** Stripe 예약은 방문일이 3일보다 많이 남았으면 예약 시 카드만 저장하고(잡힌 금액 없음) 서버가 방문 3일 전 12:00 KST에 직접 가승인한다(PayPal 은 기존과 같이 예약 시 가승인). `CARD_SAVED` 는 회색 배지 `카드 등록` + 안내 `"아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다."` + `가승인 예정액`(`depositAmountUsd`), 결제 건 상태도 `카드 등록` 이다. 그 가승인이 거절되면 예약은 `CONFIRMED` 그대로이고 `AUTH_FAILED` 가 되어 빨간 배지 `가승인 실패` + 안내 `"저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다."` 를 표시한다(결제 건 상태 `FAILED` `실패`, 고객에게 `DEPOSIT_AUTH_FAILED` 메일, 지점 텔레그램 알림). 두 상태 모두 잡힌 금액이 없으므로 `[보증금 해제 (Void)]`·`[환불 (Refund)]` 을 노출하지 않고, 취소·노쇼는 보증금 없는 확인 `Dialog`(`ConfirmStatusDialog`)로 처리한다.
+       - **Stripe 카드 저장 후 가승인 (`CARD_SAVED` / `AUTH_FAILED`):** Stripe 예약은 방문일이 3일보다 많이 남았으면 예약 시 카드만 저장하고(잡힌 금액 없음) 서버가 방문 3일 전 12:00 KST에 직접 가승인한다(PayPal 은 기존과 같이 예약 시 가승인). `CARD_SAVED` 는 회색 배지 `카드 등록` + 안내 `"아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다."` + `가승인 예정액`(`depositAmountUsd`), 결제 건 상태도 `카드 등록` 이다. 그 가승인이 거절되면 예약은 `CONFIRMED` 그대로이고 `AUTH_FAILED` 가 되어 빨간 배지 `가승인 실패` + 안내 `"저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다. 방문 3일 전 23:59까지 재결제가 없으면 예약이 자동 취소됩니다."` 를 표시한다(결제 건 상태 `FAILED` `실패`, 고객에게 `DEPOSIT_AUTH_FAILED` 메일, 지점 텔레그램 알림). 두 상태 모두 잡힌 금액이 없으므로 `[보증금 해제 (Void)]`·`[환불 (Refund)]` 을 노출하지 않고, 취소·노쇼는 보증금 없는 확인 `Dialog`(`ConfirmStatusDialog`)로 처리한다.
        - **결제사 표시 (`ADMIN` 전용):** API는 상세 `payments[].provider`(`paypal` / `stripe` / `legacy_squarespace`)를 `ADMIN`(슈퍼 관리자 포함)에게만 주고 `MANAGER`·`VIEWER` 에게는 `null` 을 준다. `provider` 가 있으면 요약에 `결제사` 줄(`PayPal` / `Stripe`)을 표시하고 수수료 라벨·Danger Zone 문구·환불 확인 문구에 실제 이름을 쓴다(`Stripe 수수료`, `보증금 · Stripe에 즉시 반영되며…`). `null` 이면 `결제사` 줄을 숨기고 같은 자리에 중립 단어 `결제사` 를 쓴다(`결제사 수수료`, `보증금 · 결제사에 즉시 반영되며…`). 수동 예약 모달 안내와 `PAYMENT_PROVIDER_ERROR` 오류 문구에도 결제사 이름을 쓰지 않는다.
        - **가승인액 (`totalAuthorizedAmountUsd`):** 현재 활성 가승인 1건(`INITIAL` 또는 증원 재가승인 `INCREMENTAL`)의 `authorized_amount` (위약금 50%/100% 산정의 단일 기준 금액)
        - **승인·환불·정산 금액 (승인 완료·환불 건):** **실승인액 (`capturedAmountUsd`)**, **환불액 (`refundedAmountUsd`)**, **결제 수수료 (`paypalFeeUsd`, 화면 라벨 `{결제사} 수수료`)**, **지점 정산액 (`netAmountUsd`)** 을 나란히 표시하여 본사 승인·전액/부분 환불 및 수수료 차감 순수령액(수수료 지점 부담)을 투명하게 확인한다.
@@ -428,7 +428,7 @@
 #### 탭 3. 메일 템플릿 관리 (`tab=mail`, `ModalMailTemplate` 계승 · 자동 발송 메일 + 직원 수동 템플릿)
 **연동 API:** `GET /admin/system-mail-templates`, `PUT /admin/system-mail-templates/:code`, `GET /admin/mail-template-presets`, `GET/POST/PATCH/DELETE /admin/mail-templates`, `POST /admin/mail-templates/preview` (구현: `src/features/settings/MailTemplatesTab.tsx`, 에디터 `src/components/ui/RichHtmlEditor.tsx`)
 - **관리 범위:** 템플릿 드롭다운은 **자동 발송 메일** (`자동` 뱃지)과 **수동 메일 템플릿** (`수동` 뱃지)을 함께 보여 준다. 탭 상단 안내: 자동 발송 메일은 시스템이 자동으로 보내는 메일로 삭제할 수 없고 제목·본문만 수정할 수 있으며(관리자), 수동 템플릿은 직원이 예약 상세에서 골라 직접 보내는 메일이다.
-  - **자동 발송 메일:** `BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `BOOKING_TRANSFERRED`, `VISIT_REMINDER`, `MANAGE_LINK_RESEND`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `PAYMENT_EXPIRED_VOIDED`, `DEPOSIT_AUTH_FAILED`(보증금 가승인 실패) (API 반환 순서 — 화면은 API 목록을 그대로 그리므로 새 코드가 생겨도 콘솔 변경은 없다). 문구(영문, 언어 개념 없음)는 DB(`mail_templates` 의 `system_code` 행) 한 곳에만 있고 코드 기본값·수정본 구분이 없다. 콘솔은 `GET /admin/system-mail-templates` 의 `code`·`id`·`name`·`description`(한글)·`subject`·`bodyHtml`·`updatedAt`·`variables` 를 쓴다. 수동 템플릿 목록(`GET /admin/mail-templates`)에는 자동 메일 행이 섞이지 않는다(API가 거름).
+  - **자동 발송 메일:** `BOOKING_CONFIRMED`, `BOOKING_MODIFIED`, `BOOKING_CANCELLED`, `BOOKING_TRANSFERRED`, `VISIT_REMINDER`, `MANAGE_LINK_RESEND`, `DEPOSIT_VOIDED`, `DEPOSIT_CAPTURED`, `DEPOSIT_REFUNDED`, `PAYMENT_EXPIRED_VOIDED`, `DEPOSIT_AUTH_FAILED`(보증금 가승인 실패), `DEPOSIT_HOLD_PLACED`(보증금 가승인 완료) (API 반환 순서 — 화면은 API 목록을 그대로 그리므로 새 코드가 생겨도 콘솔 변경은 없다). 문구(영문, 언어 개념 없음)는 DB(`mail_templates` 의 `system_code` 행) 한 곳에만 있고 코드 기본값·수정본 구분이 없다. 콘솔은 `GET /admin/system-mail-templates` 의 `code`·`id`·`name`·`description`(한글)·`subject`·`bodyHtml`·`updatedAt`·`variables` 를 쓴다. 수동 템플릿 목록(`GET /admin/mail-templates`)에는 자동 메일 행이 섞이지 않는다(API가 거름).
 - **권한:** 수동 템플릿은 **`MANAGER` 이상(`ADMIN`·`MANAGER`)이 생성·수정·삭제를 자유롭게 수행** 하고, 자동 발송 메일은 **`ADMIN` 만** 제목·본문을 수정하고 `활성` 을 켜고 끈다. 그 밖에는 읽기 전용(`읽기 전용` 배지, `[변수 삽입]`·저장 숨김, 툴바 비활성, 미리보기는 사용 가능). `VIEWER`는 첫 자동 발송 메일(없으면 첫 수동 템플릿)을 읽기 전용으로 연다.
 - **화면 구성 (현재 구현):** 상단 템플릿 드롭다운(`자동`/`수동` 뱃지 + 이름, 비활성은 흐리게 + `비활성` 뱃지) + `비활성 포함` 체크박스 + `[새 수동 템플릿]`(`MANAGER+`), 그 아래 편집기·미리보기(1400px 이상 좌우, 그보다 좁으면 위아래).
   - **자동 발송 메일 편집기:** 이름(읽기 전용)·설명, 메일 제목(≤200자), 본문 리치 에디터, 해당 메일의 `variables` 로 제한된 `[변수 삽입]` 선택 창, `활성` 체크박스(끄면 그 메일은 자동 발송되지 않음), 변경이 있을 때 `[저장]`(`PUT /admin/system-mail-templates/:code`, `{ subject, bodyHtml, isActive }`)·`[되돌리기]`. 삭제 없음.
