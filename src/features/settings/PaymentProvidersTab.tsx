@@ -39,7 +39,10 @@ export function PaymentProvidersTab({ onResult }: { onResult: (msg: string | nul
       </p>
       {(q.data ?? []).map((p) => (
         <div key={p.code} data-testid={`payment-provider-${p.code}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 p-3">
-          <span className="w-16 text-sm font-bold text-stone-900">{NAMES[p.code]}</span>
+          <span className="flex w-24 items-center gap-2 text-sm font-bold text-stone-900">
+            <img src={`/brand/${p.code}.svg`} alt="" className="h-5 w-5" />
+            {NAMES[p.code]}
+          </span>
           <span
             data-testid={`payment-provider-state-${p.code}`}
             className={`rounded-full px-2 py-0.5 font-semibold ${p.enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-600'}`}

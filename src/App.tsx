@@ -15,6 +15,7 @@ import { ReservationRouteDrawer } from './features/reservations/ReservationRoute
 import { ReservationsPage } from './features/reservations/ReservationsPage';
 import { AnalyticsTabs } from './features/analytics/AnalyticsTabs';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { Spinner } from './components/ui/Spinner';
 
 
 function ProtectedConsole() {
@@ -25,9 +26,7 @@ function ProtectedConsole() {
 
   if (meQuery.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-stone-500">
-        관리자 세션을 확인하고 있습니다...
-      </div>
+      <Spinner label="관리자 세션을 확인하고 있습니다..." className="min-h-screen" />
     );
   }
 

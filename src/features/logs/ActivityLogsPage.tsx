@@ -7,6 +7,7 @@ import { Select } from '../../components/ui/Select';
 import { API_BASE_URL } from '../../config/env';
 import { addDaysYmd, getTodayKst, toKstDateTime } from '../../utils/kst';
 import { changeEntries, formatValue } from './changes';
+import { Spinner } from '../../components/ui/Spinner';
 
 interface ActivityLogRow {
   id: string;
@@ -220,8 +221,8 @@ export function ActivityLogsPage() {
           <tbody className="divide-y divide-stone-100">
             {q.isLoading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                  불러오는 중...
+                <td colSpan={6}>
+                  <Spinner className="py-8" />
                 </td>
               </tr>
             ) : !q.data?.data.length ? (

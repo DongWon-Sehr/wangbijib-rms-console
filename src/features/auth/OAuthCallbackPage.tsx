@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, formatApiError } from '../../api/client';
 import { completeOAuth, queryKeys } from '../../api/queries';
 import { consumeReturnTo } from './returnTo';
+import { Spinner } from '../../components/ui/Spinner';
 
 export function OAuthCallbackPage() {
   const { provider } = useParams<{ provider: string }>();
@@ -65,7 +66,7 @@ export function OAuthCallbackPage() {
             </Link>
           </>
         ) : (
-          <p className="text-sm font-medium text-stone-600">로그인 인증을 확인하고 있습니다...</p>
+          <Spinner label="로그인 인증을 확인하고 있습니다..." className="" />
         )}
       </div>
     </div>

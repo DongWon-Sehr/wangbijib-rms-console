@@ -21,6 +21,7 @@ import {
   type SlotOverride,
   type SlotPreset,
 } from './slots';
+import { Spinner } from '../../components/ui/Spinner';
 
 interface Props {
   me: AdminMe;
@@ -298,8 +299,8 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
           <tbody className="divide-y divide-stone-100">
             {defaultsQ.isLoading ? (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-stone-400">
-                  불러오는 중...
+                <td colSpan={4}>
+                  <Spinner className="py-8" />
                 </td>
               </tr>
             ) : rows.length === 0 ? (
@@ -414,7 +415,7 @@ function SlotsPivotTable({
   loading: boolean;
 }) {
   const { times, cellFor } = pivotSlots(rows);
-  if (loading) return <p className="py-8 text-center text-stone-400">불러오는 중...</p>;
+  if (loading) return <Spinner className="py-8" />;
   if (!times.length) return <p className="py-8 text-center text-stone-400">등록된 슬롯이 없습니다.</p>;
   return (
     <div className="overflow-x-auto" data-testid="slots-pivot">

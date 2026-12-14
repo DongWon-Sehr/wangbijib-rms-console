@@ -159,8 +159,11 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
   await page.goto('/calendar?view=day&date=2026-12-24');
   const grid = page.getByTestId('cal-day-grid');
   await expect(grid.getByRole('columnheader')).toHaveText(['1팀 · 4명', '명동중앙점', '종로점']);
-  await expect(page.getByTestId(`day-cell-${BRANCH_1}-18:00`)).toHaveText('1 / 2팀');
-  await expect(page.getByTestId(`day-cell-${BRANCH_2}-18:00`)).toHaveClass(/red/);
+  // No booked/capacity counts in the day view; the date carries its weekday.
+  await expect(page.getByTestId(`day-cell-${BRANCH_1}-18:00`)).toHaveText('');
+  await expect(grid).not.toContainText('2팀');
+  await expect(page.getByTestId(`day-cell-${BRANCH_2}-18:00`).getByLabel('날짜 지정')).toBeVisible();
+  await expect(page.getByText('2026-12-24 (목)', { exact: true })).toBeVisible();
   await expect(page.getByTestId(`day-cell-${BRANCH_1}-15:00`)).toHaveText('영업 외');
   await expect(grid.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('calendar-day-branches.png'), fullPage: true });
@@ -181,6 +184,10 @@ test('calendar: 지점 전체 선택 해제 shows nothing and sends no request',
   });
   await page.goto('/calendar?view=week&date=2026-12-24');
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
+  // Week view: weekdays on the range and each day, slot times without counts.
+  await expect(page.getByText('2026-12-24 (목) ~ 2026-12-30 (수)', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2026-12-24 (목)' })).toBeVisible();
+  await expect(page.getByText(/^\d\d:\d\d \(\d+\/\d+\)$/)).toHaveCount(0);
   await page.getByTestId('branch-multiselect-trigger').click();
   const before = reqs.length;
   await page.getByTestId('branch-multiselect-panel').getByRole('button', { name: '전체 선택 해제' }).click();

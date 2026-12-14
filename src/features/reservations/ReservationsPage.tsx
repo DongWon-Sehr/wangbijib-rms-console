@@ -34,6 +34,7 @@ import { highlightProps, useRowHighlights } from '../notifications/rowHighlight'
 import { CreateReservationModal } from './CreateReservationModal';
 import { DuplicateGroups } from './DuplicateGroups';
 import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
+import { Spinner } from '../../components/ui/Spinner';
 
 
 const STATUS_FILTER_OPTIONS = ['CONFIRMED', 'NO_SHOW', 'CANCELLED'].map((s) => ({ value: s, label: STATUS_LABELS[s]! }));
@@ -437,8 +438,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           <tbody className="divide-y divide-stone-100">
             {listQuery.isLoading ? (
               <tr>
-                <td colSpan={12} className="py-12 text-center text-stone-400">
-                  불러오는 중...
+                <td colSpan={12}>
+                  <Spinner />
                 </td>
               </tr>
             ) : rows.length === 0 ? (
