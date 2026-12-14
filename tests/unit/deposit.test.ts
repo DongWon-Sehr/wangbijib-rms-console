@@ -4,6 +4,8 @@ import { createIdempotencyKeys } from '../../src/api/idempotency';
 import {
   captureAmountUsd,
   depositLabel,
+  PAYMENT_STATUS_LABELS,
+  providerName,
   dDayLabel,
   daysUntilVisit,
   isNoShowWindowOpen,
@@ -124,5 +126,15 @@ describe('depositLabel (staff-visible deposit states)', () => {
     expect(depositLabel('CAPTURED')).toBe('승인');
     for (const s of ['VOIDED', 'EXPIRED', 'TRANSFERRED']) expect(depositLabel(s, 100)).toBe('가승인 취소');
     expect(depositLabel('CAPTURE_DECLINED', 100)).toBe('승인 거절');
+  });
+
+  it('labels the saved-card states and names the provider only when the API sends one', () => {
+    expect(depositLabel('CARD_SAVED', 100)).toBe('카드 등록');
+    expect(depositLabel('AUTH_FAILED', 100)).toBe('가승인 실패');
+    expect(PAYMENT_STATUS_LABELS.CARD_SAVED).toBe('카드 등록');
+    expect(providerName('paypal')).toBe('PayPal');
+    expect(providerName('stripe')).toBe('Stripe');
+    expect(providerName(null)).toBeNull();
+    expect(providerName(undefined)).toBeNull();
   });
 });

@@ -217,7 +217,7 @@ export function CreateReservationModal({
           )}
 
           <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600">
-            관리자 생성 예약은 즉시 확정되며 보증금(PayPal)이 적용되지 않습니다. 고객 이메일로 확정 메일과 관리 링크가 발송됩니다.
+            관리자 생성 예약은 즉시 확정되며 보증금이 적용되지 않습니다. 고객 이메일로 확정 메일과 관리 링크가 발송됩니다.
           </p>
 
           <div className="flex justify-end gap-2 pt-2">
