@@ -905,3 +905,22 @@ test('payments tab (ADMIN): Stripe turns on only after a passing check; the last
   await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('꺼짐');
   await expect(page.getByTestId('payment-provider-toggle-stripe')).toBeDisabled();
 });
+
+test('branches tab (ADMIN): the all-branches map switch turns the booking-site map on and off', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  let on = false;
+  await page.route('**/api/v1/public/site-settings', (r) => r.fulfill({ json: { data: { allLocationsMap: on } } }));
+  await page.route('**/api/v1/admin/site-settings', async (r) => {
+    on = (r.request().postDataJSON() as { allLocationsMap: boolean }).allLocationsMap;
+    await r.fulfill({ json: { data: { allLocationsMap: on } } });
+  });
+
+  await page.goto('/settings?tab=branches');
+  await expect(page.getByTestId('all-locations-map-state')).toHaveText('꺼짐');
+  await page.getByTestId('all-locations-map-toggle').click();
+  await expect(page.getByTestId('all-locations-map-state')).toHaveText('표시 중');
+  await expect(page.getByText('예약 사이트의 전 지점 지도를 켰습니다.')).toBeVisible();
+  await page.getByTestId('all-locations-map-toggle').click();
+  await expect(page.getByTestId('all-locations-map-state')).toHaveText('꺼짐');
+});
