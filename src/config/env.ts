@@ -1,7 +1,5 @@
-export const APP_ENV = (import.meta.env.VITE_APP_ENV || 'local') as 'local' | 'dev' | 'prod';
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1'
-).replace(/\/$/, '');
-export const BOOKING_URL = (
-  import.meta.env.VITE_BOOKING_URL || 'http://localhost:5174'
-).replace(/\/$/, '');
+// Every value comes from .env (build-time VITE_* variables); vite.config.ts refuses to start without them.
+const env = import.meta.env;
+export const APP_ENV = env.VITE_APP_ENV as 'local' | 'dev' | 'prod';
+export const API_BASE_URL = (env.VITE_API_BASE_URL as string).replace(/\/$/, '');
+export const BOOKING_URL = (env.VITE_BOOKING_URL as string).replace(/\/$/, '');

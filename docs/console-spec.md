@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.66
-**최근작성일:** 2026.12.14 08:53:47
+**버전:** Draft 0.67
+**최근작성일:** 2026.12.14 10:36:46
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -493,7 +493,7 @@
 - **본사 채널 (현재 구현):** `본사 예약 (HQ)`(전 지점 예약 이벤트)·`본사 알림 (ALERT)`(`[업무]`/`[시스템]` 경보) 두 줄, 각각 Chat ID 입력 칸 + `[저장]`(`PATCH /admin/telegram-channels/:code`). 빈 값으로 저장하면 `null`(미설정). 최종 수정 시각·안내 문구·저장 확인 `Dialog` 는 없다. *(동작: 알림 채널이 비어 있으면 경보는 본사 예약 채널로 보내지고, 예약 채널이 비어 있으면 본사 발송이 생략된다.)*
 - **지점 채널:** 이 탭에는 지점 채널 테이블이 없다. 지점 채널 ID는 `지점 · 영업시간` 탭의 `지점 텔레그램 Chat ID` 칸에서만 수정한다.
 - **초기값 안내:** 최초 값은 서버 운영자가 작성한 시드 파일(`seed/telegram-channels.local.json`)에서 적재되며, 시드는 비어 있는 값만 채우므로 이 탭에서 수정한 값은 재시드로 덮어써지지 않는다.
-- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `/opt/wangbijib/.env`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다(화면에 경고 문구·저장 확인 `Dialog` 는 없음 — 구현 예정).
+- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `<배포 경로>/.env`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다(화면에 경고 문구·저장 확인 `Dialog` 는 없음 — 구현 예정).
 - 변경은 감사 로그(대상 `TELEGRAM`, 작업 `TELEGRAM_CHANNEL_UPDATE`; 지점 채널은 `BRANCH_UPDATE`)에 기록된다.
 
 #### 탭 7. 마이그레이션 (`tab=migration`, `MigrationTab` — 슈퍼 관리자 전용)
@@ -746,6 +746,7 @@ export const queryKeys = {
 
 - **환경별 설정 방법:**
   - **로컬 개발(`local`):** 루트의 [`.env.example`](../.env.example)을 `.env`(gitignored)로 복사하여 사용한다.
+  - **코드에 기본값 없음 (2026.12.14):** 설정값은 `.env`(배포는 GitHub Actions 환경 변수)에서만 온다. `.env.example` 에 예시 값이 적힌 항목은 필수, 비어 있는 항목은 선택(기능 꺼짐)이며, 필수 값이 없으면 개발 서버·빌드·단위 테스트가 `Missing env: …` 로 바로 멈춘다(`vite.config.ts` 의 `checkEnv` — 필수 목록을 코드에 따로 두지 않고 `.env.example` 을 읽는다). CI 는 `.env.example` 을 `.env` 로 복사해 쓴다.
   - **`dev` / `prod` 배포:** GitHub Actions(`.github/workflows/deploy.yml`)가 `dev`·`main` 브랜치 push 시 CI 통과 후 빌드해 Cloudflare Pages에 올린다(`wrangler pages deploy`). `VITE_*` 값과 `CF_PAGES_PROJECT` 는 **GitHub Actions Environments** (`dev` / `prod`)의 Variables에, `CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID` 는 Secrets에 등록한다.
 - **보안 및 OAuth 시크릿 배제 원칙:**
   - `VITE_*` 접두사가 붙은 모든 값은 클라이언트 번들에 평문으로 포함되므로 **API 시크릿 키·비공개 토큰·자격증명을 절대 등록하지 않는다.**

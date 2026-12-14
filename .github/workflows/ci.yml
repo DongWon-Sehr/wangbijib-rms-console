@@ -18,6 +18,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # CI runs with the local sample values; .env is the app's only source of settings.
+      - run: cp .env.example .env
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
@@ -47,6 +49,7 @@ jobs:
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
       # typecheck runs in the check job; the preview webServer only needs dist/
+      - run: cp .env.example .env
       - run: pnpm exec vite build
       - run: pnpm test:e2e --reporter=list,html
       - if: failure()
