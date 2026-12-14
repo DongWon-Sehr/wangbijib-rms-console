@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.45
-**최근작성일:** 2026.12.14 14:23:59
+**버전:** Draft 0.46
+**최근작성일:** 2026.12.14 16:45:18
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -111,6 +111,7 @@
 - [x] `409 REAUTHORIZATION_REQUIRED` 전용 안내 + 예약 수정·지점 이동 폼 사전 경고·저장 차단(`(새 방문일 + 2일) 04:00 KST > depositExpiresAt`)
 - [x] 보증금 결제 상세 — 실승인액·환불액·수수료·정산액, 만료일 `D-n`, D+2 자동 해제 안내, 최신 결제 건 + 접힌 이전 이력, 식별자 복사, `VIEWER`·미할당 지점 `MANAGER` 읽기 전용
 - [x] `[재시도]` 는 상세 `depositJobs[]`(api #50)에 `DEAD` 작업이 있을 때만 노출 + `결제 처리 실패` 배지·오류(3줄, 전문은 툴팁), `PENDING`/`RUNNING` 작업은 `재시도 중` 배지 + 시도 횟수·다음 시도 시각·오류 (4.2절)
+- [x] Stripe 카드 저장 후 가승인(2026.12.14, v0.9.0) — 보증금 상태 `CARD_SAVED`(`카드 등록`, 회색 배지·`가승인 예정액`·자동 가승인 안내)·`AUTH_FAILED`(`가승인 실패`, 빨간 배지·재결제 메일 안내), 결제 건 상태 `카드 등록`, 목록 보증금 필터 2종 추가, 두 상태에서 Void·Refund 미노출. 결제사 표시는 `ADMIN` 전용(`payments[].provider` 가 `null` 이면 `결제사` 줄 숨김 + `결제사 수수료` 등 중립 문구), 수동 예약 모달 안내에서 PayPal 문구 제거. 자동 발송 메일 `DEPOSIT_AUTH_FAILED` 는 API 목록 그대로 표시(콘솔 변경 없음). `api:gen` 재생성 (unit `deposit.test.ts`, e2e `deposit.spec.ts`)
 
 ## 5. 운영 기능
 

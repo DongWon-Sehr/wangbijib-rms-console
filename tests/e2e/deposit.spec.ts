@@ -297,7 +297,7 @@ test('visit passed: D+2 auto-void notice; payment history collapsed with copyabl
 });
 
 test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONFLICT reason mapping', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: CAPTURED });
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: withProvider(CAPTURED, null) });
   const reqs: Request[] = [];
   const responses = [
     { status: 409, json: { error: { code: 'CONFLICT', message: 'x', details: { reason: 'ALREADY_PROCESSED' } } } },
@@ -311,6 +311,11 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
   const summary = page.getByTestId('deposit-summary');
   await expect(summary).toContainText('$200.00');
+  // MANAGER gets provider null from the API: no provider line, neutral wording.
+  await expect(page.getByTestId('deposit-provider')).toHaveCount(0);
+  await expect(summary).toContainText('결제사 수수료');
+  await expect(page.getByTestId('danger-deposit')).toContainText('보증금 · 결제사에 즉시 반영되며 되돌릴 수 없습니다.');
+  await expect(page.getByTestId('reservation-drawer')).not.toContainText('PayPal');
   await expect(summary).toContainText('$7.48');
   await expect(summary).toContainText('$192.52');
   await expect(page.getByTestId('payment-active')).toContainText('사유: 노쇼 · 위약금 100%');
@@ -325,6 +330,7 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   await page.screenshot({ path: test.info().outputPath('deposit-refund-dialog.png') });
   await page.getByTestId('deposit-refund-next').click();
   await expect(page.getByTestId('deposit-refund-summary')).toContainText('$100.00 (50%)');
+  await expect(page.getByTestId('deposit-refund-dialog')).toContainText('승인 때 낸 결제사 수수료는');
   await page.getByTestId('deposit-refund-confirm').click();
   await expect(page.getByTestId('deposit-dialog-error')).toHaveText('이미 처리된 보증금입니다. 최신 상태를 확인하세요.');
   await page.getByTestId('deposit-refund-confirm').click();
@@ -334,6 +340,74 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   expect(reqs[0]!.headers()['idempotency-key']).toMatch(UUID);
   // Same payload after a non-mismatch error keeps the key
   expect(reqs[1]!.headers()['idempotency-key']).toBe(reqs[0]!.headers()['idempotency-key']);
+});
+
+const withProvider = <T extends { payments: Record<string, unknown>[] }>(extra: T, provider: string | null) => ({
+  ...extra,
+  payments: extra.payments.map((p) => ({ ...p, provider })),
+});
+
+test('ADMIN sees the provider line and its real name in fee and danger texts', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: withProvider(CAPTURED, 'stripe') });
+  await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
+  await expect(page.getByTestId('deposit-provider')).toHaveText('결제사Stripe');
+  await expect(page.getByTestId('deposit-summary')).toContainText('Stripe 수수료');
+  await expect(page.getByTestId('danger-deposit')).toContainText('보증금 · Stripe에 즉시 반영되며 되돌릴 수 없습니다.');
+  await page.getByTestId('deposit-refund-btn').click();
+  await page.getByTestId('refund-rate-100').check();
+  await page.getByTestId('refund-reason-input').fill('고객 불가항력 사정 확인');
+  await page.getByTestId('deposit-refund-next').click();
+  await expect(page.getByTestId('deposit-refund-dialog')).toContainText('승인 때 낸 Stripe 수수료는');
+});
+
+const savedCardPayment = {
+  ...authorizedPayment,
+  provider: 'stripe',
+  paymentKind: 'INITIAL',
+  authorizationId: null,
+  status: 'CARD_SAVED',
+  authorizedAt: null,
+  expiresAt: null,
+};
+const CARD_SAVED = {
+  pax: 22,
+  depositStatus: 'CARD_SAVED',
+  depositAmountUsd: 220,
+  totalAuthorizedAmountUsd: 0,
+  depositExpiresAt: null,
+  payments: [savedCardPayment],
+};
+
+test('CARD_SAVED (ADMIN): 카드 등록 badge, planned hold amount, provider line, no deposit actions', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: CARD_SAVED });
+  await openDrawer(page, D_MINUS_1);
+  await expect(page.getByTestId('deposit-status-badge')).toHaveText('카드 등록');
+  await expect(page.getByTestId('deposit-status-help')).toHaveText('아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다.');
+  await expect(page.getByTestId('deposit-hold-planned')).toHaveText('가승인 예정액$220.00');
+  await expect(page.getByTestId('deposit-provider')).toHaveText('결제사Stripe');
+  await expect(page.getByTestId('payment-active')).toContainText('카드 등록');
+  // Nothing is held: no void/refund, and cancel/no-show are the plain (no capture) actions.
+  for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn', 'deposit-retry-btn']) {
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  }
+  await expect(page.getByTestId('mark-cancelled-btn')).toHaveText('예약 취소');
+});
+
+test('AUTH_FAILED (MANAGER): 가승인 실패 badge and notice, provider hidden, no deposit actions', async ({ page }) => {
+  await mockConsoleApi(page, {
+    authed: true,
+    role: 'MANAGER',
+    branchIds: [BRANCH_1],
+    reservationExtra: { ...CARD_SAVED, depositStatus: 'AUTH_FAILED', payments: [{ ...savedCardPayment, provider: null, status: 'FAILED' }] },
+  });
+  await openDrawer(page, D_MINUS_1);
+  await expect(page.getByTestId('deposit-status-badge')).toHaveText('가승인 실패');
+  await expect(page.getByTestId('deposit-status-help')).toHaveText('저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다.');
+  await expect(page.getByTestId('deposit-provider')).toHaveCount(0);
+  await expect(page.getByTestId('payment-active')).toContainText('실패');
+  for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn']) {
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  }
 });
 
 test('refunded deposit shows the fee PayPal returned, the fee borne and the settlement after refund', async ({ page }) => {

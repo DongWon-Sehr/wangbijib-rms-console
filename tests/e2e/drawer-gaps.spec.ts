@@ -229,7 +229,7 @@ test('create modal: slot dropdown, no locale select, English-only name validatio
   await page.goto('/reservations');
   await page.getByTestId('open-create-btn').click();
   const modal = page.getByTestId('create-reservation-modal');
-  await expect(modal).toContainText('보증금(PayPal)이 적용되지 않습니다');
+  await expect(modal).toContainText('보증금이 적용되지 않습니다');
   // Text-input fallback renders until effective slots load.
   const slot = page.getByTestId('create-slot-select');
   await expect(slot).toHaveAttribute('aria-haspopup', 'listbox');
