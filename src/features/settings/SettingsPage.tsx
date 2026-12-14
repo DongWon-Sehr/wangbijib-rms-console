@@ -13,6 +13,7 @@ import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
 import { PaymentProvidersTab } from './PaymentProvidersTab';
 import type { OperatingHour } from './operatingHours';
+import { SiteSettingsSwitch } from './SiteSettingsSwitch';
 import { SlotsTab } from './SlotsTab';
 import { UsersTab } from './UsersTab';
 
@@ -185,6 +186,14 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       {/* Branches tab */}
       {tab === 'branches' && (
         <div className="space-y-3">
+          {isAdmin && (
+            <SiteSettingsSwitch
+              onResult={(m, e) => {
+                setMsg(m);
+                setErr(e);
+              }}
+            />
+          )}
           <Select
             value={shownBranch?.id ?? ''}
             onChange={(v) => {
