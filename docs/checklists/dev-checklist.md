@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.41  
-**최근작성일:** 2026.12.14 10:36:46  
+**버전:** Draft 0.42  
+**최근작성일:** 2026.12.14 11:03:50  
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -54,6 +54,7 @@
 - [x] 설정 `결제 연동 관리` 탭(`ADMIN`): PayPal·Stripe 켜기(연동 확인 통과 시)·끄기, 마지막 1곳 끄기 차단, 키 없는 결제사 안내 (`settings-logs.spec.ts`)
 - [x] 캘린더 주간·일간 뷰 점유/정원 숫자 제거, 날짜에 요일 표기; 공통 `Spinner`; 로그아웃 아이콘 `Power` (2026.12.14, `list-calendar.spec.ts`)
 - [x] 메일 템플릿 미리보기 로고 깨짐 수정: CSP `img-src` 에 api·예약 사이트 도메인 추가(로고는 api 가 제공하고 `API_PUBLIC_URL` 설정 전에는 예약 사이트 사본, 미리보기 iframe 이 콘솔 CSP 를 물려받음) (2026.12.14)
+- [x] CSP `img-src` 에서 예약 사이트 도메인 제거: 메일 로고는 발송·미리보기 모두 api 만 제공(api 0.5.2 에서 예약 사이트 사본 대체 로직 삭제) (2026.12.14)
 - [x] 환경변수 기본값 제거(2026.12.14): `.env` 만 읽고 필수 값이 없으면 실행·빌드·테스트 중단(`checkEnv`), `.env.example` 간소화, CI 는 `.env.example` 복사
 - [x] GNB 브랜드: 앱 로고 이미지, 로고·앱 이름 클릭 시 홈 이동 (`account-gnb.spec.ts`)
 - [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 자체 툴팁에 `UI`·`API` 버전 두 줄(`GET /health` `version`), ⓘ 아이콘 클릭 시 다른 곳을 클릭할 때까지 고정 — `AGENTS.md` "앱 버전" 규칙
