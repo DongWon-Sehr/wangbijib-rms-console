@@ -550,6 +550,7 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
+                                depositRetryDeadline: string | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
@@ -662,6 +663,7 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
+                                depositRetryDeadline: string | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
