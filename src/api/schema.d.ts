@@ -299,6 +299,8 @@ export interface paths {
                         policyAgreed: boolean;
                         policyVersion: string;
                         turnstileToken: string;
+                        /** @enum {string} */
+                        paymentProvider?: "paypal" | "stripe";
                         resumePendingToken?: string | null;
                     };
                 };
@@ -324,6 +326,14 @@ export interface paths {
                                     /** @enum {string} */
                                     currency: "USD";
                                     amount: string;
+                                } | null;
+                                stripe: {
+                                    paymentIntentId: string;
+                                    clientSecret: string;
+                                    /** @enum {string} */
+                                    currency: "USD";
+                                    amount: string;
+                                    holdAt: string | null;
                                 } | null;
                                 pendingToken: string | null;
                             };
@@ -536,9 +546,11 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
+                                depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
                                     id: string;
@@ -602,6 +614,8 @@ export interface paths {
                         notes?: string | null;
                         /** Format: email */
                         guestEmail?: string;
+                        /** @enum {string} */
+                        paymentProvider?: "paypal" | "stripe";
                     };
                 };
             };
@@ -644,9 +658,11 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
+                                depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
                                     id: string;
@@ -686,7 +702,7 @@ export interface paths {
                                 /** @enum {boolean} */
                                 requiresAdditionalDeposit: true;
                                 /** @enum {string} */
-                                reauthorizationReason: "PAX_INCREASE" | "DATE_EXPIRY" | "BOTH";
+                                reauthorizationReason: "PAX_INCREASE" | "DATE_EXPIRY" | "BOTH" | "DEPOSIT_RETRY";
                                 reservationCode: string;
                                 currentAuthorizedTotalUsd: number;
                                 newDepositAmountUsd: number;
@@ -703,7 +719,15 @@ export interface paths {
                                     /** @enum {string} */
                                     currency: "USD";
                                     amount: string;
-                                };
+                                } | null;
+                                stripe: {
+                                    paymentIntentId: string;
+                                    clientSecret: string;
+                                    /** @enum {string} */
+                                    currency: "USD";
+                                    amount: string;
+                                    holdAt: string | null;
+                                } | null;
                             };
                         };
                     };
@@ -1180,7 +1204,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1266,7 +1290,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1326,7 +1350,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1406,7 +1430,7 @@ export interface paths {
                                     /** @enum {string} */
                                     status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                     /** @enum {string} */
-                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                     totalAuthorizedAmountUsd: number;
                                     depositAmountUsd: number;
                                     depositCapturedAmountUsd: number | null;
@@ -1482,7 +1506,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1542,7 +1566,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1627,7 +1651,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1687,7 +1711,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1821,7 +1845,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -1881,7 +1905,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -1970,7 +1994,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
                                 depositCapturedAmountUsd: number | null;
@@ -2030,7 +2054,7 @@ export interface paths {
                                     systemTemplateCode: string | null;
                                     recipientEmail: string;
                                     subject: string;
-                                    provider: string;
+                                    provider: string | null;
                                     providerMessageId: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
@@ -2554,9 +2578,10 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED";
                                 /** @enum {string} */
-                                depositStatus: "AUTHORIZED";
+                                depositStatus: "AUTHORIZED" | "CARD_SAVED";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
                             };
                         };
                     };
@@ -2612,6 +2637,7 @@ export interface paths {
                                 depositStatus: string;
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
                             };
                         };
                     };
@@ -2823,6 +2849,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/stripe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stripe webhook receiver with signature verification and idempotency */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payment-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deposit payment providers: keys configured, enabled, last connection check (ADMIN) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                code: "paypal" | "stripe";
+                                configured: boolean;
+                                enabled: boolean;
+                                checkedAt: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payment-providers/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch a payment provider on (after a live connection check) or off (ADMIN) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: "paypal" | "stripe";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                code: "paypal" | "stripe";
+                                configured: boolean;
+                                enabled: boolean;
+                                checkedAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/public/payment-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enabled deposit payment providers */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                providers: ("paypal" | "stripe")[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/branches": {
         parameters: {
             query?: never;
@@ -2892,6 +3088,92 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/site-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Booking-site display switches (all-branches map on Step 1) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                allLocationsMap: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/site-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch a booking-site display option on or off (ADMIN) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        allLocationsMap: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                allLocationsMap: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/admin/branches/{id}": {
@@ -3438,7 +3720,7 @@ export interface paths {
                         subject: string;
                         bodyHtml: string;
                         /** @enum {string} */
-                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED";
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED";
                     };
                 };
             };
@@ -3606,7 +3888,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED";
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED";
                 };
                 cookie?: never;
             };

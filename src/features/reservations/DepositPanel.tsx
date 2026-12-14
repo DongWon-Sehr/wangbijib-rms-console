@@ -14,10 +14,12 @@ import { getTodayKst, toKstDateTime } from '../../utils/kst';
 import {
   CAPTURE_REASON_LABELS,
   DEPOSIT_BADGE_CLASSES,
+  DEPOSIT_HELP,
   depositLabel,
   dDayLabel,
   formatUsd,
   PAYMENT_STATUS_LABELS,
+  providerName,
 } from './deposit';
 
 type Payment = AdminReservationDetail['payments'][number];
@@ -126,6 +128,9 @@ export function DepositPanel({
   const visitPassed = d.reservedDate < getTodayKst();
   const busy = retryMut.isPending;
   const refunded = captured ? (num(captured, 'refundedAmountUsd') ?? 0) : 0;
+  // ADMIN only: the API sends provider null to MANAGER/VIEWER, who get the neutral word instead.
+  const provider = providerName(active?.provider);
+  const help = DEPOSIT_HELP[d.depositStatus];
 
   async function retry() {
     try {
@@ -180,7 +185,12 @@ export function DepositPanel({
       </div>
 
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5" data-testid="deposit-summary">
-        <Field label="가승인액" value={formatUsd(d.totalAuthorizedAmountUsd)} />
+        {d.depositStatus === 'CARD_SAVED' ? (
+          <Field label="가승인 예정액" value={formatUsd(d.depositAmountUsd)} testId="deposit-hold-planned" />
+        ) : (
+          <Field label="가승인액" value={formatUsd(d.totalAuthorizedAmountUsd)} />
+        )}
+        {provider && <Field label="결제사" value={provider} testId="deposit-provider" />}
         {d.depositExpiresAt && (
           <Field
             label="가승인 만료"
@@ -191,7 +201,7 @@ export function DepositPanel({
           <>
             <Field label="승인액" value={money(captured, 'capturedAmountUsd')} />
             <Field label="환불액" value={money(captured, 'refundedAmountUsd')} />
-            <Field label="PayPal 수수료" value={money(captured, 'paypalFeeUsd')} />
+            <Field label={`${providerName(captured.provider) ?? '결제사'} 수수료`} value={money(captured, 'paypalFeeUsd')} />
             <Field label="지점 정산액" value={money(captured, 'netAmountUsd')} />
             {refunded > 0 && <RefundFeeFields p={captured} refunded={refunded} />}
           </>
@@ -220,6 +230,14 @@ export function DepositPanel({
       {d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED' && visitPassed && (
         <p data-testid="deposit-auto-void-notice" className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-blue-900">
           D+2 자동 해제 예정(노쇼는 D+1까지 마킹)
+        </p>
+      )}
+      {help && (
+        <p
+          data-testid="deposit-status-help"
+          className={`rounded-lg px-2.5 py-1.5 ${d.depositStatus === 'AUTH_FAILED' ? 'bg-red-50 text-red-800' : 'bg-stone-100 text-stone-700'}`}
+        >
+          {help}
         </p>
       )}
       {d.depositStatus === 'EXPIRED' && (
@@ -258,7 +276,7 @@ export function DepositPanel({
   );
 }
 
-/** Void / refund buttons, rendered inside the drawer's Danger Zone (irreversible PayPal actions). */
+/** Void / refund buttons, rendered inside the drawer's Danger Zone (irreversible provider actions). */
 export function DepositActions({
   d,
   canAct,
@@ -293,10 +311,11 @@ export function DepositActions({
   const { captured, canVoid, canRefund } = depositFlags(d, canAct, retrying);
   if (!canVoid && !canRefund && !dialog) return null;
   const busy = voidMut.isPending || refundMut.isPending;
+  const providerWord = providerName((captured ?? d.payments[0])?.provider) ?? '결제사';
 
   return (
     <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-2">
-      <p className="font-semibold text-red-800">보증금 · PayPal에 즉시 반영되며 되돌릴 수 없습니다.</p>
+      <p className="font-semibold text-red-800">보증금 · {providerWord}에 즉시 반영되며 되돌릴 수 없습니다.</p>
       {(canVoid || canRefund) && (
         <div className="flex flex-wrap gap-1.5">
           {canVoid && (
@@ -347,6 +366,7 @@ export function DepositActions({
       {dialog === 'refund' && captured && (
         <RefundDialog
           capturedUsd={num(captured, 'capturedAmountUsd') ?? 0}
+          providerWord={providerWord}
           error={<DialogError message={dialogError} onRefresh={onRefresh} />}
           busy={refundMut.isPending}
           onClose={() => openDialog(null)}
@@ -371,7 +391,7 @@ export function DepositActions({
   );
 }
 
-/** Fee PayPal returned on refund and what the store finally bears (capture fee - returned fee). */
+/** Fee the provider returned on refund and what the store finally bears (capture fee - returned fee). */
 function RefundFeeFields({ p, refunded }: { p: Payment; refunded: number }) {
   const fee = num(p, 'paypalFeeUsd');
   const returned = num(p, 'refundedFeeUsd');
@@ -497,12 +517,14 @@ function VoidDialog({
 
 function RefundDialog({
   capturedUsd,
+  providerWord,
   error,
   busy,
   onClose,
   onConfirm,
 }: {
   capturedUsd: number;
+  providerWord: string;
   error: ReactNode;
   busy: boolean;
   onClose: () => void;
@@ -545,7 +567,7 @@ function RefundDialog({
             {formatUsd(amount)} ({rate}%)를 고객 카드로 환불합니다. 환불은 취소할 수 없습니다.
           </p>
           <p className="text-stone-600">
-            승인 때 낸 PayPal 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 보증금 패널에 표시됩니다.
+            승인 때 낸 {providerWord} 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 보증금 패널에 표시됩니다.
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

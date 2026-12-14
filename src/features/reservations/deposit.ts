@@ -60,7 +60,22 @@ export const DEPOSIT_LABELS: Record<string, string> = {
   REFUNDED: '전액 환불',
   CAPTURE_DECLINED: '승인 거절',
   TRANSFERRED: '가승인 취소',
+  CARD_SAVED: '카드 등록',
+  AUTH_FAILED: '가승인 실패',
 };
+
+// Stripe saved-card flow: no money is held in either state, so the panel explains what happens next.
+export const DEPOSIT_HELP: Record<string, string> = {
+  CARD_SAVED: '아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다.',
+  AUTH_FAILED: '저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다.',
+};
+
+const PROVIDER_NAMES: Record<string, string> = { paypal: 'PayPal', stripe: 'Stripe', legacy_squarespace: 'Squarespace' };
+
+/** Payment provider name; the API sends the provider to ADMIN only, so null means "do not name it". */
+export function providerName(provider: unknown): string | null {
+  return typeof provider === 'string' && provider ? (PROVIDER_NAMES[provider] ?? provider) : null;
+}
 
 // Staff sees five states: 가승인 / 부분 승인 / 승인 / 가승인 취소 / 승인 거절 (with amounts when known).
 export function depositLabel(status: string, depositUsd?: number, capturedUsd?: number | null): string {
@@ -77,7 +92,9 @@ export function depositLabel(status: string, depositUsd?: number, capturedUsd?: 
 // List filter: one option per staff-visible state (가승인 취소 covers three DB statuses; API takes CSV).
 export const DEPOSIT_FILTER_OPTIONS: [string, string][] = [
   ['NA', 'N/A (8인 이하)'],
+  ['CARD_SAVED', '카드 등록'],
   ['AUTHORIZED', '가승인'],
+  ['AUTH_FAILED', '가승인 실패'],
   ['CAPTURED', '승인 · 부분 승인'],
   ['VOIDED,EXPIRED,TRANSFERRED', '가승인 취소'],
   ['CAPTURE_DECLINED', '승인 거절'],
@@ -94,10 +111,13 @@ export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {
   REFUNDED: 'bg-teal-50 text-teal-800 border-teal-200',
   CAPTURE_DECLINED: 'bg-red-50 text-red-800 border-red-200',
   TRANSFERRED: 'bg-stone-100 text-stone-600 border-stone-200',
+  CARD_SAVED: 'bg-stone-100 text-stone-600 border-stone-200',
+  AUTH_FAILED: 'bg-red-50 text-red-800 border-red-200',
 };
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   CREATED: '생성',
+  CARD_SAVED: '카드 등록',
   AUTHORIZED: '가승인',
   VOID_PENDING: '취소 대기',
   VOIDED: '가승인 취소',
