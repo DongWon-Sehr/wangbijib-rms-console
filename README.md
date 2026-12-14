@@ -26,7 +26,7 @@
 ## 환경변수 설정
 
 - Vite 정적 SPA 특성상 모든 `VITE_*` 변수는 런타임 `.env` 배포가 아닌 **빌드 시점(Build Time)** 에 번들에 주입됩니다.
-- **로컬 개발:** [`.env.example`](.env.example)을 `.env`(gitignored)로 복사해 `VITE_APP_ENV`, `VITE_API_BASE_URL`, `VITE_BOOKING_URL`을 설정합니다.
+- **로컬 개발:** [`.env.example`](.env.example)을 `.env`(gitignored)로 복사합니다. 코드에 기본값이 없어 `.env` 가 없으면 `pnpm dev`·`pnpm build`·`pnpm test` 가 `Missing env` 로 멈춥니다.
 - **`dev` / `prod` 배포:** GitHub Actions(`.github/workflows/deploy.yml`)가 `dev`·`main` 브랜치 push 시 빌드해 Cloudflare Pages에 올립니다. `VITE_*` 변수는 **GitHub Actions Environments** (`dev` / `prod`)의 Variables에 등록합니다.
 - **보안 주의:** `VITE_*`에는 시크릿 키를 절대 넣지 않습니다. Google · Kakao OAuth Client ID/Secret 및 Redirect URI는 백엔드(`GET /api/v1/admin/auth/oauth/:provider/start`)에서 전담 처리하므로 프론트엔드에는 OAuth 시크릿이 필요하지 않습니다.
 
