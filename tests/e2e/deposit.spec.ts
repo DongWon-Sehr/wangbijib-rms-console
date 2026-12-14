@@ -402,7 +402,7 @@ test('AUTH_FAILED (MANAGER): 가승인 실패 badge and notice, provider hidden,
   });
   await openDrawer(page, D_MINUS_1);
   await expect(page.getByTestId('deposit-status-badge')).toHaveText('가승인 실패');
-  await expect(page.getByTestId('deposit-status-help')).toHaveText('저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다.');
+  await expect(page.getByTestId('deposit-status-help')).toHaveText('저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다. 방문 3일 전 23:59까지 재결제가 없으면 예약이 자동 취소됩니다.');
   await expect(page.getByTestId('deposit-provider')).toHaveCount(0);
   await expect(page.getByTestId('payment-active')).toContainText('실패');
   for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn']) {
