@@ -1,6 +1,7 @@
 import type { DuplicateGroup } from '../../api/queries';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { depositLabel } from './deposit';
+import { Spinner } from '../../components/ui/Spinner';
 
 /** Legacy-style duplicate view: one card per group of upcoming bookings sharing an email or phone. */
 export function DuplicateGroups({
@@ -12,7 +13,7 @@ export function DuplicateGroups({
   loading: boolean;
   onOpen: (id: string) => void;
 }) {
-  if (loading) return <p className="py-12 text-center text-xs text-stone-400">불러오는 중...</p>;
+  if (loading) return <Spinner />;
   if (!groups.length) {
     return <p className="py-12 text-center text-xs text-stone-400">다가오는 예약 중 중복 의심 그룹이 없습니다.</p>;
   }

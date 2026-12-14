@@ -11,17 +11,19 @@ import { apiJson } from './api';
 import { MailTemplatesTab } from './MailTemplatesTab';
 import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
+import { PaymentProvidersTab } from './PaymentProvidersTab';
 import type { OperatingHour } from './operatingHours';
 import { SlotsTab } from './SlotsTab';
 import { UsersTab } from './UsersTab';
 
-type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'users' | 'migration';
+type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'payments' | 'users' | 'migration';
 const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean; superAdminOnly?: boolean }> = [
   { id: 'slots', label: '슬롯 관리' },
   { id: 'branches', label: '지점 · 영업시간 관리' },
   { id: 'mail', label: '메일 템플릿 관리' },
   { id: 'holidays', label: '공휴일 관리' },
   { id: 'telegram', label: '텔레그램 채널 관리', adminOnly: true },
+  { id: 'payments', label: '결제 연동 관리', adminOnly: true },
   { id: 'users', label: '사용자 관리', adminOnly: true },
   { id: 'migration', label: '마이그레이션', superAdminOnly: true },
 ];
@@ -522,6 +524,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
             );
           })}
         </div>
+      )}
+
+      {tab === 'payments' && isAdmin && (
+        <PaymentProvidersTab
+          onResult={(m, e) => {
+            setMsg(m);
+            setErr(e);
+          }}
+        />
       )}
 
       {tab === 'migration' && me.isSuperAdmin && (

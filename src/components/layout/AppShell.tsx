@@ -7,7 +7,7 @@ import {
   ChevronsRight,
   ClipboardList,
   Info,
-  LogOut,
+  Power,
   ScrollText,
   Settings,
   TriangleAlert,
@@ -33,6 +33,7 @@ import { roleLabel } from '../../features/auth/roles';
 import { formatKstFeedTime } from '../../utils/kst';
 import { ModalFrame } from '../ui/ModalFrame';
 import { useDialogLayer } from '../ui/useDialogLayer';
+import { Spinner } from '../ui/Spinner';
 
 const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
   connecting: { text: '실시간 연결 중', dot: 'bg-amber-400' },
@@ -376,7 +377,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   </div>
                   <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
-                      <p className="py-6 text-center text-stone-400">불러오는 중...</p>
+                      <Spinner className="py-6" />
                     ) : !itemsQuery.data?.length ? (
                       <p className="py-6 text-center text-stone-400">확인할 이슈가 없습니다.</p>
                     ) : (
@@ -480,7 +481,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 collapsed ? 'md:w-10 md:px-0' : 'md:flex-1'
               }`}
             >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <Power className="h-3.5 w-3.5" aria-hidden="true" />
               <span className={`hidden sm:inline ${collapsed ? 'md:hidden' : ''}`}>로그아웃</span>
             </button>
             <button

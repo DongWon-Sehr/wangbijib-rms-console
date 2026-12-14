@@ -38,6 +38,7 @@ import { guestNameError, normalizeGuestName } from './guestName';
 import { SendTemplateDialog } from './SendTemplateDialog';
 import { SlotSelect } from './SlotSelect';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
+import { Spinner } from '../../components/ui/Spinner';
 
 
 interface ReservationDrawerProps {
@@ -368,7 +369,7 @@ export function ReservationDrawer({
 
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {detailQuery.isLoading && (
-            <p className="py-12 text-center text-sm text-stone-500">예약 정보를 불러오는 중...</p>
+            <Spinner label="예약 정보를 불러오는 중..." />
           )}
           {detailQuery.error && (
             <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">

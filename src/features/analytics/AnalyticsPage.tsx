@@ -29,6 +29,7 @@ import { useCan } from '../auth/useCan';
 import { formatUsd } from '../reservations/deposit';
 import { apiJson } from '../settings/api';
 import { countryFlag, countryLabel, countrySlices, formatRate, presetRange, rangeError, type AnalyticsOverview, type GroupBy, type Preset } from './analytics';
+import { Spinner } from '../../components/ui/Spinner';
 
 const PRESETS: Array<{ id: Preset; label: string }> = [
   { id: '7d', label: '최근 7일' },
@@ -212,7 +213,9 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
           선택한 지점이 없습니다.
         </div>
       ) : q.isLoading && !invalid ? (
-        <div className={`${card} p-8 text-center text-sm text-stone-500`}>통계를 집계하고 있습니다...</div>
+        <div className={card}>
+          <Spinner label="통계를 집계하고 있습니다..." />
+        </div>
       ) : d && s && !invalid ? (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="analytics-kpis">

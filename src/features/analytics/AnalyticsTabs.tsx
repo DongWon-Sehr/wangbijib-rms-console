@@ -4,6 +4,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import type { AdminMe } from '../../api/queries';
 import { ReloadButton, StatusPage } from '../../components/ui/StatusPage';
 import { apiJson } from '../settings/api';
+import { Spinner } from '../../components/ui/Spinner';
 
 // Recharts lives only in the analytics chunk (console-spec 5.3 6).
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
@@ -14,7 +15,7 @@ const TABS = [
 ];
 const FRAME_CHECK_TICKS = 100; // x 100 ms = 10 s, only reached when the frame never finishes loading
 const FRAME_SETTLE_MS = 100;
-const loading = <div className="p-8 text-center text-sm text-stone-500">통계 화면을 불러오는 중...</div>;
+const loading = <Spinner label="통계 화면을 불러오는 중..." className="py-24" />;
 
 // shortcut: temporary Apps Script page in an iframe, replace with a native page when card-payment analytics are built.
 function CardPaymentStats() {
