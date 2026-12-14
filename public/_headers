@@ -5,4 +5,4 @@
   X-Frame-Options: DENY
   X-Robots-Tag: noindex, nofollow
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com; img-src 'self' data: https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com https://booking.wangbijib-restaurant.com https://dev-booking.wangbijib-restaurant.com; style-src 'self' 'unsafe-inline'; frame-src https://script.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
+  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com; img-src 'self' data: https://api.wangbijib-restaurant.com https://dev-api.wangbijib-restaurant.com; style-src 'self' 'unsafe-inline'; frame-src https://script.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
