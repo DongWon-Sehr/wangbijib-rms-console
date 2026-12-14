@@ -866,7 +866,7 @@ test('branches tab: pasting the Google Maps embed HTML keeps only the embed URL;
   for (const tab of await page.locator('[data-testid^="settings-tab-"]:not([data-testid$="-migration"])').all()) await expect(tab).toHaveText(/ 관리$/);
 });
 
-test('payments tab (ADMIN): Stripe turns on only after a passing check; the last provider cannot be turned off', async ({ page }) => {
+test('payments tab (ADMIN): switching to Stripe needs a passing check and turns PayPal off; the active one has no off button', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
   const state = { paypal: true, stripe: false };
@@ -883,15 +883,17 @@ test('payments tab (ADMIN): Stripe turns on only after a passing check; the last
       await r.fulfill({ status: 422, json: { error: { code: 'PROVIDER_CHECK_FAILED', message: 'Connection check failed: Invalid API Key' } } });
       return;
     }
-    state[code] = enabled;
+    state.paypal = code === 'paypal';
+    state.stripe = code === 'stripe';
     await r.fulfill({ json: { data: list().find((p) => p.code === code) } });
   });
 
   await page.goto('/settings?tab=payments');
   await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('사용 중');
   await expect(page.getByTestId('payment-provider-state-stripe')).toHaveText('꺼짐');
-  // The only enabled provider cannot be switched off.
+  // The active provider cannot be switched off, only replaced.
   await expect(page.getByTestId('payment-provider-toggle-paypal')).toBeDisabled();
+  await expect(page.getByTestId('payment-provider-paypal').getByRole('img', { name: 'PayPal' })).toHaveAttribute('src', '/brand/paypal.svg');
 
   await page.getByTestId('payment-provider-toggle-stripe').click();
   await expect(page.getByText('연동 확인에 실패해 켜지 않았습니다. 서버의 API 키를 확인해 주세요. (Connection check failed: Invalid API Key)')).toBeVisible();
@@ -901,9 +903,12 @@ test('payments tab (ADMIN): Stripe turns on only after a passing check; the last
   await page.getByTestId('payment-provider-toggle-stripe').click();
   await expect(page.getByTestId('payment-provider-state-stripe')).toHaveText('사용 중');
   await expect(page.getByTestId('payment-provider-stripe')).toContainText('마지막 연동 확인: 2026-12-14 10:00:00');
-  await page.getByTestId('payment-provider-toggle-paypal').click();
+  // One at a time: PayPal went off with the switch, and Stripe is now the one without an off button.
   await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('꺼짐');
   await expect(page.getByTestId('payment-provider-toggle-stripe')).toBeDisabled();
+  await page.getByTestId('payment-provider-toggle-paypal').click();
+  await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('사용 중');
+  await expect(page.getByTestId('payment-provider-state-stripe')).toHaveText('꺼짐');
 });
 
 test('branches tab (ADMIN): the all-branches map switch turns the booking-site map on and off', async ({ page }) => {
