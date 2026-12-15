@@ -1,10 +1,10 @@
-import { CreditCard, RotateCw } from 'lucide-react';
+import { CreditCard } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { ApiError, formatApiError, isNetworkError } from '../../api/client';
+import { formatApiError, isNetworkError } from '../../api/client';
 import { createIdempotencyKeys } from '../../api/idempotency';
 import {
+  useCaptureDeposit,
   useRefundDeposit,
-  useRetryDeposit,
   useVoidDeposit,
   type AdminReservationDetail,
 } from '../../api/queries';
@@ -21,6 +21,7 @@ import {
   PAYMENT_STATUS_LABELS,
   providerName,
 } from './deposit';
+import { legacyCapturedPayment } from './legacyTransition';
 
 type Payment = AdminReservationDetail['payments'][number];
 export type DepositProcessing = 'COMPLETED' | 'RETRYING';
@@ -75,22 +76,33 @@ function JobError({ text }: { text: string }) {
 function depositFlags(d: AdminReservationDetail, canAct: boolean, retrying: boolean) {
   const payments = d.payments;
   const captured = payments.find((p) => num(p, 'capturedAmountUsd') != null);
-  // Server outbox state (newest first): DEAD = retries exhausted → [재시도]; PENDING/RUNNING = auto retry in progress.
+  // Server outbox state, latest activity first: the first job is the current one. DEAD there = retries exhausted,
+  // fixed by pressing the original button again; PENDING/RUNNING = auto retry in progress, buttons wait.
   const jobs = d.depositJobs ?? [];
-  const deadJob = jobs.find((j) => j.status === 'DEAD');
+  const failedJob = jobs[0]?.status === 'DEAD' ? jobs[0] : undefined;
   const activeJob = jobs.find((j) => j.status === 'PENDING' || j.status === 'RUNNING');
-  // A cancelled/no-show reservation still holding AUTHORIZED means its capture/void job has not finished.
-  const pending =
-    !deadJob && (retrying || !!activeJob || (d.depositStatus === 'AUTHORIZED' && d.status !== 'CONFIRMED'));
-  const blocked = pending || !!deadJob;
+  const pending = !!activeJob || (retrying && !failedJob);
+  // Still held at the provider: a CANCELLED / NO_SHOW one means its void or capture failed.
+  const held = canAct && !pending && d.depositStatus === 'AUTHORIZED';
+  // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제. Squarespace deposits are refunded by hand, never through a PG.
+  const legacyCaptured = !!legacyCapturedPayment(payments);
   return {
     captured,
-    deadJob,
+    failedJob,
     activeJob,
     pending,
-    canVoid: canAct && !blocked && d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED',
-    canRefund: canAct && !blocked && d.depositStatus === 'CAPTURED' && captured != null,
+    legacyCaptured,
+    canVoid: held,
+    canCapture: held && d.status === 'NO_SHOW',
+    canRefund: canAct && !pending && !legacyCaptured && d.depositStatus === 'CAPTURED' && captured != null,
   };
+}
+
+/** Which original button fixes a failed job, shown only when that button is on screen. */
+function retryButtonLabel(jobType: string, f: ReturnType<typeof depositFlags>): string | null {
+  if (jobType === 'PAYPAL_REFUND') return f.canRefund ? '환불 (Refund)' : null;
+  if (jobType === 'PAYPAL_CAPTURE' && f.canCapture) return '노쇼 위약금 승인';
+  return f.canVoid ? '보증금 환불' : null;
 }
 
 export function DepositPanel({
@@ -99,8 +111,6 @@ export function DepositPanel({
   showPaymentIds,
   retrying,
   onSelectReservation,
-  onResult,
-  onFailure,
 }: {
   d: AdminReservationDetail;
   canAct: boolean;
@@ -109,12 +119,7 @@ export function DepositPanel({
   /** Last money response for this reservation was RETRYING (cleared when the deposit status moves). */
   retrying: boolean;
   onSelectReservation: (id: string) => void;
-  onResult: (message: string, processing?: DepositProcessing) => void;
-  onFailure: (err: unknown, message?: string) => void;
 }) {
-  const retryMut = useRetryDeposit();
-  const keys = useRef(createIdempotencyKeys()).current;
-
   const payments = d.payments;
   if (d.depositStatus === 'NA' && payments.length === 0) {
     return (
@@ -126,27 +131,14 @@ export function DepositPanel({
 
   // Payments arrive newest first; the first one is the active/latest record, the rest are replaced holds.
   const [active, ...history] = payments;
-  const { captured, deadJob, activeJob, pending } = depositFlags(d, canAct, retrying);
-  const showRetry = canAct && !!deadJob;
+  const flags = depositFlags(d, canAct, retrying);
+  const { captured, failedJob, activeJob, pending, legacyCaptured } = flags;
+  const retryWith = failedJob ? retryButtonLabel(failedJob.jobType, flags) : null;
   const visitPassed = d.reservedDate < getTodayKst();
-  const busy = retryMut.isPending;
   const refunded = captured ? (num(captured, 'refundedAmountUsd') ?? 0) : 0;
   // ADMIN only: the API sends provider null to MANAGER/VIEWER, who get the neutral word instead.
   const provider = providerName(active?.provider);
   const help = DEPOSIT_HELP[d.depositStatus];
-
-  async function retry() {
-    try {
-      const res = await keys.run('retry', { id: d.id }, (idempotencyKey) =>
-        retryMut.mutateAsync({ id: d.id, idempotencyKey }),
-      );
-      onResult(`실패한 결제 작업 ${res.retriedCount}건을 다시 대기열에 넣었습니다. 완료되면 자동 갱신됩니다.`);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
-        onFailure(err, '재시도할 실패(DEAD) 작업이 없습니다. 서버가 자동 재시도 중이면 잠시 후 상태를 새로고침하세요.');
-      } else onFailure(err);
-    }
-  }
 
   return (
     <section data-testid="deposit-panel" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 text-xs">
@@ -160,31 +152,19 @@ export function DepositPanel({
               DEPOSIT_BADGE_CLASSES[d.depositStatus] ?? 'bg-stone-100 text-stone-700 border-stone-200'
             }`}
           >
-            {depositLabel(d.depositStatus, d.depositAmountUsd, d.depositCapturedAmountUsd)}
+            {legacyCaptured ? '환불 필요' : depositLabel(d.depositStatus, d.depositAmountUsd, d.depositCapturedAmountUsd)}
           </span>
           {pending && (
             <span data-testid="deposit-retrying-badge" className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
               재시도 중
             </span>
           )}
-          {deadJob && (
+          {failedJob && (
             <span data-testid="deposit-dead-badge" className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
               결제 처리 실패
             </span>
           )}
         </span>
-        {showRetry && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void retry()}
-            data-testid="deposit-retry-btn"
-            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-          >
-            <RotateCw className="h-3.5 w-3.5" />
-            {retryMut.isPending ? '재시도 중...' : '재시도'}
-          </button>
-        )}
       </div>
 
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5" data-testid="deposit-summary">
@@ -226,12 +206,14 @@ export function DepositPanel({
           )}
         </p>
       )}
-      {deadJob && (
-        <p data-testid="deposit-dead-notice" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800 break-words">
-          {JOB_TYPE_LABELS[deadJob.jobType]} 작업이 재시도 한도({deadJob.attempts}회)를 넘겨 중단되었습니다.
-          {deadJob.lastError && <JobError text={deadJob.lastError} />}
-          {canAct ? ' [재시도]로 다시 대기열에 넣을 수 있습니다.' : ''}
-        </p>
+      {failedJob && (
+        <div data-testid="deposit-dead-notice" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800 break-words">
+          <p className="font-semibold">
+            {JOB_TYPE_LABELS[failedJob.jobType]} 실패 · {toKstDateTime(failedJob.updatedAt).slice(0, 16)}
+          </p>
+          {failedJob.lastError && <JobError text={failedJob.lastError} />}
+          {retryWith && <p data-testid="deposit-dead-guide" className="mt-1">아래 [{retryWith}] 버튼으로 다시 처리하세요.</p>}
+        </div>
       )}
       {d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED' && visitPassed && (
         <p data-testid="deposit-auto-void-notice" className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-blue-900">
@@ -313,12 +295,13 @@ export function DepositActions({
   onRefresh: () => void;
 }) {
   const voidMut = useVoidDeposit();
+  const captureMut = useCaptureDeposit();
   const refundMut = useRefundDeposit();
   const keys = useRef(createIdempotencyKeys()).current;
-  const [dialog, setDialog] = useState<'void' | 'refund' | null>(null);
+  const [dialog, setDialog] = useState<'void' | 'capture' | 'refund' | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  function openDialog(next: 'void' | 'refund' | null) {
+  function openDialog(next: 'void' | 'capture' | 'refund' | null) {
     setDialogError(null);
     setDialog(next);
   }
@@ -328,19 +311,24 @@ export function DepositActions({
     if (isNetworkError(err)) onFailure(err);
   }
 
-  const { captured, canVoid, canRefund } = depositFlags(d, canAct, retrying);
-  if (!canVoid && !canRefund && !dialog) return null;
-  const busy = voidMut.isPending || refundMut.isPending;
+  const { captured, canVoid, canCapture, canRefund } = depositFlags(d, canAct, retrying);
+  if (!canVoid && !canCapture && !canRefund && !dialog) return null;
+  const busy = voidMut.isPending || captureMut.isPending || refundMut.isPending;
   const providerWord = providerName((captured ?? d.payments[0])?.provider) ?? '결제사';
 
   return (
     <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-3">
       <DangerGroupHeading title="보증금" note={`${providerWord}에 즉시 반영되며 되돌릴 수 없습니다.`} />
-      {(canVoid || canRefund) && (
+      {(canVoid || canCapture || canRefund) && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {canCapture && (
+            <button type="button" disabled={busy} onClick={() => openDialog('capture')} data-testid="deposit-capture-btn" className={DANGER_BTN}>
+              노쇼 위약금 승인
+            </button>
+          )}
           {canVoid && (
             <button type="button" disabled={busy} onClick={() => openDialog('void')} data-testid="deposit-void-btn" className={DANGER_BTN}>
-              보증금 해제 (Void)
+              보증금 환불
             </button>
           )}
           {canRefund && (
@@ -364,7 +352,27 @@ export function DepositActions({
                 voidMut.mutateAsync({ ...payload, idempotencyKey }),
               );
               openDialog(null);
-              onResult(depositResultNotice('보증금 해제(Void)', res.depositProcessing), res.depositProcessing);
+              onResult(depositResultNotice('보증금 환불', res.depositProcessing), res.depositProcessing);
+            } catch (err) {
+              dialogFail(err);
+            }
+          }}
+        />
+      )}
+      {dialog === 'capture' && (
+        <CaptureDialog
+          d={d}
+          error={<DialogError message={dialogError} onRefresh={onRefresh} />}
+          busy={captureMut.isPending}
+          onClose={() => openDialog(null)}
+          onConfirm={async (reason) => {
+            try {
+              const payload = { id: d.id, ...(reason ? { reason } : {}) };
+              const res = await keys.run('capture', payload, (idempotencyKey) =>
+                captureMut.mutateAsync({ ...payload, idempotencyKey }),
+              );
+              openDialog(null);
+              onResult(depositResultNotice(`노쇼 위약금 승인 (${formatUsd(res.captureAmountUsd)})`, res.depositProcessing), res.depositProcessing);
             } catch (err) {
               dialogFail(err);
             }
@@ -502,13 +510,13 @@ function VoidDialog({
 }) {
   const [reason, setReason] = useState('');
   return (
-    <ModalFrame title="보증금 해제 (Void)" onClose={onClose} busy={busy} testId="deposit-void-dialog">
+    <ModalFrame title="보증금 환불" onClose={onClose} busy={busy} testId="deposit-void-dialog">
       {error}
       <p className="font-semibold text-stone-900">
         가승인액 {formatUsd(d.totalAuthorizedAmountUsd)} 전액을 해제합니다.
       </p>
       <p className="text-stone-600">
-        실제 청구가 일어나지 않아 수수료는 $0입니다. 예약은 확정 상태로 유지됩니다. 카드사 실제 해제는 3~7영업일이 걸릴 수
+        실제 청구가 일어나지 않아 수수료는 $0입니다. 예약 상태는 바뀌지 않습니다. 카드사 실제 해제는 3~7영업일이 걸릴 수
         있습니다.
       </p>
       <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-void-effect">
@@ -521,7 +529,44 @@ function VoidDialog({
         placeholder="메모 (선택)"
         className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
       />
-      <DialogButtons busy={busy} onClose={onClose} confirmLabel="해제 실행" testId="deposit-void-confirm" onConfirm={() => void onConfirm(reason.trim())} />
+      <DialogButtons busy={busy} onClose={onClose} confirmLabel="보증금 환불" testId="deposit-void-confirm" onConfirm={() => void onConfirm(reason.trim())} />
+    </ModalFrame>
+  );
+}
+
+/** No-show 100% capture again, after the capture from 노쇼 확정 failed (reservation stays NO_SHOW). */
+function CaptureDialog({
+  d,
+  error,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  d: AdminReservationDetail;
+  error: ReactNode;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <ModalFrame title="노쇼 위약금 승인" onClose={onClose} busy={busy} testId="deposit-capture-dialog">
+      {error}
+      <p className="font-semibold text-stone-900">
+        가승인액 {formatUsd(d.totalAuthorizedAmountUsd)} 전액(100%)을 노쇼 위약금으로 승인합니다.
+      </p>
+      <p className="text-stone-600">고객 카드에 실제로 청구되며 되돌릴 수 없습니다. 예약 상태(노쇼)는 바뀌지 않습니다.</p>
+      <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-capture-effect">
+        승인이 끝나면 고객에게 보증금 승인 메일, 지점·본사 텔레그램이 발송됩니다.
+      </p>
+      <input
+        type="text"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="메모 (선택)"
+        className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
+      />
+      <DialogButtons busy={busy} onClose={onClose} confirmLabel="노쇼 위약금 승인" testId="deposit-capture-confirm" onConfirm={() => void onConfirm(reason.trim())} />
     </ModalFrame>
   );
 }
