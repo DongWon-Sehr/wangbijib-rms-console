@@ -152,6 +152,9 @@ test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 nee
   await expect(panel).toContainText('$200.00');
   await expect(panel).toContainText('2027-01-03 20:20 (D-11)');
   await expect(page.getByTestId('deposit-retry-btn')).toBeHidden();
+  // Short labels; the deposit consequence is spelled out in the dialog.
+  await expect(page.getByTestId('mark-cancelled-btn')).toHaveText('예약 취소');
+  await expect(page.getByTestId('mark-noshow-btn')).toHaveText('노쇼 확정');
 
   await page.getByTestId('mark-cancelled-btn').click();
   const dialog = page.getByTestId('deposit-status-dialog');
@@ -404,6 +407,7 @@ test('CARD_SAVED (ADMIN): 카드 등록 badge, planned hold amount, provider lin
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
   await expect(page.getByTestId('mark-cancelled-btn')).toHaveText('예약 취소');
+  await expect(page.getByTestId('mark-noshow-btn')).toHaveText('노쇼 확정');
 });
 
 test('AUTH_FAILED (MANAGER): 가승인 실패 badge and notice, provider hidden, no deposit actions', async ({ page }) => {
