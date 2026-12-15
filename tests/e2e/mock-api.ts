@@ -240,6 +240,7 @@ export async function mockConsoleApi(
   await page.route('**/api/v1/admin/reservations/*/status', async (route) => {
     const body = route.request().postDataJSON() as { status: 'CONFIRMED' | 'NO_SHOW' | 'CANCELLED' };
     status = body.status;
+    delete reservationExtra.displayStatus; // API derives VISITED only from CONFIRMED; rows without it fall back to status
     version += 1;
     return route.fulfill({ json: { data: makeReservation() } });
   });

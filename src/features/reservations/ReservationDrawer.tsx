@@ -418,7 +418,7 @@ export function ReservationDrawer({
           {d && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={d.status} testId="drawer-status-badge" className="px-2.5 text-xs" />
+                <StatusBadge status={d.displayStatus ?? d.status} testId="drawer-status-badge" className="px-2.5 text-xs" />
                 <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                   {d.branchNameKo}
                 </span>

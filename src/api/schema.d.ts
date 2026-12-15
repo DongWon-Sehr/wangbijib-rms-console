@@ -400,7 +400,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resend management links for upcoming reservations to the provided email */
+        /** Resend the management link of the upcoming CONFIRMED reservation (404 RESERVATION_LOOKUP_FAILED if none) */
         post: {
             parameters: {
                 query?: never;
@@ -1207,6 +1207,8 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
@@ -1292,6 +1294,8 @@ export interface paths {
                                 guestCountryCode: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
@@ -1433,6 +1437,8 @@ export interface paths {
                                     /** @enum {string} */
                                     status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                     /** @enum {string} */
+                                    displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
+                                    /** @enum {string} */
                                     depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                     totalAuthorizedAmountUsd: number;
                                     depositAmountUsd: number;
@@ -1508,6 +1514,8 @@ export interface paths {
                                 guestCountryCode: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
@@ -1653,6 +1661,8 @@ export interface paths {
                                 guestCountryCode: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
@@ -1848,6 +1858,8 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
@@ -1996,6 +2008,8 @@ export interface paths {
                                 guestCountryCode: string;
                                 /** @enum {string} */
                                 status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED";
                                 totalAuthorizedAmountUsd: number;
