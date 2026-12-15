@@ -509,17 +509,37 @@ test('reservation drawer: full notification timeline with detail view', async ({
   await expect(drawer).toBeHidden();
 });
 
-test('reservation drawer: non-super admin sees only last sent times, no log timeline', async ({ page }) => {
+for (const role of ['ADMIN', 'VIEWER'] as const) {
+test(`reservation drawer: non-super ${role} sees the mail list (summary rows, no detail modal) and no Telegram rows`, async ({ page }) => {
   await mockConsoleApi(page, {
     authed: true,
-    reservationExtra: { lastEmailSentAt: '2026-12-05T03:04:00.000Z', lastTelegramSentAt: null },
+    role,
+    reservationExtra: {
+      lastEmailSentAt: '2026-12-05T03:04:00.000Z',
+      lastTelegramSentAt: null,
+      // Non-super shape: summary fields only, no Telegram logs.
+      emailLogs: [{ id: 'm1', status: 'DELIVERED', systemTemplateCode: 'BOOKING_CONFIRMED', templateId: null, sentAt: '2026-12-05T03:04:00.000Z', createdAt: '2026-12-05T03:04:00.000Z' }],
+      telegramLogs: [],
+    },
   });
   await page.goto(`/reservations/${RES_1}`);
   const drawer = page.getByTestId('reservation-drawer');
   await expect(drawer.getByTestId('last-email-sent-at')).toHaveText('2026-12-05 12:04:00');
-  await expect(drawer.getByTestId('last-telegram-sent-at')).toHaveText('—');
-  await expect(drawer.getByTestId('notification-log-item')).toHaveCount(0);
+  // Telegram is automatic only: no manual resend, no Telegram status or last-sent line.
+  await expect(drawer.getByTestId('last-sent-summary')).not.toContainText('텔레그램');
+  await expect(drawer.getByTestId('tg-resend-btn')).toHaveCount(0);
+  await expect(drawer.getByTestId('drawer-tg-status')).toHaveCount(0);
+  const item = drawer.getByTestId('notification-log-item');
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText('[메일] BOOKING_CONFIRMED');
+  await expect(item).toContainText('DELIVERED');
+  await expect(item).not.toContainText('→');
+  await expect(drawer.getByTestId('notification-log-timeline').getByRole('button')).toHaveCount(0);
+  await item.click();
+  await expect(page.getByTestId('notification-log-detail')).toHaveCount(0);
+  await expect(drawer.getByText('[TG:')).toHaveCount(0);
 });
+}
 
 test('activity logs: default last-7-days period, target/status/search/date filters in URL and request', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });

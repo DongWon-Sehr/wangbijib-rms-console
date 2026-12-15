@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.52
-**최근작성일:** 2026.12.15 14:00:39
+**버전:** Draft 0.53
+**최근작성일:** 2026.12.15 15:28:35
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신은 0.11.1(운영 반영 2026.12.15 — #85 0.10.0 보증금 패널 마스킹 카드 표시·#87 0.11.0·0.11.1 `change_summary` 변수 칩 포함). Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. OpenAPI 타입 CI 드리프트 검증(0절)과 지점 신규 등록·지점 정보 편집·공휴일 이름 수정 화면(5절)은 2026.12.15 v0.11.0 으로 구현했다(운영 반영 2026.12.15). 남은 작업: 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe` — 데이터가 이 시스템 DB·API 에 없어 데이터 원천 결정이 먼저), 직원 가입 승인·권한 브리핑(6절), 레거시 화면 매핑표 확인(6절).
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신은 0.12.0(운영 반영 2026.12.15 — #85 0.10.0 보증금 패널 마스킹 카드 표시·#87 0.11.0·0.11.1 `change_summary` 변수 칩·0.12.0 Danger Zone·메일 로그 전 역할 공개·수동 예약 폼 개편 포함). Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. OpenAPI 타입 CI 드리프트 검증(0절)과 지점 신규 등록·지점 정보 편집·공휴일 이름 수정 화면(5절)은 2026.12.15 v0.11.0 으로 구현했다(운영 반영 2026.12.15). 남은 작업: 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe` — 데이터가 이 시스템 DB·API 에 없어 데이터 원천 결정이 먼저), 직원 가입 승인·권한 브리핑(6절), 레거시 화면 매핑표 확인(6절).
 >
 > **이전 기록 (2026.12.05 17:02 기준):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, ~~DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후~~ 실서버 OAuth 로그인 검증 필요(`dev-admin.` CNAME 연결·응답은 2026.12.15 확인). 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 같은 날 `feat/shared-select`(공용 `Select`로 네이티브 `<select>` 교체, 상태 배지 색 통일, 목록 머리글 가운데 정렬)도 구현 완료·커밋 전, UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
@@ -112,6 +112,13 @@
 - [x] 보증금 결제 상세 — 실승인액·환불액·수수료·정산액, 만료일 `D-n`, D+2 자동 해제 안내, 최신 결제 건 + 접힌 이전 이력, 식별자 복사, `VIEWER`·미할당 지점 `MANAGER` 읽기 전용
 - [x] `[재시도]` 는 상세 `depositJobs[]`(api #50)에 `DEAD` 작업이 있을 때만 노출 + `결제 처리 실패` 배지·오류(3줄, 전문은 툴팁), `PENDING`/`RUNNING` 작업은 `재시도 중` 배지 + 시도 횟수·다음 시도 시각·오류 (4.2절)
 - [x] `가승인 실패` 안내에 자동 취소 기한 문구(2026.12.14, v0.9.1)
+- [x] 결제 식별자 슈퍼 관리자 전용(2026.12.15, v0.12.0) — 보증금 패널 결제 카드의 `orderId` · `authorizationId` · `captureId` · `refundId` 복사 버튼 줄을 `me.isSuperAdmin` 일 때만 표시(`DepositPanel` `showPaymentIds`), 나머지 결제 정보는 모든 역할 그대로. API 변경 없음(식별자는 계속 응답에 포함). `deposit.spec.ts`
+- [x] 화면 문구 `KST` 표기 제거(2026.12.15, v0.12.0) — 드로어·보증금 상태 변경 확인 `방문 일시`, 노쇼 가능 구간 안내 `방문일+1일까지만`, 활동 로그 표 `시각`·상세 `발생 일시`. 시각 계산(`src/utils/kst.ts`)·코드 주석·식별자는 그대로
+- [x] 드로어 Danger Zone 정리(2026.12.15, v0.12.0) — 제목 `Danger Zone` + `예약 상태`·`보증금` 두 묶음(각 회색 한 줄 안내), 사유 입력 `사유` 라벨, 버튼 같은 크기·빨간 테두리 2열(모바일 1열, `DANGER_BTN`), 노쇼 비활성 시 버튼 아래 가능 시간 한 줄. 알림 안내는 각 확인 대화상자로 이동(보증금 해제·환불·`DepositStatusDialog` 최종 확인에 추가). `console-flow.spec.ts`·`deposit.spec.ts`
+- [x] 텔레그램 수동 재발송 제거(2026.12.15, v0.12.0) — 드로어 `이메일 알림` 영역에 메일 발송·`최근 메일 발송` 만 남김(`[텔레그램 재발송]`·대상 선택·쿨다운·텔레그램 상태 배지·`최근 텔레그램 발송` 삭제, `useResendTelegram` 삭제). 슈퍼 관리자 발송 로그 타임라인은 그대로. `drawer-gaps.spec.ts`·`settings-logs.spec.ts`
+- [x] 수동 예약 등록 폼 개편(2026.12.15, v0.12.0) — 기본값 제거(지점 `선택 없음`·날짜·인원·시간), 필수 항목 완료 전 `[예약 등록]` 비활성(`isCreateFormComplete`), 예약 사이트와 같은 국가 번호 + 번호 입력(E.164 변환 `src/utils/phone.ts`)과 아이디 + 도메인 이메일 입력·오타 추천(`src/utils/emailTypo.ts`). unit `create-reservation-form.test.ts`, e2e `drawer-gaps.spec.ts`
+- [x] 메일 발송 목록 모든 역할 표시(2026.12.15, v0.12.0) — 슈퍼 관리자 외에는 요약 행만(클릭·상세 `Dialog` 없음, 텔레그램 행 없음, `NotificationLogTimeline` `detail={false}`), 슈퍼 관리자는 기존대로 메일·텔레그램 + 상세. `settings-logs.spec.ts`·`deposit.spec.ts`
+- [x] 드로어 예약 버전 표시(`v{version} · `) 제거(2026.12.15, v0.12.0) — 요청의 낙관적 잠금 `version` 은 유지
 - [x] 보증금 패널 카드 표시(2026.12.15, v0.10.0) — 요약에 `카드` 줄(`VISA •••• 4206`, 카드 정보가 있는 결제 건만, 모든 역할). `deposit.spec.ts`
 - [x] Stripe 카드 저장 후 가승인(2026.12.14, v0.9.0) — 보증금 상태 `CARD_SAVED`(`카드 등록`, 회색 배지·`가승인 예정액`·자동 가승인 안내)·`AUTH_FAILED`(`가승인 실패`, 빨간 배지·재결제 메일 안내), 결제 건 상태 `카드 등록`, 목록 보증금 필터 2종 추가, 두 상태에서 Void·Refund 미노출. 결제사 표시는 `ADMIN` 전용(`payments[].provider` 가 `null` 이면 `결제사` 줄 숨김 + `결제사 수수료` 등 중립 문구), 수동 예약 모달 안내에서 PayPal 문구 제거. 자동 발송 메일 `DEPOSIT_AUTH_FAILED` 는 API 목록 그대로 표시(콘솔 변경 없음). `api:gen` 재생성 (unit `deposit.test.ts`, e2e `deposit.spec.ts`)
 
