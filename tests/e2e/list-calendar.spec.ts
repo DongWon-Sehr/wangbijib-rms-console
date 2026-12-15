@@ -31,17 +31,17 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   await expect(page.getByTestId('page-size-select')).toHaveAttribute('data-value', '100');
   // Status filter is a multi-select: options use the shared status badge; trigger shows `예약 상태 (n/total)`.
   const statusTrigger = page.getByTestId('status-filter-trigger');
-  await expect(statusTrigger).toContainText('예약 상태 (1/3)');
+  await expect(statusTrigger).toContainText('예약 상태 (1/4)');
   await statusTrigger.click();
   const statusPanel = page.getByTestId('status-filter-panel');
-  await expect(statusPanel.locator('[data-status]')).toHaveText(['확정', '노쇼', '취소']);
-  await statusPanel.getByRole('checkbox').nth(2).click();
+  await expect(statusPanel.locator('[data-status]')).toHaveText(['확정', '방문완료', '노쇼', '취소']);
+  await statusPanel.getByRole('checkbox').nth(3).click();
   await expect(page).toHaveURL(/status=NO_SHOW%2CCANCELLED/);
   await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('NO_SHOW,CANCELLED');
   expect(page.url()).not.toContain('page=3');
-  await expect(statusTrigger).toContainText('예약 상태 (2/3)');
+  await expect(statusTrigger).toContainText('예약 상태 (2/4)');
   await expect(page.getByLabel('예약 상태 초기화')).toHaveCount(0); // no clear (X) button in filter mode
-  await statusPanel.getByRole('checkbox').nth(1).click();
+  await statusPanel.getByRole('checkbox').nth(2).click();
   await expect(page).toHaveURL(/status=CANCELLED/);
   await page.keyboard.press('Escape');
 
@@ -57,7 +57,7 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   await expect.poll(() => reqs.at(-1)!.searchParams.get('pageSize')).toBe('200');
 
   await page.reload();
-  await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (1/3)');
+  await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (1/4)');
   // Partial selection shows only 전체 선택; clearing the last box leaves (0/3), no list request, empty table.
   await page.getByTestId('status-filter-trigger').click();
   const panel = page.getByTestId('status-filter-panel');
@@ -65,7 +65,7 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   const before = reqs.length;
   await panel.getByRole('checkbox', { checked: true }).click();
   await expect(page).toHaveURL(/status=none/);
-  await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (0/3)');
+  await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (0/4)');
   await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(page.getByTestId('list-total')).toHaveText('총 0 건');
   expect(reqs.length).toBe(before);
@@ -77,9 +77,35 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   await panel.getByRole('button', { name: '전체 선택 해제' }).click();
   await expect(page).toHaveURL(/status=none/);
   await panel.getByRole('button', { name: '전체 선택', exact: true }).click();
-  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(4);
   expect(new URL(page.url()).searchParams.get('status')).toBeNull();
   await expect(page.getByTestId('page-size-select')).toHaveAttribute('data-value', '200');
+});
+
+test('방문완료: VISITED badge in list and drawer; filter sends VISITED; danger zone still works', async ({ page }) => {
+  // 2026-12-24 18:10 KST = visit (18:00) + 10 min: the API reports displayStatus VISITED, DB status stays CONFIRMED.
+  await page.clock.setFixedTime(new Date('2026-12-24T09:10:00.000Z'));
+  await mockConsoleApi(page, { authed: true, reservationExtra: { displayStatus: 'VISITED' } });
+  const reqs = listRequests(page);
+  await page.goto('/reservations');
+  const row = page.locator('[data-testid="res-row-WBJ-8K3P2M"]:visible, [data-testid="res-card-WBJ-8K3P2M"]:visible').first();
+  await expect(row.locator('[data-status="VISITED"]')).toHaveText('방문완료');
+
+  await page.getByTestId('status-filter-trigger').click();
+  await page.getByTestId('status-filter-panel').getByRole('button', { name: '전체 선택 해제' }).click();
+  await page.getByTestId('status-filter-panel').getByRole('checkbox').nth(1).click();
+  await expect(page).toHaveURL(/status=VISITED/);
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('VISITED');
+  await page.keyboard.press('Escape');
+
+  await row.click();
+  await expect(page.getByTestId('drawer-status-badge')).toHaveText('방문완료');
+  // Still CONFIRMED in DB: 노쇼 확정 (window open) and 예약 취소 stay available.
+  await expect(page.getByTestId('mark-noshow-btn')).toBeEnabled();
+  await expect(page.getByTestId('mark-cancelled-btn')).toBeEnabled();
+  await page.getByTestId('mark-noshow-btn').click();
+  await page.getByTestId('confirm-status-submit').click();
+  await expect(page.getByTestId('drawer-status-badge')).toHaveText('노쇼');
 });
 
 test('bounced chip: count from /admin/emails/bounced, ignores date range, "지난 건 포함"', async ({ page }) => {
@@ -211,13 +237,13 @@ test('calendar: day view via URL, cancelled toggle, month click drills into the 
     view: 'day',
     dateFrom: '2026-12-24',
     dateTo: '2026-12-24',
-    status: 'CONFIRMED,NO_SHOW',
+    status: 'CONFIRMED,VISITED,NO_SHOW',
   });
 
   await page.getByTestId('cal-show-cancelled').click();
   await expect(page.getByTestId('cal-show-cancelled')).toBeChecked();
   await expect(page).toHaveURL(/showCancelled=true/);
-  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('CONFIRMED,NO_SHOW,CANCELLED');
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('CONFIRMED,VISITED,NO_SHOW,CANCELLED');
 
   await page.getByRole('button', { name: '다음 기간' }).click();
   await expect(page).toHaveURL(/date=2026-12-25/);

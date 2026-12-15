@@ -58,6 +58,7 @@ interface WeekDayRow {
       guestName: string;
       pax: number;
       status: string;
+      displayStatus?: string; // absent from an API older than 0.12.0
     }>;
   }>;
 }
@@ -139,7 +140,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
       dateTo: range.to,
       ...(branchParam && !noneSelected ? { branchIds: branchParam } : {}),
       // Spec default hides cancelled; the toggle adds them. Unpaid holds are never returned to staff.
-      status: showCancelled ? 'CONFIRMED,NO_SHOW,CANCELLED' : 'CONFIRMED,NO_SHOW',
+      status: showCancelled ? 'CONFIRMED,VISITED,NO_SHOW,CANCELLED' : 'CONFIRMED,VISITED,NO_SHOW',
     },
     !noneSelected,
   );
@@ -392,7 +393,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                           data-testid={`cal-chip-${r.reservationCode}`}
                           data-highlight={hl['data-highlight']}
                           className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 ${
-                            STATUS_BADGE_CLASSES[r.status] ?? 'bg-stone-100 text-stone-700'
+                            STATUS_BADGE_CLASSES[r.displayStatus ?? r.status] ?? 'bg-stone-100 text-stone-700'
                           } ${hl.className}`}
                         >
                           {r.guestName} ({r.pax}명) · {r.branchNameKo}
@@ -513,7 +514,7 @@ function DayBranchGrid({
                             data-testid={`cal-chip-${r.reservationCode}`}
                             data-highlight={hl['data-highlight']}
                             className={`rounded-lg border px-2 py-0.5 text-left text-[11px] font-semibold hover:opacity-85 ${
-                              STATUS_BADGE_CLASSES[r.status] ?? 'bg-stone-100 text-stone-700'
+                              STATUS_BADGE_CLASSES[r.displayStatus ?? r.status] ?? 'bg-stone-100 text-stone-700'
                             } ${hl.className}`}
                           >
                             {r.guestName} ({r.pax}명)

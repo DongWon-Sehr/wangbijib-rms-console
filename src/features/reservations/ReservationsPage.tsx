@@ -37,7 +37,7 @@ import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 import { Spinner } from '../../components/ui/Spinner';
 
 
-const STATUS_FILTER_OPTIONS = ['CONFIRMED', 'NO_SHOW', 'CANCELLED'].map((s) => ({ value: s, label: STATUS_LABELS[s]! }));
+const STATUS_FILTER_OPTIONS = ['CONFIRMED', 'VISITED', 'NO_SHOW', 'CANCELLED'].map((s) => ({ value: s, label: STATUS_LABELS[s]! }));
 const DEPOSIT_OPTIONS = DEPOSIT_FILTER_OPTIONS.map(([value, label]) => ({ value, label }));
 /** URL holds a comma list of API values; an option (which may group several values) is selected when all its values are present. */
 const selectedOf = (options: { value: string }[], param: string) => {
@@ -514,7 +514,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   </td>
                   <td className="px-3 py-3.5 text-center font-bold text-stone-900">{r.pax}</td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
-                    <StatusBadge status={r.status} />
+                    <StatusBadge status={r.displayStatus ?? r.status} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
                     <span className="inline-block rounded-lg border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
@@ -561,7 +561,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>
-              <StatusBadge status={r.status} />
+              <StatusBadge status={r.displayStatus ?? r.status} />
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <span>
