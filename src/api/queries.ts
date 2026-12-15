@@ -173,6 +173,23 @@ export function useMarkReservationRead() {
   });
 }
 
+// Per-admin: marks every unread reservation in the given branches (all permitted when omitted) as read.
+export function useMarkAllReservationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (branchIds?: string) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/read-all', {
+        params: { query: branchIds ? { branchIds } : {} },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservation'] });
+    },
+  });
+}
+
 export function useCreateAdminReservation() {
   const qc = useQueryClient();
   return useMutation({

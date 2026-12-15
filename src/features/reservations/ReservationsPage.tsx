@@ -16,6 +16,7 @@ import {
   useBouncedEmails,
   useBranches,
   useDuplicateGroups,
+  useMarkAllReservationsRead,
   type AdminMe,
   type ListReservationsQuery,
 } from '../../api/queries';
@@ -35,6 +36,22 @@ import { CreateReservationModal } from './CreateReservationModal';
 import { DuplicateGroups } from './DuplicateGroups';
 import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 import { Spinner } from '../../components/ui/Spinner';
+import { ModalFrame } from '../../components/ui/ModalFrame';
+
+/** Per-admin unread marker, styled like the legacy admin's `N` badge (solid red, pulse only without reduced motion). */
+function NewBadge() {
+  return (
+    <span
+      role="img"
+      aria-label="읽지 않은 예약"
+      title="읽지 않은 예약"
+      data-testid="new-badge"
+      className="shrink-0 rounded bg-red-500 px-1.5 py-0.5 font-sans text-[10px] leading-none font-bold text-white motion-safe:animate-pulse"
+    >
+      NEW
+    </span>
+  );
+}
 
 
 const STATUS_FILTER_OPTIONS = ['CONFIRMED', 'VISITED', 'NO_SHOW', 'CANCELLED'].map((s) => ({ value: s, label: STATUS_LABELS[s]! }));
@@ -109,6 +126,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const openReservation = (id: string) => navigate({ pathname: `/reservations/${id}`, search: location.search });
   const [createOpen, setCreateOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const markAllRead = useMarkAllReservationsRead();
+  const [readAllConfirm, setReadAllConfirm] = useState(false);
 
   const permittedBranches = useMemo(
     () => (branchesQuery.data ?? []).filter((b) => can.canAccessBranch(b.id)),
@@ -361,6 +380,16 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
 
         {/* Right actions: count + refresh + manual create */}
         <div className="ml-auto flex items-center gap-2">
+          {rows.some((r) => !r.isRead) && (
+            <button
+              type="button"
+              onClick={() => setReadAllConfirm(true)}
+              data-testid="read-all-btn"
+              className="inline-flex h-10 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              전체 읽음
+            </button>
+          )}
           <span className="text-xs font-bold text-stone-700" data-testid="list-total">
             총 <span className="text-[#8B2635]">{meta?.total ?? 0}</span> 건
           </span>
@@ -455,21 +484,9 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   onClick={() => openReservation(r.id)}
                   data-testid={`res-row-${r.reservationCode}`}
                   data-highlight={highlightProps(highlights[r.id])['data-highlight']}
-                  className={`cursor-pointer transition hover:bg-stone-50 ${
-                    !r.isRead ? 'bg-amber-50/35' : ''
-                  } ${highlightProps(highlights[r.id]).className}`}
+                  className={`cursor-pointer transition hover:bg-stone-50 ${highlightProps(highlights[r.id]).className}`}
                 >
-                  <td className="px-3 py-3.5 text-center font-mono text-stone-500">
-                    <span className="inline-flex items-center gap-1">
-                      {!r.isRead && (
-                        <span
-                          className="inline-block h-1.5 w-1.5 rounded-full bg-[#8B2635]"
-                          aria-label="안 읽음"
-                        />
-                      )}
-                      {(page - 1) * pageSize + idx + 1}
-                    </span>
-                  </td>
+                  <td className="px-3 py-3.5 text-center font-mono text-stone-500">{(page - 1) * pageSize + idx + 1}</td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
                     <div className="font-mono font-bold text-stone-900">{r.reservedDate}</div>
                     <div className="font-mono text-[11px] text-stone-500">{r.slotTime}</div>
@@ -486,7 +503,10 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                         </span>
                       )}
                     </div>
-                    <div className="font-mono text-[10px] text-stone-400">{r.reservationCode}</div>
+                    <div className="flex items-center gap-1 font-mono text-[10px] text-stone-400">
+                      <span>{r.reservationCode}</span>
+                      {!r.isRead && <NewBadge />}
+                    </div>
                   </td>
                   <td className="px-3 py-3.5 text-stone-600">
                     <span className="inline-flex items-center gap-1">
@@ -555,12 +575,13 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             onClick={() => openReservation(r.id)}
             data-testid={`res-card-${r.reservationCode}`}
             data-highlight={highlightProps(highlights[r.id])['data-highlight']}
-            className={`block w-full rounded-2xl border border-[#E7E2DA] bg-white p-4 text-left ${
-              !r.isRead ? 'ring-1 ring-[#8B2635]/40' : ''
-            } ${highlightProps(highlights[r.id]).className}`}
+            className={`block w-full rounded-2xl border border-[#E7E2DA] bg-white p-4 text-left ${highlightProps(highlights[r.id]).className}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>
+              <span className="flex items-center gap-1.5">
+                <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>
+                {!r.isRead && <NewBadge />}
+              </span>
               <StatusBadge status={r.displayStatus ?? r.status} />
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-900">
@@ -619,6 +640,39 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
       )}
 
         </>
+      )}
+
+      {readAllConfirm && (
+        <ModalFrame title="전체 읽음" onClose={() => setReadAllConfirm(false)} busy={markAllRead.isPending} testId="read-all-dialog">
+          <p className="text-stone-700">
+            {branchParam ? '선택한 지점' : '볼 수 있는 모든 지점'}의 읽지 않은 예약을 모두 읽음 처리하시겠습니까? 날짜·검색 등 다른
+            필터와 관계없이 적용되며, 내 계정에서만 읽음으로 바뀝니다.
+          </p>
+          {markAllRead.error && (
+            <p role="alert" className="text-red-700">
+              {formatApiError(markAllRead.error)}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={markAllRead.isPending}
+              onClick={() => setReadAllConfirm(false)}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={markAllRead.isPending}
+              data-testid="read-all-confirm-btn"
+              onClick={() => markAllRead.mutate(branchParam || undefined, { onSuccess: () => setReadAllConfirm(false) })}
+              className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
+            >
+              {markAllRead.isPending ? '처리 중...' : '전체 읽음'}
+            </button>
+          </div>
+        </ModalFrame>
       )}
 
       <CreateReservationModal
