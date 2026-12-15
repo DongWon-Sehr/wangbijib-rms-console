@@ -2,15 +2,15 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.48
-**최근작성일:** 2026.12.15 08:34:30
+**버전:** Draft 0.49
+**최근작성일:** 2026.12.15 09:07:39
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.07):** `dev`·`main`(운영) 모두 배포 완료 — 첫 운영 릴리스 #48(2026.12.07), 이어서 #50(자동 발송 메일 리치 에디터·표 행 `값 없으면 숨김`·고객당 방문 예정 1건 안내). 현재 `dev`와 `main` 내용이 같다. 2026.12.06 작업(결제 대기 숨김 #39, 공용 `Select`·`MultiSelect`·사이드바 GNB·계정 설정·상태 변경 확인·슈퍼 관리자·마이그레이션 메뉴·통계/캘린더/이슈 알림 정리 #43, 메일 템플릿 편집 #45, 중복 의심 그룹 #46, 보증금 Danger Zone #47)도 모두 반영됐다. 남은 작업: 운영 도메인 전환·직원 브리핑, 아래 블로커/보류 항목.
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신 릴리스 #84(0.9.1, `admin.` 응답 확인). `dev`에는 #85(0.10.0, 보증금 패널 마스킹 카드 표시)가 더 있고 다음 릴리스에서 운영 반영. Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. 남은 작업: OpenAPI 타입 CI 드리프트 검증(0절), 지점 신규 등록·지점 정보 편집 화면(5절), 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe`), 직원 가입 승인·권한 브리핑(6절).
 >
-> **이전 기록 (2026.12.05 17:02 기준):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후 실서버 OAuth 로그인 검증 필요. 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 같은 날 `feat/shared-select`(공용 `Select`로 네이티브 `<select>` 교체, 상태 배지 색 통일, 목록 머리글 가운데 정렬)도 구현 완료·커밋 전, UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
+> **이전 기록 (2026.12.05 17:02 기준):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, ~~DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후~~ 실서버 OAuth 로그인 검증 필요(`dev-admin.` CNAME 연결·응답은 2026.12.15 확인). 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 같은 날 `feat/shared-select`(공용 `Select`로 네이티브 `<select>` 교체, 상태 배지 색 통일, 목록 머리글 가운데 정렬)도 구현 완료·커밋 전, UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
 
 ---
@@ -45,7 +45,7 @@
 ## 0. 뼈대
 
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([console-spec.md](../console-spec.md) 5.1·5.2절)
-- [ ] `.env.example` 기준 로컬 `.env` 설정 (5.5절)
+- [x] `.env.example` 기준 로컬 `.env` 설정 (5.5절)
 - [x] `openapi.json` 기반 API 타입 생성(`pnpm api:gen` → `src/api/schema.d.ts`) (5.4절)
 - [ ] OpenAPI 타입 CI 드리프트 검증 — `ci.yml` 에 재생성·`git diff` 단계 없음, 구현 예정 (5.4절)
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 데스크톱·모바일 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
@@ -62,7 +62,7 @@
 - [x] GNB 브랜드: 앱 로고 이미지, 로고·앱 이름 클릭 시 홈 이동 (`account-gnb.spec.ts`)
 - [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 자체 툴팁에 `UI`·`API` 버전 두 줄(`GET /health` `version`), ⓘ 아이콘 클릭 시 다른 곳을 클릭할 때까지 고정 — `AGENTS.md` "앱 버전" 규칙
 - [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
-- [x] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포 (`dev-admin.` CNAME 전환 대기)
+- [x] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포 (`dev-admin.` CNAME 연결 완료, 응답 확인 2026.12.15)
 
 ## 2. 관리자 로그인 · 예약 관리
 
@@ -152,6 +152,6 @@
 
 ## 6. 전환
 
-- [ ] prod Pages 배포, `admin.` CNAME
+- [x] prod Pages 배포, `admin.` CNAME *(첫 운영 릴리스 #48 2026.12.07, 최신 #84 — `admin.` CNAME·응답 200 확인 2026.12.15)*
 - [ ] 직원 가입 승인·역할별 권한 브리핑 (setup-checklist 3절)
 - [ ] 레거시 화면 매핑표 확인 (6절)
