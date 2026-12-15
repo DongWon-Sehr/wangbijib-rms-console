@@ -29,8 +29,19 @@ const LABELS: Record<string, string> = {
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
-/** Email + Telegram send history, newest first; each entry opens the full record. */
-export function NotificationLogTimeline({ emailLogs, telegramLogs }: { emailLogs: LogRecord[]; telegramLogs: LogRecord[] }) {
+/**
+ * Email + Telegram send history, newest first. With `detail` (super admin) each entry opens the full record;
+ * without it rows are plain text (non-super admins get summary fields only).
+ */
+export function NotificationLogTimeline({
+  emailLogs,
+  telegramLogs,
+  detail = true,
+}: {
+  emailLogs: LogRecord[];
+  telegramLogs: LogRecord[];
+  detail?: boolean;
+}) {
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState<Entry | null>(null);
 
@@ -43,24 +54,36 @@ export function NotificationLogTimeline({ emailLogs, telegramLogs }: { emailLogs
 
   return (
     <div className="space-y-1 border-t border-stone-100 pt-2 text-[11px] text-stone-600" data-testid="notification-log-timeline">
-      {visible.map((e, i) => (
-        <button
-          key={str(e.log.id) || i}
-          type="button"
-          onClick={() => setOpen(e)}
-          data-testid="notification-log-item"
-          className="flex w-full items-start justify-between gap-2 rounded px-1 py-0.5 text-left hover:bg-stone-50"
-        >
-          <span className="min-w-0 break-words">
-            <span className="font-mono text-stone-400">{toKstDateTime(str(e.log.createdAt)).slice(0, 16)} </span>
-            {e.kind === 'mail'
-              ? `[메일] ${str(e.log.systemTemplateCode) || 'MANUAL'} → ${str(e.log.recipientEmail)}`
-              : `[TG:${str(e.log.targetType)}] ${str(e.log.eventType)}`}
-            {e.log.errorMessage ? <span data-testid="timeline-error" title={str(e.log.errorMessage)} className="line-clamp-3 text-rose-700 [overflow-wrap:anywhere]">{str(e.log.errorMessage)}</span> : null}
-          </span>
-          <span className="shrink-0 font-semibold">{str(e.log.status)}</span>
-        </button>
-      ))}
+      {visible.map((e, i) => {
+        const content = (
+          <>
+            <span className="min-w-0 break-words">
+              <span className="font-mono text-stone-400">{toKstDateTime(str(e.log.createdAt)).slice(0, 16)} </span>
+              {e.kind === 'mail'
+                ? `[메일] ${str(e.log.systemTemplateCode) || 'MANUAL'}${e.log.recipientEmail ? ` → ${str(e.log.recipientEmail)}` : ''}`
+                : `[TG:${str(e.log.targetType)}] ${str(e.log.eventType)}`}
+              {e.log.errorMessage ? <span data-testid="timeline-error" title={str(e.log.errorMessage)} className="line-clamp-3 text-rose-700 [overflow-wrap:anywhere]">{str(e.log.errorMessage)}</span> : null}
+            </span>
+            <span className="shrink-0 font-semibold">{str(e.log.status)}</span>
+          </>
+        );
+        const cls = 'flex w-full items-start justify-between gap-2 rounded px-1 py-0.5 text-left';
+        return detail ? (
+          <button
+            key={str(e.log.id) || i}
+            type="button"
+            onClick={() => setOpen(e)}
+            data-testid="notification-log-item"
+            className={`${cls} hover:bg-stone-50`}
+          >
+            {content}
+          </button>
+        ) : (
+          <div key={str(e.log.id) || i} data-testid="notification-log-item" className={cls}>
+            {content}
+          </div>
+        );
+      })}
       {entries.length > RECENT && (
         <button
           type="button"

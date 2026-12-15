@@ -167,7 +167,7 @@ test('status changes need confirmation (danger zone); ADMIN can restore a cancel
     if (r.method() === 'PATCH' && r.url().endsWith('/status')) bodies.push(r.postDataJSON());
   });
   await page.goto(`/reservations/${RES_1}`);
-  await expect(page.getByTestId('danger-zone')).toContainText('알림이 바로 발송됩니다');
+  await expect(page.getByTestId('danger-zone')).toContainText('변경 즉시 저장되고 알림이 발송됩니다.');
 
   // Closing the dialog sends nothing
   await page.getByTestId('mark-cancelled-btn').click();

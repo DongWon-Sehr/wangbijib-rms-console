@@ -96,6 +96,7 @@ function depositFlags(d: AdminReservationDetail, canAct: boolean, retrying: bool
 export function DepositPanel({
   d,
   canAct,
+  showPaymentIds,
   retrying,
   onSelectReservation,
   onResult,
@@ -103,6 +104,8 @@ export function DepositPanel({
 }: {
   d: AdminReservationDetail;
   canAct: boolean;
+  /** Super admin only: payment provider ids (orderId · authorizationId · captureId · refundId). */
+  showPaymentIds: boolean;
   /** Last money response for this reservation was RETRYING (cleared when the deposit status moves). */
   retrying: boolean;
   onSelectReservation: (id: string) => void;
@@ -261,13 +264,13 @@ export function DepositPanel({
 
       {active && (
         <div className="space-y-2 border-t border-amber-200/70 pt-2">
-          <PaymentCard p={active} testId="payment-active" />
+          <PaymentCard p={active} showIds={showPaymentIds} testId="payment-active" />
           {history.length > 0 && (
             <details data-testid="payment-history">
               <summary className="cursor-pointer font-semibold text-stone-600">이전 가승인 이력 ({history.length})</summary>
               <div className="mt-2 space-y-2">
                 {history.map((p, i) => (
-                  <PaymentCard key={String(p.id ?? i)} p={p} />
+                  <PaymentCard key={String(p.id ?? i)} p={p} showIds={showPaymentIds} />
                 ))}
               </div>
             </details>
@@ -276,6 +279,20 @@ export function DepositPanel({
       )}
 
     </section>
+  );
+}
+
+/** Shared look of every Danger Zone button (red outline; the theme colour is reserved for primary actions). */
+export const DANGER_BTN =
+  'w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50';
+
+/** One Danger Zone group: small heading plus one muted line. */
+export function DangerGroupHeading({ title, note }: { title: string; note: string }) {
+  return (
+    <div>
+      <h4 className="text-[13px] font-semibold text-stone-900">{title}</h4>
+      <p className="text-stone-500">{note}</p>
+    </div>
   );
 }
 
@@ -317,29 +334,17 @@ export function DepositActions({
   const providerWord = providerName((captured ?? d.payments[0])?.provider) ?? '결제사';
 
   return (
-    <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-2">
-      <p className="font-semibold text-red-800">보증금 · {providerWord}에 즉시 반영되며 되돌릴 수 없습니다.</p>
+    <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-3">
+      <DangerGroupHeading title="보증금" note={`${providerWord}에 즉시 반영되며 되돌릴 수 없습니다.`} />
       {(canVoid || canRefund) && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {canVoid && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => openDialog('void')}
-              data-testid="deposit-void-btn"
-              className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100"
-            >
+            <button type="button" disabled={busy} onClick={() => openDialog('void')} data-testid="deposit-void-btn" className={DANGER_BTN}>
               보증금 해제 (Void)
             </button>
           )}
           {canRefund && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => openDialog('refund')}
-              data-testid="deposit-refund-btn"
-              className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-800 hover:bg-blue-100"
-            >
+            <button type="button" disabled={busy} onClick={() => openDialog('refund')} data-testid="deposit-refund-btn" className={DANGER_BTN}>
               환불 (Refund)
             </button>
           )}
@@ -424,7 +429,7 @@ function Field({ label, value, testId }: { label: string; value: string; testId?
   );
 }
 
-function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
+function PaymentCard({ p, showIds, testId }: { p: Payment; showIds: boolean; testId?: string }) {
   const status = String(p.status ?? '');
   const kind = p.paymentKind === 'INCREMENTAL' ? '추가 가승인(증원·날짜 연기)' : '최초 가승인';
   const reason = str(p, 'captureReason');
@@ -450,7 +455,7 @@ function PaymentCard({ p, testId }: { p: Payment; testId?: string }) {
     const v = str(p, k);
     return v ? [`${l} ${toKstDateTime(v).slice(0, 16)}`] : [];
   });
-  const ids = (['orderId', 'authorizationId', 'captureId', 'refundId'] as const).flatMap((k) => {
+  const ids = (showIds ? (['orderId', 'authorizationId', 'captureId', 'refundId'] as const) : []).flatMap((k) => {
     const v = str(p, k);
     return v ? [[k, v] as const] : [];
   });
@@ -505,6 +510,9 @@ function VoidDialog({
       <p className="text-stone-600">
         실제 청구가 일어나지 않아 수수료는 $0입니다. 예약은 확정 상태로 유지됩니다. 카드사 실제 해제는 3~7영업일이 걸릴 수
         있습니다.
+      </p>
+      <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-void-effect">
+        해제가 끝나면 고객에게 보증금 해제 메일, 지점·본사 텔레그램이 발송됩니다.
       </p>
       <input
         type="text"
@@ -571,6 +579,9 @@ function RefundDialog({
           </p>
           <p className="text-stone-600">
             승인 때 낸 {providerWord} 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 보증금 패널에 표시됩니다.
+          </p>
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-refund-effect">
+            환불이 끝나면 고객에게 환불 완료 메일, 지점 텔레그램과 본사 알림 채널 [업무]가 발송됩니다.
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

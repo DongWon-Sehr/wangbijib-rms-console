@@ -1351,13 +1351,13 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
-                                    recipientEmail: string;
-                                    subject: string;
-                                    provider: string | null;
-                                    providerMessageId: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
-                                    errorMessage: string | null;
+                                    errorMessage?: string | null;
                                     sentAt: string | null;
                                     bouncedAt: string | null;
                                     createdAt: string;
@@ -1567,13 +1567,13 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
-                                    recipientEmail: string;
-                                    subject: string;
-                                    provider: string | null;
-                                    providerMessageId: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
-                                    errorMessage: string | null;
+                                    errorMessage?: string | null;
                                     sentAt: string | null;
                                     bouncedAt: string | null;
                                     createdAt: string;
@@ -1712,13 +1712,13 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
-                                    recipientEmail: string;
-                                    subject: string;
-                                    provider: string | null;
-                                    providerMessageId: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
-                                    errorMessage: string | null;
+                                    errorMessage?: string | null;
                                     sentAt: string | null;
                                     bouncedAt: string | null;
                                     createdAt: string;
@@ -1906,13 +1906,13 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
-                                    recipientEmail: string;
-                                    subject: string;
-                                    provider: string | null;
-                                    providerMessageId: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
-                                    errorMessage: string | null;
+                                    errorMessage?: string | null;
                                     sentAt: string | null;
                                     bouncedAt: string | null;
                                     createdAt: string;
@@ -2055,13 +2055,13 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
-                                    recipientEmail: string;
-                                    subject: string;
-                                    provider: string | null;
-                                    providerMessageId: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
                                     /** @enum {string} */
                                     status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
-                                    errorMessage: string | null;
+                                    errorMessage?: string | null;
                                     sentAt: string | null;
                                     bouncedAt: string | null;
                                     createdAt: string;
@@ -2302,73 +2302,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/reservations/{id}/notify/telegram": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Manually resend Telegram alert for reservation (60s cooldown) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /**
-                         * @default [
-                         *       "BRANCH",
-                         *       "HQ"
-                         *     ]
-                         */
-                        targets?: ("BRANCH" | "HQ")[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                /** Format: uuid */
-                                reservationId: string;
-                                /** @enum {string} */
-                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
-                                telegramLastSentAt: string | null;
-                                results: {
-                                    /** Format: uuid */
-                                    logId: string;
-                                    /** @enum {string} */
-                                    target: "BRANCH" | "HQ";
-                                    /** @enum {string} */
-                                    status: "SENT" | "FAILED" | "SKIPPED";
-                                    errorMessage: string | null;
-                                }[];
-                            };
-                        };
-                    };
                 };
             };
         };
