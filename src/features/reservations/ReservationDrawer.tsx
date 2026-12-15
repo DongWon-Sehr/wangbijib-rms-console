@@ -884,7 +884,7 @@ export function ReservationDrawer({
                                     data-testid="mark-noshow-btn"
                                     className={DANGER_BTN}
                                   >
-                                    {depositHeld ? '노쇼 확정 + 보증금 승인' : '노쇼 처리'}
+                                    노쇼 확정
                                   </button>
                                   {!noShowOpen && (
                                     <p id="noshow-window-hint" data-testid="noshow-window-hint" className="mt-1 text-[11px] text-stone-500">
@@ -903,7 +903,7 @@ export function ReservationDrawer({
                                   data-testid="mark-cancelled-btn"
                                   className={DANGER_BTN}
                                 >
-                                  {depositHeld ? '예약 취소 + 보증금 처리' : '예약 취소'}
+                                  예약 취소
                                 </button>
                               </>
                             )}

@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.29
-**최근작성일:** 2026.12.15 15:18:17
+**버전:** Draft 0.30
+**최근작성일:** 2026.12.15 16:12:39
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -180,7 +180,7 @@
    - 예약 시간 경과 후 최소 **10분 이상의 지각 유예** 를 두고, 고객 전화·메시지로 방문 여부를 확인한다.
    - 연락 두절 또는 방문 불가 확정 시에만 노쇼 절차를 진행한다.
 3. **이중 확인 모달 + 사유 입력 (`totalAuthorizedAmountUsd` 단일 기준):**
-   - **`[노쇼 확정 + 보증금 승인(Capture)]`** 클릭 시 표시되는 이중 확인 모달에서 예약자명, 방문일시, 승인 금액( **가승인액 `totalAuthorizedAmountUsd`**, 위약금 `100%`)을 재확인하고 **노쇼 사유** 를 필수로 입력한다(`PATCH /admin/reservations/:id/status`, `depositAction: "CAPTURE_100"` — 별도 승인 엔드포인트 없음).
+   - Danger Zone **`[노쇼 확정]`** 클릭 시 표시되는 이중 확인 모달(`노쇼 확정 + 보증금 승인`, `Capture`)에서 예약자명, 방문일시, 승인 금액( **가승인액 `totalAuthorizedAmountUsd`**, 위약금 `100%`)을 재확인하고 **노쇼 사유** 를 필수로 입력한다(`PATCH /admin/reservations/:id/status`, `depositAction: "CAPTURE_100"` — 별도 승인 엔드포인트 없음).
 4. **증원 재가승인 및 인원 축소 건 동일 기준 적용:**
    - 고객 셀프 증원으로 재가승인(`INCREMENTAL`)된 예약도 활성 가승인은 1건이므로, 노쇼 승인 시 그 가승인액(`totalAuthorizedAmountUsd`) `100%`를 전액 승인한다.
    - 인원이 축소된 예약(9인+ 구간 내 축소 또는 8인 이하 축소 모두)도 원래 보증금 가승인이 그대로 유지되므로 별도 감액·부분 승인 없이 **가승인액(`totalAuthorizedAmountUsd`) `100%`를 동일하게 전액 승인** 한다.
