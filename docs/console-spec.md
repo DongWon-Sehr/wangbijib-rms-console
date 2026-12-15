@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.69
-**최근작성일:** 2026.12.14 17:43:47
+**버전:** Draft 0.71
+**최근작성일:** 2026.12.15 10:01:16
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -80,11 +80,11 @@
 | 설정 — 슬롯 목록(시간대 추가·삭제·정원)·다중 날짜 지정 오버라이드 수정 | O | O (할당 지점) | X |
 | 설정 — 지점 조회 / 정보·정책(공휴일 일요일 영업시간 적용 `holidayUsesSundayHours` 포함)·예약 모드·요일별 영업시간 수정 | O | O (할당 지점 수정) | O (조회만) |
 | 설정 — **공휴일** 목록 조회 (`GET /admin/holidays?year=`) | O | O | O (조회만) |
-| 설정 — 공휴일 수동 추가·삭제·활성/비활성 전환·`[공휴일 API 동기화]` | O | X (조회만) | X (조회만) |
+| 설정 — 공휴일 수동 추가·이름 수정(`MANUAL`)·삭제·활성/비활성 전환·`[공휴일 API 동기화]` | O | X (조회만) | X (조회만) |
 | 설정 — 지점 텔레그램 채널 ID(`telegramChatId`) 조회·수정 | O | X (필드 숨김, API 응답 제외 · 수정 시 `403 FORBIDDEN`) | X (필드 숨김) |
 | 설정 — **결제 연동 관리** 탭: 결제사(PayPal·Stripe) 켜기·끄기 (`GET /admin/payment-providers`, `PATCH /admin/payment-providers/:code`) | O | X (탭 숨김) | X (탭 숨김) |
 | 설정 — **텔레그램** 탭: 본사 예약(`HQ`)·알림(`ALERT`) 채널 ID 조회·수정 (`GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code` — 지점별 채널 ID는 `지점 · 영업시간` 탭에서 수정) | O | X (탭 숨김) | X (탭 숨김) |
-| 설정 — 신규 지점 등록 *(API만 제공 — 콘솔 화면은 구현 예정)* | O | X | X |
+| 설정 — 신규 지점 등록 (`지점 · 영업시간 관리` 탭 `[지점 추가]`, `POST /admin/branches`) | O | X (버튼 숨김) | X (버튼 숨김) |
 | 설정 — **직원 수동 메일 템플릿** CRUD | O | **O (생성·수정·삭제 자유)** | O (조회만) |
 | 설정 — **자동 발송 메일** 제목·본문 수정·`활성` 켜기/끄기 *(삭제 불가)* | O | X (조회만) | X (조회만) |
 | 설정 — 사용자·가입 승인 및 지점 권한 관리 (마지막 `ADMIN` 보호) | O | X (탭 숨김) | X (탭 숨김) |
@@ -311,7 +311,7 @@
      - **현재 구현 (콘솔 `DepositPanel` · `DepositStatusDialog`):**
        - **화면 용어 (확정):** 영문 코드(`VOID`/`CAPTURE_50`/`CAPTURE_100`, `INITIAL`/`INCREMENTAL` 등)와 "매입"은 화면에 쓰지 않는다. 보증금 상태 표시(`depositLabel`, 목록·드로어 공통): `가승인 $200.00` / `부분 승인 ($200.00 중 $100.00)` / `승인 $200.00` / `가승인 취소`(무료 취소·방문 후 해제·기한 만료·지점 이동 이전 — 청구 없음) / `승인 거절` / `카드 등록`(`CARD_SAVED`) / `가승인 실패`(`AUTH_FAILED`). 금액은 API의 `depositAmountUsd`·`depositCapturedAmountUsd` 로 표시한다. 목록 예약금 필터는 `가승인`·`승인 · 부분 승인`·`가승인 취소`·`승인 거절` + `카드 등록` · `가승인 실패` · `부분 환불` · `전액 환불`(+ `N/A`)이며 `가승인 취소`는 `VOIDED,EXPIRED,TRANSFERRED` 로 조회한다. 처리 옵션은 `가승인 취소`(청구 없음) / `부분 승인 (50%)`(위약금 50% 청구) / `승인 (100%)`(위약금 전액 청구). 관리자 수동 환불(오조작 승인 복구) 건은 `부분 환불`·`전액 환불` 로 따로 표시하며 `부분 승인`·`가승인 취소`와 합치지 않는다.
        - `DepositPanel`은 드로어 본문에 항상 표시되며 `VIEWER`·미할당 지점 `MANAGER`는 읽기 전용(요약·결제 상세·이력만, 금전 버튼 숨김)이다. 발송 이력 타임라인은 슈퍼 관리자에게만 노출하고(그 외는 최근 발송 시각만, 아래 3번), 메일·텔레그램 재발송·이메일 교정 버튼만 `MANAGER+`(할당 지점)에게 보인다. 보증금이 없는 1~8인 예약은 `"보증금 대상 아님 (1~8인)"` 한 줄만 표시한다.
-       - 요약: 상태 배지, 가승인액, 가승인 만료(KST + `D-n`), (`ADMIN` 만) 결제사, 승인 건이 있으면 실승인액·환불액·`{결제사} 수수료`·지점 정산액. `CARD_SAVED` 는 가승인액 대신 `가승인 예정액`(`depositAmountUsd`)을 표시한다. 결제 상세는 최신 결제 건 1건을 펼쳐 보이고(구분·금액·상태·`captureReason`·`penaltyRate`·금액 4종·처리 시각·식별자 복사 버튼) 나머지는 `이전 가승인 이력 (N)`으로 접는다. 방문일이 지난 `CONFIRMED` + `AUTHORIZED` 건은 `"D+2 자동 해제 예정(노쇼는 D+1까지 마킹)"`을 표시한다.
+       - 요약: 상태 배지, 가승인액, 가승인 만료(KST + `D-n`), (`ADMIN` 만) 결제사, 카드(`payments[].cardBrand`·`cardLast4` 가 있으면 `VISA •••• 4206` 형식, 모든 역할. 카드 번호 전체는 서버에도 없다), 승인 건이 있으면 실승인액·환불액·`{결제사} 수수료`·지점 정산액. `CARD_SAVED` 는 가승인액 대신 `가승인 예정액`(`depositAmountUsd`)을 표시한다. 결제 상세는 최신 결제 건 1건을 펼쳐 보이고(구분·금액·상태·`captureReason`·`penaltyRate`·금액 4종·처리 시각·식별자 복사 버튼) 나머지는 `이전 가승인 이력 (N)`으로 접는다. 방문일이 지난 `CONFIRMED` + `AUTHORIZED` 건은 `"D+2 자동 해제 예정(노쇼는 D+1까지 마킹)"`을 표시한다.
        - 상태 변경: `AUTHORIZED` 보증금이 있는 `CONFIRMED` 예약은 `[노쇼 확정 + 보증금 승인]`·`[예약 취소 + 보증금 처리]` 버튼이 `DepositStatusDialog`를 연다. 취소는 KST D-Day 정책 기본값을 미리 선택하고 세 옵션의 예상 승인액을 함께 보여 주며, 기본값과 다른 선택 시 예외 경고를 띄운다. 노쇼는 항상 `CAPTURE_100`이며 10분 지각 유예 확인 체크박스가 필요하다. 사유는 두 경우 모두 5자 이상 필수이고, `[다음]` → 요약 문구 확인 → `[실행]` 2단계로 확정한다(요청 본문에 `depositAction`·`reason`·`version`). `[노쇼]` 버튼은 보증금 여부와 무관하게 방문 시각 +10분 ~ 방문일 D+1(KST) 밖에서는 비활성화되며, 이때 버튼 아래에 가능 구간 안내 문구를 항상 표시한다(툴팁만으로 안내하지 않는다). `DepositStatusDialog` 의 `[다음]` 이 비활성인 동안에는 사유 입력란 아래에 충족 조건 목록(`사유 n/5자 이상`, 노쇼는 `지각 유예·연락 두절 확인 체크`)을 미충족·충족 색으로 표시한다.
        - Void 확인 `Dialog`(가승인액·수수료 $0·`CONFIRMED` 유지 안내, 메모 선택)와 Refund `Dialog`(100%/50% 라디오 + 예상 환불액, 사유 5자 이상, 2단계 확인). 요청 오류는 `Dialog` 안에 표시한다(`409 CONFLICT`의 `details.reason` `ALREADY_PROCESSED`/`INVALID_DEPOSIT_STATE`, `IDEMPOTENCY_MISMATCH`/`IN_PROGRESS`, `VERSION_CONFLICT` 등 문구 매핑).
        - `Idempotency-Key`(void·refund·retry): 사용자 동작(버튼 종류)별로 키 1개를 유지한다. 같은 내용으로 다시 보내면(타임아웃 후 재시도·연속 클릭) 같은 키를 재사용해 서버가 최초 결과를 돌려주고, 성공 또는 `409 IDEMPOTENCY_MISMATCH` 시 새 키로 바꾸며, 내용(비율·사유)이 바뀌면 새 키를 쓴다.
@@ -363,7 +363,7 @@
 
 ### 4.4 시스템 설정 (`/settings`, `ViewSettings` & `ModalSystemSettings` 계승 + 확장)
 
-탭 기반 레이아웃(`?tab=slots|branches|mail|users|holidays|telegram|migration`). `users`·`telegram` 탭은 `ADMIN`에게만, `migration` 탭은 **슈퍼 관리자** (`GET /admin/auth/me`의 `isSuperAdmin = true`)에게만 노출한다. `holidays`(공휴일) 탭은 전 역할에 노출하되 동기화·추가·삭제 컨트롤은 `ADMIN`에게만 렌더링하고, 행의 `활성`/`비활성` 상태 버튼은 비 `ADMIN`에게 비활성(disabled)으로 보인다. *(공휴일 자체의 영업 적용 여부는 지점별 `holidayUsesSundayHours`로 정하며, 특정 날짜 휴무·단축은 `slots` 탭의 다중 날짜 지정 오버라이드를 사용한다.)*
+탭 기반 레이아웃(`?tab=slots|branches|mail|users|holidays|telegram|payments|migration`). `users`·`telegram`·`payments` 탭은 `ADMIN`에게만, `migration` 탭은 **슈퍼 관리자** (`GET /admin/auth/me`의 `isSuperAdmin = true`)에게만 노출한다. `holidays`(공휴일) 탭은 전 역할에 노출하되 동기화·추가·이름 수정·삭제 컨트롤은 `ADMIN`에게만 렌더링하고, 행의 `활성`/`비활성` 상태 버튼은 비 `ADMIN`에게 비활성(disabled)으로 보인다. *(공휴일 자체의 영업 적용 여부는 지점별 `holidayUsesSundayHours`로 정하며, 특정 날짜 휴무·단축은 `slots` 탭의 다중 날짜 지정 오버라이드를 사용한다.)*
 
 - **현재 구현 (콘솔):** 탭은 `?tab=` URL로 동기화하며 기본 탭은 `slots`다. `VIEWER`도 `/settings`에 진입해 `slots`·`branches`·`mail`·`holidays` 탭을 **읽기 전용** 으로 본다(입력 비활성, 저장·추가·삭제 버튼 미렌더링 — 공휴일 행의 `활성`/`비활성` 상태 버튼만 비활성 상태로 보임). 지점 저장·영업시간 저장·슬롯 수정은 `MANAGER+` 이면서 해당 지점 권한이 있을 때만 렌더링하고, 저장 직전에도 지점 권한을 다시 확인한다. 공휴일 탭 변경 컨트롤과 `telegram`·`users` 탭은 `ADMIN` 전용, `migration` 탭은 슈퍼 관리자 전용이다. 권한 없는 탭을 `?tab=`으로 직접 열면 기본 탭(`slots`)으로 돌아간다. 저장·삭제 결과는 화면 아래 토스트로 보여 준다: 성공은 연한 초록 배경으로 2초 뒤 흐려지며 사라지고, 오류는 빨간 배경으로 `×` 를 누를 때까지 남는다.
 
@@ -399,11 +399,12 @@
 #### 탭 2. 지점 · 영업시간 관리 (`tab=branches`, `SettingsPage` 인라인 폼 + `OperatingHoursEditor`)
 
 - **Google Maps Embed URL 입력 (2026.12.14):** Google 지도 `지도 퍼가기` 의 HTML(`<iframe src="…" …></iframe>`)을 그대로 붙여 넣으면 `src` 주소만 남긴다(`&amp;` 는 `&` 로 복원). 주소만 넣으면 그대로 둔다.
-- **현재 구현 (콘솔):** 지점 드롭다운으로 고른 한 지점의 인라인 폼에서 `노출 상태`(`bookingMode`), `최대 인원`(`maxPax`, 클라이언트 범위 검증 없음), `예약 마감 (시간 전)`(`bookingCutoffHours`), `사전예약 최대일`(`maxAdvanceDays`), `Google Maps Embed URL`(`googleMapEmbedUrl`), `지점 텔레그램 Chat ID`(`telegramChatId`, `ADMIN`만), `공휴일 일요일 영업시간 적용`(`holidayUsesSundayHours`) 만 수정한다(`[저장]` → `PATCH /admin/branches/:id`). 정책 폼 아래에 7요일 영업시간 편집기(휴무 토글, 영업·브레이크 시간, 기준 요일 `[전요일 동일 적용]`·`[평일·주말 분리]`(월→월~금, 토→토·일), 아래 검증 규칙 실시간 표시)를 두고 별도 `[영업시간 저장]`(`PUT /admin/branches/:id/operating-hours`)으로 저장한다.
-- **콘솔 미구현 (구현 예정):** 아래 목록 테이블, 등록/수정 `Dialog`, `[지점 추가]`(신규 지점 등록 `POST /admin/branches`)와 다국어 지점명·소개·프로모션(`nameI18n`/`descriptionI18n`/`promoTextI18n`), `slug`, 노출 순서, 신규 배지, 주소, `googleMapLink`, `modifyCutoffMinutes`, `cancelCutoffMinutes` 편집은 아직 콘솔 화면에 없다(API는 지원). 아래 설계는 그 구현 예정 범위를 포함한다.
-**연동 API:** `GET /admin/branches`, `PATCH /admin/branches/:id`, `PUT /admin/branches/:id/operating-hours` (`POST /admin/branches` 는 콘솔 미구현)
-- **목록 테이블 (구현 예정):** 지점명(`nameI18n.ko` / `nameI18n.en`), `slug`, **예약 모드(`bookingMode`: `ONLINE` 온라인 예약 / `WALK_IN_ONLY` 현장 방문 전용 / `HIDDEN` 숨김)**, `maxPax`, 마감 정책(`bookingCutoffHours` / `modifyCutoffMinutes` / `cancelCutoffMinutes`), 프로모션 배너 여부(`promoTextI18n`). 우측 상단 `[지점 추가]`(`ADMIN` 전용). 신규 지점 등록(`POST /admin/branches`) 시 서버가 요일별 영업시간의 가장 이른 `openTime` ~ 가장 늦은 `closeTime` 구간을 10분 간격으로 나눈 슬롯 목록(`slot_defaults`, 정원 `1`)을 자동 생성하며, 이후 슬롯 관리 탭에서 시간대를 추가·삭제한다.
-- **지점 등록/수정 `Dialog` (구현 예정 — 현재는 위 인라인 폼):**
+- **현재 구현 (콘솔, 2026.12.15 v0.11.0):** 지점 드롭다운으로 고른 한 지점의 인라인 폼에서 `노출 상태`(`bookingMode`), `최대 인원`(`maxPax`, 클라이언트 범위 검증 없음), `예약 마감 (시간 전)`(`bookingCutoffHours`), `셀프 변경 마감 (분 전)`(`modifyCutoffMinutes`, 0~43200), `셀프 취소 마감 (분 전)`(`cancelCutoffMinutes`, 0~43200), `노출 순서`(`displayOrder`, 0~999), `사전예약 최대일`(`maxAdvanceDays`), `지점명` 4개 언어(`nameI18n`, 한국어·영어 필수, 100자), `주소`(`address`, 300자), `Google Maps 링크 (길찾기)`(`googleMapLink`, `https://` 만, 비우면 `null`), `Google Maps Embed URL`(`googleMapEmbedUrl`), `지점 텔레그램 Chat ID`(`telegramChatId`, `ADMIN`만), `공휴일 일요일 영업시간 적용`(`holidayUsesSundayHours`), `신규 오픈 배지`(`isNew`), `지점 소개` 4개 언어(`descriptionI18n`, 여러 줄), `프로모션 문구` 4개 언어(`promoTextI18n`, 모두 비우면 `null` = 배너 없음)를 수정한다(`[저장]` → `PATCH /admin/branches/:id`). 다국어 칸은 앞뒤 공백을 지우고 빈 언어는 빼고 보낸다(API가 객체 전체를 바꾸므로 지운 언어는 삭제됨). 카드 제목 옆에 슬러그(`/slug`)를 읽기 전용으로 보여 준다 — API `PATCH` 가 `slug` 를 받지 않으므로 슬러그는 등록할 때만 정한다. 저장하면 관리용·공개 지점 목록 쿼리를 함께 새로 고친다. 정책 폼 아래에 7요일 영업시간 편집기(휴무 토글, 영업·브레이크 시간, 기준 요일 `[전요일 동일 적용]`·`[평일·주말 분리]`(월→월~금, 토→토·일), 아래 검증 규칙 실시간 표시)를 두고 별도 `[영업시간 저장]`(`PUT /admin/branches/:id/operating-hours`)으로 저장한다.
+- **`[지점 추가]` (현재 구현, `ADMIN` 전용, 지점 드롭다운 오른쪽):** `지점 추가` 창(`ModalFrame`, ESC·X 닫기)에서 `POST /admin/branches` 가 받는 항목만 입력한다 — 슬러그(필수, 영문 소문자·숫자·하이픈, 50자, 브라우저 형식 검사), 지점명 4개 언어(한국어·영어 필수), 주소, Google Maps 링크, 노출 상태(기본 `HIDDEN`), 노출 순서, 최대 인원, 공휴일 일요일 영업시간 적용. 안내 문구: 등록하면 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 만들어지므로 영업시간·슬롯·지점 소개를 확인한 뒤 노출 상태를 바꾼다. 같은 슬러그가 있으면 `409 CONFLICT`(`details.reason = SLUG_ALREADY_EXISTS`) → 창 안에 "이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요." 등록되면 새 지점을 드롭다운에서 골라 폼을 연다(소개·프로모션·마감·텔레그램은 그 폼에서 입력). 편집 중인 폼이 있으면 창을 열기 전에 버릴지 확인한다.
+- **원 설계와 다른 점:** 아래 목록 테이블·등록/수정 `Dialog` 대신 지점 드롭다운 + 인라인 폼 + `[지점 추가]` 창을 쓴다(한 지점씩 보는 슬롯 탭과 같은 구조).
+**연동 API:** `GET /admin/branches`, `POST /admin/branches`(`ADMIN`), `PATCH /admin/branches/:id`, `PUT /admin/branches/:id/operating-hours`
+- **목록 테이블 (원 설계, 미채택 — 위 드롭다운으로 대체):** 지점명(`nameI18n.ko` / `nameI18n.en`), `slug`, **예약 모드(`bookingMode`: `ONLINE` 온라인 예약 / `WALK_IN_ONLY` 현장 방문 전용 / `HIDDEN` 숨김)**, `maxPax`, 마감 정책(`bookingCutoffHours` / `modifyCutoffMinutes` / `cancelCutoffMinutes`), 프로모션 배너 여부(`promoTextI18n`). 우측 상단 `[지점 추가]`(`ADMIN` 전용). 신규 지점 등록(`POST /admin/branches`) 시 서버가 요일별 영업시간의 가장 이른 `openTime` ~ 가장 늦은 `closeTime` 구간을 10분 간격으로 나눈 슬롯 목록(`slot_defaults`, 정원 `1`)을 자동 생성하며, 이후 슬롯 관리 탭에서 시간대를 추가·삭제한다.
+- **지점 등록/수정 항목 (원 설계 — 화면은 위 인라인 폼과 `[지점 추가]` 창, 슬러그는 등록 시에만):**
   - 기본 정보:
     - 통합 다국어 지점명 **`nameI18n`** (`ko` / `en` / `ja` / `zh`)
     - URL 슬러그(`slug`), 노출 순서(`displayOrder`), 신규 오픈 배지(`isNew`)
@@ -438,7 +439,7 @@
   - **본문 리치 에디터 (`RichHtmlEditor`, **Jodit** (`jodit`, MIT) 기반, 레거시 Summernote 대응, 메일 탭에서만 지연 로드):** 툴바는 문단 스타일(본문/제목 1/제목 2), 굵게·기울임·밑줄·취소선, 글자 색·배경 색, 왼쪽/가운데/오른쪽 정렬, 글머리/번호 목록, 링크, 표, 이미지(URL만), 구분선, `블록 ▾`, 서식 지우기, 실행 취소/다시 실행, 소스 보기(일반 `textarea`), 전체 화면. 한국어 번역(`language: 'ko'`). 파일 업로드·파일 브라우저·외부 CDN(Ace·js-beautify)은 끈다. 표·인라인 스타일·`data-if` 등 메일 HTML은 그대로 두며 `<b>`→`<strong>` 같은 태그 교체도 끈다. 본문 영역은 실제 메일 본문 칸처럼 보이게 꾸민다(최대 너비 560px 흰 카드, `-apple-system`/`Segoe UI` 14px, 줄 간격 1.6, 글자색 `#292524`). 표는 셀을 누르면 Jodit 셀 팝업(배경·정렬·셀 병합/분할·열 추가(이전/다음)·행 추가(위/아래)·머리글 행·행/열/표 삭제)이 뜬다. Jodit 기본 플러그인에 없는 `select`·`select-cells`(셀 팝업)·`resize-cells`·`table-keyboard-navigation` 을 따로 불러온다(이전에는 이 둘이 빠져 표 편집이 안 됐음). 새 열의 셀은 같은 행 옆 셀의 인라인 `style` 을 이어받고, 새 행은 기준 행을 복제하되 `data-if`(와 편집기용 툴팁)는 지워 빈 새 행이 메일에서 숨겨지지 않게 한다. 저장할 때는 Jodit 의 지연 동기화를 기다리지 않고 편집기에서 현재 값을 바로 읽는다(입력 직후 저장해도 마지막 글자가 빠지지 않음).
   - **`블록 ▾` 프리셋:** `GET /admin/mail-template-presets`(`VIEWER+`, `{ key, name, html }[]`)로 받은 HTML을 커서 위치에 **편집 가능한 실제 HTML** 로 넣는다. 메뉴는 영문 `key`(`reservation_details`, `manage_button`)를 보여 주고 한글 `name` 은 보조 문구·툴팁으로 둔다. 예약 상세 표는 일반 `<table>`(라벨 + `[[reservation_code]]` 같은 인라인 변수)이라 Jodit 표 편집(행·열 추가·삭제)으로 고친다. `data-if="notes"` 같은 속성이 있는 행은 값이 비면 발송 시 서버가 뺀다 — 편집기에서는 행 첫 칸 글자 뒤에 작은 회색 `숨김` 태그(편집기 CSS, 저장 안 됨)와 행 툴팁 `notes 값이 없으면 메일에서 숨김` 으로 알린다. 표 셀 메뉴의 **`값 없으면 숨김`** 은 행 단위 켜기/끄기 토글로, 켜면 그 행에 든 변수(배지 + `href` 속의 토큰)를 자동으로 조건에 넣는다(여러 개면 `data-if="a,b"` — 모두 비었을 때만 숨김). 변수가 없는 행에서는 비활성이고, 저장 값에는 `data-if` 만 남는다(툴팁 속성은 저장 전에 제거). 관리 버튼은 `<p><a href="[[manage_url]]" style=…>Manage / Modify Reservation</a></p>` 이며 버튼 글자는 편집기에서 바로 고친다.
   - **변수 표시:** 텍스트 속 `[[key]]` 는 영문 키가 적힌 편집 불가 배지(`<span data-var>`)로 보인다(예전 템플릿의 `[[reservation_details]]`·`[[manage_button]]` 도 일반 배지). Jodit 값 경계(`beforeSetNativeEditorValue`/`afterGetValueFromEditor`)에서 바꾸므로 저장 값·소스 보기·실행 취소 기록에는 항상 `[[key]]` 만 남고 배지 마크업은 남지 않는다. 태그 속성 안의 변수(`href="[[manage_url]]"` 등)는 배지로 바꾸지 않는다.
-  - **변수 선택 창 (`[변수 삽입]`):** 편집기 상단 버튼으로 여는 떠 있는 창이다. 커서가 메일 제목이나 본문에 있을 때만 버튼이 활성화되고(그 외 툴팁 `메일 제목이나 본문에 커서를 둔 뒤 누르세요`), 항목을 누르면 그 커서 위치에 들어가고 창이 닫힌다. 상단 검색칸(영문 키·한글 설명으로 목록 필터, 자동완성 아님 — `[[` 자동완성은 만들지 않음), 그룹(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력 / 계산 문단 / 기타)은 접기·펼치기, 항목은 영문 키 한 줄(고정폭, 넘치면 말줄임), 한글 설명은 마우스 오버로만 보여 준다. 누르면 커서가 있던 칸(제목 또는 본문)의 커서 위치에 들어간다. 계산 문단 `deposit_notice`(보증금 안내 문단)는 해당 자동 발송 메일의 `variables` 에 있을 때만 보이며, 제목에서는 빈 값이 되므로 항상 본문에 들어간다(툴팁 `본문 전용`). `reservation_details`·`manage_button` 은 선택 창에 보이지 않는다(`블록 ▾` 프리셋으로 대체, 서버는 기존 템플릿 호환으로 계속 렌더링). 자동 발송 메일은 API `variables` 에 있는 것만, 수동 템플릿은 계산 문단을 뺀 전체를 보여 준다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
+  - **변수 선택 창 (`[변수 삽입]`):** 편집기 상단 버튼으로 여는 떠 있는 창이다. 커서가 메일 제목이나 본문에 있을 때만 버튼이 활성화되고(그 외 툴팁 `메일 제목이나 본문에 커서를 둔 뒤 누르세요`), 항목을 누르면 그 커서 위치에 들어가고 창이 닫힌다. 상단 검색칸(영문 키·한글 설명으로 목록 필터, 자동완성 아님 — `[[` 자동완성은 만들지 않음), 그룹(고객·예약 / 지점 / 보증금 / 대체 지점 / 발송 시 입력 / 계산 문단 / 기타)은 접기·펼치기, 항목은 영문 키 한 줄(고정폭, 넘치면 말줄임), 한글 설명은 마우스 오버로만 보여 준다. 누르면 커서가 있던 칸(제목 또는 본문)의 커서 위치에 들어간다. 계산 문단 `deposit_notice`(보증금 안내 문단)와 `cancel_reason`(자동 취소 사유 문장 — `BOOKING_CANCELLED` 전용, 보증금 가승인 실패 후 기한 내 재결제가 없어 시스템이 취소했을 때만 서버가 영문 사유 문장으로 채우고 그 밖에는 빈 값이라 `<p data-if="cancel_reason">` 행이 빠짐, 고객·직원이 입력한 취소 사유는 내부 기록이라 넣지 않음, 2026.12.15 v0.11.0)는 해당 자동 발송 메일의 `variables` 에 있을 때만 보이며, 제목에서는 빈 값이 되므로 항상 본문에 들어간다(툴팁 `본문 전용`). `reservation_details`·`manage_button` 은 선택 창에 보이지 않는다(`블록 ▾` 프리셋으로 대체, 서버는 기존 템플릿 호환으로 계속 렌더링). 자동 발송 메일은 API `variables` 에 있는 것만, 수동 템플릿은 계산 문단을 뺀 전체를 보여 준다. 변수 목록은 API `renderVariables`와 같다(아래 4.3절 정본: notification-and-template-policy).
   - **`requiresAltBranch` 자동 산출 (수동 템플릿):** 체크박스는 없다. 제목·본문에 `[[alt_` 변수가 하나라도 있으면 저장 시 `true`, 없으면 `false` 로 보낸다(직원이 직접 켜고 끌 수 없음). 저장 값은 명시적 불리언 필드다.
   - **미리보기:** 입력 후 0.4초 뒤 `POST /admin/mail-templates/preview`(자동 발송 메일이면 `systemCode` 포함)로 서버 렌더링(샘플 고객 Jane Doe·4명·7일 뒤 18:30, 첫 번째 지점·대체 지점은 두 번째 지점 실제 정보, 실제 발송과 같은 이스케이프·브랜드 헤더/로고/푸터). 렌더링된 제목과 HTML을 **빈 `sandbox` iframe** 에 표시한다(스크립트·폼·동일 출처 접근 차단).
   - **미저장 경고:** 편집 중 다른 템플릿 선택·설정 탭 전환·경로 이동은 확인을 거친다(5.3절 공용 가드).
@@ -468,11 +469,11 @@
 
 #### 탭 5. 공휴일 관리 (`tab=holidays`, `SettingsPage` 내 — 조회 `VIEWER+`, 변경 `ADMIN` 전용)
 **연동 API:** `GET /admin/holidays?year=` (`VIEWER+`), `POST /admin/holidays`, `PATCH /admin/holidays/:date`, `DELETE /admin/holidays/:date` (`MANUAL`만), `POST /admin/holidays/sync` (본문 `{ year }`, 변경·동기화는 모두 `ADMIN`)
-- **상단 바 (현재 구현):** 연도 숫자 입력(기본 올해), `ADMIN`에게만 `[공휴일 API 동기화]` 버튼과 수동 추가 줄(날짜 + `수동 공휴일명` + `[추가]`, `Dialog` 없음). 안내 문구는 없다. *(자동 동기화 주기: 매년 12월 1일(다음 해)과 매월 1일(올해·다음 해) 05:00 KST, 공공데이터포털 특일정보.)*
+- **상단 바 (현재 구현):** 연도 숫자 입력(기본 올해), `ADMIN`에게만 `[공휴일 API 동기화]` 버튼과 수동 추가 줄(날짜 + `수동 공휴일명` + `[추가]`, `Dialog` 없음, 두 칸 모두 `aria-label`). 안내 문구는 없다. *(자동 동기화 주기: 매년 12월 1일(다음 해)과 매월 1일(올해·다음 해) 05:00 KST, 공공데이터포털 특일정보.)*
 - **목록 (`public_holidays`):** 날짜(`date`), 이름(`name`), 출처 배지(`API` 자동 / `MANUAL` 수동), `adminOverride = true`인 행의 `관리자 지정` 배지(관리자가 활성 여부를 바꿔 자동 동기화가 그 상태를 유지함), 오른쪽에 상태 버튼(`활성` 초록 / `비활성` 회색). 요일·최종 수정일 표시와 비활성 행 흐림 처리는 없다. 비활성 `API` 행은 원천에서 사라졌거나 `ADMIN`이 끈 공휴일이며 슬롯 평가에서 무시된다.
 - **행 액션 (`ADMIN`):**
   - 모든 행: 상태 버튼(`활성`/`비활성`)을 누르면 `PATCH /admin/holidays/:date`(`isActive` 반전) — 전 역할에 보이지만 `ADMIN`이 아니면 비활성화(disabled)된다.
-  - `MANUAL` 행: `ADMIN`에게 `[삭제]`(확인 없이 즉시 `DELETE /admin/holidays/:date`)가 추가된다. 이름 수정 UI는 없다(구현 예정).
+  - `MANUAL` 행: `ADMIN`에게 `[이름 수정]`·`[삭제]`(확인 없이 즉시 `DELETE /admin/holidays/:date`)가 추가된다. `[이름 수정]` 은 그 행의 이름을 입력 칸(포커스, 100자, 필수)과 `[저장]`·`[취소]` 로 바꾸며, `Enter` 로 저장(`PATCH /admin/holidays/:date` `{ name }`), `Esc` 로 취소한다. 이름이 그대로거나 비어 있으면 요청 없이 닫는다(2026.12.15 v0.11.0).
   - `API` 행: 상태 버튼만 제공한다. 이름 수정·삭제 버튼은 렌더링하지 않는다(다음 동기화가 `API` 행을 다시 갱신하므로 바꾸려면 비활성화 후 `MANUAL`로 관리).
 - **수동 추가 (`POST /admin/holidays`, 상단 인라인 입력 + `[추가]`):** 날짜 + 이름 입력, `source = MANUAL`로 저장. 자동 동기화는 `MANUAL` 행을 덮어쓰거나 삭제하지 않는다.
 - **`[공휴일 API 동기화]` (`POST /admin/holidays/sync`, 본문 `{ year }`):** 선택 연도를 즉시 재동기화하고 결과(`{연도}년 공휴일 동기화 완료 — 추가·갱신 N건, 비활성화 M건`)를 표시한다. 실패(`502 HOLIDAY_SYNC_FAILED`) 시 다음 정기 실행에서 재시도됨을 안내한다(본사 알림 채널 `[시스템]` 실패 알림은 서버가 발송).
@@ -576,7 +577,7 @@
 | 리치 에디터 | **Jodit** (`jodit`, MIT, `React.lazy` 분할) | 기존 jQuery 기반 Summernote Lite 대체, 임의 메일 HTML 보존·소스 보기, `[[key]]` 변수 배지·`블록` 프리셋 |
 | 차트 | **Recharts** (`React.lazy` 분할) | `/analytics` 전용 동적 분할 로드로 초기 번들 영향 차단 |
 | 날짜/시간 | **자체 KST 유틸 (`src/utils/kst.ts`)** | `Asia/Seoul (KST)` 고정 포맷팅 및 날짜 계산. 가승인 만료일(`depositExpiresAt`) 대비 날짜 연기 재승인 필요 여부(새 방문일 + 2일)는 `deposit.ts` 에서 계산 |
-| API 타입 생성 | **`openapi-typescript` + `openapi-fetch`** | `wangbijib-rms-api` OpenAPI 3.1 스펙 기반 타입 안전 HTTP 클라이언트 자동 생성(`pnpm api:gen`). CI 드리프트 차단은 구현 예정 |
+| API 타입 생성 | **`openapi-typescript` + `openapi-fetch`** | `wangbijib-rms-api` OpenAPI 3.1 스펙 기반 타입 안전 HTTP 클라이언트 자동 생성(`pnpm api:gen`). CI 가 `pnpm api:check` 로 드리프트를 막는다(5.4절) |
 | 테스트 | **Vitest(jsdom) + Playwright** | 순수 함수·소수 컴포넌트 단위 테스트(`tests/unit`), API 응답을 Playwright 라우트로 모킹한 E2E(`tests/e2e`), 실스택 E2E(`tests/e2e-live`) |
 
 ### 5.2 폴더 구조 (`wangbijib-rms-console`)
@@ -600,7 +601,7 @@ wangbijib-rms-console/
 │   │   ├── reservations/         # ReservationsPage, ReservationDrawer, ReservationRouteDrawer, DepositPanel, DepositStatusDialog, ConfirmStatusDialog, CreateReservationModal, SendTemplateDialog, NotificationLogTimeline, DuplicateGroups, SlotSelect, deposit.ts, guestName.ts
 │   │   ├── calendar/             # CalendarPage
 │   │   ├── analytics/            # AnalyticsTabs(탭·해외 카드 결제 iframe), AnalyticsPage (lazy), analytics.ts
-│   │   ├── settings/             # SettingsPage(지점·공휴일·텔레그램 탭 포함), SlotsTab, MailTemplatesTab, UsersTab, MigrationTab, OperatingHoursEditor, api.ts, slots.ts, operatingHours.ts, users.ts
+│   │   ├── settings/             # SettingsPage(지점·공휴일·텔레그램 탭 포함), BranchForms(다국어 칸·지점 추가 창), SlotsTab, MailTemplatesTab, UsersTab, PaymentProvidersTab, MigrationTab, OperatingHoursEditor, api.ts, branches.ts, slots.ts, operatingHours.ts, users.ts
 │   │   ├── logs/                 # ActivityLogsPage, changes.ts
 │   │   └── notifications/        # useAdminEvents (SSE), rowHighlight
 │   ├── utils/kst.ts              # KST 날짜·시각 유틸, 상태 라벨
@@ -710,15 +711,17 @@ export const queryKeys = {
 
 1. **OpenAPI 타입 생성 및 CI 드리프트 차단:**
    ```bash
-   # 타입 생성 스크립트 (package.json `api:gen`) — 형제 저장소 wangbijib-rms-api에 커밋된 openapi.json 스냅샷 기준
-   pnpm api:gen   # = openapi-typescript ../wangbijib-rms-api/openapi.json -o src/api/schema.d.ts
+   # 타입 생성 스크립트 (package.json `api:gen`) — wangbijib-rms-api 에 커밋된 openapi.json 스냅샷 기준
+   pnpm api:gen     # = openapi-typescript ${OPENAPI_SPEC_URL:-../wangbijib-rms-api/openapi.json} -o src/api/schema.d.ts
+   pnpm api:check   # = pnpm api:gen && git diff --exit-code src/api/schema.d.ts (다르면 실패)
    ```
+   - 원본은 기본값이 형제 저장소(`../wangbijib-rms-api`)의 `openapi.json` 이고, `OPENAPI_SPEC_URL` 로 다른 파일·주소를 줄 수 있다(booking 의 `generate:api`·`api:check` 와 같은 방식).
    - 운영 서버는 `/openapi.json`을 비활성화하므로 **prod 서버에서 타입을 생성하지 않는다.**
    - `openapi-fetch` 클라이언트가 `schema.d.ts`의 경로·쿼리·요청·응답 타입을 컴파일 타임에 검증한다.
-   - CI(`.github/workflows/ci.yml`)는 `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` 를 실행한다. 타입 재생성 후 커밋된 `src/api/schema.d.ts` 와 `git diff` 로 비교해 드리프트 시 빌드를 실패시키는 단계는 아직 없으며(구현 예정), API 계약이 바뀌면 `pnpm api:gen` 으로 수동 갱신해 커밋한다.
+   - CI(`.github/workflows/ci.yml`)는 `check` 잡에서 `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm api:check`, `e2e` 잡에서 `pnpm test:e2e` 를 실행한다(2026.12.15 v0.11.0). CI 에는 형제 저장소가 없으므로 `api:check` 는 `OPENAPI_SPEC_URL` 을 공개 저장소 `DongWon-Sehr/wangbijib-rms-api` 의 `dev` 브랜치 `openapi.json`(GitHub raw 주소)으로 준다 — 콘솔 PR 은 `dev` 로만 가고 `dev` 콘솔은 `dev` API 를 쓰기 때문이다. API 계약이 바뀌면 콘솔에서 `pnpm api:gen` 으로 갱신해 커밋해야 CI 가 통과한다(API `dev` 에 먼저 머지된 계약 변경은 그 뒤 열리는 콘솔 PR 에서 드러난다).
    - 표준 에러 코드(`409 VERSION_CONFLICT`, **`409 IDEMPOTENCY_MISMATCH`** (`Idempotency-Key` 재사용 파라미터 불일치), **`409 IDEMPOTENCY_IN_PROGRESS`** (동일 키 요청 처리 중), `409 SLOT_FULL`, `400 MAX_PAX_EXCEEDED` (`정원 초과 허용` 안내), `409 BRANCH_CLOSED` (휴무·마감·영업 외 시간대), `403 FORBIDDEN_BRANCH`, **`409 REAUTHORIZATION_REQUIRED`** (예약 수정·지점 이동 — 고객 관리 링크 재승인 안내), **`409 CONFLICT`** (이미 취소·만료된 예약의 변경·지점 이동, 보증금 액션의 `details.reason` `ALREADY_PROCESSED`(이미 처리됨) / `INVALID_DEPOSIT_STATE`(현재 보증금 상태에서 불가) → 재조회 안내, 사용자 상태 전이 `INVALID_ACCOUNT_STATE`), `409 NO_SHOW_WINDOW_INVALID`, **`409 LAST_ADMIN_PROTECTED`** (마지막 활성 `ADMIN` 보호), **`502 HOLIDAY_SYNC_FAILED`** (공휴일 수동 동기화 실패 — 다음 정기 실행 재시도 안내), `403 ACCOUNT_PENDING_APPROVAL` / `ACCOUNT_REJECTED` / `ACCOUNT_DISABLED` (`/pending`·`/denied` 라우팅), `502 PAYMENT_PROVIDER_ERROR`, `429 RATE_LIMITED` 등; 고객 결제 전용 코드는 관리자 경로에서 발생하지 않으므로 매핑하지 않는다)를 한국어 안내 문구(`formatApiError`, `src/api/client.ts`)/인라인 메시지로 매핑한다.
 2. **테스트 전략 (Vitest + Playwright):**
-   - **단위 테스트 (Vitest + jsdom, `tests/unit/`):** 순수 로직과 소수 컴포넌트 — 권한 매트릭스(`can-matrix`, `rbac-and-kst`), 보증금 계산·다이얼로그(`deposit`, `deposit-status-dialog`), 통계 포맷(`analytics`), 메일 토큰(`mail-tokens`), 고객명 검증(`guest-name`), 슬롯·영업시간 유틸(`settings-utils`), 사용자(`users`), 다이얼로그 계층(`dialog-layer`, `detail-dialog`), 로그인 복귀 경로(`return-to`), QA 회귀(`live-qa-regressions`). React Testing Library·MSW는 쓰지 않는다. 아래는 원 설계의 검증 대상 시나리오이며, 화면 동작(SSE 리페치·Bell·설정 탭·보증금 흐름 등)은 단위 테스트가 아니라 Playwright E2E(`tests/e2e/`)가 맡는다(컴포넌트 단위 테스트 확대는 구현 예정):
+   - **단위 테스트 (Vitest + jsdom, `tests/unit/`):** 순수 로직과 소수 컴포넌트 — 권한 매트릭스(`can-matrix`, `rbac-and-kst`), 보증금 계산·다이얼로그(`deposit`, `deposit-status-dialog`), 통계 포맷(`analytics`), 메일 토큰(`mail-tokens`), 고객명 검증(`guest-name`), 슬롯·영업시간·지점 다국어 칸 유틸(`settings-utils`), 사용자(`users`), 다이얼로그 계층(`dialog-layer`, `detail-dialog`), 로그인 복귀 경로(`return-to`), QA 회귀(`live-qa-regressions`). React Testing Library·MSW는 쓰지 않는다. 아래는 원 설계의 검증 대상 시나리오이며, 화면 동작(SSE 리페치·Bell·설정 탭·보증금 흐름 등)은 단위 테스트가 아니라 Playwright E2E(`tests/e2e/`)가 맡는다(컴포넌트 단위 테스트 확대는 구현 예정):
      - `useCan` / `<Can>` 매트릭스(`VIEWER` 행 클릭 시 개인 읽음 `POST .../read` 호출 및 공유 변경 액션 전면 차단, `MANAGER` 할당 지점 환불(`deposit.refund`) 허용 및 미할당 지점 차단·수동 메일 템플릿 `MANAGER+` 자유 CRUD, 수동 메일 발송 모달의 템플릿/`확정 메일 재발송` 택일 요청 본문 검증, 마지막 `ADMIN` 보호)
      - `useAdminEvents()` SSE 이벤트 수신 시 1초 이내 TanStack Query 리페치, `changeType`별 하이라이트 색상·`prefers-reduced-motion` 대응, `GET /admin/notifications/counts` 갱신 및 Bell 클릭 시 `GET /admin/notifications/items` 지연 로딩, 예약 알림 피드(`GET /admin/notifications/activity` 커서 페이지네이션·미확인 배지·`POST .../activity/seen`) 검증
      - `PATCH /reservations/:id` `409 VERSION_CONFLICT` 충돌 복구 및 `409 IDEMPOTENCY_MISMATCH` / `409 IDEMPOTENCY_IN_PROGRESS` 에러 처리 흐름

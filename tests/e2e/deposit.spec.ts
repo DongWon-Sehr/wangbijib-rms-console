@@ -363,6 +363,8 @@ test('ADMIN sees the provider line and its real name in fee and danger texts', a
 const savedCardPayment = {
   ...authorizedPayment,
   provider: 'stripe',
+  cardBrand: 'VISA',
+  cardLast4: '4206',
   paymentKind: 'INITIAL',
   authorizationId: null,
   status: 'CARD_SAVED',
@@ -385,6 +387,8 @@ test('CARD_SAVED (ADMIN): 카드 등록 badge, planned hold amount, provider lin
   await expect(page.getByTestId('deposit-status-help')).toHaveText('아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다.');
   await expect(page.getByTestId('deposit-hold-planned')).toHaveText('가승인 예정액$220.00');
   await expect(page.getByTestId('deposit-provider')).toHaveText('결제사Stripe');
+  // The masked card (brand + last digits) is all the console ever has.
+  await expect(page.getByTestId('deposit-card')).toHaveText('카드VISA •••• 4206');
   await expect(page.getByTestId('payment-active')).toContainText('카드 등록');
   // Nothing is held: no void/refund, and cancel/no-show are the plain (no capture) actions.
   for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn', 'deposit-retry-btn']) {

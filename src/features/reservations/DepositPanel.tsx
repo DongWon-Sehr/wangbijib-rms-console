@@ -191,6 +191,9 @@ export function DepositPanel({
           <Field label="가승인액" value={formatUsd(d.totalAuthorizedAmountUsd)} />
         )}
         {provider && <Field label="결제사" value={provider} testId="deposit-provider" />}
+        {typeof active?.cardLast4 === 'string' && (
+          <Field label="카드" value={`${typeof active.cardBrand === 'string' ? active.cardBrand : ''} •••• ${active.cardLast4}`.trim()} testId="deposit-card" />
+        )}
         {d.depositExpiresAt && (
           <Field
             label="가승인 만료"

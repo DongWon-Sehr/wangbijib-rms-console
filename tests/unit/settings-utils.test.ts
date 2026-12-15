@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { copyDay, normalizeHours, validateHours, WEEKDAYS, WEEKEND, type OperatingHour } from '../../src/features/settings/operatingHours';
 import { bookedInSelection, datesBetween, isTenMinuteSlot, pivotSlots, presetSlotTimes } from '../../src/features/settings/slots';
+import { i18nFromForm } from '../../src/features/settings/branches';
 import { changeEntries, formatValue } from '../../src/features/logs/changes';
 import { toKstDateTime } from '../../src/utils/kst';
 
@@ -113,5 +114,18 @@ describe('slot close warning and pivot', () => {
     expect(p.times).toEqual(['11:30', '12:00', '18:00', '18:10']);
     expect(p.cellFor('b', '18:00')?.bookedTeams).toBe(3);
     expect(p.cellFor('b', '12:00')).toBeUndefined();
+  });
+});
+
+describe('branch i18n form fields', () => {
+  it('keeps trimmed non-empty languages only', () => {
+    const fd = new FormData();
+    fd.set('nameI18n.ko', ' 왕비집 명동점 ');
+    fd.set('nameI18n.en', 'Myeongdong');
+    fd.set('nameI18n.ja', '   ');
+    fd.set('promoTextI18n.en', 'Free cheese');
+    expect(i18nFromForm(fd, 'nameI18n')).toEqual({ ko: '왕비집 명동점', en: 'Myeongdong' });
+    expect(i18nFromForm(fd, 'promoTextI18n')).toEqual({ en: 'Free cheese' });
+    expect(i18nFromForm(fd, 'descriptionI18n')).toEqual({});
   });
 });

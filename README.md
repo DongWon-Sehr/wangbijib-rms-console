@@ -1,7 +1,7 @@
 # Wangbijib RMS Console
 
-**버전:** Draft 0.16  
-**최근작성일:** 2026.12.14 01:40:50  
+**버전:** Draft 0.18  
+**최근작성일:** 2026.12.15 10:34:01  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집 본사 관리자 및 매장 직원을 위한 통합 예약 관리 대시보드입니다. 기존 Google Apps Script 어드민(`wangbijib-rms-admin`)을 계승·확장하며, Cloudflare Pages(`https://admin.wangbijib-restaurant.com`)에 배포됩니다. 매장 직원이 텔레그램 자동 알림을 받은 뒤 모바일·태블릿에서도 즉시 예약을 확인하고 응대할 수 있도록 **모바일 반응형 UI** (카드 뷰·반응형 드로어·터치 친화적 컨트롤)를 기본 제공합니다.
@@ -21,7 +21,7 @@
 
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS v4 + 자체 공용 UI(`ModalFrame`·`DetailDialog`·`Select`) + lucide-react + TanStack Query + SSE 구독(`EventSource`, `GET /admin/events`) + Jodit + Recharts
 - **Hosting:** Cloudflare Pages (`admin.wangbijib-restaurant.com`)
-- **API 연동:** `wangbijib-rms-api` (`https://api.wangbijib-restaurant.com/api/v1`, `wangbijib-rms-api`에 커밋된 `openapi.json` 스냅샷(OpenAPI 3.1) 기반 타입 생성(`pnpm api:gen`), CI 드리프트 검증은 구현 예정 — 운영 서버 `/openapi.json`은 비활성화)
+- **API 연동:** `wangbijib-rms-api` (`https://api.wangbijib-restaurant.com/api/v1`, `wangbijib-rms-api`에 커밋된 `openapi.json` 스냅샷(OpenAPI 3.1) 기반 타입 생성(`pnpm api:gen`), CI 가 `pnpm api:check` 로 드리프트 검증 — 운영 서버 `/openapi.json`은 비활성화)
 
 ## 환경변수 설정
 
@@ -33,6 +33,7 @@
 ## 테스트
 
 - `pnpm test` (Vitest 단위), `pnpm test:e2e` (Playwright, API 응답 모킹 — CI 실행)
+- `pnpm api:check` — API 타입(`src/api/schema.d.ts`)을 다시 만들어 커밋된 파일과 다르면 실패(CI `check` 잡 실행, 원본은 `OPENAPI_SPEC_URL` 또는 형제 저장소 `../wangbijib-rms-api/openapi.json`)
 - **실스택 E2E (`pnpm test:e2e:live`, CI 제외):** `tests/e2e-live/` + `playwright.live.config.ts`. 모킹 없이 실제 로컬 API·Postgres·콘솔 `pnpm dev`(http://localhost:5173)·booking `pnpm dev`(http://localhost:5174)에 붙어 실행한다.
   - api `.env`: `APP_ENV=local`, `DEV_LOGIN_ENABLED=true`(로그인은 `POST /admin/auth/dev-login`), Turnstile·PayPal 키 비움(우회 토큰·`FakePaymentAdapter`), `EMAIL_DRY_RUN=true`, **`TRUST_PROXY=true`**. 공개 API Rate Limit이 IP 기준이라 각 브라우저 컨텍스트는 API 요청에 고유 `x-forwarded-for`를 덧붙이는 통과(pass-through) 라우트를 쓴다(응답은 실제 API, `extraHTTPHeaders`는 CORS 사전 요청에 걸려 사용하지 않음).
   - 선택: `LIVE_PG_CONTAINER=<postgres 컨테이너명>` — DB 검증·시간 이동(노쇼 창 진입), `PENDING` 가입 신청 생성에 사용(없으면 해당 테스트 skip). `LIVE_API_URL`·`LIVE_CONSOLE_URL`·`LIVE_BOOKING_URL`로 주소 변경.
@@ -42,6 +43,7 @@
 
 - [환경변수 템플릿 (.env.example)](.env.example)
 - [관리자 대시보드 설계서 (console-spec.md)](docs/console-spec.md)
+- [변경 이력 (CHANGELOG.md)](docs/CHANGELOG.md)
 - [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](docs/policies/console-operations-policy.md)
 - [개발 진행 체크리스트 (dev-checklist.md)](docs/checklists/dev-checklist.md)
 - [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api)

@@ -1,7 +1,7 @@
 {
   "name": "wangbijib-rms-console",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.11.0",
   "type": "module",
   "packageManager": "pnpm@10.12.1",
   "engines": {
@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:live": "playwright test -c playwright.live.config.ts",
-    "api:gen": "openapi-typescript ../wangbijib-rms-api/openapi.json -o src/api/schema.d.ts"
+    "api:gen": "openapi-typescript ${OPENAPI_SPEC_URL:-../wangbijib-rms-api/openapi.json} -o src/api/schema.d.ts",
+    "api:check": "pnpm api:gen && git diff --exit-code src/api/schema.d.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.76.2",

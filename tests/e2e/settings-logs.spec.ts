@@ -389,6 +389,8 @@ test('MANAGER: only assigned branch is editable', async ({ page }) => {
   await expect(page.getByTestId(`branch-form-${BRANCH_1}`)).toHaveCount(0);
   await expect(page.getByTestId(`branch-form-${BRANCH_2}`).getByText('읽기 전용')).toBeVisible();
   await expect(page.getByTestId(`save-hours-${BRANCH_2}`)).toHaveCount(0);
+  // Registering a branch is ADMIN-only.
+  await expect(page.getByTestId('create-branch-btn')).toHaveCount(0);
 
   await page.getByTestId('settings-tab-slots').click();
   await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
@@ -678,7 +680,7 @@ test('mail templates: variable panel (subject/body), presets, live preview, alt-
   await expect(subject(page)).toHaveText('Hi & <b> customer_name');
   // Legacy block tokens and system-only computed paragraphs are not offered for manual templates.
   await openVars(page);
-  for (const key of ['reservation_details', 'manage_button', 'deposit_notice']) {
+  for (const key of ['reservation_details', 'manage_button', 'deposit_notice', 'cancel_reason']) {
     await expect(page.getByTestId(`mail-var-${key}`)).toHaveCount(0);
   }
   await page.getByTestId('mail-var-search').fill('alt_');
@@ -764,6 +766,8 @@ test('mail templates: system templates edit subject/body only, data-if rows kept
   await expect(page.getByTestId('mail-var-reservation_details')).toHaveCount(0);
   await expect(page.getByTestId('mail-var-manage_button')).toHaveCount(0);
   await expect(page.getByTestId('mail-var-pax')).toHaveCount(0);
+  // cancel_reason is computed too and only offered where the template lists it (BOOKING_CANCELLED).
+  await expect(page.getByTestId('mail-var-cancel_reason')).toHaveCount(0);
   // Subject focused: a computed paragraph still goes to the body.
   await page.getByTestId('mail-var-deposit_notice').click();
   await expect(subject(page)).toHaveText('Booking confirmed');
@@ -928,4 +932,142 @@ test('branches tab (ADMIN): the all-branches map switch turns the booking-site m
   await expect(page.getByText('예약 사이트의 전 지점 지도를 켰습니다.')).toBeVisible();
   await page.getByTestId('all-locations-map-toggle').click();
   await expect(page.getByTestId('all-locations-map-state')).toHaveText('꺼짐');
+});
+
+test('branches tab (ADMIN): edit names, intro, promo, address, order, self-service cutoffs; add a branch', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  const BRANCH_3 = '11111111-1111-4111-8111-111111111109';
+  const list: Array<Record<string, unknown>> = [
+    {
+      id: BRANCH_1,
+      slug: 'myeongdong-central',
+      nameI18n: { ko: '왕비집 명동중앙점', en: 'Myeongdong Central' },
+      descriptionI18n: { en: 'Old intro' },
+      promoTextI18n: { en: 'Free cheese' },
+      address: 'Seoul',
+      isNew: false,
+      displayOrder: 1,
+      bookingMode: 'ONLINE',
+      maxPax: 38,
+      bookingCutoffHours: 6,
+      modifyCutoffMinutes: 30,
+      cancelCutoffMinutes: 1,
+      maxAdvanceDays: 21,
+      holidayUsesSundayHours: false,
+      googleMapLink: null,
+      googleMapEmbedUrl: null,
+      telegramChatId: null,
+      operatingHours: hours(),
+    },
+  ];
+  const posts: unknown[] = [];
+  const patches: unknown[] = [];
+  await page.route('**/api/v1/admin/branches', async (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ json: { data: list } });
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    posts.push(body);
+    if (body.slug === 'jongno')
+      return r.fulfill({ status: 409, json: { error: { code: 'CONFLICT', message: 'Branch slug already exists.', details: { reason: 'SLUG_ALREADY_EXISTS' } } } });
+    const created = { ...list[0], ...body, id: BRANCH_3, descriptionI18n: {}, promoTextI18n: null };
+    list.push(created);
+    return r.fulfill({ status: 201, json: { data: created } });
+  });
+  await page.route('**/api/v1/admin/branches/*', async (r) => {
+    patches.push(r.request().postDataJSON());
+    await r.fulfill({ json: { data: {} } });
+  });
+
+  await page.goto('/settings?tab=branches');
+  const form = page.getByTestId(`branch-form-${BRANCH_1}`);
+  await expect(form.getByTestId(`branch-slug-${BRANCH_1}`)).toHaveText('/myeongdong-central');
+  await expect(form.getByLabel('영어 (필수)').first()).toHaveValue('Myeongdong Central');
+  await form.locator('input[name="nameI18n.ja"]').fill('ワンビジプ 明洞中央店');
+  await form.locator('textarea[name="descriptionI18n.en"]').fill('BBQ since 1990');
+  await form.locator('input[name="promoTextI18n.en"]').fill('');
+  await form.locator('input[name="address"]').fill('Seoul, Jung-gu');
+  await form.locator('input[name="googleMapLink"]').fill('https://maps.app.goo.gl/abc');
+  await form.locator('input[name="displayOrder"]').fill('3');
+  await form.locator('input[name="modifyCutoffMinutes"]').fill('120');
+  await form.locator('input[name="cancelCutoffMinutes"]').fill('60');
+  await form.getByLabel('신규 오픈 배지').check();
+  await form.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByText('왕비집 명동중앙점 설정을 저장했습니다.')).toBeVisible();
+  expect(patches[0]).toMatchObject({
+    nameI18n: { ko: '왕비집 명동중앙점', en: 'Myeongdong Central', ja: 'ワンビジプ 明洞中央店' },
+    descriptionI18n: { en: 'BBQ since 1990' },
+    promoTextI18n: null,
+    address: 'Seoul, Jung-gu',
+    googleMapLink: 'https://maps.app.goo.gl/abc',
+    displayOrder: 3,
+    isNew: true,
+    modifyCutoffMinutes: 120,
+    cancelCutoffMinutes: 60,
+  });
+
+  await page.getByTestId('create-branch-btn').click();
+  const dialog = page.getByTestId('create-branch-dialog');
+  await expect(dialog).toBeVisible();
+  // An invalid slug is stopped by the browser before any request.
+  await dialog.getByTestId('create-branch-slug').fill('Bad Slug');
+  await dialog.getByLabel('지점명 (한국어) *').fill('왕비집 홍대점');
+  await dialog.getByLabel('지점명 (영어) *').fill('Hongdae');
+  await dialog.getByTestId('create-branch-confirm').click();
+  expect(posts).toHaveLength(0);
+  await dialog.getByTestId('create-branch-slug').fill('jongno');
+  await dialog.getByTestId('create-branch-confirm').click();
+  await expect(dialog.getByTestId('create-branch-error')).toHaveText('이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.');
+  await dialog.getByTestId('create-branch-slug').fill('hongdae');
+  await dialog.getByLabel('주소').fill('Seoul, Mapo-gu');
+  await dialog.getByLabel('최대 인원').fill('20');
+  await dialog.getByTestId('create-branch-confirm').click();
+  await expect(dialog).toHaveCount(0);
+  expect(posts[1]).toEqual({
+    slug: 'hongdae',
+    nameI18n: { ko: '왕비집 홍대점', en: 'Hongdae' },
+    address: 'Seoul, Mapo-gu',
+    googleMapLink: null,
+    maxPax: 20,
+    bookingMode: 'HIDDEN',
+    holidayUsesSundayHours: false,
+  });
+  await expect(page.getByText('왕비집 홍대점 지점을 등록했습니다. 노출 상태는 HIDDEN 입니다.')).toBeVisible();
+  await expect(page.getByTestId(`branch-slug-${BRANCH_3}`)).toHaveText('/hongdae');
+  await expect(page.getByTestId('branches-branch-select')).toContainText('왕비집 홍대점');
+});
+
+test('holidays tab (ADMIN): rename a manual holiday with Enter, Escape cancels; API rows cannot be renamed', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  const patches: unknown[] = [];
+  await page.route('**/api/v1/admin/holidays?year=*', (r) =>
+    r.fulfill({
+      json: {
+        data: [
+          { holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: true, adminOverride: false },
+          { holidayDate: '2026-12-31', name: '임시 휴무', source: 'MANUAL', isActive: true, adminOverride: false },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/v1/admin/holidays/2026-*', async (r) => {
+    patches.push(r.request().postDataJSON());
+    await r.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/settings?tab=holidays');
+  await expect(page.getByTestId('holiday-rename-2026-12-25')).toHaveCount(0);
+
+  await page.getByTestId('holiday-rename-2026-12-31').click();
+  const name = page.getByLabel('2026-12-31 공휴일 이름');
+  await expect(name).toBeFocused();
+  await name.fill('연말 휴무');
+  await name.press('Escape');
+  await expect(name).toHaveCount(0);
+  expect(patches).toHaveLength(0);
+
+  await page.getByTestId('holiday-rename-2026-12-31').click();
+  await page.getByLabel('2026-12-31 공휴일 이름').fill('연말 휴무');
+  await page.getByLabel('2026-12-31 공휴일 이름').press('Enter');
+  await expect(page.getByText('공휴일 이름을 수정했습니다.')).toBeVisible();
+  expect(patches).toEqual([{ name: '연말 휴무' }]);
 });

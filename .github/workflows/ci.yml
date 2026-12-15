@@ -25,6 +25,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # API type drift: regenerate from the API repo's committed openapi.json (dev branch, public) and fail on a diff.
+      - run: pnpm api:check
+        env:
+          OPENAPI_SPEC_URL: https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/dev/openapi.json
 
   e2e:
     runs-on: ubuntu-latest

@@ -52,6 +52,7 @@ const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
   INVALID_DEPOSIT_STATE: '현재 보증금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
   EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
   INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
+  SLUG_ALREADY_EXISTS: '이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.',
 };
 
 /** True when no HTTP response arrived (offline, timeout, CORS) — the server may or may not have acted. */
