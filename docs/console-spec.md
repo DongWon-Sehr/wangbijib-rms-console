@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.79
-**최근작성일:** 2026.12.16 02:34:39
+**버전:** Draft 0.80
+**최근작성일:** 2026.12.16 07:26:42
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -19,7 +19,7 @@
 
 | 구분 | 항목 | 상세 내용 |
 |---|---|---|
-| **계승** | 예약 통합 리스트 및 다중 필터 | 검색, 지점 멀티셀렉트, 날짜(`방문일` / `예약요청일(createdAt)`), 상태(4종 — `방문완료` 포함), 보증금, 이슈(이메일 오류) 필터, 상태 배지 표시(변경은 상세 드로어), 사용자별 개인 미열람(`N`) 배지(`reservation_reads`), 모바일 반응형 카드 뷰 |
+| **계승** | 예약 통합 리스트 및 다중 필터 | 검색, 지점 멀티셀렉트, 날짜(`방문일` / `예약요청일(createdAt)`), 상태(4종 — `방문완료` 포함), 보증금, 이슈(이메일 오류) 필터, 상태 배지 표시(변경은 상세 드로어), 사용자별 개인 미열람 `NEW` 배지(`reservation_reads`, 레거시 `N` 배지와 같은 모양)·`전체 읽음`, 모바일 반응형 카드 뷰 |
 | **계승** | GNB 실시간 알림(Bell) & 실시간 푸시 | Fastify SSE(`GET /api/v1/admin/events`) 기반 1초 이내 자동 리페치 + 변경 행 하이라이트(+ 창 포커스 리페치, 수동 새로고침 버튼 없음), 경량 배지(`GET /admin/notifications/counts`) 및 클릭 시 지연 로딩(`GET /admin/notifications/items`) — 3종 이슈(이메일 오류·텔레그램 실패·가입승인대기) |
 | **신규** | 예약 알림 피드 | 헤더 `예약 알림` 활동 피드(`GET /admin/notifications/activity`) — 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함) 최신순, 사용자별 미확인 배지(`admin_users.activity_feed_seen_at`) |
 | **계승** | 예약 상세·수정 및 3종 메모 | 자체 드로어(데스크톱 우측 드로어 / 모바일 전체 화면) + 공용 `ModalFrame` `Dialog`, 고객 요청(`notes`, 읽기 전용), 매장 공유(`internalNotes`, 텔레그램 알림 포함), 비공개 메모(`privateNotes`, 콘솔 전용·텔레그램 비공개) 구분 |
@@ -66,7 +66,7 @@
 | 슈퍼 관리자 부여·회수, 슈퍼 관리자 계정 수정·비활성화 (설정 → 사용자) | **슈퍼 관리자만** | X | X |
 | **계정 설정 (`/account`)** 본인 이름 변경·내 접속 정보 | O | O | O |
 | **`[지점 이동]`** (`POST /admin/reservations/:id/transfer`) | O | O (**원래·대상 지점 모두 할당** 시만, 대상 지점 선택지는 권한 지점만) | X (숨김) |
-| **개인 읽음 표시 (`POST /admin/reservations/:id/read`, `reservation_reads`)** | O | O | **O (본인 개인 읽음 상태만 갱신)** |
+| **개인 읽음 표시 (`POST /admin/reservations/:id/read`, `전체 읽음` `POST /admin/reservations/read-all`, `reservation_reads`)** | O | O | **O (본인 개인 읽음 상태만 갱신)** |
 | 메모 열람 (`notes` / `internalNotes` / `privateNotes`) | O (`notes` 읽기전용) | O (`notes` 읽기전용) | O (3종 모두 읽기 전용; `privateNotes` 열람 분기 없음) |
 | 메모 편집 (`internalNotes` / `privateNotes`) | O | O (할당 지점) | X |
 | PayPal 보증금 `Void`(정상 방문 해제) / 취소·노쇼 시 `depositAction`(`VOID`/`CAPTURE_50`/`CAPTURE_100`, 수동 취소 예외 선택 포함) | O | O (할당 지점) | X |
@@ -173,7 +173,7 @@
 
 ### 4.1 예약 목록 뷰 (`/reservations`, `ViewList` 계승)
 
-**연동 API:** `GET /admin/reservations`, `POST /admin/reservations`, `PATCH /admin/reservations/:id/status`, `POST /admin/reservations/:id/read`, `GET /admin/emails/bounced`
+**연동 API:** `GET /admin/reservations`, `POST /admin/reservations`, `PATCH /admin/reservations/:id/status`, `POST /admin/reservations/:id/read`, `POST /admin/reservations/read-all`, `GET /admin/emails/bounced`
 
 #### 필터 및 검색 바 (URL Search Params 동기화 · 데스크톱 1행 flex-wrap / 모바일 아코디언)
 1. **통합 검색 (`search`):** 예약번호(`WBJ-` + 6자, 예: `WBJ-8K3P2M`), 고객명, 이메일, 전화번호, 메모 부분 일치 (디바운스 300ms 후 URL 쿼리 반영).
@@ -202,10 +202,10 @@
 #### 데스크톱 테이블 & 모바일 카드 컬럼 구성
 | 컬럼 | 표시 및 인터랙션 |
 |---|---|
-| NO. | 페이지 내 순번 + 본인 미열람(`reservation_reads`) 시 브랜드색 점(행 배경도 옅게 표시) |
+| NO. | 페이지 내 순번 |
 | 방문 일시 | `YYYY-MM-DD` + `HH:mm`. (좌측 고정·취소 건 흐림·지점 이동 배지는 목록에 없음 — 이동 관계는 상세 드로어에서 표시) |
 | 지점 | 지점 한글명 (`branches.nameI18n.ko`) |
-| 고객명 | 이름(말줄임) + 중복 의심 시 보라색 `중복` 배지, 아래 줄에 예약번호 |
+| 고객명 | 이름(말줄임) + 중복 의심 시 보라색 `중복` 배지, 아래 줄에 예약번호 + 본인 미열람 시 예약번호 오른쪽 `NEW` 배지 |
 | 이메일 | 말줄임 + 원클릭 복사 버튼. `emailBounceStatus === 'BOUNCED'` 시 장미색 `반송` 배지 (`CORRECTED` 표시는 없음) |
 | 인원 | 숫자 |
 | 예약 상태 | 공용 `StatusBadge`(확정 초록·방문완료 회색·노쇼 호박·취소 장미, 5.2절) 읽기 전용 표시 — 값은 `displayStatus`. 목록에는 인라인 상태 선택이 없으며, 상태 변경(노쇼·취소·복구 및 보증금 처리 확인 `Dialog`)은 예약 상세 드로어(4.2절)에서만 한다. |
@@ -215,6 +215,8 @@
 
 - **데스크톱 표 정렬 (현재 구현):** 머리글(`th`)은 모두 가운데 정렬한다. 셀은 짧은 값인 NO.·방문 일시·지점·인원·상태·예약금·예약요청일을 가운데 정렬하고, 길이가 들쭉날쭉하고 말줄임되는 고객명(+예약번호·`중복` 배지)·이메일(+복사 버튼)·메모 3종은 읽기 쉽도록 왼쪽 정렬을 유지한다.
 - **행 클릭 및 개인 읽음 처리 (`reservation_reads`):** 행(또는 모바일 카드) 클릭 시 예약 상세 드로어(`ReservationDrawer`)를 연다. 현재 로그인 사용자 기준 미열람(`isRead === false`) 상태이면 **`ADMIN`, `MANAGER`, `VIEWER` 모든 역할에서** `POST /admin/reservations/:id/read`를 호출해 해당 직원의 개인 읽음 상태만 갱신한다. 각 직원은 자신만의 독립된 읽음 상태를 가지므로 다른 직원의 미열람 배지에 영향을 주지 않으며, `VIEWER`는 개인 읽음 표시 외의 모든 공유 데이터 수정·발송 액션이 여전히 차단된다.
+- **미열람 `NEW` 배지 (현재 구현):** 본인 미열람(`isRead === false`) 예약은 데스크톱 표와 모바일 카드 모두 예약번호 바로 오른쪽에 `NEW` 배지를 붙인다. 모양은 레거시 어드민(`ViewList.html`)의 `N` 배지와 같다 — 빨간 바탕(`bg-red-500`)·흰 글씨·`10px` 굵은 글씨·작은 둥근 모서리, 깜빡임(`animate-pulse`)은 동작 줄이기 설정이 없을 때만. 레거시 `N` 과 같은 뜻이라 직원이 익숙한 빨간색을 그대로 쓰고, 브랜드색(`#8B2635`, 액션 버튼 전용)과 연한 바탕의 `중복`(보라)·`반송`(장미) 배지와는 진한 단색이라 구분된다. 화면 읽기 프로그램에는 `읽지 않은 예약`(`aria-label`·`title`)으로 읽힌다. 예전의 브랜드색 점·노란 행 배경·카드 테두리 강조는 없앴다.
+- **`전체 읽음` (현재 구현):** 현재 목록에 안 읽은 행이 있을 때만 툴바 오른쪽(총 건수 앞)에 흰 바탕 보조 버튼 **`[전체 읽음]`** 이 보인다. 누르면 확인 창(`ModalFrame`, 알림 `전체 비우기` 와 같은 형식)이 뜨고, 확인하면 `POST /admin/reservations/read-all` 을 지점 필터(`branchIds`, 전체 선택이면 생략)와 함께 보낸다. 날짜·검색 등 다른 필터와 관계없이 그 지점들의 안 읽은 예약 전체가 본인 계정에서만 읽음으로 바뀐다(확인 창에 안내). 성공하면 목록·상세 쿼리를 다시 불러온다. 헤더 알림 배지·탭 제목 숫자는 읽음 상태와 무관해 건드리지 않는다.
 - **모바일 반응형 카드 뷰:** 매장 직원이 텔레그램 자동 알림 수신 후 모바일·태블릿에서 바로 예약을 점검·응대할 수 있도록 `< md` 화면에서는 카드 레이아웃으로 전환해 방문일시·지점·고객명·인원·상태·보증금·이슈 배지를 한눈에 표시한다. 최신 데이터 동기화는 SSE 실시간 푸시으로 처리한다.
 
 ---
@@ -670,6 +672,7 @@ export const queryKeys = {
 |---|---|
 | 예약 수정 / 상태 변경 / 수동 예약 추가 / 지점 이동 | `['admin','reservations']`, `['admin','calendar']` (수정·상태 변경은 응답으로 `['admin','reservation',id]` 캐시 갱신. 알림 배지·피드는 SSE `RESERVATION_CHANGED` 로 갱신) |
 | 개인 읽음 표시 (`POST /reservations/:id/read`) | `['admin','reservations']`, `['admin','reservation',id]` |
+| 전체 읽음 (`POST /reservations/read-all`) | `['admin','reservations']`, `['admin','reservation']` |
 | 보증금 `Void` / `Refund` / `Retry` | `['admin','reservation',id]`, `['admin','reservations']` |
 | 이메일 오타 교정 재발송 | `['admin','reservation',id]`, `['admin','reservations']`, `['admin','notifications']` |
 | 템플릿 메일 발송 | `['admin','reservation',id]` |

@@ -7,7 +7,7 @@ const ROW = '[data-testid="res-row-WBJ-8K3P2M"]:visible, [data-testid="res-card-
 async function openDirtyDrawer(page: import('@playwright/test').Page) {
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
-  await page.locator(ROW).first().click();
+  await page.locator(ROW).first().click({ position: { x: 8, y: 8 } });
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}`));
   await page.getByTestId('open-edit-btn').click();
   await page.getByTestId('reservation-drawer').locator('input[type="number"]').fill('6');
@@ -41,7 +41,7 @@ test('dirty edit: accepting the prompt leaves; clean drawer leaves freely', asyn
   await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
   await expect(page.getByTestId('reservation-drawer')).toHaveCount(0);
 
-  await page.locator(ROW).first().click();
+  await page.locator(ROW).first().click({ position: { x: 8, y: 8 } });
   await expect(page.getByTestId('open-edit-btn')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);

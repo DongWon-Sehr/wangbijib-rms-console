@@ -237,6 +237,11 @@ export async function mockConsoleApi(
     });
   });
 
+  await page.route('**/api/v1/admin/reservations/read-all**', (route) => {
+    isRead = true;
+    return route.fulfill({ json: { data: { markedCount: 1 } } });
+  });
+
   await page.route('**/api/v1/admin/reservations/*/status', async (route) => {
     const body = route.request().postDataJSON() as { status: 'CONFIRMED' | 'NO_SHOW' | 'CANCELLED' };
     status = body.status;
