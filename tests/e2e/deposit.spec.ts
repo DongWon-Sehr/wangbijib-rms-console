@@ -478,6 +478,21 @@ test('AUTH_FAILED (MANAGER): 가승인 실패 badge and notice, provider hidden,
   }
 });
 
+test('LEGACY_PENDING (MANAGER): 레거시 대기 badge and legacy notice, no deposit actions', async ({ page }) => {
+  await mockConsoleApi(page, {
+    authed: true,
+    role: 'MANAGER',
+    branchIds: [BRANCH_1],
+    reservationExtra: { ...CARD_SAVED, depositStatus: 'LEGACY_PENDING', payments: [] },
+  });
+  await openDrawer(page, D_MINUS_1);
+  await expect(page.getByTestId('deposit-status-badge')).toHaveText('레거시 대기');
+  await expect(page.getByTestId('deposit-status-help')).toContainText('이전 홈페이지에서 받은 예약으로 보증금이 아직 결제되지 않았습니다.');
+  for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn']) {
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  }
+});
+
 test('refunded deposit shows the fee PayPal returned, the fee borne and the settlement after refund', async ({ page }) => {
   const refunded = {
     ...CAPTURED,

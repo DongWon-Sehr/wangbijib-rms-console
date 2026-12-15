@@ -223,7 +223,7 @@ export function DepositPanel({
       {help && (
         <p
           data-testid="deposit-status-help"
-          className={`rounded-lg px-2.5 py-1.5 ${d.depositStatus === 'AUTH_FAILED' ? 'bg-red-50 text-red-800' : 'bg-stone-100 text-stone-700'}`}
+          className={`rounded-lg px-2.5 py-1.5 ${d.depositStatus === 'AUTH_FAILED' || d.depositStatus === 'LEGACY_PENDING' ? 'bg-red-50 text-red-800' : 'bg-stone-100 text-stone-700'}`}
         >
           {help}
         </p>

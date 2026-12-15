@@ -45,11 +45,11 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   await expect(page).toHaveURL(/status=CANCELLED/);
   await page.keyboard.press('Escape');
 
-  // Deposit filter: grouped option (가승인 취소 = VOIDED,EXPIRED,TRANSFERRED) plus a single value.
+  // Deposit filter: grouped option (환불 = VOIDED,EXPIRED,TRANSFERRED,REFUNDED) plus a single value.
   await page.getByTestId('deposit-filter-trigger').click();
   const depositPanel = page.getByTestId('deposit-filter-panel');
-  await depositPanel.getByText('가승인 취소').click();
-  await expect.poll(() => reqs.at(-1)!.searchParams.get('depositStatus')).toBe('CAPTURE_DECLINED,VOIDED,EXPIRED,TRANSFERRED');
+  await depositPanel.getByText('환불', { exact: true }).click();
+  await expect.poll(() => reqs.at(-1)!.searchParams.get('depositStatus')).toBe('CAPTURE_DECLINED,VOIDED,EXPIRED,TRANSFERRED,REFUNDED');
   await expect(depositPanel.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await page.keyboard.press('Escape');
   await chooseOption(page.getByTestId('page-size-select'), '200');
