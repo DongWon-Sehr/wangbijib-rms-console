@@ -22,6 +22,11 @@ type ImportResult = {
   paxNeedsInput: Array<{ row: number; id: string; value: string }>;
   corrected: Array<{ row: number; id: string; from: string; to: string }>;
   phoneUnparsed: number;
+  // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제 (not in openapi: the route has no response schema)
+  /** Already-imported reservations whose legacy deposit is corrected to CAPTURED (refund needed), by visit date. branch = slug, amount = USD. */
+  depositCorrections?: Array<{ id: string; reservationCode: string; branch: string; visitDate: string; amount: number }>;
+  /** Past-visit `confirm` rows left unchanged. */
+  pastVisitDepositConfirm?: number;
 };
 
 const STATUS_KO: Record<string, string> = { CONFIRMED: '확정', CANCELLED: '취소', NO_SHOW: '노쇼' };
@@ -287,6 +292,11 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
             신규 <b>{preview.inserted.toLocaleString()}건</b>을 적재합니다. 이미 있는 {preview.existing.toLocaleString()}건과 제외 {preview.rejected.length}건은
             건너뜁니다. 고객 메일·텔레그램은 발송되지 않습니다.
           </p>
+          {(preview.depositCorrections?.length ?? 0) > 0 && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-captured">
+              이미 가져온 예약 {preview.depositCorrections!.length}건의 보증금을 승인(환불 필요)으로 보정합니다.
+            </p>
+          )}
           {preview.krwConverted > 0 && krwPerUsd !== undefined && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-rate">
               원화 의심 금액 {preview.krwSuspects.length}건을 실행일 기준 환율 <b>₩{krwPerUsd.toLocaleString('en-US')}/USD</b>로 USD
@@ -372,6 +382,19 @@ function ResultView({ r }: { r: ImportResult }) {
             x.usd === undefined ? '환율 입력 필요' : `$${x.usd.toFixed(2)}`,
           ])}
         />
+      )}
+      {(r.depositCorrections?.length ?? 0) > 0 && (
+        <Table
+          title={`보증금 승인 보정 — 환불 필요 (${r.depositCorrections!.length}건)`}
+          testId="migration-captured-corrections"
+          head={['지점', '예약', '방문일', '금액']}
+          rows={r.depositCorrections!.map((x) => [x.branch, x.reservationCode, x.visitDate, `$${x.amount.toFixed(2)}`])}
+        />
+      )}
+      {r.pastVisitDepositConfirm !== undefined && (
+        <p className="text-stone-600" data-testid="migration-past-confirm">
+          방문일이 지난 확정(confirm) 행 {r.pastVisitDepositConfirm.toLocaleString()}건은 변경하지 않습니다.
+        </p>
       )}
       {r.corrected.length > 0 && (
         <Table

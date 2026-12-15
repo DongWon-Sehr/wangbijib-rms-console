@@ -2596,7 +2596,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Void active PayPal deposit authorization (MANAGER+) */
+        /** Void the active deposit hold, PayPal or Stripe (MANAGER+; CONFIRMED, CANCELLED or NO_SHOW) */
         post: {
             parameters: {
                 query?: never;
@@ -2626,6 +2626,60 @@ export interface paths {
                                 reservationId: string;
                                 /** Format: uuid */
                                 paymentId: string;
+                                /** @enum {string} */
+                                depositProcessing: "COMPLETED" | "RETRYING";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/deposit/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture 100% of a NO_SHOW reservation deposit still held after its capture job failed (MANAGER+) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                reservationId: string;
+                                /** Format: uuid */
+                                paymentId: string;
+                                captureAmountUsd: number;
                                 /** @enum {string} */
                                 depositProcessing: "COMPLETED" | "RETRYING";
                             };
@@ -2695,7 +2749,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reservations/{id}/deposit/retry": {
+    "/api/v1/admin/reservations/{id}/deposit/legacy-refunded": {
         parameters: {
             query?: never;
             header?: never;
@@ -2704,7 +2758,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Re-queue DEAD PayPal outbox jobs for a reservation (MANAGER+) */
+        /** Mark a captured legacy Squarespace deposit as refunded outside the system (ADMIN) */
         post: {
             parameters: {
                 query?: never;
@@ -2714,7 +2768,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {
@@ -2726,7 +2786,11 @@ export interface paths {
                             data: {
                                 /** Format: uuid */
                                 reservationId: string;
-                                retriedCount: number;
+                                /** Format: uuid */
+                                paymentId: string;
+                                refundAmountUsd: number;
+                                /** @enum {string} */
+                                depositProcessing: "COMPLETED" | "RETRYING";
                             };
                         };
                     };

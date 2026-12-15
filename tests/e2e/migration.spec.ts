@@ -23,6 +23,8 @@ const result = (mode: 'preview' | 'apply', inserted: number, existing: number, k
   paxNeedsInput: paxOverrides?.[ID_PAX] ? [] : [{ row: 7, id: ID_PAX, value: '9064206576' }],
   corrected: [{ row: 9, id: ID_B, from: '18:15', to: '18:00' }],
   phoneUnparsed: 1,
+  depositCorrections: [{ id: ID_B, reservationCode: 'WBJ-LEG001', branch: 'myeongdong-central', visitDate: '2026-12-28', amount: 120 }],
+  pastVisitDepositConfirm: 3,
 });
 
 /** Stateful mock: apply inserts once, so a re-run reports inserted 0 / existing N.
@@ -83,6 +85,10 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await expect(preview.getByTestId('migration-rejected')).toContainText(ID_A);
   await expect(preview.getByTestId('migration-rejected')).toContainText('unknown branch_id');
   await expect(preview.getByTestId('migration-corrected')).toContainText('18:15 → 18:00');
+  await expect(preview.getByTestId('migration-captured-corrections')).toContainText('환불 필요 (1건)');
+  await expect(preview.getByTestId('migration-captured-corrections')).toContainText('WBJ-LEG001');
+  await expect(preview.getByTestId('migration-captured-corrections')).toContainText('$120.00');
+  await expect(preview.getByTestId('migration-past-confirm')).toContainText('확정(confirm) 행 3건은 변경하지 않습니다');
   expect(bodies[0]).toEqual({ mode: 'preview', csv: CSV + 'row' });
   expect(page.url()).not.toContain('row');
 
@@ -119,6 +125,7 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await expect(page.getByTestId('migration-confirm')).toContainText('신규 5건');
   await expect(page.getByTestId('migration-confirm-rate')).toContainText('₩1,400/USD');
   await expect(page.getByTestId('migration-confirm-pax')).toContainText('1건');
+  await expect(page.getByTestId('migration-confirm-captured')).toContainText('1건의 보증금을 승인(환불 필요)으로 보정');
   await page.getByTestId('migration-confirm-apply').click();
   await expect(page.getByTestId('migration-confirm')).toHaveCount(0);
   await expect(page.getByTestId('migration-result-apply').getByTestId('migration-stat-inserted')).toContainText('5');
