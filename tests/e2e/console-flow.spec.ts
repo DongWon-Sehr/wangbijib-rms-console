@@ -194,6 +194,29 @@ test('status changes need confirmation (danger zone); ADMIN can restore a cancel
   expect(bodies[1]).toMatchObject({ status: 'CONFIRMED', reason: 'Cancelled by mistake' });
 });
 
+test('danger zone: a failed status change keeps the dialog open with the error; success closes it and shows the notice in view', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  let failNext = true;
+  await page.route('**/api/v1/admin/reservations/*/status', (route) => {
+    if (!failNext) return route.fallback();
+    failNext = false;
+    return route.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } });
+  });
+  await page.goto(`/reservations/${RES_1}`);
+  await page.getByTestId('mark-cancelled-btn').click();
+  const dialog = page.getByTestId('confirm-status-dialog');
+  await page.getByTestId('confirm-status-submit').click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('drawer-status-badge')).not.toHaveText('취소');
+
+  await page.getByTestId('confirm-status-submit').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('drawer-status-badge')).toHaveText('취소');
+  await expect(page.getByTestId('drawer-notice')).toHaveText('예약을 취소했습니다.');
+  await expect(page.getByTestId('drawer-notice')).toBeInViewport();
+});
+
 test('MANAGER sees no cancelled-restore button', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', reservationExtra: { status: 'CANCELLED' } });
   await page.goto(`/reservations/${RES_1}`);
@@ -258,7 +281,7 @@ test('bell and activity feed items open the specific reservation', async ({ page
 
   await page.goto('/analytics');
   await page.getByTestId('activity-feed-btn').click();
-  await page.getByRole('button', { name: /신규 예약 WBJ-8K3P2M/ }).click();
+  await page.getByTestId('activity-panel').getByText('신규 예약 WBJ-8K3P2M').click(); // the item, not its ✕
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}(\\?[^/]*)?$`));
   await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
   await page.keyboard.press('Escape');

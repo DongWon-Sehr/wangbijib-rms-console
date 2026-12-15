@@ -98,6 +98,42 @@ test('SSE closed with 401 after logout elsewhere sends the user to login', async
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('non-prod build (CI/e2e use .env.example = local): env banner on login and console, [DEV] tab title', async ({ page }) => {
+  await mockConsoleApi(page, { authed: false });
+  await page.goto('/login');
+  await expect(page.getByTestId('env-banner')).toHaveText('LOCAL 환경');
+  await expect(page).toHaveTitle(/^\[DEV\] Wangbijib RMS/);
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('env-banner')).toBeVisible();
+  await expect(page.getByTestId('logout-btn')).toBeVisible();
+});
+
+test('session check 429 is not a logout: first load retries, a failed re-check keeps the console', async ({ page }) => {
+  await page.clock.install();
+  await mockConsoleApi(page, { authed: true });
+  let meCalls = 0;
+  let limited = false;
+  await page.route('**/api/v1/admin/auth/me', (route) => {
+    meCalls += 1;
+    return limited || meCalls === 1
+      ? route.fulfill({ status: 429, json: { error: { code: 'RATE_LIMITED', message: 'x' } } })
+      : route.fallback();
+  });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('logout-btn')).toBeVisible({ timeout: 10_000 });
+  expect(meCalls).toBe(2);
+
+  // Stale session re-checked on focus hits 429 through every retry: the console stays.
+  limited = true;
+  await page.clock.fastForward('02:00');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => meCalls, { timeout: 10_000 }).toBeGreaterThanOrEqual(5);
+  await expect(page).toHaveURL(/\/reservations/);
+  await expect(page.getByTestId('logout-btn')).toBeVisible();
+  await expect(page.getByTestId('status-page')).toHaveCount(0);
+});
+
 test('logout in one tab logs out the other tab (BroadcastChannel)', async ({ context }) => {
   const a = await context.newPage();
   const b = await context.newPage();

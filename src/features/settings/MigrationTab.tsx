@@ -27,6 +27,8 @@ type ImportResult = {
   depositCorrections?: Array<{ id: string; reservationCode: string; branch: string; visitDate: string; amount: number }>;
   /** Past-visit `confirm` rows left unchanged. */
   pastVisitDepositConfirm?: number;
+  /** Already-imported reservations that get the `[이관] 레거시 예약` first line in private_notes (API v0.13.0+). */
+  privateNoteMarkers?: Array<{ id: string; reservationCode: string }>;
 };
 
 const STATUS_KO: Record<string, string> = { CONFIRMED: '확정', CANCELLED: '취소', NO_SHOW: '노쇼' };
@@ -297,6 +299,11 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
               이미 가져온 예약 {preview.depositCorrections!.length}건의 보증금을 승인(환불 필요)으로 보정합니다.
             </p>
           )}
+          {(preview.privateNoteMarkers?.length ?? 0) > 0 && (
+            <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-700" data-testid="migration-confirm-markers">
+              이미 가져온 예약 {preview.privateNoteMarkers!.length.toLocaleString()}건의 비공개 메모 첫 줄에 <b>[이관] 레거시 예약</b>을 추가합니다.
+            </p>
+          )}
           {preview.krwConverted > 0 && krwPerUsd !== undefined && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-rate">
               원화 의심 금액 {preview.krwSuspects.length}건을 실행일 기준 환율 <b>₩{krwPerUsd.toLocaleString('en-US')}/USD</b>로 USD
@@ -390,6 +397,11 @@ function ResultView({ r }: { r: ImportResult }) {
           head={['지점', '예약', '방문일', '금액']}
           rows={r.depositCorrections!.map((x) => [x.branch, x.reservationCode, x.visitDate, `$${x.amount.toFixed(2)}`])}
         />
+      )}
+      {r.privateNoteMarkers !== undefined && (
+        <p className="text-stone-600" data-testid="migration-private-note-markers">
+          이관 표시(비공개 메모 첫 줄 <b>[이관] 레거시 예약</b>)를 {isPreview ? '추가할' : '추가한'} 기존 예약 {r.privateNoteMarkers.length.toLocaleString()}건
+        </p>
       )}
       {r.pastVisitDepositConfirm !== undefined && (
         <p className="text-stone-600" data-testid="migration-past-confirm">

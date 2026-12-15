@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, apiClient, unwrap } from './client';
+import { ApiError, apiClient, isLoggedOutError, unwrap } from './client';
 import { apiJson } from '../features/settings/api';
 import type { paths } from './schema';
 
@@ -32,9 +32,12 @@ export const queryKeys = {
 export function useAdminMe() {
   return useQuery({
     queryKey: queryKeys.me,
-    // A 401/403 is final; a dropped connection (API restart, flaky network) retries twice before the error page.
-    retry: (count, err) => count < 2 && !(err instanceof ApiError && err.status < 500),
-    retryDelay: 1000,
+    // A 401/403 is final; 429, 5xx or a dropped connection (API restart) retry twice with backoff before the error page.
+    retry: (count, err) => count < 2 && !isLoggedOutError(err),
+    retryDelay: (count, err) =>
+      err instanceof ApiError && err.status === 429 && Number(err.details?.retryAfterSec) > 0
+        ? Math.min(Number(err.details?.retryAfterSec) * 1000, 30_000)
+        : 1000 * 2 ** count,
     staleTime: 60_000,
     queryFn: async () => {
       const res = await apiClient.GET('/api/v1/admin/auth/me');
@@ -304,6 +307,35 @@ export function useMarkActivitySeen() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
     },
+  });
+}
+
+// Hides header notifications for the current admin only (the API keeps the data; other admins still see them).
+export function useDismissNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { feed: 'items' | 'activity'; id: string }) => {
+      const res =
+        p.feed === 'items'
+          ? await apiClient.DELETE('/api/v1/admin/notifications/items/{id}', { params: { path: { id: p.id } } })
+          : await apiClient.DELETE('/api/v1/admin/notifications/activity/{id}', { params: { path: { id: p.id } } });
+      if (!res.response.ok) throw new Error('알림을 지우지 못했습니다.');
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin', 'notifications'] }),
+  });
+}
+
+export function useClearNotifications() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (feed: 'items' | 'activity') => {
+      const res =
+        feed === 'items'
+          ? await apiClient.POST('/api/v1/admin/notifications/items/clear')
+          : await apiClient.POST('/api/v1/admin/notifications/activity/clear');
+      if (!res.response.ok) throw new Error('알림을 비우지 못했습니다.');
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin', 'notifications'] }),
   });
 }
 

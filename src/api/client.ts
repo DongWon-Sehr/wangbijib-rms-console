@@ -60,6 +60,11 @@ const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
   SLUG_ALREADY_EXISTS: '이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.',
 };
 
+/** Only 401/403 end the session; 429, 5xx and network errors keep it (the session check retries). */
+export function isLoggedOutError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.status === 403);
+}
+
 /** True when no HTTP response arrived (offline, timeout, CORS) — the server may or may not have acted. */
 export function isNetworkError(err: unknown): boolean {
   return (
