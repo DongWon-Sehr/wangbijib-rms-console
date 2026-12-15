@@ -336,6 +336,7 @@ export interface paths {
                                     holdAt: string | null;
                                 } | null;
                                 pendingToken: string | null;
+                                manageToken: string | null;
                             };
                         };
                     };
@@ -2584,6 +2585,7 @@ export interface paths {
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
+                                manageToken: string;
                             };
                         };
                     };
