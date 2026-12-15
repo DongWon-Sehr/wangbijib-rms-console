@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Mail, Send, X } from 'lucide-react';
+import { ArrowRightLeft, Mail, X } from 'lucide-react';
 import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { UNSAVED_MESSAGE, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
@@ -10,7 +10,6 @@ import {
   useChangeReservationStatus,
   useCorrectEmailAndResend,
   useMarkReservationRead,
-  useResendTelegram,
   useSendTemplateEmail,
   useTransferReservation,
   useUpdateAdminReservation,
@@ -24,6 +23,8 @@ import { toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { isNoShowWindowOpen, requiresReauthorization, type DepositAction } from './deposit';
 import {
+  DANGER_BTN,
+  DangerGroupHeading,
   DepositActions,
   DepositPanel,
   depositResultNotice,
@@ -62,7 +63,6 @@ export function ReservationDrawer({
   const updateMut = useUpdateAdminReservation();
   const statusMut = useChangeReservationStatus();
   const transferMut = useTransferReservation();
-  const resendTgMut = useResendTelegram();
   const correctEmailMut = useCorrectEmailAndResend();
   const sendTplMut = useSendTemplateEmail();
   const depositMutating = useIsMutating({ mutationKey: DEPOSIT_MUTATION_KEY }) > 0;
@@ -85,9 +85,6 @@ export function ReservationDrawer({
   const [versionConflict, setVersionConflict] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateError, setTemplateError] = useState<string | null>(null);
-  const [tgTargets, setTgTargets] = useState<{ BRANCH: boolean; HQ: boolean }>({ BRANCH: true, HQ: true });
-  const [tgCooldownUntil, setTgCooldownUntil] = useState(0);
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [transferring, setTransferring] = useState(false);
 
   // Edit form state
@@ -154,22 +151,12 @@ export function ReservationDrawer({
 
   useEffect(() => {
     setVersionConflict(false);
-    setTgCooldownUntil(0);
-    setTgTargets({ BRANCH: true, HQ: true });
   }, [d?.id]);
-
-  // 60s telegram resend cooldown countdown.
-  useEffect(() => {
-    if (tgCooldownUntil <= Date.now()) return;
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [tgCooldownUntil]);
 
   const busy = [
     updateMut,
     statusMut,
     transferMut,
-    resendTgMut,
     correctEmailMut,
     sendTplMut,
   ].some((m) => m.isPending) || depositMutating;
@@ -220,6 +207,10 @@ export function ReservationDrawer({
   const transferNeedsReauth =
     !!d && depositHeld && transferDate !== d.reservedDate && requiresReauthorization(transferDate, d.depositExpiresAt);
   const noShowOpen = d ? isNoShowWindowOpen(d.reservedDate, d.slotTime) : false;
+  const hasStatusActions =
+    !!d &&
+    (d.status === 'CONFIRMED' ||
+      (can.canRestoreNoShow && (d.status === 'NO_SHOW' || (d.status === 'CANCELLED' && !d.transferredTo))));
   const transferableBranches = d
     ? branches.filter((b) => can.canTransferToBranch(d.branchId, b.id))
     : [];
@@ -232,8 +223,6 @@ export function ReservationDrawer({
   const nameChanged = !!d && guestName !== d.guestName;
   const nameError = nameChanged ? guestNameError(guestName) : null;
   // Legacy names are kept as-is; the BRANCH channel counts as unset when its latest log was SKIPPED.
-  const branchChannelUnset = d?.branchTelegramChannelUnset ?? false;
-  const tgCooldownLeft = Math.max(0, Math.ceil((tgCooldownUntil - nowMs) / 1000));
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
@@ -432,7 +421,7 @@ export function ReservationDrawer({
                   {d.branchNameKo}
                 </span>
                 <span className="text-xs text-stone-500">
-                  v{d.version} · 생성 {toKstDateTime(d.createdAt).slice(0, 16)}
+                  생성 {toKstDateTime(d.createdAt).slice(0, 16)}
                 </span>
               </div>
 
@@ -462,7 +451,7 @@ export function ReservationDrawer({
               {!editing ? (
                 <dl className="grid grid-cols-2 gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-4 text-xs">
                   <div>
-                    <dt className="text-stone-500">방문 일시 (KST)</dt>
+                    <dt className="text-stone-500">방문 일시</dt>
                     <dd className="mt-0.5 font-semibold text-stone-900">
                       {d.reservedDate} {d.slotTime}
                     </dd>
@@ -734,6 +723,7 @@ export function ReservationDrawer({
               <DepositPanel
                 d={d}
                 canAct={canEdit}
+                showPaymentIds={me.isSuperAdmin}
                 retrying={depositRetryingId === d.id}
                 onSelectReservation={onSelectReservation}
                 onResult={handleDepositResult}
@@ -743,22 +733,8 @@ export function ReservationDrawer({
                   {/* Notifications & Logs (Stage 3) */}
                   <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-stone-800">이메일 · 텔레그램 알림</p>
+                      <p className="font-bold text-stone-800">이메일 알림</p>
                       <div className="flex items-center gap-1.5">
-                        <span
-                          data-testid="drawer-tg-status"
-                          title={`텔레그램 알림: ${d.telegramStatus}`}
-                          className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                            d.telegramStatus === 'FAILED'
-                              ? 'bg-red-100 text-red-700'
-                              : d.telegramStatus === 'PARTIAL_FAILED'
-                                ? 'bg-orange-100 text-orange-700'
-                                : 'bg-stone-100 text-stone-600'
-                          }`}
-                        >
-                          <span className="sr-only">텔레그램 알림: </span>
-                          {d.telegramStatus}
-                        </span>
                         {d.emailBounceStatus !== 'NONE' && (
                           <span
                             className={`rounded px-2 py-0.5 text-[10px] font-bold ${
@@ -845,147 +821,118 @@ export function ReservationDrawer({
                             <Mail className="h-3.5 w-3.5" />
                             메일 발송
                           </button>
-                          <span className="text-stone-500">텔레그램 재발송 대상:</span>
-                          {(['BRANCH', 'HQ'] as const).map((t) => (
-                            <label key={t} className="inline-flex items-center gap-1">
-                              <input
-                                type="checkbox"
-                                checked={tgTargets[t] && !(t === 'BRANCH' && branchChannelUnset)}
-                                disabled={t === 'BRANCH' && branchChannelUnset}
-                                onChange={(e) => setTgTargets((v) => ({ ...v, [t]: e.target.checked }))}
-                                data-testid={`tg-target-${t}`}
-                              />
-                              {t === 'BRANCH' ? '지점' : '본사'}
-                            </label>
-                          ))}
-                          <button
-                            type="button"
-                            disabled={
-                              resendTgMut.isPending ||
-                              tgCooldownLeft > 0 ||
-                              !((tgTargets.BRANCH && !branchChannelUnset) || tgTargets.HQ)
-                            }
-                            onClick={async () => {
-                              setError(null);
-                              setNotice(null);
-                              const targets = (['BRANCH', 'HQ'] as const).filter(
-                                (t) => tgTargets[t] && !(t === 'BRANCH' && branchChannelUnset),
-                              );
-                              try {
-                                const res = await resendTgMut.mutateAsync({ id: d.id, targets });
-                                setTgCooldownUntil(Date.now() + 60_000);
-                                setNowMs(Date.now());
-                                setNotice(`텔레그램 재발송 완료 (상태: ${res.telegramStatus})`);
-                              } catch (e) {
-                                // 429: sync the countdown with the server (details.retryAfter; Retry-After header if CORS exposes it).
-                                if (e instanceof ApiError && e.status === 429) {
-                                  setTgCooldownUntil(Date.now() + Number(e.details?.retryAfter ?? e.details?.retryAfterSec ?? 60) * 1000);
-                                  setNowMs(Date.now());
-                                }
-                                fail(e);
-                              }
-                            }}
-                            data-testid="tg-resend-btn"
-                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                            {tgCooldownLeft > 0 ? `재발송 대기 ${tgCooldownLeft}s...` : '텔레그램 재발송'}
-                          </button>
                         </div>
-                        {branchChannelUnset && (
-                          <p className="text-amber-800">지점 채널 미설정 — 본사 예약 채널만 재발송됩니다</p>
-                        )}
                       </div>
                     )}
 
+                    {/* Mail log list for every role; detail modal and Telegram rows are super-admin only. */}
                     {me.isSuperAdmin ? (
                       <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
                     ) : (
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-testid="last-sent-summary">
-                        <dt className="text-stone-500">최근 메일 발송</dt>
-                        <dd data-testid="last-email-sent-at">{d.lastEmailSentAt ? toKstDateTime(d.lastEmailSentAt) : '—'}</dd>
-                        <dt className="text-stone-500">최근 텔레그램 발송</dt>
-                        <dd data-testid="last-telegram-sent-at">{d.lastTelegramSentAt ? toKstDateTime(d.lastTelegramSentAt) : '—'}</dd>
-                      </dl>
+                      <>
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-testid="last-sent-summary">
+                          <dt className="text-stone-500">최근 메일 발송</dt>
+                          <dd data-testid="last-email-sent-at">{d.lastEmailSentAt ? toKstDateTime(d.lastEmailSentAt) : '—'}</dd>
+                        </dl>
+                        <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={[]} detail={false} />
+                      </>
                     )}
                   </div>
 
               {canEdit && (
                 <div className="space-y-3">
-                  {/* Status actions */}
-                  <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs" data-testid="danger-zone">
-                    <p className="font-bold text-red-800">Danger Zone · 상태 변경 · 보증금</p>
-                    <p className="text-red-800">
-                      상태를 바꾸면 즉시 저장되고 알림이 바로 발송됩니다. 취소는 고객 메일과 텔레그램, 노쇼는 텔레그램, 취소 복구는 확정 메일과 텔레그램이 나갑니다.
-                    </p>
-                    {!(depositHeld && d.status === 'CONFIRMED') && (
-                      <input
-                        type="text"
-                        placeholder="사유 (노쇼 복구 시 필수, 취소/노쇼 시 권장)"
-                        value={statusReason}
-                        onChange={(e) => setStatusReason(e.target.value)}
-                        data-testid="status-reason-input"
-                        className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-2"
-                      />
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {d.status === 'CONFIRMED' && (
+                  <section
+                    aria-labelledby="danger-zone-title"
+                    className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs"
+                    data-testid="danger-zone"
+                  >
+                    <h3 id="danger-zone-title" className="text-sm font-bold text-red-800">
+                      Danger Zone
+                    </h3>
+                    {/* Which notifications each action sends is stated in its confirmation dialog. */}
+                    <div className="space-y-2" data-testid="danger-status">
+                      <DangerGroupHeading title="예약 상태" note="변경 즉시 저장되고 알림이 발송됩니다." />
+                      {hasStatusActions ? (
                         <>
-                          <button
-                            type="button"
-                            disabled={statusMut.isPending || !noShowOpen}
-                            title={noShowOpen ? undefined : '노쇼 처리는 방문 시각 10분 후부터 방문일+1일까지만 가능합니다'}
-                            onClick={() => {
-                              if (!depositHeld) return setConfirmAction('NO_SHOW');
-                              setStatusDialogError(null);
-                              setStatusDialog('NO_SHOW');
-                            }}
-                            data-testid="mark-noshow-btn"
-                            className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-                          >
-                            {depositHeld ? '노쇼 확정 + 보증금 승인' : '노쇼 처리'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={statusMut.isPending}
-                            onClick={() => {
-                              if (!depositHeld) return setConfirmAction('CANCEL');
-                              setStatusDialogError(null);
-                              setStatusDialog('CANCELLED');
-                            }}
-                            data-testid="mark-cancelled-btn"
-                            className="rounded-lg border border-stone-300 bg-stone-100 px-3 py-1.5 font-semibold text-stone-800 hover:bg-stone-200"
-                          >
-                            {depositHeld ? '예약 취소 + 보증금 처리' : '예약 취소'}
-                          </button>
+                          {!(depositHeld && d.status === 'CONFIRMED') && (
+                            <label className="block space-y-1">
+                              <span className="font-semibold text-stone-700">사유</span>
+                              <input
+                                type="text"
+                                placeholder="노쇼 복구 시 필수, 취소·노쇼 시 권장"
+                                value={statusReason}
+                                onChange={(e) => setStatusReason(e.target.value)}
+                                data-testid="status-reason-input"
+                                className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-2"
+                              />
+                            </label>
+                          )}
+                          <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
+                            {d.status === 'CONFIRMED' && (
+                              <>
+                                <div>
+                                  <button
+                                    type="button"
+                                    disabled={statusMut.isPending || !noShowOpen}
+                                    title={noShowOpen ? undefined : '노쇼 처리는 방문 시각 10분 후부터 방문일+1일까지만 가능합니다'}
+                                    aria-describedby={noShowOpen ? undefined : 'noshow-window-hint'}
+                                    onClick={() => {
+                                      if (!depositHeld) return setConfirmAction('NO_SHOW');
+                                      setStatusDialogError(null);
+                                      setStatusDialog('NO_SHOW');
+                                    }}
+                                    data-testid="mark-noshow-btn"
+                                    className={DANGER_BTN}
+                                  >
+                                    {depositHeld ? '노쇼 확정 + 보증금 승인' : '노쇼 처리'}
+                                  </button>
+                                  {!noShowOpen && (
+                                    <p id="noshow-window-hint" data-testid="noshow-window-hint" className="mt-1 text-[11px] text-stone-500">
+                                      방문 시각 10분 후 ~ 방문일+1일에만 가능
+                                    </p>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={statusMut.isPending}
+                                  onClick={() => {
+                                    if (!depositHeld) return setConfirmAction('CANCEL');
+                                    setStatusDialogError(null);
+                                    setStatusDialog('CANCELLED');
+                                  }}
+                                  data-testid="mark-cancelled-btn"
+                                  className={DANGER_BTN}
+                                >
+                                  {depositHeld ? '예약 취소 + 보증금 처리' : '예약 취소'}
+                                </button>
+                              </>
+                            )}
+                            {d.status === 'NO_SHOW' && can.canRestoreNoShow && (
+                              <button
+                                type="button"
+                                disabled={statusMut.isPending}
+                                onClick={() => setConfirmAction('RESTORE_NO_SHOW')}
+                                data-testid="restore-confirmed-btn"
+                                className={DANGER_BTN}
+                              >
+                                확정 복구 (ADMIN)
+                              </button>
+                            )}
+                            {d.status === 'CANCELLED' && can.canRestoreNoShow && !d.transferredTo && (
+                              <button
+                                type="button"
+                                disabled={statusMut.isPending}
+                                onClick={() => setConfirmAction('RESTORE_CANCELLED')}
+                                data-testid="restore-cancelled-btn"
+                                className={DANGER_BTN}
+                              >
+                                취소 복구 (ADMIN)
+                              </button>
+                            )}
+                          </div>
                         </>
-                      )}
-                      {d.status === 'CONFIRMED' && !noShowOpen && (
-                        <p data-testid="noshow-window-hint" className="basis-full text-stone-500">
-                          노쇼 처리는 방문 시각 10분 후부터 방문일+1일(KST)까지만 가능합니다.
-                        </p>
-                      )}
-                      {d.status === 'NO_SHOW' && can.canRestoreNoShow && (
-                        <button
-                          type="button"
-                          disabled={statusMut.isPending}
-                          onClick={() => setConfirmAction('RESTORE_NO_SHOW')}
-                          data-testid="restore-confirmed-btn"
-                          className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
-                        >
-                          확정 복구 (ADMIN)
-                        </button>
-                      )}
-                      {d.status === 'CANCELLED' && can.canRestoreNoShow && !d.transferredTo && (
-                        <button
-                          type="button"
-                          disabled={statusMut.isPending}
-                          onClick={() => setConfirmAction('RESTORE_CANCELLED')}
-                          data-testid="restore-cancelled-btn"
-                          className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
-                        >
-                          취소 복구 (ADMIN)
-                        </button>
+                      ) : (
+                        <p className="text-stone-500">지금 상태에서 바꿀 수 있는 작업이 없습니다.</p>
                       )}
                     </div>
                     <DepositActions
@@ -996,7 +943,7 @@ export function ReservationDrawer({
                       onFailure={handleDepositFailure}
                       onRefresh={() => void detailQuery.refetch()}
                     />
-                  </div>
+                  </section>
                 </div>
               )}
 

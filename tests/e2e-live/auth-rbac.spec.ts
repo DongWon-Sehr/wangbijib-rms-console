@@ -51,7 +51,7 @@ test('VIEWER: read-only drawer, no create, no admin tabs @mobile', async ({ page
   await loginContext(context, VIEWER_ALL);
   await page.goto(`/reservations/${r.id}`);
   await expect(drawer(page)).toContainText(r.code);
-  for (const id of ['open-edit-btn', 'open-transfer-btn', 'mark-cancelled-btn', 'open-template-btn', 'tg-resend-btn']) {
+  for (const id of ['open-edit-btn', 'open-transfer-btn', 'mark-cancelled-btn', 'open-template-btn']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
   await page.keyboard.press('Escape');

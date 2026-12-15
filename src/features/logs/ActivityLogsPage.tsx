@@ -210,7 +210,7 @@ export function ActivityLogsPage() {
         <table className="w-full text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50/70 text-[11px] font-semibold text-stone-500">
             <tr>
-              <th className="px-3 py-3">시각 (KST)</th>
+              <th className="px-3 py-3">시각</th>
               <th className="px-3 py-3">주체</th>
               <th className="px-3 py-3">작업</th>
               <th className="px-3 py-3">대상</th>
@@ -331,7 +331,7 @@ function LogDetail({ row, onClose }: { row: ActivityLogRow; onClose: () => void 
       raw={row}
       onClose={onClose}
       rows={[
-        { label: '발생 일시 (KST)', value: toKstDateTime(row.createdAt) },
+        { label: '발생 일시', value: toKstDateTime(row.createdAt) },
         { label: '주체', value: row.actorType },
         { label: '담당자', value: [row.actorName, row.actorEmail].filter(Boolean).join(' · ') || '-' },
         { label: 'IP', value: row.ip ?? '-' },

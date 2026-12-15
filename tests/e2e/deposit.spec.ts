@@ -286,14 +286,23 @@ test('void: lost response reuses the Idempotency-Key, success rotates it', async
   expect(keys[2]).not.toBe(keys[0]);
 });
 
-test('visit passed: D+2 auto-void notice; payment history collapsed with copyable ids', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
+test('visit passed: D+2 auto-void notice; payment history collapsed with copyable ids (super admin)', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, isSuperAdmin: true, reservationExtra: AUTHORIZED });
   await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
   await expect(page.getByTestId('deposit-auto-void-notice')).toHaveText('D+2 자동 해제 예정(노쇼는 D+1까지 마킹)');
   const active = page.getByTestId('payment-active');
   await expect(active).toContainText('추가 가승인(증원');
   await expect(active).toContainText('authorizationId: AUTH-2');
   await expect(page.getByTestId('payment-history')).toContainText('이전 가승인 이력 (1)');
+});
+
+test('payment provider ids are hidden from a non-super ADMIN; the rest of the card stays', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
+  await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
+  const active = page.getByTestId('payment-active');
+  await expect(active).toContainText('추가 가승인(증원');
+  await expect(page.getByTestId('deposit-panel')).not.toContainText('orderId');
+  await expect(page.getByTestId('deposit-panel')).not.toContainText('AUTH-2');
 });
 
 test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONFLICT reason mapping', async ({ page }) => {
@@ -314,7 +323,7 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   // MANAGER gets provider null from the API: no provider line, neutral wording.
   await expect(page.getByTestId('deposit-provider')).toHaveCount(0);
   await expect(summary).toContainText('결제사 수수료');
-  await expect(page.getByTestId('danger-deposit')).toContainText('보증금 · 결제사에 즉시 반영되며 되돌릴 수 없습니다.');
+  await expect(page.getByTestId('danger-deposit')).toContainText('결제사에 즉시 반영되며 되돌릴 수 없습니다.');
   await expect(page.getByTestId('reservation-drawer')).not.toContainText('PayPal');
   await expect(summary).toContainText('$7.48');
   await expect(summary).toContainText('$192.52');
@@ -352,7 +361,7 @@ test('ADMIN sees the provider line and its real name in fee and danger texts', a
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
   await expect(page.getByTestId('deposit-provider')).toHaveText('결제사Stripe');
   await expect(page.getByTestId('deposit-summary')).toContainText('Stripe 수수료');
-  await expect(page.getByTestId('danger-deposit')).toContainText('보증금 · Stripe에 즉시 반영되며 되돌릴 수 없습니다.');
+  await expect(page.getByTestId('danger-deposit')).toContainText('Stripe에 즉시 반영되며 되돌릴 수 없습니다.');
   await page.getByTestId('deposit-refund-btn').click();
   await page.getByTestId('refund-rate-100').check();
   await page.getByTestId('refund-reason-input').fill('고객 불가항력 사정 확인');
@@ -469,14 +478,16 @@ test('VIEWER sees the deposit panel and send-log timeline read-only', async ({ p
   await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
   await expect(page.getByTestId('deposit-dead-badge')).toBeVisible();
   await expect(page.getByTestId('deposit-panel')).toBeVisible();
-  await expect(page.getByTestId('payment-active')).toContainText('AUTH-2');
-  // Raw send logs are super-admin only; a VIEWER gets the last-sent summary.
+  await expect(page.getByTestId('payment-active')).toContainText('추가 가승인(증원');
+  // Payment provider ids are super-admin only.
+  await expect(page.getByTestId('deposit-panel')).not.toContainText('orderId');
+  // A VIEWER sees the last-sent summary and the mail list, but rows open no detail.
   await expect(page.getByTestId('last-sent-summary')).toBeVisible();
-  await expect(page.getByTestId('notification-log-timeline')).toHaveCount(0);
+  await expect(page.getByTestId('notification-log-item')).toHaveCount(1);
+  await expect(page.getByTestId('notification-log-timeline').getByRole('button')).toHaveCount(0);
   for (const id of ['deposit-void-btn', 'deposit-refund-btn', 'deposit-retry-btn', 'mark-cancelled-btn', 'mark-noshow-btn', 'open-edit-btn']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
-  await expect(page.getByRole('button', { name: '텔레그램 재발송' })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('deposit-viewer.png'), fullPage: true });
 });
 

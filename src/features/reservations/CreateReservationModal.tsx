@@ -4,9 +4,28 @@ import { formatApiError } from '../../api/client';
 import { useCreateAdminReservation, type PublicBranch } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
-import { addDaysYmd, getTodayKst } from '../../utils/kst';
+import { EMAIL_DROPDOWN_DOMAINS, suggestEmailCorrection } from '../../utils/emailTypo';
+import { COUNTRY_DIAL_CODES, DEFAULT_COUNTRY_ISO, dialCodeOf, isValidE164, toE164 } from '../../utils/phone';
+import { isCreateFormComplete, normalizeEmail } from './createReservationForm';
 import { guestNameError, normalizeGuestName } from './guestName';
 import { SlotSelect } from './SlotSelect';
+
+const CUSTOM_DOMAIN = '__custom__';
+const DOMAIN_OPTIONS = [
+  ...EMAIL_DROPDOWN_DOMAINS.map((d) => ({ value: d, label: d })),
+  { value: CUSTOM_DOMAIN, label: '직접 입력' },
+];
+const COUNTRY_OPTIONS = COUNTRY_DIAL_CODES.map((c) => ({ value: c.iso, label: `${c.dial} ${c.name}` }));
+const FLAGS = new Map(COUNTRY_DIAL_CODES.map((c) => [c.iso, c.flag]));
+
+/** Split a full address into the local part and a dropdown/custom domain (booking site EmailInput rule). */
+function splitEmail(full: string) {
+  const at = full.indexOf('@');
+  if (at === -1) return { local: full, choice: '', custom: '' };
+  const domain = full.slice(at + 1).trim().toLowerCase();
+  const known = (EMAIL_DROPDOWN_DOMAINS as readonly string[]).includes(domain);
+  return { local: full.slice(0, at), choice: known ? domain : domain ? CUSTOM_DOMAIN : '', custom: known ? '' : domain };
+}
 
 interface CreateReservationModalProps {
   open: boolean;
@@ -22,13 +41,18 @@ export function CreateReservationModal({
   onCreated,
 }: CreateReservationModalProps) {
   const createMut = useCreateAdminReservation();
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
-  const [reservedDate, setReservedDate] = useState(() => addDaysYmd(getTodayKst(), 1));
+  // No defaults: staff pick every value (owner decision 2026.12.15).
+  const [branchId, setBranchId] = useState('');
+  const [reservedDate, setReservedDate] = useState('');
   const [slotTime, setSlotTime] = useState('');
-  const [pax, setPax] = useState(4);
+  const [pax, setPax] = useState('');
   const [guestName, setGuestName] = useState('');
-  const [guestEmail, setGuestEmail] = useState('');
-  const [guestPhone, setGuestPhone] = useState('+821012345678');
+  const [emailLocal, setEmailLocal] = useState('');
+  const [emailChoice, setEmailChoice] = useState('');
+  const [emailCustom, setEmailCustom] = useState('');
+  const [countryIso, setCountryIso] = useState(DEFAULT_COUNTRY_ISO);
+  const [localPhone, setLocalPhone] = useState('');
+  const [touched, setTouched] = useState({ email: false, phone: false });
   const [internalNotes, setInternalNotes] = useState('');
   const [allowOverbooking, setAllowOverbooking] = useState(false);
   const [reason, setReason] = useState('');
@@ -40,23 +64,49 @@ export function CreateReservationModal({
 
   if (!open) return null;
   const nameError = guestName ? guestNameError(guestName) : null;
+  const emailDomain = (emailChoice === CUSTOM_DOMAIN ? emailCustom : emailChoice).trim().toLowerCase();
+  const guestEmail = emailDomain ? `${emailLocal.trim()}@${emailDomain}` : emailLocal.trim();
+  const normalizedEmail = normalizeEmail(guestEmail);
+  const emailSuggestion = suggestEmailCorrection(guestEmail);
+  const emailInvalid = touched.email && !normalizedEmail;
+  const dialCode = dialCodeOf(countryIso);
+  const guestPhone = toE164(dialCode, localPhone);
+  const phoneInvalid = (touched.phone || localPhone.length > 0) && !isValidE164(guestPhone);
+  const complete = isCreateFormComplete({
+    branchId,
+    reservedDate,
+    slotTime,
+    pax,
+    guestName,
+    guestEmail,
+    dialCode,
+    localPhone,
+    allowOverbooking,
+    reason,
+  });
+
+  function setEmail(full: string) {
+    const { local, choice, custom } = splitEmail(full);
+    setEmailLocal(local);
+    setEmailChoice(choice);
+    setEmailCustom(custom);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const chosenBranchId = branchId || branches[0]?.id;
-    if (!chosenBranchId || nameError) return;
+    if (!complete || !normalizedEmail) return;
 
     try {
       const created = await createMut.mutateAsync({
         idempotencyKey: crypto.randomUUID(),
         body: {
-          branchId: chosenBranchId,
+          branchId,
           reservedDate,
           slotTime,
-          pax,
+          pax: Number(pax),
           guestName: normalizeGuestName(guestName),
-          guestEmail,
+          guestEmail: normalizedEmail,
           guestPhone,
           internalNotes: internalNotes.trim() || null,
           allowOverbooking,
@@ -96,9 +146,9 @@ export function CreateReservationModal({
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">지점</span>
             <Select
-              value={branchId || branches[0]?.id || ''}
+              value={branchId}
               onChange={setBranchId}
-              options={branches.map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
+              options={[{ value: '', label: '선택 없음' }, ...branches.map((b) => ({ value: b.id, label: b.nameI18n.ko }))]}
               data-testid="create-branch-select"
               className="w-full rounded-lg border-stone-300 bg-white px-3 py-2"
               required
@@ -112,20 +162,33 @@ export function CreateReservationModal({
                 type="date"
                 value={reservedDate}
                 onChange={(e) => setReservedDate(e.target.value)}
+                data-testid="create-date"
                 className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
                 required
               />
             </label>
             <label className="space-y-1">
               <span className="font-semibold text-stone-700">시간 (잔여)</span>
-              <SlotSelect
-                branchId={branchId || branches[0]?.id || ''}
-                date={reservedDate}
-                value={slotTime}
-                onChange={setSlotTime}
-                allowFull={allowOverbooking}
-                testId="create-slot-select"
-              />
+              {branchId && reservedDate ? (
+                <SlotSelect
+                  branchId={branchId}
+                  date={reservedDate}
+                  value={slotTime}
+                  onChange={setSlotTime}
+                  allowFull={allowOverbooking}
+                  testId="create-slot-select"
+                />
+              ) : (
+                <Select
+                  value=""
+                  options={[]}
+                  disabled
+                  placeholder="시간 선택"
+                  aria-label="시간 (지점·날짜를 먼저 고르세요)"
+                  data-testid="create-slot-select"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2"
+                />
+              )}
             </label>
             <label className="space-y-1">
               <span className="font-semibold text-stone-700">인원</span>
@@ -134,7 +197,8 @@ export function CreateReservationModal({
                 min={1}
                 max={100}
                 value={pax}
-                onChange={(e) => setPax(Number(e.target.value))}
+                onChange={(e) => setPax(e.target.value)}
+                data-testid="create-pax"
                 className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
                 required
               />
@@ -160,32 +224,111 @@ export function CreateReservationModal({
             )}
           </label>
 
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="font-semibold text-stone-700">이메일</span>
+          <div className="space-y-1">
+            <label htmlFor="create-guest-email" className="block font-semibold text-stone-700">
+              이메일
+            </label>
+            <div
+              className="grid grid-cols-[1fr_auto_1.2fr] items-center gap-1.5"
+              onBlur={(e) => {
+                // Moving between the local part and the domain is not leaving the field.
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTouched((t) => ({ ...t, email: true }));
+              }}
+            >
               <input
-                type="email"
-                value={guestEmail}
-                onChange={(e) => setGuestEmail(e.target.value)}
-                placeholder="guest@example.com"
+                id="create-guest-email"
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                value={emailLocal}
+                onChange={(e) => (e.target.value.includes('@') ? setEmail(e.target.value) : setEmailLocal(e.target.value))}
+                placeholder="jane.doe"
+                aria-invalid={emailInvalid}
+                aria-describedby={emailInvalid ? 'create-guest-email-error' : undefined}
                 data-testid="create-guest-email"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2"
+                className="min-w-0 w-full rounded-lg border border-stone-300 px-3 py-2"
                 required
               />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-stone-700">전화번호 (E.164)</span>
+              <span className="font-mono font-bold text-stone-500">@</span>
+              <Select
+                value={emailChoice}
+                onChange={setEmailChoice}
+                options={DOMAIN_OPTIONS}
+                placeholder="도메인 선택"
+                aria-label="이메일 도메인"
+                data-testid="create-email-domain"
+                className="w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2.5 py-2"
+              />
+            </div>
+            {emailChoice === CUSTOM_DOMAIN && (
               <input
                 type="text"
-                value={guestPhone}
-                onChange={(e) => setGuestPhone(e.target.value)}
-                data-testid="create-guest-phone"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono"
-                required
+                inputMode="url"
+                value={emailCustom}
+                onChange={(e) => setEmailCustom(e.target.value.replace(/^@/, ''))}
+                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                placeholder="example.com"
+                aria-label="이메일 도메인 직접 입력"
+                aria-invalid={emailInvalid}
+                data-testid="create-email-custom-domain"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2"
               />
-            </label>
+            )}
+            {emailInvalid && (
+              <span id="create-guest-email-error" role="alert" className="block text-red-700">
+                올바른 이메일 주소를 입력하세요.
+              </span>
+            )}
+            {emailSuggestion && (
+              <button
+                type="button"
+                onClick={() => setEmail(emailSuggestion)}
+                data-testid="create-email-suggestion"
+                className="block text-left text-amber-800 underline"
+              >
+                혹시 {emailSuggestion} 인가요?
+              </button>
+            )}
           </div>
 
+          <div className="space-y-1">
+            <label htmlFor="create-guest-phone" className="block font-semibold text-stone-700">
+              전화번호
+            </label>
+            <div
+              className="flex gap-1.5"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTouched((t) => ({ ...t, phone: true }));
+              }}
+            >
+              <Select
+                value={countryIso}
+                onChange={setCountryIso}
+                options={COUNTRY_OPTIONS}
+                renderOption={(o) => `${FLAGS.get(o.value) ?? ''} ${o.label}`}
+                aria-label="국가 번호"
+                data-testid="create-phone-country"
+                className="w-40 shrink-0 truncate rounded-lg border border-stone-300 bg-white px-2.5 py-2"
+              />
+              <input
+                id="create-guest-phone"
+                type="tel"
+                value={localPhone}
+                onChange={(e) => setLocalPhone(e.target.value)}
+                placeholder="4155550199"
+                aria-invalid={phoneInvalid}
+                aria-describedby={phoneInvalid ? 'create-guest-phone-error' : undefined}
+                data-testid="create-guest-phone"
+                className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-2"
+                required
+              />
+            </div>
+            {phoneInvalid && (
+              <span id="create-guest-phone-error" role="alert" className="block text-red-700">
+                국가 번호를 고르고 번호를 입력하세요(앞자리 0은 빼도 됩니다).
+              </span>
+            )}
+          </div>
 
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">내부 메모</span>
@@ -230,7 +373,7 @@ export function CreateReservationModal({
             </button>
             <button
               type="submit"
-              disabled={createMut.isPending || Boolean(nameError)}
+              disabled={createMut.isPending || !complete}
               data-testid="submit-create-btn"
               className="rounded-xl bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
             >

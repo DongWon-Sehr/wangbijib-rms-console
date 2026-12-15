@@ -136,53 +136,24 @@ test('manual template mail: system resend or active template, alt branch require
   ]);
 });
 
-test('telegram resend: target checkboxes, unset branch channel, 60s cooldown, 429 Retry-After sync', async ({ page }) => {
+test('telegram is automatic only: no resend button or status line; super admin still sees telegram logs', async ({ page }) => {
   await mockConsoleApi(page, {
     authed: true,
+    isSuperAdmin: true,
     reservationExtra: {
       telegramStatus: 'PARTIAL_FAILED',
-      branchTelegramChannelUnset: true,
       telegramLogs: [
-        { id: 't1', targetType: 'BRANCH', eventType: 'BOOKING_CONFIRMED', status: 'SKIPPED', errorMessage: null, sentAt: null, createdAt: '2026-12-05T00:00:00.000Z' },
         { id: 't2', targetType: 'HQ', eventType: 'BOOKING_CONFIRMED', status: 'FAILED', errorMessage: 'bot kicked', sentAt: null, createdAt: '2026-12-05T00:00:00.000Z' },
       ],
     },
   });
-  const bodies: unknown[] = [];
-  let calls = 0;
-  await page.route('**/api/v1/admin/reservations/*/notify/telegram', (route) => {
-    bodies.push(route.request().postDataJSON());
-    calls += 1;
-    if (calls === 2) {
-      return route.fulfill({ status: 429, json: { error: { code: 'RATE_LIMITED', message: 'wait', details: { retryAfter: 42 } } } });
-    }
-    return route.fulfill({
-      json: { data: { reservationId: RES_1, telegramStatus: 'SENT', telegramLastSentAt: '2026-12-05T00:00:00.000Z', results: [] } },
-    });
-  });
-  await page.clock.install({ time: new Date('2026-12-05T03:00:00.000Z') });
   await page.goto(`/reservations/${RES_1}`);
-  await expect(page.getByTestId('drawer-tg-status')).toHaveClass(/orange/);
-  await expect(page.getByTestId('tg-target-BRANCH')).toBeDisabled();
-  await expect(drawer(page)).toContainText('지점 채널 미설정 — 본사 예약 채널만 재발송됩니다');
-
-  const btn = page.getByTestId('tg-resend-btn');
-  await btn.click();
-  await expect(btn).toHaveText(/재발송 대기 60s/);
-  await page.screenshot({ path: test.info().outputPath('telegram-cooldown.png'), fullPage: true });
-  await expect(btn).toBeDisabled();
-  await page.clock.runFor(61_000);
-  await expect(btn).toHaveText('텔레그램 재발송');
-
-  await btn.click();
-  await expect(drawer(page).getByRole('alert').first()).toContainText('요청이 너무 많습니다');
-  await expect(btn).toHaveText(/재발송 대기 42s/);
-  expect(bodies).toEqual([{ targets: ['HQ'] }, { targets: ['HQ'] }]);
-
-  // HQ unchecked + BRANCH unset => nothing to send
-  await page.clock.runFor(43_000);
-  await page.getByTestId('tg-target-HQ').uncheck();
-  await expect(btn).toBeDisabled();
+  await expect(drawer(page)).toContainText('이메일 알림');
+  await expect(page.getByTestId('open-template-btn')).toBeVisible();
+  await expect(page.getByTestId('tg-resend-btn')).toHaveCount(0);
+  await expect(page.getByTestId('drawer-tg-status')).toHaveCount(0);
+  await expect(drawer(page)).not.toContainText('텔레그램 재발송');
+  await expect(page.getByTestId('notification-log-item').filter({ hasText: '[TG:HQ]' })).toHaveCount(1);
 });
 
 test('email correction asks before rotating the manage token; copy buttons copy code/email/phone', async ({ page, context, browserName }) => {
@@ -218,7 +189,7 @@ test('email correction asks before rotating the manage token; copy buttons copy 
   }
 });
 
-test('create modal: slot dropdown, no locale select, English-only name validation', async ({ page }) => {
+test('create modal: no defaults, gated submit, slot dropdown, booking-style email/phone, English-only name', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSlots(page);
   let body: Record<string, unknown> | undefined;
@@ -230,7 +201,16 @@ test('create modal: slot dropdown, no locale select, English-only name validatio
   await page.getByTestId('open-create-btn').click();
   const modal = page.getByTestId('create-reservation-modal');
   await expect(modal).toContainText('보증금이 적용되지 않습니다');
-  // Text-input fallback renders until effective slots load.
+  const submit = page.getByTestId('submit-create-btn');
+  // No defaults: branch "선택 없음", empty date/pax/phone, time waits for branch + date.
+  await expect(page.getByTestId('create-branch-select')).toHaveText('선택 없음');
+  await expect(page.getByTestId('create-date')).toHaveValue('');
+  await expect(page.getByTestId('create-pax')).toHaveValue('');
+  await expect(page.getByTestId('create-guest-phone')).toHaveValue('');
+  await expect(page.getByTestId('create-slot-select')).toBeDisabled();
+  await expect(submit).toBeDisabled();
+  await chooseOption(page.getByTestId('create-branch-select'), BRANCH_1);
+  await page.getByTestId('create-date').fill('2026-12-24');
   const slot = page.getByTestId('create-slot-select');
   await expect(slot).toHaveAttribute('aria-haspopup', 'listbox');
   await expect(slot).toHaveText('시간 선택');
@@ -248,11 +228,34 @@ test('create modal: slot dropdown, no locale select, English-only name validatio
   await expect(page.getByTestId('create-guest-name-error')).toBeVisible();
   await expect(page.getByTestId('submit-create-btn')).toBeDisabled();
   await page.getByTestId('create-guest-name').fill("Mary-Jane  O'Brien");
-  await page.getByTestId('create-guest-email').fill('mj@example.com');
+  await page.getByTestId('create-pax').fill('5');
+  // Email like the booking site: local part + domain dropdown; a pasted full address splits, typo gets a suggestion.
+  await page.getByTestId('create-guest-email').fill('MJ@gmial.com');
+  await expect(page.getByTestId('create-email-custom-domain')).toHaveValue('gmial.com');
+  await page.getByTestId('create-email-suggestion').click();
+  await expect(page.getByTestId('create-email-domain')).toHaveAttribute('data-value', 'gmail.com');
+  // Phone: country code + local number -> E.164.
+  await chooseOption(page.getByTestId('create-phone-country'), 'KR');
+  await expect(submit).toBeDisabled();
+  await page.getByTestId('create-guest-phone').fill('010-1234-5678');
   await expect(page.getByTestId('create-locale-select')).toHaveCount(0);
-  await page.getByTestId('submit-create-btn').click();
+  await expect(submit).toBeEnabled();
+  // Clearing a required field disables the button again.
+  await chooseOption(page.getByTestId('create-branch-select'), { label: '선택 없음' });
+  await expect(submit).toBeDisabled();
+  await chooseOption(page.getByTestId('create-branch-select'), BRANCH_1);
+  await expect(submit).toBeEnabled();
+  await submit.click();
   await expect(modal).toBeHidden();
-  expect(body).toMatchObject({ branchId: BRANCH_1, slotTime: '18:00', guestName: "Mary-Jane O'Brien" });
+  expect(body).toMatchObject({
+    branchId: BRANCH_1,
+    reservedDate: '2026-12-24',
+    slotTime: '18:00',
+    pax: 5,
+    guestName: "Mary-Jane O'Brien",
+    guestEmail: 'mj@gmail.com',
+    guestPhone: '+821012345678',
+  });
   expect(body).not.toHaveProperty('locale');
 });
 
@@ -280,13 +283,18 @@ test('a background refetch keeps the open edit form and its lock version (no sil
   await page.getByTestId('open-edit-btn').click();
   const memo = drawer(page).getByLabel('내부 메모');
   await memo.fill('my unsaved memo');
-  const openedVersion = Number((await drawer(page).getByText(/^v\d+ · /).textContent())!.match(/^v(\d+)/)![1]);
+  // The version is not shown in the UI; read it from the first detail response.
+  await expect.poll(() => first).not.toBeNull();
+  const openedVersion = first!.version;
 
   // Sending a mail invalidates the detail query -> refetch returns the other staff's version.
   otherSaved = true;
+  const refetched = page.waitForResponse(
+    (r) => r.request().method() === 'GET' && r.url().endsWith(`/admin/reservations/${RES_1}`),
+  );
   await page.getByTestId('open-template-btn').click();
   await page.getByTestId('send-template-confirm').click();
-  await expect(drawer(page).getByText(/^v\d+ · /)).toContainText(`v${openedVersion + 5}`);
+  expect((await (await refetched).json()).data.version).toBe(openedVersion + 5);
   await expect(memo).toHaveValue('my unsaved memo');
 
   await page.getByTestId('save-edit-btn').click();

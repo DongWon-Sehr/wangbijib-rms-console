@@ -307,24 +307,6 @@ export function useMarkActivitySeen() {
   });
 }
 
-export function useResendTelegram() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (params: { id: string; targets?: ('BRANCH' | 'HQ')[] }) => {
-      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/notify/telegram', {
-        params: { path: { id: params.id } },
-        body: { targets: params.targets ?? ['BRANCH', 'HQ'] },
-      });
-      return unwrap(res).data;
-    },
-    onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
-      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
-      void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
-    },
-  });
-}
-
 export function useCorrectEmailAndResend() {
   const qc = useQueryClient();
   return useMutation({

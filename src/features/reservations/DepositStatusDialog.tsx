@@ -60,7 +60,7 @@ export function DepositStatusDialog({
           </dd>
         </div>
         <div>
-          <dt className="text-stone-500">방문 일시 (KST)</dt>
+          <dt className="text-stone-500">방문 일시</dt>
           <dd className="font-semibold text-stone-900">
             {d.reservedDate} {d.slotTime} ({dayLabel})
           </dd>
@@ -144,6 +144,11 @@ export function DepositStatusDialog({
             {kind === 'NO_SHOW' ? '노쇼로 확정하고' : '예약을 취소하고'}{' '}
             {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 청구 없이 취소합니다.` : `보증금 ${formatUsd(amount)}을 승인(청구)합니다.`} 이 작업은
             되돌릴 수 없습니다.
+          </p>
+          <p data-testid="deposit-status-effect" className="rounded-lg bg-red-50 px-3 py-2 text-red-800">
+            {kind === 'NO_SHOW'
+              ? '지점·본사 텔레그램 [노쇼]가 즉시 발송됩니다. 승인이 끝나면 고객에게 보증금 승인 메일과 텔레그램 [보증금]이 발송됩니다.'
+              : `고객에게 취소 메일, 지점·본사 텔레그램이 즉시 발송됩니다. 결제사 처리가 끝나면 고객에게 보증금 ${action === 'VOID' ? '해제' : '승인'} 메일과 텔레그램 [보증금]이 발송됩니다.`}
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

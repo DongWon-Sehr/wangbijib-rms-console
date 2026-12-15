@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import { chooseOption } from '../e2e/select';
 import {
   ADMIN,
   BR,
@@ -109,14 +110,15 @@ test('create reservation modal -> CONFIRMED, confirmation mail logged, ESC close
   await page.goto('/reservations');
   await page.getByTestId('open-create-btn').click();
   const modal = page.getByTestId('create-reservation-modal');
-  await modal.getByLabel('지점').selectOption({ label: '왕비집 종로점' });
-  await modal.getByLabel('날짜').fill(kstDate(10));
+  await chooseOption(page.getByTestId('create-branch-select'), { label: '왕비집 종로점' });
+  await page.getByTestId('create-date').fill(kstDate(10));
   await pickSlot(page.getByTestId('create-slot-select'));
-  await modal.getByLabel('인원').fill('5');
+  await page.getByTestId('create-pax').fill('5');
   const email = testEmail();
   await page.getByTestId('create-guest-name').fill('Live Create Guest');
   await page.getByTestId('create-guest-email').fill(email);
-  await page.getByTestId('create-guest-phone').fill(testPhone());
+  await chooseOption(page.getByTestId('create-phone-country'), 'KR');
+  await page.getByTestId('create-guest-phone').fill(testPhone().replace(/^\+82/, ''));
   await page.getByTestId('submit-create-btn').click();
   await expect(modal).toBeHidden();
 
@@ -184,14 +186,4 @@ test('email typo correction rotates the manage token and re-sends confirmation',
   expect(d.guestEmail).toBe(fixed);
   expect(d.version).toBeGreaterThan(v1);
   expect(d.emailLogs.some((l: any) => l.recipientEmail === fixed)).toBe(true);
-});
-
-test('telegram resend without configured chat ids reports a status, then cools down', async ({ page }) => {
-  const r = await seedAdmin({ branch: BR.euljiro, daysAhead: 6 });
-  await page.goto(`/reservations/${r.id}`);
-  await expect(page.getByTestId('drawer-tg-status')).toBeVisible();
-  const btn = page.getByTestId('tg-resend-btn');
-  if (await btn.isDisabled()) test.skip(true, 'no telegram target selectable (branch/HQ channels unset)');
-  await btn.click();
-  await expect(drawer(page).getByTestId('drawer-notice').or(drawer(page).getByRole('alert').first())).toBeVisible();
 });
