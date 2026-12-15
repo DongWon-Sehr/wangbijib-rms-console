@@ -69,7 +69,7 @@ export function DuplicateGroups({
                       <span className="text-stone-500">
                         {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
                       </span>
-                      <StatusBadge status={r.status} />
+                      <StatusBadge status={r.displayStatus ?? r.status} />
                     </span>
                   </button>
                 </li>
