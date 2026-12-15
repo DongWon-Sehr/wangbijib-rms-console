@@ -385,14 +385,36 @@ export function useRefundDeposit() {
   });
 }
 
-export function useRetryDeposit() {
+// No-show 100% capture again, after the capture from 노쇼 확정 died (NO_SHOW + still AUTHORIZED).
+export function useCaptureDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; idempotencyKey: string; reason?: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/capture', {
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: params.reason ? { reason: params.reason } : {},
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+    },
+  });
+}
+
+// shortcut: 전환기 전용, 레거시 환불 완료 후 삭제. Marks a Squarespace deposit REFUNDED after a manual refund (no PG call).
+export function useMarkLegacyRefunded() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: DEPOSIT_MUTATION_KEY,
     mutationFn: async (params: { id: string; idempotencyKey: string }) => {
-      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/retry', {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/legacy-refunded', {
         params: { path: { id: params.id } },
         headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: {},
       });
       return unwrap(res).data;
     },

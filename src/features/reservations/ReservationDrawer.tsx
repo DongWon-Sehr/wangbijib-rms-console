@@ -39,6 +39,8 @@ import { guestNameError, normalizeGuestName } from './guestName';
 import { SendTemplateDialog } from './SendTemplateDialog';
 import { SlotSelect } from './SlotSelect';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
+import { LegacyTransitionBox } from './LegacyTransitionBox';
+import { legacyPayment } from './legacyTransition';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -726,9 +728,20 @@ export function ReservationDrawer({
                 showPaymentIds={me.isSuperAdmin}
                 retrying={depositRetryingId === d.id}
                 onSelectReservation={onSelectReservation}
-                onResult={handleDepositResult}
-                onFailure={handleDepositFailure}
               />
+
+              {/* shortcut: 전환기 전용, 레거시 환불 완료 후 삭제 */}
+              {can.isAdmin && legacyPayment(d.payments) && (
+                <LegacyTransitionBox
+                  d={d}
+                  dirty={dirty}
+                  onNotice={(m) => {
+                    setError(null);
+                    setNotice(m);
+                  }}
+                  onError={setError}
+                />
+              )}
 
                   {/* Notifications & Logs (Stage 3) */}
                   <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 text-xs">

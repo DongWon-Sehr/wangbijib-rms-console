@@ -43,13 +43,18 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   IDEMPOTENCY_MISMATCH: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
   IDEMPOTENCY_IN_PROGRESS: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
   PAYMENT_PROVIDER_ERROR: '결제사 응답 오류입니다. 잠시 후 다시 시도해 주세요.',
+  DEPOSIT_JOB_IN_PROGRESS: '이 보증금의 결제 처리가 아직 진행 중입니다. 완료된 뒤 상태를 새로고침하세요.',
   HOLIDAY_SYNC_FAILED: '공휴일 동기화에 실패했습니다. 다음 정기 실행에서 자동으로 재시도됩니다.',
+  // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제
+  LEGACY_REFUND_NOT_ALLOWED: '환불이 필요한(승인) 상태의 이전 사이트 보증금이 아니어서 환불 완료로 처리할 수 없습니다. 최신 상태를 확인하세요.',
+  LEGACY_REFUND_MANUAL: '이전 사이트(Squarespace) 보증금은 결제사로 환불할 수 없습니다. Squarespace에서 환불한 뒤 [환불 완료 처리]로 기록하세요.',
 };
 
 // `409 CONFLICT` carries the reason in details.reason (reservation-api.md 6.9 deposits, 8.3 users).
 const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
   ALREADY_PROCESSED: '이미 처리된 보증금입니다. 최신 상태를 확인하세요.',
   INVALID_DEPOSIT_STATE: '현재 보증금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
+  INVALID_STATUS: '노쇼 확정된 예약만 노쇼 위약금을 승인할 수 있습니다. 최신 상태를 확인하세요.',
   EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
   INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
   SLUG_ALREADY_EXISTS: '이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.',
