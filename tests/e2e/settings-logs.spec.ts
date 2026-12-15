@@ -680,7 +680,7 @@ test('mail templates: variable panel (subject/body), presets, live preview, alt-
   await expect(subject(page)).toHaveText('Hi & <b> customer_name');
   // Legacy block tokens and system-only computed paragraphs are not offered for manual templates.
   await openVars(page);
-  for (const key of ['reservation_details', 'manage_button', 'deposit_notice', 'cancel_reason']) {
+  for (const key of ['reservation_details', 'manage_button', 'deposit_notice', 'cancel_reason', 'change_summary']) {
     await expect(page.getByTestId(`mail-var-${key}`)).toHaveCount(0);
   }
   await page.getByTestId('mail-var-search').fill('alt_');
@@ -768,6 +768,8 @@ test('mail templates: system templates edit subject/body only, data-if rows kept
   await expect(page.getByTestId('mail-var-pax')).toHaveCount(0);
   // cancel_reason is computed too and only offered where the template lists it (BOOKING_CANCELLED).
   await expect(page.getByTestId('mail-var-cancel_reason')).toHaveCount(0);
+  // change_summary likewise only on BOOKING_MODIFIED.
+  await expect(page.getByTestId('mail-var-change_summary')).toHaveCount(0);
   // Subject focused: a computed paragraph still goes to the body.
   await page.getByTestId('mail-var-deposit_notice').click();
   await expect(subject(page)).toHaveText('Booking confirmed');
