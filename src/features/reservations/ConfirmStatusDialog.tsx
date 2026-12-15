@@ -11,8 +11,8 @@ const ACTIONS: Record<StatusAction, { title: string; label: string; effect: stri
     reasonRequired: false,
   },
   NO_SHOW: {
-    title: '노쇼 처리',
-    label: '노쇼 처리',
+    title: '노쇼 확정',
+    label: '노쇼 확정',
     effect: '지점·본사 텔레그램이 즉시 발송됩니다. 고객 메일은 나가지 않습니다.',
     reasonRequired: false,
   },
