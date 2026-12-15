@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.51
-**최근작성일:** 2026.12.15 11:20:21
+**버전:** Draft 0.52
+**최근작성일:** 2026.12.15 14:00:39
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신은 0.11.0(운영 반영 2026.12.15 — #85 0.10.0 보증금 패널 마스킹 카드 표시·#87 0.11.0 포함). Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. OpenAPI 타입 CI 드리프트 검증(0절)과 지점 신규 등록·지점 정보 편집·공휴일 이름 수정 화면(5절)은 2026.12.15 v0.11.0 으로 구현했다(운영 반영 2026.12.15). 남은 작업: 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe` — 데이터가 이 시스템 DB·API 에 없어 데이터 원천 결정이 먼저), 직원 가입 승인·권한 브리핑(6절), 레거시 화면 매핑표 확인(6절).
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신은 0.11.1(운영 반영 2026.12.15 — #85 0.10.0 보증금 패널 마스킹 카드 표시·#87 0.11.0·0.11.1 `change_summary` 변수 칩 포함). Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. OpenAPI 타입 CI 드리프트 검증(0절)과 지점 신규 등록·지점 정보 편집·공휴일 이름 수정 화면(5절)은 2026.12.15 v0.11.0 으로 구현했다(운영 반영 2026.12.15). 남은 작업: 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe` — 데이터가 이 시스템 DB·API 에 없어 데이터 원천 결정이 먼저), 직원 가입 승인·권한 브리핑(6절), 레거시 화면 매핑표 확인(6절).
 >
 > **이전 기록 (2026.12.05 17:02 기준):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, ~~DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후~~ 실서버 OAuth 로그인 검증 필요(`dev-admin.` CNAME 연결·응답은 2026.12.15 확인). 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 같은 날 `feat/shared-select`(공용 `Select`로 네이티브 `<select>` 교체, 상태 배지 색 통일, 목록 머리글 가운데 정렬)도 구현 완료·커밋 전, UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
@@ -138,6 +138,7 @@
 - [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대)·지점별·시간대별·국가별 차트 + 상세 표 (4.6절)
 - [x] 통계 탭 분리 — `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`), `/analytics` 는 쿼리 유지 리다이렉트. 카드 결제 탭은 임시로 Apps Script 페이지 `iframe`(`GET /admin/analytics/card-payments` 의 `available` 확인 후 표시, 아니면 500 공통 화면), CSP `frame-src` 추가 (`analytics.spec.ts`). `iframe` 은 숨긴 채 불러와 하위 프레임이 생긴 것을 확인한 뒤에만 표시 — Apps Script 오류 페이지(`200`)·삽입 거부·연결 거부·`403` 은 10초 뒤 500 공통 화면(2026.12.14 수정)
 - [x] 메일 변수 `cancel_reason`(2026.12.15, v0.11.0) — 계산 문단 그룹에 추가(`COMPUTED_VARS`, 영문 키 배지·한글은 툴팁), `variables` 에 있는 자동 발송 메일(`BOOKING_CANCELLED`)에서만 보이고 제목에 넣으면 본문으로 들어감, 수동 템플릿에는 안 보임. 변수 정의는 api `notifications/templates.ts`(api 변경은 별도 PR, `openapi.json` 에 변수 목록이 없어 `api:gen` 영향 없음). e2e `settings-logs.spec.ts` (4.4절 탭 3)
+- [x] 메일 변수 `change_summary`(2026.12.15, v0.11.1) — 계산 문단 그룹에 추가(`COMPUTED_VARS`, 툴팁 `변경 내역 표`), `variables` 에 있는 자동 발송 메일(`BOOKING_MODIFIED`)에서만 보이고 제목에 넣으면 본문으로 들어감, 수동 템플릿에는 안 보임. 변수 정의는 api `notifications/templates.ts`(api 변경은 별도 PR). 같은 api PR 의 공개 예약 응답 `manageToken` 으로 `api:gen` 재생성(`schema.d.ts` 2줄, 콘솔은 사용 안 함). e2e `settings-logs.spec.ts` (4.4절 탭 3)
 - [ ] 해외 카드 결제 통계 직접 구현(임시 `iframe`·api `card-payments` 경로 제거) — 보류(2026.12.15 확인): 임시 페이지는 배포자 계정만 볼 수 있는 Apps Script 웹 앱이고 데이터는 그 스크립트 쪽(Google 계정 소유 자료)에 있다. api DB 에는 예약 보증금 결제(`reservation_payments`)만 있고 매장 해외 카드 결제 테이블·조회 API 가 없어 콘솔만으로는 만들 수 없다. 먼저 데이터 원천(시트·카드 단말 정산 자료 등)과 api 수집·집계 경로를 정해야 한다
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
 - [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 유효 정원 0인 날 `휴무` (4.3절)
