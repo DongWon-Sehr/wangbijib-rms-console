@@ -32,7 +32,7 @@ function loadKakao(key: string): Promise<KakaoSdk> {
   return kakaoSdk;
 }
 
-/** ADMIN only (caller gates): staff KakaoTalk room message for any reservation. */
+/** ADMIN only (rendered inside LegacyTransitionBox): staff KakaoTalk room message for any reservation. */
 export function KakaoShareButton({
   d,
   dirty,
@@ -73,17 +73,14 @@ export function KakaoShareButton({
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 p-3.5 text-xs">
-      <p className="font-bold text-stone-800">카카오톡 공유</p>
-      <button
-        type="button"
-        disabled={sharing}
-        onClick={() => void shareKakao()}
-        data-testid="kakao-share-btn"
-        className="inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-2 font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
-      >
-        카톡 전송
-      </button>
-    </div>
+    <button
+      type="button"
+      disabled={sharing}
+      onClick={() => void shareKakao()}
+      data-testid="kakao-share-btn"
+      className="inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-2 font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+    >
+      카톡 전송
+    </button>
   );
 }
