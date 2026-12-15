@@ -7,12 +7,14 @@ import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
 import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { useCan } from '../auth/useCan';
+import { queryKeys } from '../../api/queries';
 import { apiJson } from './api';
+import { BOOKING_MODE_OPTIONS, CreateBranchDialog, I18nFields } from './BranchForms';
+import { i18nFromForm, type AdminBranch } from './branches';
 import { MailTemplatesTab } from './MailTemplatesTab';
 import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
 import { PaymentProvidersTab } from './PaymentProvidersTab';
-import type { OperatingHour } from './operatingHours';
 import { SiteSettingsSwitch } from './SiteSettingsSwitch';
 import { SlotsTab } from './SlotsTab';
 import { UsersTab } from './UsersTab';
@@ -65,24 +67,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const branchesQ = useQuery({
     queryKey: ['admin', 'ops', 'branches'],
     enabled: tab === 'branches' || tab === 'users' || tab === 'slots',
-    queryFn: () =>
-      apiJson<
-        Array<{
-          id: string;
-          slug: string;
-          nameI18n: { ko: string; en: string };
-          bookingMode: string;
-          maxPax: number;
-          bookingCutoffHours: number;
-          maxAdvanceDays: number;
-          holidayUsesSundayHours: boolean;
-          googleMapLink: string | null;
-          googleMapEmbedUrl: string | null;
-          telegramChatId?: string | null;
-          operatingHours?: OperatingHour[];
-        }>
-      >('/admin/branches'),
+    queryFn: () => apiJson<AdminBranch[]>('/admin/branches'),
   });
+  // Branch names and modes also feed the public branch list used by the other screens.
+  const refreshBranches = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['admin', 'ops', 'branches'] }),
+      qc.invalidateQueries({ queryKey: queryKeys.branches }),
+    ]);
+  const [creatingBranch, setCreatingBranch] = useState(false);
 
   // Branches tab shows one branch at a time, like the slots tab.
   const [pickedBranchId, setPickedBranchId] = useState('');
@@ -92,6 +85,8 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const [holidayYear, setHolidayYear] = useState(() => new Date().getFullYear());
   const [newHolidayDate, setNewHolidayDate] = useState('');
   const [newHolidayName, setNewHolidayName] = useState('');
+  // MANUAL holiday whose name is being edited (the API refuses renaming API-synced rows).
+  const [renaming, setRenaming] = useState<{ date: string; name: string } | null>(null);
   const holidaysQ = useQuery({
     queryKey: ['admin', 'ops', 'holidays', holidayYear],
     enabled: tab === 'holidays',
@@ -194,6 +189,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               }}
             />
           )}
+          <div className="flex items-center justify-between gap-2">
           <Select
             value={shownBranch?.id ?? ''}
             onChange={(v) => {
@@ -206,6 +202,30 @@ export function SettingsPage({ me }: { me: AdminMe }) {
             options={(branchesQ.data ?? []).map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
             className="w-48 rounded-lg border-stone-200 bg-white px-2 py-1.5 text-xs"
           />
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => confirmDiscard(anyDirty) && setCreatingBranch(true)}
+              data-testid="create-branch-btn"
+              className="rounded-xl bg-[#8B2635] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#731F2B]"
+            >
+              지점 추가
+            </button>
+          )}
+          </div>
+          {creatingBranch && (
+            <CreateBranchDialog
+              onClose={() => setCreatingBranch(false)}
+              onCreated={(created) => {
+                setCreatingBranch(false);
+                setDirtyForms({});
+                setPickedBranchId(created.id);
+                setErr(null);
+                setMsg(`${created.nameI18n.ko} 지점을 등록했습니다. 노출 상태는 ${created.bookingMode} 입니다.`);
+                void refreshBranches();
+              }}
+            />
+          )}
           {(shownBranch ? [shownBranch] : []).map((b) => (
             <form
               key={b.id}
@@ -218,9 +238,19 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   await apiJson(`/admin/branches/${b.id}`, {
                     method: 'PATCH',
                     body: JSON.stringify({
+                      nameI18n: i18nFromForm(fd, 'nameI18n'),
+                      descriptionI18n: i18nFromForm(fd, 'descriptionI18n'),
+                      // No promo text in any language = no banner.
+                      promoTextI18n: Object.keys(i18nFromForm(fd, 'promoTextI18n')).length ? i18nFromForm(fd, 'promoTextI18n') : null,
+                      address: String(fd.get('address') ?? '').trim(),
+                      googleMapLink: String(fd.get('googleMapLink') || '').trim() || null,
+                      displayOrder: Number(fd.get('displayOrder')),
+                      isNew: fd.get('isNew') === 'on',
                       bookingMode: String(fd.get('bookingMode')),
                       maxPax: Number(fd.get('maxPax')),
                       bookingCutoffHours: Number(fd.get('bookingCutoffHours')),
+                      modifyCutoffMinutes: Number(fd.get('modifyCutoffMinutes')),
+                      cancelCutoffMinutes: Number(fd.get('cancelCutoffMinutes')),
                       maxAdvanceDays: Number(fd.get('maxAdvanceDays')),
                       holidayUsesSundayHours: fd.get('holidayUsesSundayHours') === 'on',
                       googleMapEmbedUrl: String(fd.get('googleMapEmbedUrl') || '').trim() || null,
@@ -229,7 +259,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                         : {}),
                     }),
                   });
-                  await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'branches'] });
+                  await refreshBranches();
                   markDirty(`branch-${b.id}`, false);
                 }, `${b.nameI18n.ko} 설정을 저장했습니다.`);
               }}
@@ -238,6 +268,9 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <span className="text-sm font-bold text-stone-900">{b.nameI18n.ko}</span>
+                  <span className="ml-2 font-mono text-stone-400" title="슬러그는 등록 후 바꿀 수 없습니다" data-testid={`branch-slug-${b.id}`}>
+                    /{b.slug}
+                  </span>
                 </div>
                 {canEditBranch(b.id) ? (
                   <button
@@ -264,11 +297,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                     onChange={() => markDirty(`branch-${b.id}`, true)}
                     data-testid={`booking-mode-${b.id}`}
                     // Labels only; the API values stay ONLINE / WALK_IN_ONLY / HIDDEN.
-                    options={[
-                      { value: 'ONLINE', label: 'SHOW_ACTIVE' },
-                      { value: 'WALK_IN_ONLY', label: 'SHOW_WALK-IN-ONLY' },
-                      { value: 'HIDDEN', label: 'HIDDEN' },
-                    ]}
+                    options={BOOKING_MODE_OPTIONS}
                     className="w-full rounded-lg border-stone-200 bg-white px-2 py-1.5"
                   />
                 </label>
@@ -291,12 +320,66 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   />
                 </label>
                 <label className="space-y-1">
+                  <span className="text-stone-500">셀프 변경 마감 (분 전)</span>
+                  <input
+                    type="number"
+                    name="modifyCutoffMinutes"
+                    min={0}
+                    max={43200}
+                    defaultValue={b.modifyCutoffMinutes ?? 30}
+                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-stone-500">셀프 취소 마감 (분 전)</span>
+                  <input
+                    type="number"
+                    name="cancelCutoffMinutes"
+                    min={0}
+                    max={43200}
+                    defaultValue={b.cancelCutoffMinutes ?? 1}
+                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-stone-500">노출 순서</span>
+                  <input
+                    type="number"
+                    name="displayOrder"
+                    min={0}
+                    max={999}
+                    defaultValue={b.displayOrder ?? 0}
+                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
+                  />
+                </label>
+                <label className="space-y-1">
                   <span className="text-stone-500">사전예약 최대일</span>
                   <input
                     type="number"
                     name="maxAdvanceDays"
                     defaultValue={b.maxAdvanceDays}
                     className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
+                  />
+                </label>
+                <I18nFields name="nameI18n" label="지점명" values={b.nameI18n} required maxLength={100} />
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="text-stone-500">주소</span>
+                  <input
+                    type="text"
+                    name="address"
+                    maxLength={300}
+                    defaultValue={b.address ?? ''}
+                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="text-stone-500">Google Maps 링크 (길찾기)</span>
+                  <input
+                    type="url"
+                    name="googleMapLink"
+                    pattern="https://.*"
+                    defaultValue={b.googleMapLink ?? ''}
+                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5 font-mono"
                   />
                 </label>
                 <label className="space-y-1 sm:col-span-2">
@@ -334,6 +417,12 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   />
                   <span>공휴일 일요일 영업시간 적용</span>
                 </label>
+                <label className="flex items-center gap-2 pt-4">
+                  <input type="checkbox" name="isNew" defaultChecked={b.isNew ?? false} className="h-4 w-4 accent-[#8B2635]" />
+                  <span>신규 오픈 배지</span>
+                </label>
+                <I18nFields name="descriptionI18n" label="지점 소개" values={b.descriptionI18n} multiline />
+                <I18nFields name="promoTextI18n" label="프로모션 문구 (모두 비우면 배너 없음)" values={b.promoTextI18n} />
               </fieldset>
               <OperatingHoursEditor
                 branchId={b.id}
@@ -398,11 +487,13 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 type="date"
                 value={newHolidayDate}
                 onChange={(e) => setNewHolidayDate(e.target.value)}
+                aria-label="수동 공휴일 날짜"
                 className="rounded-lg border border-stone-200 px-2 py-1.5"
               />
               <input
                 type="text"
                 placeholder="수동 공휴일명"
+                aria-label="수동 공휴일명"
                 value={newHolidayName}
                 onChange={(e) => setNewHolidayName(e.target.value)}
                 className="rounded-lg border border-stone-200 px-2.5 py-1.5"
@@ -437,7 +528,42 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               <div key={h.holidayDate} className="flex items-center justify-between py-2">
                 <div>
                   <span className="font-mono font-bold text-stone-900">{h.holidayDate}</span>
-                  <span className="ml-2 text-stone-700">{h.name}</span>
+                  {renaming?.date === h.holidayDate ? (
+                    <form
+                      className="ml-2 inline-flex items-center gap-1"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const name = renaming.name.trim();
+                        if (!name || name === h.name) return setRenaming(null);
+                        void runAction(async () => {
+                          await apiJson(`/admin/holidays/${h.holidayDate}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+                          setRenaming(null);
+                          await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'holidays'] });
+                        }, '공휴일 이름을 수정했습니다.');
+                      }}
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        required
+                        maxLength={100}
+                        value={renaming.name}
+                        onChange={(e) => setRenaming({ date: h.holidayDate, name: e.target.value })}
+                        onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+                        aria-label={`${h.holidayDate} 공휴일 이름`}
+                        data-testid={`holiday-name-input-${h.holidayDate}`}
+                        className="rounded-lg border border-stone-200 px-2 py-1"
+                      />
+                      <button type="submit" className="rounded-lg bg-[#8B2635] px-2 py-1 font-semibold text-white">
+                        저장
+                      </button>
+                      <button type="button" onClick={() => setRenaming(null)} className="rounded-lg border border-stone-300 px-2 py-1 font-semibold">
+                        취소
+                      </button>
+                    </form>
+                  ) : (
+                    <span className="ml-2 text-stone-700">{h.name}</span>
+                  )}
                   <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">
                     {h.source}
                   </span>
@@ -470,6 +596,16 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   >
                     {h.isActive ? '활성' : '비활성'}
                   </button>
+                  {isAdmin && h.source === 'MANUAL' && renaming?.date !== h.holidayDate && (
+                    <button
+                      type="button"
+                      onClick={() => setRenaming({ date: h.holidayDate, name: h.name })}
+                      data-testid={`holiday-rename-${h.holidayDate}`}
+                      className="text-stone-600 hover:underline"
+                    >
+                      이름 수정
+                    </button>
+                  )}
                   {isAdmin && h.source === 'MANUAL' && (
                     <button
                       type="button"

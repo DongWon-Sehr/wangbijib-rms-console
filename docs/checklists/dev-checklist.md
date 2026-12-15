@@ -2,13 +2,13 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.49
-**최근작성일:** 2026.12.15 09:07:39
+**버전:** Draft 0.50
+**최근작성일:** 2026.12.15 10:01:16
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
 >
-> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신 릴리스 #84(0.9.1, `admin.` 응답 확인). `dev`에는 #85(0.10.0, 보증금 패널 마스킹 카드 표시)가 더 있고 다음 릴리스에서 운영 반영. Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. 남은 작업: OpenAPI 타입 CI 드리프트 검증(0절), 지점 신규 등록·지점 정보 편집 화면(5절), 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe`), 직원 가입 승인·권한 브리핑(6절).
+> **현재 상태 (2026.12.15):** `dev`·`main`(운영) 모두 배포 중 — 첫 운영 릴리스 #48(2026.12.07), 운영 최신 릴리스 #84(0.9.1, `admin.` 응답 확인). `dev`에는 #85(0.10.0, 보증금 패널 마스킹 카드 표시)가 더 있고 다음 릴리스에서 운영 반영. Stripe 관련 화면(`결제 연동 관리` 탭·결제사 한 번에 한 곳, `카드 등록`·`가승인 실패` 상태, 자동 취소 기한 안내, 결제사 표시 `ADMIN` 전용)은 완료됐다. OpenAPI 타입 CI 드리프트 검증(0절)과 지점 신규 등록·지점 정보 편집·공휴일 이름 수정 화면(5절)은 2026.12.15 v0.11.0 으로 구현했다(로컬 변경, 커밋·배포 전). 남은 작업: 해외 카드 결제 통계 직접 구현(5절, 지금은 Apps Script `iframe` — 데이터가 이 시스템 DB·API 에 없어 데이터 원천 결정이 먼저), 직원 가입 승인·권한 브리핑(6절), 레거시 화면 매핑표 확인(6절).
 >
 > **이전 기록 (2026.12.05 17:02 기준):** 0·2·3·4·5단계 구현 완료(예약 목록 필터 URL 동기화·페이지 크기·텔레그램 열·이메일 오류 칩 건수, 캘린더 일간 뷰·상태 토글·URL 동기화, 드로어 `VERSION_CONFLICT` 배너·잔여 슬롯 드롭다운·수동 템플릿 메일·텔레그램 대상/쿨다운·토큰 회전 확인·복사 버튼, 수동 예약 슬롯·영문 이름 검증, 보증금 노쇼·취소 `depositAction` 선택 `Dialog`, Void·Refund 확인 `Dialog`, `Idempotency-Key`, `RETRYING`·타임아웃 복구, `409 REAUTHORIZATION_REQUIRED` 사전 차단, `VIEWER` 보증금·발송 이력 읽기 전용 포함, 모달 ESC·포커스 규칙, `/reservations/:id` 딥링크·로그인 후 복귀, `/logs` → `/activity-logs` 경로 정리, 영업시간·슬롯·날짜 지정 오버라이드 편집, `VIEWER` 설정 읽기 전용, 활동 로그 기간·대상·결과·검색 URL 필터·상세, 예약 발송 이력 전체 보기·상세, 사용자 승인(기본 `VIEWER`)·역할·지점 권한 편집 포함); 4단계 실서버(PayPal 샌드박스) 승인·환불 검증은 QA 대기. 구현분은 `dev` 자동 배포 완료(`wangbijib-rms-console-dev.pages.dev`, PR #17까지 머지). 단, ~~DNS가 `dev-console.`로 연결되어 있어 `dev-admin.` CNAME 전환 후~~ 실서버 OAuth 로그인 검증 필요(`dev-admin.` CNAME 연결·응답은 2026.12.15 확인). 헤더 SSE 상태·새로고침·텔레그램 미설정 배너·탭 간 로그아웃 전파·미저장 이탈 경고(`useBlocker`)·`<Can>` 매트릭스·`429` 안내, 통계 `/admin/analytics/overview` 이전·사용자 사전 등록 포함. api #48·#50 반영(`[재시도]` `DEAD` 작업 한정·`재시도 중` 다음 시도 시각, `텔레그램 실패 (N)` 칩, 긴 제공사 오류 요약, 공휴일 `관리자 지정` 배지·동기화 결과). 남은 작업: 6단계 운영(`prod`) 배포·직원 브리핑, 아래 블로커/보류 항목. **2026.12.06:** `feat/hide-unpaid-holds`(직원 화면 결제 대기·만료 예약 숨김, 텔레그램 배지 `TG` 접두어 제거) 구현 완료·커밋 전, 사용자 UI 검토 대기. 같은 날 `feat/shared-select`(공용 `Select`로 네이티브 `<select>` 교체, 상태 배지 색 통일, 목록 머리글 가운데 정렬)도 구현 완료·커밋 전, UI 검토 대기. 전체 진행·인수인계는 [api dev-checklist](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/checklists/dev-checklist.md) "현재 상태 및 인수인계" 절.
 > 브랜치 규칙: `main`·`dev` 직접 push 금지. `dev`에서 작업 브랜치 → PR(base `dev`) → 머지(`dev` = Cloudflare Pages dev 배포, `main` = 운영).
@@ -47,7 +47,7 @@
 - [x] Vite + React + TypeScript 프로젝트 생성, 폴더 구조 ([console-spec.md](../console-spec.md) 5.1·5.2절)
 - [x] `.env.example` 기준 로컬 `.env` 설정 (5.5절)
 - [x] `openapi.json` 기반 API 타입 생성(`pnpm api:gen` → `src/api/schema.d.ts`) (5.4절)
-- [ ] OpenAPI 타입 CI 드리프트 검증 — `ci.yml` 에 재생성·`git diff` 단계 없음, 구현 예정 (5.4절)
+- [x] OpenAPI 타입 CI 드리프트 검증(2026.12.15, v0.11.0) — `pnpm api:check`(`api:gen` 후 `git diff --exit-code src/api/schema.d.ts`), `api:gen` 원본은 `OPENAPI_SPEC_URL`(기본 형제 저장소 `openapi.json`), CI `check` 잡은 공개 api 저장소 `dev` 브랜치 `openapi.json` raw 주소를 넘김. 함께 `schema.d.ts` 를 api `dev` 기준으로 재생성(`DEPOSIT_HOLD_PLACED` 시스템 메일 코드 추가 — 화면 변경 없음) (5.4절)
 - [x] CI(`.github/workflows/ci.yml`): `check` 잡(typecheck·단위 테스트·빌드) + `e2e` 잡(Playwright, 데스크톱·모바일 chromium, API는 `page.route` 목, 실패 시 `playwright-report/`·`test-results/` 아티팩트)
 - [x] CI 실행 시점 정리(2026.12.14): `dev` 대상 PR 과 `dev` 배포 직전에만 실행, 릴리스 PR(`dev` → `main`)과 `main` 배포에서는 같은 코드를 다시 검사하지 않음
 - [x] 전역 레이아웃 `AppShell`, 라우팅 (3절)
@@ -117,8 +117,8 @@
 
 ## 5. 운영 기능
 
-- [x] 시스템 설정 — 지점·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절) — 지점 탭은 정책 7개 항목·영업시간만 편집
-- [ ] 지점 신규 등록(`POST /admin/branches`)·다국어 지점 정보·`slug`·주소·셀프 변경/취소 마감 편집 화면, 공휴일 이름 수정 — 콘솔 미구현, 구현 예정 (4.4절 탭 2·5)
+- [x] 시스템 설정 — 지점·공휴일·메일 템플릿·텔레그램 채널·사용자 관리 (4.4절)
+- [x] 지점 신규 등록·지점 정보 편집, 공휴일 이름 수정(2026.12.15, v0.11.0) — `지점 · 영업시간 관리` 탭 `[지점 추가]`(`ADMIN`, `POST /admin/branches`: 슬러그·지점명 4개 언어·주소·구글맵 링크·노출 상태(기본 `HIDDEN`)·노출 순서·최대 인원·공휴일 일요일 영업시간, `409 SLUG_ALREADY_EXISTS` 안내), 인라인 폼에 지점명·소개·프로모션 4개 언어, 주소, 구글맵 링크, 노출 순서, 신규 오픈 배지, 셀프 변경·취소 마감(분) 추가, 슬러그는 읽기 전용 표시(api `PATCH` 가 `slug` 를 받지 않음). 공휴일 `MANUAL` 행 `[이름 수정]`(`Enter` 저장·`Esc` 취소, `PATCH /admin/holidays/:date` `{ name }`). 원 설계의 목록 테이블·등록/수정 `Dialog` 는 드롭다운 + 인라인 폼으로 대체. e2e `settings-logs.spec.ts`, unit `settings-utils.test.ts` (4.4절 탭 2·5)
 - [x] 중복 의심 그룹 보기(2026.12.06) — `중복 의심` 칩 기본 그룹 카드(`GET /admin/reservations/duplicate-groups`, 겹치는 이메일·연락처 표시·강조, 클릭 시 상세), `그룹 보기 / 목록 보기`(`dupView=list`) 전환. 회귀: `tests/e2e/duplicate-groups.spec.ts` (3.2절 6항)
 - [x] 메일 템플릿 편집 화면 개선(2026.12.06) — 목록·편집기(수정·`활성` 토글·`[되돌리기]`·삭제 확인 `Dialog`), 그룹별 변수 삽입 버튼(커서 위치), `POST /admin/mail-templates/preview` 실시간 미리보기(빈 `sandbox` iframe), `[[alt_` 사용 시 `requiresAltBranch` 자동 산출(체크박스 없음 — 2026.12.08 개편), 미저장 경고. 목록은 드롭다운, 변수 버튼은 `[변수 삽입]` 선택 창으로 바뀜. 회귀: `tests/e2e/settings-logs.spec.ts` (4.4절 탭 3)
 - [x] 자동 발송 메일 편집 + 리치 에디터(2026.12.07) — 메일 템플릿 탭을 `자동 발송 메일`(`GET/PUT /admin/system-mail-templates`, `ADMIN` 만 제목·본문 수정, `자동` 배지, 문구는 DB 한 곳(기본값 불러오기·수정됨 없음), 메일별 `variables` 로 변수 버튼 제한, 미리보기 `systemCode`)과 `수동 메일 템플릿` 두 구역으로 분리. 본문을 **Jodit** 기반 `RichHtmlEditor`(메일용 툴바, 업로드·외부 CDN 끔, 지연 로드, 메일 카드 모양 본문)로 교체. 변수는 영문 키 배지, 저장 값은 항상 `[[key]]`(속성 안 변수는 원문 유지). 툴바 `블록 ▾` 프리셋(`GET /admin/mail-template-presets`, 예약 상세 `<table>`·관리 버튼을 편집 가능한 HTML로 삽입, `data-if` 행 툴팁 표시 후 보존, 점선 표시는 없음, 표 셀 메뉴 `값 없으면 숨김` 행 토글(행의 변수 자동, 변수 없는 행 비활성) + 첫 칸 `숨김` 태그 — e2e `settings-logs.spec.ts`, unit `mail-tokens.test.ts`). 배치는 제목 → 본문, 변수는 편집기 상단 `[변수 삽입]` 선택 창(검색·그룹 접기, 영문 키, 한글은 툴팁 — 오른쪽 변수 패널은 2026.12.08 개편으로 제거), 계산 문단(`deposit_notice`, `reservation_list` 는 이후 삭제)은 해당 메일 `variables` 에만 노출·항상 본문 삽입, `reservation_details`·`manage_button` 은 선택 창에서 제외. 저장 시 편집기 값을 즉시 읽어 마지막 입력 누락 방지. 표 셀 팝업(행·열 추가/삭제·병합 — `select`·`select-cells` 플러그인 누락이 원인) 복구, 새 열은 옆 셀 스타일 상속·새 행은 `data-if` 제거. 메일 제목도 배지 표시 한 줄 입력(`TokenInput`, 평문 + `[[key]]`, Enter·서식 차단). 회귀: `tests/e2e/settings-logs.spec.ts`, `tests/unit/mail-tokens.test.ts` (4.4절 탭 3) — console #49 `dev` · #50 prod 배포(2026.12.07)
@@ -137,7 +137,8 @@
 - [x] 예약 통계 뷰 (4.6절) — 기간 프리셋·직접 지정(366일·순서 검증)·`groupBy`·지점 필터 URL 동기화, KPI 4종(유효 예약·노쇼율·취소율·보증금 순승인액 — 예약율 KPI는 2026.12.06 제거, 비율 `null` → `—`), 추이·지점별·시간대별·국가별 표 + 막대
 - [x] 통계 차트 Recharts 도입 — `AnalyticsPage` `React.lazy` 분리, 추이(누적 막대)·지점별·시간대별·국가별 차트 + 상세 표 (4.6절)
 - [x] 통계 탭 분리 — `예약 보증금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`), `/analytics` 는 쿼리 유지 리다이렉트. 카드 결제 탭은 임시로 Apps Script 페이지 `iframe`(`GET /admin/analytics/card-payments` 의 `available` 확인 후 표시, 아니면 500 공통 화면), CSP `frame-src` 추가 (`analytics.spec.ts`). `iframe` 은 숨긴 채 불러와 하위 프레임이 생긴 것을 확인한 뒤에만 표시 — Apps Script 오류 페이지(`200`)·삽입 거부·연결 거부·`403` 은 10초 뒤 500 공통 화면(2026.12.14 수정)
-- [ ] 해외 카드 결제 통계 직접 구현(임시 `iframe`·api `card-payments` 경로 제거)
+- [x] 메일 변수 `cancel_reason`(2026.12.15, v0.11.0) — 계산 문단 그룹에 추가(`COMPUTED_VARS`, 영문 키 배지·한글은 툴팁), `variables` 에 있는 자동 발송 메일(`BOOKING_CANCELLED`)에서만 보이고 제목에 넣으면 본문으로 들어감, 수동 템플릿에는 안 보임. 변수 정의는 api `notifications/templates.ts`(api 변경은 별도 PR, `openapi.json` 에 변수 목록이 없어 `api:gen` 영향 없음). e2e `settings-logs.spec.ts` (4.4절 탭 3)
+- [ ] 해외 카드 결제 통계 직접 구현(임시 `iframe`·api `card-payments` 경로 제거) — 보류(2026.12.15 확인): 임시 페이지는 배포자 계정만 볼 수 있는 Apps Script 웹 앱이고 데이터는 그 스크립트 쪽(Google 계정 소유 자료)에 있다. api DB 에는 예약 보증금 결제(`reservation_payments`)만 있고 매장 해외 카드 결제 테이블·조회 API 가 없어 콘솔만으로는 만들 수 없다. 먼저 데이터 원천(시트·카드 단말 정산 자료 등)과 api 수집·집계 경로를 정해야 한다
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
 - [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 유효 정원 0인 날 `휴무` (4.3절)
 - [x] 설정 `마이그레이션` 탭(슈퍼 관리자 `isSuperAdmin` 전용) — 예약 데이터 CSV 선택(10 MB 사전 검사) → 미리보기 요약·제외/시각 보정 표 → 확인 `Dialog` 후 가져오기, 누락 컬럼 이름 안내, 완료 후 예약·캘린더·통계 쿼리 무효화, e2e(`tests/e2e/migration.spec.ts`) (4.4절 탭 7)

@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.26
-**최근작성일:** 2026.12.15 08:34:30
+**버전:** Draft 0.27
+**최근작성일:** 2026.12.15 10:01:16
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -281,7 +281,8 @@
 
 ### 3.4 지점 운영 정책(`branches`) 및 요일별 영업시간(`branch_operating_hours`) 변경 절차
 
-- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 공휴일 일요일 영업시간 적용(`holidayUsesSundayHours`), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(현재 콘솔 `지점 · 영업시간` 탭에서 고칠 수 있는 항목은 `bookingMode`·`maxPax`·`bookingCutoffHours`·`maxAdvanceDays`·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)·`holidayUsesSundayHours`·요일별 영업시간이며, 다국어 지점 정보와 `modifyCutoffMinutes`·`cancelCutoffMinutes` 편집 화면은 구현 예정이다.)*
+- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 공휴일 일요일 영업시간 적용(`holidayUsesSundayHours`), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·노출 순서·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 모두 고친다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
+- **신규 지점 등록 (`ADMIN` 전용):** `지점 · 영업시간 관리` 탭 `[지점 추가]` 에서 슬러그·지점명(한국어·영어 필수)·주소 등을 넣어 등록한다. 등록된 지점은 노출 상태 기본값이 `HIDDEN` 이고 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 자동으로 만들어지므로, 실제 영업시간·슬롯·지점 소개·마감 정책·지점 텔레그램 채널을 맞춘 뒤 `ONLINE` 으로 바꾼다. 기존 `MANAGER`·`VIEWER` 계정은 새 지점에 자동으로 권한이 생기지 않으므로 필요하면 `사용자 관리` 탭에서 지점 권한을 더한다.
 - **텔레그램 채널 ID (`ADMIN` 전용):** 본사 예약 채널(`HQ`)·알림 채널(`ALERT`)은 DB `telegram_channels`, 지점 채널은 `branches.telegram_chat_id`에만 저장되며 환경변수로 관리하지 않는다. 초기값은 서버 운영자가 직접 작성한 시드 파일(`seed/telegram-channels.local.json`, Git 미추적)에서 비어 있는 값만 채워지므로, **오픈 전 `ADMIN`은 설정 `텔레그램 채널` 탭에서 `HQ`·`ALERT`, `지점 · 영업시간` 탭에서 각 지점 chat ID가 맞게 들어갔는지 확인** 하고, 이후 변경도 각각 그 화면에서 한다. `HQ`가 비어 있으면 본사 발송이 생략되고 `ADMIN` 화면에 "텔레그램 채널 미설정" 배너가 뜬다. `ALERT`를 바꾸면 서버 `<배포 경로>/.env`의 `TELEGRAM_CHAT_ID_ALERT`(백업·디스크 경보용)도 운영자에게 갱신을 요청한다. `MANAGER`/`VIEWER`에게는 조회·수정 모두 노출되지 않는다(API 응답 제외, 수정 시 `403 FORBIDDEN`).
 - **3단계 예약 모드 (`bookingMode`) 운영 기준:**
   - **`ONLINE`:** 온라인 예약 정상 오픈(기본값).
@@ -325,7 +326,7 @@
   - **저장 전 미리보기:** 편집 화면 우측 미리보기로 샘플 고객·실제 지점 정보가 들어간 최종 메일(브랜드 헤더·푸터 포함)을 확인한 뒤 저장한다. 잠시 쓰지 않을 템플릿은 삭제하지 말고 `활성`을 끈다.
 - **본문 에디터 HTML 보안 및 치환 변수 보호:**
   - 외부 문서(Word, Notion, 웹페이지)에서 본문을 복사·붙여넣기할 때 불필요한 서식·스크립트가 포함되지 않도록 서식 제거 붙여넣기를 권장하며, 저장·미리보기 시 서버가 `<script>`·인라인 이벤트 핸들러·`javascript:` URI를 제거한다(클라이언트 sanitize 는 없음).
-  - 본문 편집 화면에서 변수는 영문 키 배지로 보이며 저장 시 `[[key]]` 로 바뀐다. 변수는 편집기 상단 `[변수 삽입]` 버튼의 선택 창에서 검색해 넣고(커서가 제목·본문에 있을 때만 활성), 계산 문단(`deposit_notice`)은 제목에 넣을 수 없다(누르면 본문에 들어감).
+  - 본문 편집 화면에서 변수는 영문 키 배지로 보이며 저장 시 `[[key]]` 로 바뀐다. 변수는 편집기 상단 `[변수 삽입]` 버튼의 선택 창에서 검색해 넣고(커서가 제목·본문에 있을 때만 활성), 계산 문단(`deposit_notice`, `cancel_reason`)은 제목에 넣을 수 없다(누르면 본문에 들어감). `cancel_reason` 은 `예약 취소`(`BOOKING_CANCELLED`) 메일에만 있으며 시스템 자동 취소(보증금 가승인 실패 후 기한 내 재결제 없음)일 때만 사유 문장이 채워진다 — 고객·직원이 적은 취소 사유는 메일에 나가지 않는다.
   - 메일 제목에서도 변수는 배지로 보이며, 제목에는 서식·줄바꿈을 넣을 수 없다.
   - 예약 상세 표·관리 버튼은 툴바 `블록 ▾` 에서 넣으며, 들어간 뒤에는 일반 표·링크처럼 글자·행을 직접 고친다. 표 셀을 누르면 행·열 추가/삭제·셀 병합 메뉴가 뜨고, 새 행·열은 옆 칸 서식을 따른다(새 행은 숨김 조건 없음). 첫 칸에 `숨김` 태그가 붙은 행(주소·보증금·요청사항 등)은 그 행의 값이 없으면 메일에서 자동으로 빠지므로 지우지 않아도 된다. 다른 행도 셀을 누른 뒤 메뉴의 `값 없으면 숨김` 을 누르면 켜지고(행에 든 변수 기준, 변수 없는 행은 불가) 다시 누르면 꺼진다. 표 등 복잡한 HTML 은 소스 보기에서 고친다.
   - 버튼이나 링크에 삽입된 **`href="[[manage_url]]"`** 등 치환 변수가 에디터 편집 과정에서 깨지거나 잘못된 프로토콜(`https://[[manage_url]]`)이 중복 붙지 않도록, 저장 전 반드시 편집기 옆(좁은 화면은 아래) **미리보기** 에서 실제 치환 렌더링 결과를 확인한다.

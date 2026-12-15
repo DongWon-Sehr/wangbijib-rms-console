@@ -81,11 +81,14 @@ export const TEMPLATE_VARIABLES: Array<{ group: string; vars: Array<[key: string
   { group: '발송 시 입력', vars: [['custom_note', '직원 메모']] },
   {
     group: '계산 문단',
-    vars: [['deposit_notice', '보증금 안내 문단']],
+    vars: [
+      ['deposit_notice', '보증금 안내 문단'],
+      ['cancel_reason', '자동 취소 사유 문장 (시스템 자동 취소일 때만, 그 밖에는 빈 값)'],
+    ],
   },
 ];
 // Paragraphs the server computes per mail: only offered where the system template lists them, and never in subjects.
-const COMPUTED_VARS = new Set(['deposit_notice']);
+const COMPUTED_VARS = new Set(['deposit_notice', 'cancel_reason']);
 // Old block tokens still rendered by the server for existing templates; the toolbar 블록 presets replace them.
 const LEGACY_BLOCK_VARS = new Set(['reservation_details', 'manage_button']);
 
