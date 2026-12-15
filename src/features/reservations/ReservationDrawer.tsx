@@ -39,9 +39,7 @@ import { guestNameError, normalizeGuestName } from './guestName';
 import { SendTemplateDialog } from './SendTemplateDialog';
 import { SlotSelect } from './SlotSelect';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
-import { KakaoShareButton } from './KakaoShareButton';
 import { LegacyTransitionBox } from './LegacyTransitionBox';
-import { legacyPayment } from './legacyTransition';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -748,17 +746,17 @@ export function ReservationDrawer({
               />
 
               {/* shortcut: 전환기 전용, 레거시 환불 완료 후 삭제 */}
-              {can.isAdmin && legacyPayment(d.payments) && (
+              {can.isAdmin && (
                 <LegacyTransitionBox
                   d={d}
+                  dirty={dirty}
                   onNotice={(m) => {
                     setError(null);
                     setNotice(m);
                   }}
+                  onError={setError}
                 />
               )}
-
-              {can.isAdmin && <KakaoShareButton d={d} dirty={dirty} onError={setError} />}
 
                   {/* Notifications & Logs (Stage 3) */}
                   <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 text-xs">
