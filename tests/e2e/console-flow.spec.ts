@@ -18,7 +18,7 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
 
   // Open reservation drawer (desktop row or mobile card)
   const trigger = page.locator('[data-testid="res-row-WBJ-8K3P2M"]:visible, [data-testid="res-card-WBJ-8K3P2M"]:visible');
-  await trigger.first().click();
+  await trigger.first().click({ position: { x: 8, y: 8 } }); // the row centre can land on the email copy button
   await expect(page.getByTestId('reservation-drawer')).toBeVisible();
 
   // Edit reservation
@@ -75,7 +75,7 @@ test('list row pushes /reservations/:id, focus is trapped, ESC closes and keeps 
 
   await page.getByTestId('search-input').fill('Jane');
   await expect(page).toHaveURL(/\/reservations\?([^/]*&)?search=Jane$/);
-  await openTrigger(page).click();
+  await openTrigger(page).click({ position: { x: 8, y: 8 } });
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}\\?([^/]*&)?search=Jane$`));
   const drawer = page.getByTestId('reservation-drawer');
   await expect(drawer).toContainText('WBJ-8K3P2M');

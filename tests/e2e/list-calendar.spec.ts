@@ -98,7 +98,7 @@ test('방문완료: VISITED badge in list and drawer; filter sends VISITED; dang
   await expect.poll(() => reqs.at(-1)!.searchParams.get('status')).toBe('VISITED');
   await page.keyboard.press('Escape');
 
-  await row.click();
+  await row.click({ position: { x: 8, y: 8 } });
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('방문완료');
   // Still CONFIRMED in DB: 노쇼 확정 (window open) and 예약 취소 stay available.
   await expect(page.getByTestId('mark-noshow-btn')).toBeEnabled();
