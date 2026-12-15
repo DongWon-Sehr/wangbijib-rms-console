@@ -74,7 +74,13 @@ export function useAdminEvents(enabled: boolean): SseStatus {
     const relay = (msg: RelayMessage) => channel?.postMessage(msg);
     let isLeader = false;
     let lastStatus: SseStatus = 'connecting';
+    let wasConnected = false;
     const report = (s: SseStatus) => {
+      // Events sent while the stream was down are lost: refetch everything when it comes back (not on the first connect).
+      if (s === 'connected' && lastStatus !== 'connected' && wasConnected) {
+        void qc.invalidateQueries({ queryKey: ['admin'] });
+      }
+      if (s === 'connected') wasConnected = true;
       lastStatus = s;
       setStatus(s);
       if (isLeader) relay({ kind: 'status', status: s });
@@ -130,7 +136,7 @@ export function useAdminEvents(enabled: boolean): SseStatus {
       }
       if (msg.kind === 'event') dispatch(msg.type, msg.data);
       else if (msg.kind === 'status') {
-        setStatus(msg.status);
+        report(msg.status);
         if (msg.status === 'limited') recheckSession();
       }
     };

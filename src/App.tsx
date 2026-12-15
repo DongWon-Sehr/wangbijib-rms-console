@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
-import { ApiError } from './api/client';
+import { isLoggedOutError } from './api/client';
+import { APP_ENV } from './config/env';
 import { useAdminMe } from './api/queries';
 import { AppShell } from './components/layout/AppShell';
 import { ReloadButton, secondaryBtn, StatusPage } from './components/ui/StatusPage';
@@ -30,12 +31,14 @@ function ProtectedConsole() {
     );
   }
 
-  // Server/network failure is not a logout: show the error page instead of bouncing to /login.
-  if (meQuery.error && !(meQuery.error instanceof ApiError && meQuery.error.status < 500)) {
+  // Only 401/403 is a logout. A failed re-check (429, 5xx, network) keeps the loaded session on screen;
+  // with no session loaded yet it shows the error page instead of bouncing to /login.
+  const loggedOut = isLoggedOutError(meQuery.error);
+  if (meQuery.error && !loggedOut && !meQuery.data) {
     return <StatusPage fullScreen kind="error" actions={<ReloadButton />} />;
   }
 
-  if (meQuery.error || !meQuery.data) {
+  if (loggedOut || !meQuery.data) {
     saveReturnTo(location.pathname + location.search);
     return <Navigate to="/login" replace />;
   }
@@ -75,14 +78,31 @@ function ProtectedConsole() {
   );
 }
 
+// Non-prod marker on every page (login too). Fixed and click-through so no layout or tap target moves;
+// amber = warning, not the theme colour (action buttons only).
+function EnvBanner() {
+  if (APP_ENV !== 'dev' && APP_ENV !== 'local') return null;
+  return (
+    <div
+      data-testid="env-banner"
+      className="pointer-events-none fixed top-0 left-1/2 z-[100] -translate-x-1/2 rounded-b-md border border-t-0 border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold leading-4 text-amber-900"
+    >
+      {APP_ENV === 'local' ? 'LOCAL 환경' : 'DEV 환경'}
+    </div>
+  );
+}
+
 export function App() {
   return (
-    <Routes>
+    <>
+      <EnvBanner />
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/:provider/callback" element={<OAuthCallbackPage />} />
       <Route path="/pending" element={<AuthStatusPage mode="pending" />} />
       <Route path="/denied" element={<AuthStatusPage mode="denied" />} />
       <Route path="/*" element={<ProtectedConsole />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }

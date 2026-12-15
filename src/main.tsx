@@ -6,7 +6,11 @@ import { ApiError } from './api/client';
 import { App } from './App';
 import { ErrorPage } from './components/ui/ErrorPage';
 import { broadcastLogout } from './features/auth/logoutSync';
+import { APP_ENV } from './config/env';
 import './index.css';
+
+// dev/local look exactly like prod otherwise. AppShell puts the alert count in front: `(3) [DEV] …`.
+if (APP_ENV === 'dev' || APP_ENV === 'local') document.title = `[DEV] ${document.title}`;
 
 // A 401 after we had a session means it ended (logout elsewhere, expiry, account change): tell every tab.
 function onApiError(err: unknown) {

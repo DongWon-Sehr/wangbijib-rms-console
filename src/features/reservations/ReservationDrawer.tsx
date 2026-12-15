@@ -52,6 +52,12 @@ interface ReservationDrawerProps {
   onSelectReservation: (id: string) => void;
 }
 
+const STATUS_DONE_NOTICE: Record<'CONFIRMED' | 'NO_SHOW' | 'CANCELLED', string> = {
+  CANCELLED: '예약을 취소했습니다.',
+  NO_SHOW: '노쇼로 확정했습니다.',
+  CONFIRMED: '예약을 확정으로 복구했습니다.',
+};
+
 export function ReservationDrawer({
   reservationId,
   me,
@@ -78,6 +84,7 @@ export function ReservationDrawer({
   const [paymentUncertain, setPaymentUncertain] = useState(false);
   const [statusDialog, setStatusDialog] = useState<'NO_SHOW' | 'CANCELLED' | null>(null);
   const [statusDialogError, setStatusDialogError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   // Every non-deposit status change goes through a confirm dialog (it notifies immediately).
   const [confirmAction, setConfirmAction] = useState<StatusAction | null>(null);
   const [editing, setEditing] = useState(false);
@@ -85,6 +92,11 @@ export function ReservationDrawer({
   const [editVersion, setEditVersion] = useState<number | null>(null);
   // 409 VERSION_CONFLICT: show the reload banner instead of a generic error.
   const [versionConflict, setVersionConflict] = useState(false);
+  // Messages sit at the top of the scrolling body; on a phone the Danger Zone is far below, so bring them into view.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice || error || versionConflict) bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [notice, error, versionConflict]);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateError, setTemplateError] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
@@ -255,6 +267,8 @@ export function ReservationDrawer({
   async function handleStatusChange(nextStatus: 'CONFIRMED' | 'NO_SHOW' | 'CANCELLED') {
     if (!d) return;
     setError(null);
+    setNotice(null);
+    setConfirmError(null);
     try {
       await statusMut.mutateAsync({
         id: d.id,
@@ -265,10 +279,12 @@ export function ReservationDrawer({
         },
       });
       setStatusReason('');
-    } catch (err) {
-      fail(err);
-    } finally {
       setConfirmAction(null);
+      setNotice(STATUS_DONE_NOTICE[nextStatus]);
+    } catch (err) {
+      // Stays open with the error inside the dialog (the drawer top is off-screen on a phone).
+      setConfirmError(formatApiError(err));
+      if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') setVersionConflict(true);
     }
   }
 
@@ -358,7 +374,7 @@ export function ReservationDrawer({
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div ref={bodyRef} className="flex-1 space-y-5 overflow-y-auto p-5">
           {detailQuery.isLoading && (
             <Spinner label="예약 정보를 불러오는 중..." />
           )}
@@ -987,7 +1003,11 @@ export function ReservationDrawer({
                   guestName={d.guestName}
                   reason={statusReason}
                   busy={statusMut.isPending}
-                  onClose={() => setConfirmAction(null)}
+                  error={confirmError}
+                  onClose={() => {
+                    setConfirmAction(null);
+                    setConfirmError(null);
+                  }}
                   onConfirm={() =>
                     void handleStatusChange(
                       confirmAction === 'CANCEL' ? 'CANCELLED' : confirmAction === 'NO_SHOW' ? 'NO_SHOW' : 'CONFIRMED',

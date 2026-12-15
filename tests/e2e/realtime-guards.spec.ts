@@ -54,3 +54,18 @@ test('SSE RESERVATION_CHANGED highlights the row; one stream shared across tabs,
   await expect.poll(() => streams.get(b) ?? 0).toBeGreaterThan(0);
   await expect(b.locator('[data-testid="sse-status-dot"][data-status="limited"]')).toHaveCount(0);
 });
+
+test('SSE reconnect after a drop refetches the console data (events sent while it was down are lost)', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  let lists = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'GET' && /\/api\/v1\/admin\/reservations(\?|$)/.test(r.url())) lists += 1;
+  });
+  const streams = new Map<Page, number>();
+  await mockEvents(page, { send: false }, streams);
+  await page.goto('/reservations');
+  await expect(row(page)).toBeVisible();
+  await expect.poll(() => streams.get(page) ?? 0).toBeGreaterThan(2);
+  const seen = lists;
+  await expect.poll(() => lists).toBeGreaterThan(seen);
+});
