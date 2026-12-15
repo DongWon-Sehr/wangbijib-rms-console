@@ -12,6 +12,7 @@ import {
   Settings,
   TriangleAlert,
   UserRound,
+  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -19,6 +20,8 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { version as consoleVersion } from '../../../package.json';
 import {
   useActivityFeed,
+  useClearNotifications,
+  useDismissNotification,
   useLogout,
   useMarkActivitySeen,
   useNotificationCounts,
@@ -62,6 +65,7 @@ function menuPosition(anchor: HTMLElement): CSSProperties {
 }
 
 const COLLAPSE_KEY = 'console-gnb-collapsed';
+const TITLE_COUNT = /^\(\d+\) /;
 
 const CHANGE_BADGE: Record<'CREATED' | 'UPDATED' | 'CANCELLED', { text: string; cls: string }> = {
   CREATED: { text: '신규', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
@@ -168,6 +172,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
   const activityQuery = useActivityFeed(true);
   const markSeen = useMarkActivitySeen();
+  const dismiss = useDismissNotification();
+  const clearAll = useClearNotifications();
+  const [clearConfirm, setClearConfirm] = useState<'items' | 'activity' | null>(null);
+  const dismissFailed = dismiss.isError || clearAll.isError;
 
   useEffect(() => {
     if (!openMenu) return;
@@ -212,6 +220,53 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
 
   const bellBadge = countsQuery.data?.totalBadgeCount ?? 0;
   const activityBadge = activityQuery.data?.unreadCount ?? 0;
+
+  // Tab title shows the same numbers as the two header badges: `(N) 왕비집 …`; plain again at 0 and on logout/unmount.
+  const alertTotal = bellBadge + activityBadge;
+  useEffect(() => {
+    const base = document.title.replace(TITLE_COUNT, '');
+    document.title = alertTotal > 0 ? `(${alertTotal}) ${base}` : base;
+  }, [alertTotal]);
+  useEffect(() => () => void (document.title = document.title.replace(TITLE_COUNT, '')), []);
+
+  const panelHeader = (title: string, feed: 'items' | 'activity', hasItems: boolean, note?: ReactNode) => (
+    <div className="mb-2 border-b border-stone-100 pb-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-bold text-stone-900">{title}</span>
+        <span className="flex items-center gap-2 text-xs text-stone-500">
+          {note}
+          {hasItems && (
+            <button
+              type="button"
+              data-testid={`${feed}-clear-btn`}
+              onClick={() => setClearConfirm(feed)}
+              className="font-semibold text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
+            >
+              전체 비우기
+            </button>
+          )}
+        </span>
+      </div>
+      {dismissFailed && (
+        <p role="alert" className="mt-1 text-xs text-rose-700">
+          알림을 지우지 못했습니다. 다시 시도하세요.
+        </p>
+      )}
+    </div>
+  );
+  const dismissBtn = (feed: 'items' | 'activity', id: string, label: string) => (
+    <button
+      type="button"
+      aria-label={`${label} 알림 지우기`}
+      title="지우기"
+      data-testid={`${feed}-dismiss-btn`}
+      disabled={dismiss.isPending}
+      onClick={() => dismiss.mutate({ feed, id })}
+      className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+    >
+      <X className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[#F8F7F4]">
@@ -301,17 +356,14 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   style={menuStyle}
                   className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
-                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
-                    <span className="text-sm font-bold text-stone-900">예약 알림</span>
-                    <span className="text-xs text-stone-500">최근 20건</span>
-                  </div>
+                  {panelHeader('예약 알림', 'activity', !!activityQuery.data?.items.length, '최근 20건')}
                   <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {!activityQuery.data?.items.length ? (
                       <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
                     ) : (
                       activityQuery.data.items.map((item) => (
+                        <div key={item.id} className="relative">
                         <button
-                          key={item.id}
                           type="button"
                           onClick={() => {
                             setOpenMenu(null);
@@ -319,7 +371,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                               item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
                             );
                           }}
-                          className="block w-full rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                          className="block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
                         >
                           <div className="flex items-start gap-2">
                             <span
@@ -341,6 +393,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                             </time>
                           </div>
                         </button>
+                        {dismissBtn('activity', item.id, item.summary)}
+                        </div>
                       ))
                     )}
                   </div>
@@ -371,10 +425,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   style={menuStyle}
                   className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
-                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-100 pb-2">
-                    <span className="text-sm font-bold text-stone-900">이슈 알림</span>
-                    {bellBadge > 0 && <span className="text-xs text-stone-500">{bellBadge}건</span>}
-                  </div>
+                  {panelHeader('이슈 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
                   <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
                       <Spinner className="py-6" />
@@ -386,8 +437,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         const [title, detail] = issueLines(item.category, item.summary);
                         const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
                         return (
+                          <div key={item.id} className="relative">
                           <button
-                            key={item.id}
                             type="button"
                             title={item.summary}
                             data-testid="issue-item"
@@ -401,7 +452,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                                     : '/reservations',
                               );
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-lg border border-stone-100 px-2.5 py-2 text-left hover:bg-stone-50"
+                            className="flex w-full items-center gap-2.5 rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
                           >
                             <span
                               data-testid="issue-badge"
@@ -414,6 +465,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                               {sub && <span className="mt-0.5 block truncate text-xs text-stone-500">{sub}</span>}
                             </span>
                           </button>
+                          {dismissBtn('items', item.id, title)}
+                          </div>
                         );
                       })
                     )}
@@ -519,6 +572,33 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
             >
               {logout.isPending ? '로그아웃 중...' : '로그아웃'}
+            </button>
+          </div>
+        </ModalFrame>
+      )}
+
+      {clearConfirm && (
+        <ModalFrame title="전체 비우기" onClose={() => setClearConfirm(null)} busy={clearAll.isPending} testId="notification-clear-dialog">
+          <p className="text-stone-700">
+            {clearConfirm === 'items' ? '이슈 알림' : '예약 알림'}을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.
+          </p>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={clearAll.isPending}
+              onClick={() => setClearConfirm(null)}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={clearAll.isPending}
+              data-testid="notification-clear-confirm-btn"
+              onClick={() => clearAll.mutate(clearConfirm, { onSuccess: () => setClearConfirm(null) })}
+              className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
+            >
+              {clearAll.isPending ? '비우는 중...' : '비우기'}
             </button>
           </div>
         </ModalFrame>

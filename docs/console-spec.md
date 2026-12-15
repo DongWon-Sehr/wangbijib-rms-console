@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.76
-**최근작성일:** 2026.12.15 23:57:33
+**버전:** Draft 0.77
+**최근작성일:** 2026.12.16 01:42:55
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -105,11 +105,13 @@
   - **상단 바 (`md` 미만):** 브랜드·알림 버튼·로그아웃 1행 + `설정`·`계정 설정`을 포함한 가로 스크롤 메뉴 행.
   - **역할 라벨:** `ADMIN` `관리자`(기존 `최고관리자`), 슈퍼 관리자 `슈퍼관리자`, `MANAGER` `지점관리자`, `VIEWER` `열람전용`(`src/features/auth/roles.ts`).
   - **유틸리티 (알림·연결 상태):**
-    1. **실시간 연결 상태(SSE), 수동 새로고침 없음:** 화면은 푸시로만 갱신하므로 헤더·예약 목록의 수동 새로고침 버튼은 두지 않는다(2026.12.06 사용자 결정 — 활동 로그 화면의 `새로고침` 아이콘 버튼만 예외). `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태는 연결됨일 때 아무것도 표시하지 않고, 문제가 있을 때만 헤더 우측에 상태 점(`role="status"`, 툴팁 안내)을 띄운다(연결 중·재연결 중 주황 / 연결 제한 빨강 — 스트림이 HTTP 오류(`401`, 세션당 5개 초과 `429 RATE_LIMITED`)로 닫힌 상태. 세션을 재확인(`401`이면 `/login`)하고 60초 뒤 재연결을 시도한다), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음). 헤더 아이콘은 예약 알림 피드 = 종(`Bell`, 초록 배지), 이슈 알림 = 경고 삼각형(`TriangleAlert`, 브랜드색 배지)이다.
+    1. **실시간 연결 상태(SSE), 수동 새로고침 없음:** 화면은 푸시로만 갱신하므로 헤더·예약 목록의 수동 새로고침 버튼은 두지 않는다(2026.12.06 사용자 결정 — 활동 로그 화면의 `새로고침` 아이콘 버튼만 예외). `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태는 연결됨일 때 아무것도 표시하지 않고, 문제가 있을 때만 헤더 우측에 상태 점(`role="status"`, 툴팁 안내)을 띄운다(연결 중·재연결 중 주황 / 연결 제한 빨강 — 스트림이 HTTP 오류(`401`, 세션당 5개 초과 `429 RATE_LIMITED`)로 닫힌 상태. 세션을 재확인(`401`이면 `/login`)하고 60초 뒤 재연결을 시도한다). 끊겼다가 다시 연결되면(다른 탭이 연결을 넘겨받은 경우 포함, 처음 연결은 제외) 끊긴 동안의 이벤트는 다시 오지 않으므로 `['admin']` 쿼리 전체를 한 번 다시 불러온다(v0.15.0, 서버 재시작·배포 뒤 화면이 낡은 채 남지 않게), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음). 헤더 아이콘은 예약 알림 피드 = 종(`Bell`, 초록 배지), 이슈 알림 = 경고 삼각형(`TriangleAlert`, 브랜드색 배지)이다.
     2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity` + `POST /admin/notifications/activity/seen`):** 이슈 Bell과 별도의 헤더 아이콘.
        - 할당 지점(`ADMIN`은 전 지점)의 예약 생성·변경·취소 이벤트(고객 셀프 변경, 결제 관련 취소 포함)를 최신순으로 표시한다. 서버는 `activity_logs`의 `RESERVATION_CREATE` / `RESERVATION_UPDATE` / `RESERVATION_STATUS_CHANGE` / `RESERVATION_CANCEL` / `RESERVATION_TRANSFER` 액션을 지점 범위로 조회하며, API는 `?limit=&before=` 커서를 지원하지만 콘솔은 최근 20건(`limit=20`, 패널 머리글 `최근 20건`)만 불러오며 더 보기는 쓰지 않는다(더 보기 — 구현 예정). 지점 이동은 별도 표시 없이 서버가 내려 준 `신규`/`변경`/`취소` 항목으로 보인다(전용 `지점 이동` 표시 — 구현 예정).
        - 각 항목: 변경 유형 배지(`changeType` — `CREATED` → `신규` 초록 / `UPDATED` → `변경` 주황 / `CANCELLED` → `취소` 빨강), 예약번호·고객명·지점·방문일시 요약, 수행 주체(`actorType` — `GUEST` 고객 / `ADMIN` 관리자 / `SYSTEM` 시스템 / `WEBHOOK` 결제), 발생 시각. 클릭 시 예약 상세 드로어(`/reservations/:id`)로 이동한다.
        - *(현재 구현: 발생 시각은 KST로 변환해 오늘(KST) 항목은 `HH:mm`, 그 외는 `MM/DD HH:mm`으로 표시한다(`formatKstFeedTime`, UTC 원문 `slice` 금지). 요약은 13px(`sm+` 14px), 주체·지점·시각 메타 줄은 12px.)*
+       - **지우기·전체 비우기 (v0.15.0, API 0.13.0):** `예약 알림`·`이슈 알림` 두 팝오버 모두 항목 오른쪽 위 `✕`(`aria-label` `<요약> 알림 지우기`, 회색 — 테마색 미사용)로 1건을 지우고(`DELETE /admin/notifications/activity/:id`·`DELETE /admin/notifications/items/:id`, 이슈 항목은 `id` 그대로 `bounce:…`·`tg:…`·`user:…`), 머리글 오른쪽 `전체 비우기` 텍스트 버튼은 확인 `Dialog`(`이슈 알림을/예약 알림을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.`, `[취소]`·`[비우기]`) 후 `POST .../items/clear`·`POST .../activity/clear` 를 부른다. 로그인한 직원 본인 화면에서만 지워지고 원본 데이터·다른 직원 화면은 그대로이며, 배지 수도 함께 줄고 이후 새 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 사용자 관리의 승인 대기 목록에는 그대로 남는다. 실패하면 머리글 아래 `알림을 지우지 못했습니다. 다시 시도하세요.`(`role="alert"`).
+       - **탭 제목 알림 수 (v0.15.0):** 브라우저 탭 제목 앞에 두 헤더 배지 수의 합(`예약 알림` 미확인 `unreadCount` + `이슈 알림` `totalBadgeCount`)을 `(N) ` 으로 붙인다(예: `(3) Wangbijib RMS — 관리자 콘솔`, 개발 환경은 `(3) [DEV] Wangbijib RMS — 관리자 콘솔`). 0이면 붙이지 않고, 쿼리·SSE 갱신과 지우기·전체 비우기에 맞춰 바로 바뀌며, 로그아웃(콘솔 화면 해제) 시 원래 제목으로 돌린다.
        - **사용자별 미확인 배지:** `admin_users.activity_feed_seen_at` 이후 항목 수를 배지로 표시하며, 피드를 열면 `POST .../activity/seen`(`seen_at = NOW()`)을 호출해 배지를 비운다. SSE `RESERVATION_CHANGED` 수신 시 피드 쿼리를 리페치한다.
     3. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
@@ -162,7 +164,7 @@
 | `/account` | `AccountPage` | `VIEWER+` | **계정 설정** — 이름(닉네임) 수정 폼(`PATCH /admin/auth/me`, 1~50자)과 읽기 전용 **내 접속 정보** (이메일, 로그인 수단, 권한, 접근 지점) |
 | `/activity-logs` | `ActivityLogsPage` | `ADMIN` | 비 `ADMIN` 접근 시 `/reservations` 리다이렉트. 구 경로 `/logs`는 `/activity-logs`로 리다이렉트 |
 
-- **공통 상태 화면 (`StatusPage`, 예약 사이트와 같은 디자인):** `404`(없는 주소 — 헤더·메뉴는 유지, `[예약 목록으로]`; `/`는 예약 목록으로 이동, 비 `ADMIN`의 `/activity-logs`는 예약 목록으로 리다이렉트), `500`(세션 확인 `GET /admin/auth/me`가 5xx·네트워크 오류면 로그인으로 보내지 않고 오류 화면), 새 버전(아래). 입력·저장 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존).
+- **공통 상태 화면 (`StatusPage`, 예약 사이트와 같은 디자인):** `404`(없는 주소 — 헤더·메뉴는 유지, `[예약 목록으로]`; `/`는 예약 목록으로 이동, 비 `ADMIN`의 `/activity-logs`는 예약 목록으로 리다이렉트), `500`(세션 확인 `GET /admin/auth/me` 는 `401`·`403` 만 로그아웃으로 본다. `429`·5xx·네트워크 오류는 백오프로 2번 다시 시도하고(`429` 는 `Retry-After`, 최대 30초), 이미 불러온 세션이 있으면 화면을 그대로 유지하며, 처음 진입 때 끝내 실패하면 로그인으로 보내지 않고 오류 화면 — v0.15.0), 새 버전(아래). 입력·저장 중 서버 오류는 전체 화면으로 넘기지 않고 그 자리에 안내한다(입력값 보존).
 - **공통 오류 화면 (`ErrorPage`, 라우터 `errorElement`):** 화면 렌더링·지연 로딩 중 예외가 나면 원문 오류·모듈 이름 없이 안내 문구 + `[새로고침]`·`[처음 화면으로]`만 보여 주고 원문은 브라우저 콘솔에만 남긴다. 배포로 지연 로딩 파일(해시 청크)이 바뀐 뒤 열려 있던 탭이 옛 파일을 요청해 실패하면(`vite:preloadError`) 자동으로 한 번 새로고침하고, 10초 안에 다시 실패하면 반복하지 않고 `새 버전이 배포되었습니다` 화면을 보인다.
 
 ---
@@ -230,7 +232,7 @@
   - 고객명은 바꿨을 때만 영문 규칙(정규화 후 2~50자, `^[A-Za-z][A-Za-z .'-]*$`)을 검사하고 전송한다(이름을 그대로 두면 `guestName`을 보내지 않아 레거시 이름 유지).
   - `[메일 발송]` `Dialog`: `확정 메일 재발송`(고정 첫 옵션) + 활성(`isActive`) 직원 템플릿(이름). 메일은 저장된 내용 그대로 발송하며(언어 개념 없음), `requiresAltBranch` 템플릿은 현재 지점을 뺀 대체 지점 선택이 필수다.
   - 텔레그램: 텔레그램은 자동 발송만 하고 콘솔에서 수동 재발송하지 않는다(2026.12.15, `[텔레그램 재발송]` 버튼·드로어 텔레그램 상태 배지·`최근 텔레그램 발송` 제거). 발송 결과는 슈퍼 관리자가 발송 로그 타임라인으로 확인한다.
-  - **Danger Zone (현재 구현, 2026.12.15 정리):** 되돌릴 수 없는 동작(예약 상태 변경, 보증금 `[보증금 환불]`·`[노쇼 위약금 승인]`·`[환불 (Refund)]`)은 모두 빨간 테두리 박스 하나에 모은다. 박스 제목은 `Danger Zone` 하나이고, 안은 두 묶음으로 나눈다 — **`예약 상태`** (회색 한 줄 `변경 즉시 저장되고 알림이 발송됩니다.`, `사유` 라벨이 붙은 사유 입력란, 노쇼·취소·복구 버튼)와 그 아래 구분선 뒤 **`보증금`** (회색 한 줄 `{결제사}에 즉시 반영되며 되돌릴 수 없습니다.`, 해제·환불 버튼). 모든 버튼은 같은 크기·같은 스타일(흰 바탕·빨간 테두리·빨간 글씨, 테마색 아님)로 2열 격자(모바일 1열)에 둔다. 노쇼 가능 시간 안내(`방문 시각 10분 후 ~ 방문일+1일에만 가능`)는 노쇼 버튼이 비활성일 때만 그 버튼 바로 아래 한 줄로 보이며 툴팁도 유지한다. 바꿀 상태가 없으면(예: 비 `ADMIN` 의 취소·노쇼 건) `예약 상태` 묶음에 `지금 상태에서 바꿀 수 있는 작업이 없습니다.` 만 표시한다. 액션별로 나가는 알림은 박스에 쓰지 않고 각 확인 `Dialog` 에 표시한다(`ConfirmStatusDialog` 알림 영향, `DepositStatusDialog` 최종 확인, 보증금 해제·환불 확인). 보증금 묶음은(`{결제사}` 는 `ADMIN` 에게 `PayPal`·`Stripe`, 그 외 역할에게 `결제사` — 아래 결제사 표시 규칙, `DepositActions`, 노출 조건은 아래 금전 액션과 같음), `DepositPanel`은 보기 전용(요약·결제 상세·이력·실패 안내)이다. 취소 복구 확인 문구에 "승인(청구)된 보증금은 Danger Zone의 [환불]로 따로 처리"를 안내한다. 보증금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구)은 모두 확인 `Dialog`(`ConfirmStatusDialog`)를 거치며 예약 요약·알림 영향·Danger Zone 사유 입력란에 적은 사유를 보여 준다(복구는 사유를 입력해야 확정 버튼 활성). `AUTHORIZED` 보증금 보유 건의 취소·노쇼는 기존 `DepositStatusDialog`를 쓴다. `CANCELLED` 예약에는 `[취소 복구 (ADMIN)]` 버튼을 두며 `ADMIN`이 아니거나 지점 이동으로 취소된 예약(`transferredTo`)이면 숨긴다. 보증금 없는 상태 변경의 서버 오류(`409 SLOT_FULL`/`BRANCH_CLOSED`/`CONFLICT` 등)는 확인 `Dialog` 를 닫고 드로어 상단 오류 배너에 표시한다(`VERSION_CONFLICT` 는 충돌 배너). `DepositStatusDialog` 의 오류만 `Dialog` 안에 표시한다.
+  - **Danger Zone (현재 구현, 2026.12.15 정리):** 되돌릴 수 없는 동작(예약 상태 변경, 보증금 `[보증금 환불]`·`[노쇼 위약금 승인]`·`[환불 (Refund)]`)은 모두 빨간 테두리 박스 하나에 모은다. 박스 제목은 `Danger Zone` 하나이고, 안은 두 묶음으로 나눈다 — **`예약 상태`** (회색 한 줄 `변경 즉시 저장되고 알림이 발송됩니다.`, `사유` 라벨이 붙은 사유 입력란, 노쇼·취소·복구 버튼)와 그 아래 구분선 뒤 **`보증금`** (회색 한 줄 `{결제사}에 즉시 반영되며 되돌릴 수 없습니다.`, 해제·환불 버튼). 모든 버튼은 같은 크기·같은 스타일(흰 바탕·빨간 테두리·빨간 글씨, 테마색 아님)로 2열 격자(모바일 1열)에 둔다. 노쇼 가능 시간 안내(`방문 시각 10분 후 ~ 방문일+1일에만 가능`)는 노쇼 버튼이 비활성일 때만 그 버튼 바로 아래 한 줄로 보이며 툴팁도 유지한다. 바꿀 상태가 없으면(예: 비 `ADMIN` 의 취소·노쇼 건) `예약 상태` 묶음에 `지금 상태에서 바꿀 수 있는 작업이 없습니다.` 만 표시한다. 액션별로 나가는 알림은 박스에 쓰지 않고 각 확인 `Dialog` 에 표시한다(`ConfirmStatusDialog` 알림 영향, `DepositStatusDialog` 최종 확인, 보증금 해제·환불 확인). 보증금 묶음은(`{결제사}` 는 `ADMIN` 에게 `PayPal`·`Stripe`, 그 외 역할에게 `결제사` — 아래 결제사 표시 규칙, `DepositActions`, 노출 조건은 아래 금전 액션과 같음), `DepositPanel`은 보기 전용(요약·결제 상세·이력·실패 안내)이다. 취소 복구 확인 문구에 "승인(청구)된 보증금은 Danger Zone의 [환불]로 따로 처리"를 안내한다. 보증금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구)은 모두 확인 `Dialog`(`ConfirmStatusDialog`)를 거치며 예약 요약·알림 영향·Danger Zone 사유 입력란에 적은 사유를 보여 준다(복구는 사유를 입력해야 확정 버튼 활성). `AUTHORIZED` 보증금 보유 건의 취소·노쇼는 기존 `DepositStatusDialog`를 쓴다. `CANCELLED` 예약에는 `[취소 복구 (ADMIN)]` 버튼을 두며 `ADMIN`이 아니거나 지점 이동으로 취소된 예약(`transferredTo`)이면 숨긴다. 보증금 없는 상태 변경의 서버 오류(`409 SLOT_FULL`/`BRANCH_CLOSED`/`CONFLICT` 등)는 확인 `Dialog`(`ConfirmStatusDialog`)를 열어 둔 채 그 안에 표시한다(모바일에서는 드로어 상단이 화면 밖이라 보이지 않으므로, v0.15.0 — `VERSION_CONFLICT` 는 `Dialog` 안 문구 + 드로어 충돌 배너). 성공하면 `Dialog` 를 닫고 드로어 상단 안내(`drawer-notice`: `예약을 취소했습니다.`·`노쇼로 확정했습니다.`·`예약을 확정으로 복구했습니다.`)를 띄운다. 드로어 상단 안내·오류·충돌 배너가 새로 뜨면 드로어 본문을 맨 위로 스크롤해 보이게 한다(`DepositStatusDialog` 완료 안내 포함).
   - `[교정·재발송]`은 브라우저 확인 창에 `"기존 예약 관리 링크는 보안상 즉시 무효화되며 새 링크가 발송됩니다"`를 띄운 뒤 실행한다.
 
 #### 헤더 영역 및 가드 배너
@@ -518,6 +520,7 @@
 - **원화 의심 금액 (`krwSuspects`, `deposit_amount >= 1000`):** 미리보기에 있으면 결과에 `원화 의심 금액 (N건)` 표(행·ID·원화 금액 `₩150,000`·변환 USD — 환율 전에는 `환율 입력 필요`)를 보이고, 업로드 카드에 필수 숫자 입력 `적용 환율 (실행일 기준, 원/USD)`(0보다 큰 수, 아니면 `0보다 큰 숫자를 입력하세요.`)를 띄운다. 환율 1개를 모든 원화 건에 적용하며 외부 환율 API는 쓰지 않는다. 환율을 넣고 `[미리보기]` 를 다시 실행하면 `krwPerUsd`가 전송되어 변환 USD(`$107.14`)가 표에 나온다. 확인 `Dialog`는 `원화 의심 금액 N건을 실행일 기준 환율 ₩1,400/USD로 USD 변환하고, 원화 금액은 관리자 메모에 남깁니다.` 를 함께 표시한다(메모 줄의 날짜는 서버 실행일).
 - **인원 입력 필요 (`paxNeedsInput`, `pax` 칸에 전화번호 형식 값):** `인원 입력 필요 (N건)` 표(행·ID·원본 값·인원 입력 1~100 정수)를 업로드 카드에 보인다. 입력값은 다음 미리보기·가져오기에 `paxOverrides`(`{ [legacyId]: number }`)로 전송되며, 입력 후 재미리보기에서 서버가 더는 목록에 넣지 않아도 표와 입력값은 유지된다(새 파일 선택·가져오기 성공 시 초기화). 범위 밖이면 `인원은 1~100 사이 정수로 입력하세요.` 확인 `Dialog`에 해당 건수와 메모 보존 안내를 표시한다.
 - **승인 보정 (전환기 임시, 레거시 환불 완료 후 삭제):** 미리보기 응답에 이미 가져온 예약 중 보증금을 `CAPTURED`(환불 필요)로 보정할 행이 있으면 `보증금 승인 보정 — 환불 필요 (N건)` 표(지점·예약·방문일·금액)를, 방문일이 지난 확정(`confirm`) 행 수가 있으면 `방문일이 지난 확정(confirm) 행 N건은 변경하지 않습니다.` 를 보이고, 확인 `Dialog` 에도 보정 건수를 표시한다. (응답 필드 `depositCorrections[]`(`id`·`reservationCode`·`branch` 지점 슬러그·`visitDate`·`amount` USD, 방문일 순)·`pastVisitDepositConfirm` — openapi 응답 스키마 없음, `MigrationTab` 로컬 타입.)
+- **이관 표시 (v0.15.0, API 0.13.0):** API 는 모든 이관 예약의 비공개 메모 첫 줄에 `[이관] 레거시 예약` 을 넣고, 같은 CSV 재업로드 때 표시가 없는 기존 예약에만 한 번 추가한다. 결과 화면은 `privateNoteMarkers`(`{ id, reservationCode }[]`) 건수로 `이관 표시(비공개 메모 첫 줄 [이관] 레거시 예약)를 추가할(적용 후: 추가한) 기존 예약 N건` 을, 확인 `Dialog` 는 1건 이상일 때 `이미 가져온 예약 N건의 비공개 메모 첫 줄에 [이관] 레거시 예약을 추가합니다.` 를 보인다(필드가 없는 이전 API 응답이면 숨김).
 - **`[가져오기]` 활성 조건:** 마지막 미리보기 응답에 `krwRateRequired = false`이고 `paxNeedsInput`이 비어 있으며, 그 미리보기를 보낸 뒤 환율·인원 입력값이 바뀌지 않았을 때만 활성화한다(미리보기한 값 그대로 적용). 그 전에는 `적용 환율·인원을 입력한 뒤 미리보기를 다시 실행하세요.` 또는 `입력값을 반영하려면 미리보기를 다시 실행하세요.` 안내를 보인다.
 - **오류:** `400 LEGACY_CSV_MISSING_COLUMNS` → `필수 컬럼이 없습니다: pax, booking_request_date 또는 created_at` 처럼 누락 컬럼 이름을 나열, `400 LEGACY_CSV_EMPTY` → 빈 파일 안내, `413` → 10 MB 안내, `422 LEGACY_IMPORT_FAILED` → 전체 취소(저장 없음)·DB 오류 코드 안내, `400 LEGACY_KRW_RATE_REQUIRED` → `원화 의심 금액 N건이 있어 적용 환율을 입력해야 합니다.`, `400 LEGACY_PAX_INPUT_REQUIRED` → 인원 입력 후 재미리보기 안내.
 - **데이터 취급:** CSV 원문은 컴포넌트 상태에만 두고(로그·URL·`localStorage` 미사용) 가져오기 성공 시 비운다. 처리 중에는 파일 선택·버튼을 비활성화해 중복 전송을 막는다.
@@ -678,6 +681,7 @@ export const queryKeys = {
 | 결제사 켜기·끄기 (`PATCH /admin/payment-providers/:code`) | `['admin','ops','payment-providers']` |
 | 메일 템플릿 저장·삭제 / 자동 발송 메일 저장 | `['admin','ops','templates']` / `['admin','ops','system-templates']` |
 | 예약 알림 피드 확인 (`POST /admin/notifications/activity/seen`) | `['admin','notifications','activity']` |
+| 헤더 알림 지우기·전체 비우기 (`DELETE /admin/notifications/{items,activity}/:id`, `POST .../{items,activity}/clear`) | `['admin','notifications']` (counts·items·activity 전체) |
 | 사용자 승인 / 거절 / 권한·상태 수정 | `['admin','ops','users']` |
 
 *(지점·공휴일 변경 뒤 캘린더·슬롯 화면은 서버 SSE `SLOT_CHANGED` 로 갱신된다.)*
@@ -755,7 +759,7 @@ export const queryKeys = {
 
 | 변수명 | 로컬 기본값 (`.env.example`) | `dev` (Preview) 예시 | `prod` (Production) 예시 | 용도 |
 |---|---|---|---|---|
-| `VITE_APP_ENV` | `local` | `dev` | `prod` | 실행 환경 식별자 (현재 코드는 읽기만 하고 화면·로직에 쓰지 않음 — 환경 배지·로깅 분기는 구현 예정) |
+| `VITE_APP_ENV` | `local` | `dev` | `prod` | 실행 환경 식별자. `local`·`dev` 이면 모든 화면(로그인 포함) 상단 가운데에 클릭을 가리지 않는 작은 주황 배지(`LOCAL 환경`·`DEV 환경`, 테마색 아님)를 띄우고 탭 제목 앞에 `[DEV] ` 를 붙인다(알림 수가 있으면 `(3) [DEV] …`). `prod` 는 표시 없음 (v0.15.0) |
 | `VITE_API_BASE_URL` | `http://localhost:3000/api/v1` | `https://dev-api.wangbijib-restaurant.com/api/v1` | `https://api.wangbijib-restaurant.com/api/v1` | `wangbijib-rms-api` 베이스 URL |
 | `VITE_BOOKING_URL` | `http://localhost:5174` | `https://dev-booking.wangbijib-restaurant.com` | `https://booking.wangbijib-restaurant.com` | 고객 예약 앱(`wangbijib-rms-booking`) 주소 (현재 코드는 읽기만 하고 사용하지 않음 — 참조·미리보기 링크는 구현 예정) |
 | `VITE_KAKAO_JS_KEY` | Kakao JavaScript 키 (`.env`) | Kakao JavaScript 키 (GitHub Environment `dev` Variable) | Kakao JavaScript 키 (GitHub Environment `prod` Variable) | 전환기 임시 `[카톡 전송]`(4.2절)의 Kakao JS SDK 키. `.env.example` 은 빈 값(로컬 전용, CI 빌드는 키 없음) — 비어 있으면 `[카톡 전송]` 이 오류 안내만 한다. 공개 키라 번들에 포함돼도 된다. Kakao Developers 앱의 사이트 도메인에 콘솔 주소를 등록해야 한다 |
@@ -767,7 +771,7 @@ export const queryKeys = {
 - **보안 및 OAuth 시크릿 배제 원칙:**
   - `VITE_*` 접두사가 붙은 모든 값은 클라이언트 번들에 평문으로 포함되므로 **API 시크릿 키·비공개 토큰·자격증명을 절대 등록하지 않는다.**
   - Google / Kakao OAuth의 `Client ID`, `Client Secret`, `Redirect URI`는 백엔드(`wangbijib-rms-api`)의 `GET /api/v1/admin/auth/oauth/:provider/start`에서 전담 관리하므로, Console 프론트엔드에는 OAuth 관련 시크릿이나 클라이언트 키가 필요하지 않다.
-- **보안 응답 헤더 (`public/_headers`):** CSP(`default-src 'self'`, `frame-src https://script.google.com https://*.googleusercontent.com`(통계 `해외 카드 결제` 탭 임시 `iframe` 전용), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`(카메라·마이크·위치 차단), `X-Robots-Tag: noindex, nofollow` 를 모든 경로에 적용한다. 외부 스크립트·연결 도메인을 추가할 때는 CSP를 함께 갱신한다.
+- **보안 응답 헤더 (`public/_headers`):** CSP(`default-src 'self'`, `frame-src https://script.google.com https://*.googleusercontent.com`(통계 `해외 카드 결제` 탭 임시 `iframe` 전용), 카카오톡 공유(전환기 작업 박스, Kakao JS SDK 2.7.7)용 `script-src https://t1.kakaocdn.net`(SDK 파일)·`form-action https://sharer.kakao.com`(PC: SDK 가 팝업 창을 열고 숨은 폼을 `sharer.kakao.com/picker/link` 로 POST)·`connect-src https://kapi.kakao.com`(모바일: 템플릿 확인 XHR), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`(카메라·마이크·위치 차단), `X-Robots-Tag: noindex, nofollow` 를 모든 경로에 적용한다. 외부 스크립트·연결 도메인을 추가할 때는 CSP를 함께 갱신한다.
 
 ---
 
