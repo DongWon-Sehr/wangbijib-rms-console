@@ -92,8 +92,7 @@ export function OperatingHoursEditor({ branchId, branchName, hours, canEdit, onR
         )}
       </div>
       <p className="text-[11px] text-stone-500">
-        공휴일에 일요일 영업시간을 쓰려면 '공휴일 일요일 영업시간 적용'을 켜세요. 그 밖의 명절·특수일 휴무 및
-        단축 영업은 슬롯 관리 탭의 날짜 지정 오버라이드로 설정하세요.
+        공휴일은 일요일 영업시간을 따릅니다. 다르게 운영하려면 슬롯 관리 탭의 날짜 지정 오버라이드로 설정하세요.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left">

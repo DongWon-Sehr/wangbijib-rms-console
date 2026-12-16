@@ -3309,7 +3309,6 @@ export interface paths {
                         maxPax?: number;
                         /** @enum {string} */
                         bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
-                        holidayUsesSundayHours?: boolean;
                     };
                 };
             };
@@ -3471,7 +3470,6 @@ export interface paths {
                         maxAdvanceDays?: number;
                         /** @enum {string} */
                         bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
-                        holidayUsesSundayHours?: boolean;
                         telegramChatId?: string | null;
                     };
                 };

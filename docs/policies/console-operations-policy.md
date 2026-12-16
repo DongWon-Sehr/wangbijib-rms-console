@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.41
-**최근작성일:** 2026.12.16 16:38:29
+**버전:** Draft 0.42
+**최근작성일:** 2026.12.16 17:01:18
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -254,7 +254,7 @@
   2. 정부가 임시공휴일을 발표했는데 목록에 아직 없으면 `[공휴일 API 동기화]`를 실행하고, 그래도 없으면 공휴일 탭 상단에 날짜·이름을 입력하고 `[추가]`로 `MANUAL` 공휴일을 등록한다.
   3. 자동 공휴일을 쓰지 않으려면 삭제 대신 행의 `활성` 버튼을 눌러 `비활성` 으로 바꾼다(자동 공휴일은 삭제할 수 없으며, 삭제는 `MANUAL`만 가능).
   4. 모든 변경은 감사 로그(대상 `HOLIDAY`, `HOLIDAY_UPSERT` / `HOLIDAY_DELETE` / `HOLIDAY_SYNC`)에 남는다. `MANAGER`·`VIEWER`는 목록 조회만 가능하다.
-- **지점 적용 여부 (`holidayUsesSundayHours`, `MANAGER+` 할당 지점):** 공휴일을 일요일처럼 운영하는 지점은 `설정 > 지점 · 영업시간`에서 **`공휴일 일요일 영업시간 적용`** 을 켠다(초기값은 `jongno`만 켜짐). 켜진 지점은 활성 공휴일에 일요일(`dayOfWeek = 0`) 영업시간·브레이크타임이 적용되고, 꺼진 지점은 공휴일을 무시하고 평소 요일대로 운영한다. 고객 날짜 선택기에는 공휴일 표시(`Public holiday`)가 안내용으로 노출된다.
+- **전 지점 일요일 영업시간 (2026.12.16 결정, v0.24.0 · API 0.21.0):** 활성 공휴일에는 모든 지점에 일요일(`dayOfWeek = 0`) 영업시간·브레이크타임이 적용된다. 지점별 on/off 옵션(구 `공휴일 일요일 영업시간 적용`, `holidayUsesSundayHours`)은 없앴다. 공휴일을 다르게 운영하는 지점은 아래 날짜 지정 오버라이드로 설정한다. 고객 날짜 선택기에는 공휴일 표시(`Public holiday`)가 안내용으로 노출된다.
 - **명절·연휴·대관·임시 단축 영업** 등 일요일 영업시간으로 표현되지 않는 운영은 지점별 운영 방침이 다르므로, 각 지점이 **`설정 > 슬롯 관리`** 에서 **다중 날짜 지정 오버라이드(`PATCH /admin/slots/overrides`, `dates: string[]`)** 로 개별 설정한다. 오버라이드는 공휴일 적용 뒤에 평가되므로 공휴일에도 그대로 우선한다.
 - 본사가 연휴·공휴일 운영 방침을 공지하면 각 지점 `MANAGER`(또는 본사 `ADMIN`)는 **최소 D-7 이전** 에 지점 공휴일 설정과 필요한 날짜 지정 오버라이드를 등록하고 캘린더(`/calendar`)에서 반영 결과를 확인한다.
 
@@ -274,7 +274,7 @@
 - `[커스텀 슬롯 설정]` 창(날짜 범위 최대 31일, `dates: string[]`)의 프리셋 `점심 (17:00 이전)`·`오후 (17:00 이후)`·`종일` 은 해당 시간대를 체크만 한다. 체크 후 `정원 (일괄)` 에 `0` 을 넣고 `[체크한 시간대에 적용]` → `[저장]` 하면 임시 마감, 기본 정원과 같은 값으로 저장하면 오버라이드가 해제된다(`[초기화]` 는 화면의 칸만 기본 정원으로 되돌리고 체크를 푼다).
 - 기본 슬롯과 정원이 완전히 동일한 오버라이드는 저장 시 백엔드에서 자동 정리된다.
 - 슬롯 목록에서 시간대를 삭제하면 해당 시간대의 날짜 지정 오버라이드도 함께 삭제된다. 여러 지점에 같은 슬롯 목록을 쓰려면 `[기본 슬롯 편집]` 중 표시되는 **`선택 지점에 일괄 적용`** 을 사용한다(지점별 `PUT` 실행).
-- **슬롯 평가 우선순위:** (1) `branches.bookingMode` (`ONLINE`만 예약 노출) → (2) `branch_operating_hours` (정기 휴무 / 영업시간 외 미노출 / 브레이크타임 `BREAK_TIME`; 활성 공휴일이면서 지점 `holidayUsesSundayHours = true`이면 일요일 행 적용) → (3) `slot_overrides` (행 존재 시 `capacity >= 0` 우선, `capacity: null` 해제 시 행 삭제 후 기본값 복귀) → (4) `slot_defaults` (`capacity >= 0`, 기본 `1`, `0` = 마감). `slot_defaults`에 없는 시간대는 해당 지점에 존재하지 않는다.
+- **슬롯 평가 우선순위:** (1) `branches.bookingMode` (`ONLINE`만 예약 노출) → (2) `branch_operating_hours` (정기 휴무 / 영업시간 외 미노출 / 브레이크타임 `BREAK_TIME`; 활성 공휴일이면 전 지점 일요일 행 적용) → (3) `slot_overrides` (행 존재 시 `capacity >= 0` 우선, `capacity: null` 해제 시 행 삭제 후 기본값 복귀) → (4) `slot_defaults` (`capacity >= 0`, 기본 `1`, `0` = 마감). `slot_defaults`에 없는 시간대는 해당 지점에 존재하지 않는다.
 
 ### 3.3 기존 확정 예약이 존재하는 시간대의 임시 마감 절차
 
@@ -287,7 +287,7 @@
 
 ### 3.4 지점 운영 정책(`branches`) 및 요일별 영업시간(`branch_operating_hours`) 변경 절차
 
-- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 공휴일 일요일 영업시간 적용(`holidayUsesSundayHours`), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·노출 순서·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 모두 고친다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
+- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·노출 순서·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 모두 고친다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
 - **신규 지점 등록 (`ADMIN` 전용):** `지점 · 영업시간 관리` 탭 `[지점 추가]` 에서 슬러그·지점명(한국어·영어 필수)·주소 등을 넣어 등록한다. 등록된 지점은 노출 상태 기본값이 `HIDDEN` 이고 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 자동으로 만들어지므로, 실제 영업시간·슬롯·지점 소개·마감 정책·지점 텔레그램 채널을 맞춘 뒤 `ONLINE` 으로 바꾼다. 기존 `MANAGER`·`VIEWER` 계정은 새 지점에 자동으로 권한이 생기지 않으므로 필요하면 `사용자 관리` 탭에서 지점 권한을 더한다.
 - **텔레그램 채널 ID (`ADMIN` 전용):** 본사 예약 채널(`HQ`)·알림 채널(`ALERT`)은 DB `telegram_channels`, 지점 채널은 `branches.telegram_chat_id`에만 저장되며 환경변수로 관리하지 않는다. 초기값은 서버 운영자가 직접 작성한 시드 파일(`seed/telegram-channels.local.json`, Git 미추적)에서 비어 있는 값만 채워지므로, **오픈 전 `ADMIN`은 설정 `텔레그램 채널` 탭에서 `HQ`·`ALERT`, `지점 · 영업시간` 탭에서 각 지점 chat ID가 맞게 들어갔는지 확인** 하고, 이후 변경도 각각 그 화면에서 한다. `HQ`가 비어 있으면 본사 발송이 생략되고 `ADMIN` 화면에 "텔레그램 채널 미설정" 배너가 뜬다. `ALERT`를 바꾸면 서버 `<배포 경로>/.env`의 `TELEGRAM_CHAT_ID_ALERT`(백업·디스크 경보용)도 운영자에게 갱신을 요청한다. `MANAGER`/`VIEWER`에게는 조회·수정 모두 노출되지 않는다(API 응답 제외, 수정 시 `403 FORBIDDEN`).
 - **3단계 예약 모드 (`bookingMode`) 운영 기준:**
@@ -297,7 +297,7 @@
 - **요일별(일~토) 영업시간 & 브레이크타임 운영 기준 (`PUT /admin/branches/:id/operating-hours`):**
   - 지점별 **7개 요일 고정 행(`dayOfWeek`: `0=일` ~ `6=토`)** 으로 정기 휴무(`isClosed`), 영업시간(`openTime` ~ `closeTime`), 브레이크타임(`breakStartTime` ~ `breakEndTime`, 미운영 시 모두 `null`)을 설정하며, **`[전요일 동일 적용]`** / **`[평일·주말 분리]`** 프리셋을 지원한다.
   - 영업일(`isClosed = false`)은 `openTime < closeTime`, 브레이크타임은 양쪽 `null` 또는 `openTime < breakStartTime < breakEndTime <= closeTime` 조건을 충족해야 저장된다.
-  - 정기 휴무일과 영업시간 외 슬롯은 고객 화면에서 자동 미노출되며, 브레이크타임 구간 슬롯은 `BREAK_TIME` 상태로 비활성화된다. 공휴일에 일요일 영업시간을 쓰려면 `holidayUsesSundayHours`를 켜고(3.1절), 그 밖의 일회성 명절·특수일 휴무 및 단축 영업은 영업시간 설정을 변경하지 말고 **다중 날짜 지정 오버라이드(`slot_overrides`)** 를 사용한다.
+  - 정기 휴무일과 영업시간 외 슬롯은 고객 화면에서 자동 미노출되며, 브레이크타임 구간 슬롯은 `BREAK_TIME` 상태로 비활성화된다. 공휴일은 자동으로 일요일 영업시간을 따르며(3.1절), 공휴일 예외·일회성 명절·특수일 휴무 및 단축 영업은 영업시간 설정을 변경하지 말고 **다중 날짜 지정 오버라이드(`slot_overrides`)** 를 사용한다.
 - **예약·변경·취소 마감 기준 (지점 기본값):**
   - **신규 예약 마감 (`bookingCutoffHours = 6`):** 방문 예정 시각 **6시간 전** 마감. 고객이 기존 예약을 다른 일시로 변경할 때 새 대상 슬롯에도 동일하게 적용된다.
   - **고객 셀프 변경 마감 (`modifyCutoffMinutes = 30`):** 기존 방문 예정 시각 **30분 전** 마감. *(단, 보증금이 걸린 예약은 D-2 이후 위약금 구간에서 고객 셀프 **날짜 변경(연기)** 만 제한되며, 인원 축소는 원래 보증금이 유지되므로 허용된다. D-2 이후 날짜 변경 문의 시 매장 관리자가 상황을 확인해 콘솔에서 예외 조정(새 방문일 + 2일이 `depositExpiresAt` 이내인 경우만) 또는 취소 처리한다.)*

@@ -1,7 +1,7 @@
 # Wangbijib RMS Console
 
-**버전:** Draft 0.19  
-**최근작성일:** 2026.12.16 13:09:06  
+**버전:** Draft 0.20  
+**최근작성일:** 2026.12.16 17:01:18  
 **전체 프로젝트 개요:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 왕비집 본사 관리자 및 매장 직원을 위한 통합 예약 관리 대시보드입니다. 기존 Google Apps Script 어드민(`wangbijib-rms-admin`)을 계승·확장하며, Cloudflare Pages(`https://admin.wangbijib-restaurant.com`)에 배포됩니다. 매장 직원이 텔레그램 자동 알림을 받은 뒤 모바일·태블릿에서도 즉시 예약을 확인하고 응대할 수 있도록 **모바일 반응형 UI** (카드 뷰·반응형 드로어·터치 친화적 컨트롤)를 기본 제공합니다.
@@ -12,7 +12,7 @@
 - **관리자 예약 추가:** 전화·현장·80인 이상 대형 단체 예약 직접 입력(`POST /admin/reservations`, 즉시 확정·보증금 미적용, 정원/인원 초과 허용은 예약 추가·지점 이동·예약 수정에서 사유 필수·최대 100인, 고객 온라인 예약의 고객당 방문 예정 1건 제한 미적용)
 - **실시간 푸시 동기화 & 알림:** Fastify SSE(`GET /api/v1/admin/events`) 기반 1초 이내 자동 리페치 및 변경 예약 하이라이트(생성 초록 / 변경 주황 / 취소 빨강, + 창 포커스 리페치, 수동 새로고침 버튼 없음), 이슈 Bell 경량 배지(`GET /admin/notifications/counts`)·지연 로딩 알림 목록(`GET /admin/notifications/items`), 예약 생성·변경·취소 `예약 알림` 피드(`GET /admin/notifications/activity`, 본인 예약 읽음 기준 안 읽음 배지·항목 표시)
 - **단체 보증금 제어:** PayPal 가승인 만료일(29일) 표시 및 만료 범위를 넘는 날짜 연기 차단(`REAUTHORIZATION_REQUIRED` — 고객 관리 링크 재승인 안내), `totalAuthorizedAmountUsd` 단일 기준 4단계 위약금 정책, 정상 방문 시 홀드 해제(`Void`, `CONFIRMED` 유지·수수료 $0), 예약당 단일 활성 가승인(증원 시 새 전체 금액 재가승인으로 교체), 취소·노쇼 시 상태 변경과 함께 승인(`depositAction`) 및 `MANAGER` 이상(할당 지점)의 사후 환불(`Refund`, 100%/50%)
-- **캘린더 & 슬롯 관리:** 전용 집계 API(`GET /admin/calendar`) 기반 일/주/월 예약·잔여 슬롯 캘린더, 지점별 슬롯 목록(`slot_defaults`: 10분 단위 시간대 추가·삭제, `capacity >= 0` 숫자 입력·기본 `1`, `0` = 마감, 신규 지점은 영업시간 기준 자동 생성, `선택 지점에 일괄 적용`)· **다중 날짜 지정 오버라이드** (`PATCH /admin/slots/overrides`, 연휴·특수일 일괄 적용)· **한국 공휴일 관리** (설정 `공휴일` 탭: 공공데이터포털 특일정보 자동 동기화·수동 추가/비활성화·`공휴일 API 동기화`, 변경은 `ADMIN` 전용, 지점별 `공휴일 일요일 운영시간 적용`(`holidayUsesSundayHours`) 플래그는 `MANAGER`+) 및 지점 다국어 정보(`nameI18n`/`descriptionI18n`/`promoTextI18n`)·3단계 예약 모드(`ONLINE`/`WALK_IN_ONLY`/`HIDDEN`)· **요일별 영업시간 & 브레이크타임** 설정(신규 예약 6시간 전·셀프 변경 30분 전·셀프 취소 1분 전 마감)
+- **캘린더 & 슬롯 관리:** 전용 집계 API(`GET /admin/calendar`) 기반 일/주/월 예약·잔여 슬롯 캘린더, 지점별 슬롯 목록(`slot_defaults`: 10분 단위 시간대 추가·삭제, `capacity >= 0` 숫자 입력·기본 `1`, `0` = 마감, 신규 지점은 영업시간 기준 자동 생성, `선택 지점에 일괄 적용`)· **다중 날짜 지정 오버라이드** (`PATCH /admin/slots/overrides`, 연휴·특수일 일괄 적용)· **한국 공휴일 관리** (설정 `공휴일` 탭: 공공데이터포털 특일정보 자동 동기화·수동 추가/비활성화·`공휴일 API 동기화`, 변경은 `ADMIN` 전용, 공휴일은 전 지점 일요일 영업시간 적용 — 다르게 운영하는 날은 날짜 지정 오버라이드) 및 지점 다국어 정보(`nameI18n`/`descriptionI18n`/`promoTextI18n`)·3단계 예약 모드(`ONLINE`/`WALK_IN_ONLY`/`HIDDEN`)· **요일별 영업시간 & 브레이크타임** 설정(신규 예약 6시간 전·셀프 변경 30분 전·셀프 취소 1분 전 마감)
 - **운영 자동화 도구:** 이메일 바운스 확인·API 제공 오타 추천(`suggestedEmail`) 기반 교정 시 관리 토큰 재발급(회전) 및 확정메일 재발송(고객도 관리 화면에서 이메일 주소를 직접 수정 가능), 직원 수동 메일 템플릿(`MANAGER`+ 자유 CRUD) 및 자동 발송 메일 제목·본문·활성 여부 수정(`ADMIN`, 설정 `메일 템플릿` 탭) 및 수동 발송 모달의 `확정 메일 재발송` 옵션, **매장·본사 텔레그램 채널 자동 알림** (지점·본사 예약 채널 + 조치 필요 건은 본사 알림 채널 `[업무]`/`[시스템]`, `telegramLogs[]` 채널별 이력·실패 상태 노출 및 60초 쿨다운 수동 재발송; 채널 Chat ID는 `ADMIN` 전용 설정 `텔레그램` 탭에서 관리)
 - **예약 통계 및 감사 로그:** 기간·지점·시간대별 유효 예약 수·과거 도래 기준 노쇼율·`EXPIRED` 제외 취소율·전화번호 국가코드 기준 국가별 분포(`/analytics/deposits`), 해외 카드 결제 통계 임시 외부 페이지 탭(`/analytics/card-payments`) 및 민감 키 제외 변경 필드 Diff(`changesJson`) 감사 로그(`/activity-logs`)
 - **권한 관리(RBAC):** Google · Kakao 간편가입 신청 및 본사 관리자 승인(마지막 `ADMIN` 보호), `ADMIN` / `MANAGER` / `VIEWER` 역할 및 지점별·액션별 접근 권한 분리(`VIEWER`도 본인 개인 읽음 표시 가능)
