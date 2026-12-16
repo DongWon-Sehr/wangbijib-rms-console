@@ -42,3 +42,36 @@ test('시스템 알림: an unpaid deposit item opens the reservation drawer', as
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}`));
   await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
 });
+
+test('opening a reservation from either bell panel keeps the list rows behind the drawer and after closing', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/notifications/items**', (r) => r.fulfill({ json: { data: { items } } }));
+  const feed = [{ id: 'f1', changeType: 'UPDATED', action: 'RESERVATION_UPDATE', actorType: 'GUEST', reservationId: RES_1, reservationCode: null, branchId: null, branchNameKo: '왕비집 명동중앙점', summary: 'Jane · 12/24 18:00 · 4명', occurredAt: '2026-12-06T00:10:00Z', isRead: false }];
+  await page.route('**/api/v1/admin/notifications/activity**', (r) => r.fulfill({ json: { data: { unreadCount: 1, items: feed } } }));
+  await page.goto('/reservations');
+  // Desktop shows the table row, mobile the card; both render from the same list data.
+  const rendered = page.getByTestId('res-row-WBJ-8K3P2M');
+  const row = rendered.or(page.getByTestId('res-card-WBJ-8K3P2M')).locator('visible=true');
+  await expect(row).toBeVisible();
+  const listUrl = page.url();
+
+  for (const open of [
+    () => page.getByTestId('notification-bell-btn').click().then(() => page.getByTestId('issue-item').filter({ hasText: 'Kim Minsu' }).click()),
+    () => page.getByTestId('activity-feed-btn').click().then(() => page.getByTestId('activity-panel').getByText('Jane · 12/24 18:00 · 4명').click()),
+  ]) {
+    await open();
+    await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
+    await expect(rendered).toBeAttached(); // the mobile drawer covers the list
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reservation-drawer')).toHaveCount(0);
+    await expect(row).toBeVisible();
+    expect(page.url()).toBe(listUrl);
+  }
+  // A bare /reservations link on the mounted page (GNB 예약 목록) re-applies the entry defaults.
+  await page.evaluate(() => {
+    history.pushState(null, '', '/reservations');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page).toHaveURL(listUrl);
+  await expect(row).toBeVisible();
+});
