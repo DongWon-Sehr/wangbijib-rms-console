@@ -695,3 +695,49 @@ test('transition box: hidden for MANAGER/VIEWER; ADMIN non-legacy shows only Kak
   await expect(page.getByTestId('legacy-transition-box')).toBeVisible();
   await expect(page.getByTestId('legacy-refunded-btn')).toHaveCount(0);
 });
+
+const LEGACY_PENDING = { ...AUTHORIZED, status: 'CONFIRMED', depositStatus: 'LEGACY_PENDING', depositAmountUsd: 200, totalAuthorizedAmountUsd: 0, depositExpiresAt: null, payments: [] };
+
+test('LEGACY_PENDING, ADMIN: Squarespace 결제 확인 sends the amount; 409 shown in the dialog; only on LEGACY_PENDING; MANAGER no box', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: LEGACY_PENDING });
+  const calls: Request[] = [];
+  let reply: 'conflict' | 'ok' = 'conflict';
+  await page.route('**/api/v1/admin/reservations/*/deposit/legacy-paid', (route) => {
+    calls.push(route.request());
+    return reply === 'conflict'
+      ? route.fulfill({ status: 409, json: { error: { code: 'LEGACY_PAID_CHECKOUT_ACTIVE', message: 'open checkout' } } })
+      : route.fulfill({ json: { data: { reservationId: RES_1, paymentId: authorizedPayment.id, capturedAmountUsd: 180, depositStatus: 'CAPTURED' } } });
+  });
+  await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
+  const box = page.getByTestId('legacy-transition-box');
+  await expect(box.getByTestId('legacy-refunded-btn')).toHaveCount(0);
+  await box.getByTestId('legacy-paid-btn').click();
+  const dialog = page.getByTestId('legacy-paid-dialog');
+  await expect(dialog).toContainText('리마인더·자동 취소가 멈춥니다');
+  await expect(page.getByTestId('legacy-paid-amount')).toHaveValue('200');
+  await page.getByTestId('legacy-paid-amount').fill('');
+  await expect(page.getByTestId('legacy-paid-confirm')).toBeDisabled();
+  await page.getByTestId('legacy-paid-amount').fill('180');
+  await page.getByTestId('legacy-paid-confirm').click();
+  await expect(dialog).toContainText('새 사이트에서 결제를 진행 중');
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.postDataJSON()).toEqual({ amountUsd: 180 });
+  expect(calls[0]!.headers()['idempotency-key']).toMatch(UUID);
+
+  reply = 'ok';
+  await page.getByTestId('legacy-paid-confirm').click();
+  await expect(dialog).toBeHidden();
+  expect(calls).toHaveLength(2);
+  await expect(page.getByTestId('drawer-notice')).toContainText('Squarespace 결제를 기록했습니다');
+
+  // Not LEGACY_PENDING: no button.
+  await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
+  await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
+  await expect(page.getByTestId('legacy-transition-box')).toBeVisible();
+  await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
+
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: LEGACY_PENDING });
+  await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
+  await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0);
+  await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
+});

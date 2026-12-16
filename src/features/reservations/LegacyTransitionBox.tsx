@@ -2,7 +2,7 @@
 import { ExternalLink } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createIdempotencyKeys } from '../../api/idempotency';
-import { useMarkLegacyRefunded, type AdminReservationDetail } from '../../api/queries';
+import { useMarkLegacyPaid, useMarkLegacyRefunded, type AdminReservationDetail } from '../../api/queries';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { DANGER_BTN, DialogButtons, DialogError, dialogErrorMessage } from './DepositPanel';
 import { KakaoShareButton } from './KakaoShareButton';
@@ -11,7 +11,8 @@ import { legacyCapturedPayment, legacyPayment, squarespaceOrderLink } from './le
 const ACTION_BTN =
   'inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-2 font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50';
 
-/** ADMIN only (caller gates), every reservation: KakaoTalk share; old-site (Squarespace) ones add the manual refund link and mark-refunded. */
+/** ADMIN only (caller gates), every reservation: KakaoTalk share; old-site (Squarespace) ones add the manual refund link and mark-refunded;
+ *  LEGACY_PENDING ones paid on the old Squarespace link instead get mark-paid. */
 export function LegacyTransitionBox({
   d,
   dirty,
@@ -30,6 +31,22 @@ export function LegacyTransitionBox({
   const link = squarespaceOrderLink(navigator.userAgent, navigator.maxTouchPoints);
   const isLegacy = !!legacyPayment(d.payments);
   const needsRefund = !!legacyCapturedPayment(d.payments);
+  const paidMut = useMarkLegacyPaid();
+  const [paidOpen, setPaidOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const amountUsd = Number(amount);
+  const amountValid = amount.trim() !== '' && amountUsd > 0 && amountUsd <= 10000;
+
+  async function markPaid() {
+    setDialogError(null);
+    try {
+      await keys.run('legacy-paid', { id: d.id, amountUsd }, (idempotencyKey) => paidMut.mutateAsync({ id: d.id, amountUsd, idempotencyKey }));
+      setPaidOpen(false);
+      onNotice('Squarespace 결제를 기록했습니다. 보증금이 \'환불 필요\' 상태로 바뀌었고 리마인더·자동 취소는 멈췄습니다.');
+    } catch (err) {
+      setDialogError(dialogErrorMessage(err));
+    }
+  }
 
   async function markRefunded() {
     setDialogError(null);
@@ -71,7 +88,52 @@ export function LegacyTransitionBox({
             환불 완료 처리
           </button>
         )}
+        {d.depositStatus === 'LEGACY_PENDING' && (
+          <button
+            type="button"
+            disabled={paidMut.isPending}
+            onClick={() => {
+              setDialogError(null);
+              setAmount(String(d.depositAmountUsd));
+              setPaidOpen(true);
+            }}
+            data-testid="legacy-paid-btn"
+            className={ACTION_BTN}
+          >
+            Squarespace 결제 확인
+          </button>
+        )}
       </div>
+
+      {paidOpen && (
+        <ModalFrame title="Squarespace 결제 확인" onClose={() => setPaidOpen(false)} busy={paidMut.isPending} testId="legacy-paid-dialog">
+          <DialogError message={dialogError} onRefresh={() => setPaidOpen(false)} />
+          <p className="text-stone-600">
+            이전 Squarespace 결제 링크로 보증금을 받은 경우. 레거시 대기를 해제하고 '환불 필요' 상태로 바꿉니다. 리마인더·자동 취소가 멈춥니다.
+          </p>
+          <label className="block space-y-1">
+            <span className="font-semibold text-stone-700">받은 금액 (USD)</span>
+            <input
+              type="number"
+              min={0.01}
+              max={10000}
+              step={0.01}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              data-testid="legacy-paid-amount"
+              className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
+            />
+          </label>
+          <DialogButtons
+            busy={paidMut.isPending}
+            disabled={!amountValid}
+            onClose={() => setPaidOpen(false)}
+            confirmLabel="결제 확인"
+            testId="legacy-paid-confirm"
+            onConfirm={() => void markPaid()}
+          />
+        </ModalFrame>
+      )}
 
       {confirmOpen && (
         <ModalFrame title="환불 완료 처리" onClose={() => setConfirmOpen(false)} busy={mut.isPending} testId="legacy-refunded-dialog">
