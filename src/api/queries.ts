@@ -474,6 +474,23 @@ export function useMarkLegacyRefunded() {
   });
 }
 
+// Hard delete (ADMIN): the row leaves lists, calendar, slots and analytics; the open detail is dropped, not refetched.
+export function useDeleteReservation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.DELETE('/api/v1/admin/reservations/{id}', { params: { path: { id } } });
+      if (!res.response.ok) unwrap(res);
+    },
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: queryKeys.reservation(id) });
+      for (const key of ['reservations', 'calendar', 'slots', 'analytics', 'notifications']) {
+        void qc.invalidateQueries({ queryKey: ['admin', key] });
+      }
+    },
+  });
+}
+
 export interface EffectiveSlot {
   slotTime: string;
   effectiveCapacity: number;

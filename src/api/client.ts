@@ -58,6 +58,11 @@ const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
   EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
   INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
   SLUG_ALREADY_EXISTS: '이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.',
+  // DELETE /admin/reservations/:id (reservation-api.md 6.13)
+  DEPOSIT_HELD: '보증금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다. 먼저 [예약 취소] 또는 [보증금 환불]로 해제하세요.',
+  DEPOSIT_CAPTURED: '받은 보증금이 남아 있어 삭제할 수 없습니다. 전액 [환불] 후 삭제하세요(일부 환불 건은 매출 기록으로 남습니다).',
+  LEGACY_REFUND_REQUIRED: '이전 사이트(Squarespace) 보증금이 환불되지 않아 삭제할 수 없습니다. 환불 후 [환불 완료 처리]를 먼저 하세요.',
+  CHECKOUT_IN_PROGRESS: '고객이 보증금을 결제하는 중이라 삭제할 수 없습니다. 잠시 후 다시 시도하세요.',
 };
 
 /** Only 401/403 end the session; 429, 5xx and network errors keep it (the session check retries). */
