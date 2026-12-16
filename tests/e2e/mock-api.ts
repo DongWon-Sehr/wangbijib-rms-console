@@ -178,7 +178,7 @@ export async function mockConsoleApi(
       json: {
         data: {
           totalBadgeCount: 0,
-          counts: { bouncedEmails: 0, failedTelegram: 0, pendingApprovalUsers: 0 },
+          counts: { bouncedEmails: 0, failedTelegram: 0, unpaidDeposits: 0, pendingApprovalUsers: 0 },
         },
       },
     }),

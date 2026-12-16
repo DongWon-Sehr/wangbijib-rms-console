@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.85
-**최근작성일:** 2026.12.16 13:09:06
+**버전:** Draft 0.86
+**최근작성일:** 2026.12.16 13:36:33
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -106,30 +106,31 @@
   - **역할 라벨:** `ADMIN` `관리자`(기존 `최고관리자`), 슈퍼 관리자 `슈퍼관리자`, `MANAGER` `지점관리자`, `VIEWER` `열람전용`(`src/features/auth/roles.ts`).
   - **유틸리티 (알림·연결 상태):**
     1. **실시간 연결 상태(SSE), 수동 새로고침 없음:** 화면은 푸시로만 갱신하므로 헤더·예약 목록의 수동 새로고침 버튼은 두지 않는다(2026.12.06 사용자 결정 — 활동 로그 화면의 `새로고침` 아이콘 버튼만 예외). `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태는 연결됨일 때 아무것도 표시하지 않고, 문제가 있을 때만 헤더 우측에 상태 점(`role="status"`, 툴팁 안내)을 띄운다(연결 중·재연결 중 주황 / 연결 제한 빨강 — 스트림이 HTTP 오류(`401`, 세션당 5개 초과 `429 RATE_LIMITED`)로 닫힌 상태. 세션을 재확인(`401`이면 `/login`)하고 60초 뒤 재연결을 시도한다). 끊겼다가 다시 연결되면(다른 탭이 연결을 넘겨받은 경우 포함, 처음 연결은 제외) 끊긴 동안의 이벤트는 다시 오지 않으므로 `['admin']` 쿼리 전체를 한 번 다시 불러온다(v0.15.0, 서버 재시작·배포 뒤 화면이 낡은 채 남지 않게), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음). 헤더 아이콘은 예약 알림 피드 = 종(`Bell`, 초록 배지), 이슈 알림 = 경고 삼각형(`TriangleAlert`, 브랜드색 배지)이다.
-    2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity`):** 이슈 Bell과 별도의 헤더 아이콘.
+    2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity`):** 시스템 알림(Bell)과 별도의 헤더 아이콘.
        - 할당 지점(`ADMIN`은 전 지점)의 예약 생성·변경·취소 이벤트(고객 셀프 변경, 결제 관련 취소 포함)를 최신순으로 표시한다. 서버는 `activity_logs`의 `RESERVATION_CREATE` / `RESERVATION_UPDATE` / `RESERVATION_STATUS_CHANGE` / `RESERVATION_CANCEL` / `RESERVATION_TRANSFER` 액션을 지점 범위로 조회하며, API는 `?limit=&before=` 커서를 지원하지만 콘솔은 최근 20건(`limit=20`, 패널 머리글 `최근 20건`)만 불러오며 더 보기는 쓰지 않는다(더 보기 — 구현 예정). 지점 이동은 별도 표시 없이 서버가 내려 준 `신규`/`변경`/`취소` 항목으로 보인다(전용 `지점 이동` 표시 — 구현 예정).
        - 각 항목: 변경 유형 배지(`changeType` — `CREATED` → `신규` 초록 / `UPDATED` → `변경` 주황 / `CANCELLED` → `취소` 빨강), 예약번호·고객명·지점·방문일시 요약, 수행 주체(`actorType` — `GUEST` 고객 / `ADMIN` 관리자 / `SYSTEM` 시스템 / `WEBHOOK` 결제), 발생 시각. 클릭 시 예약 상세 드로어(`/reservations/:id`)로 이동한다.
        - *(현재 구현: 발생 시각은 KST로 변환해 오늘(KST) 항목은 `HH:mm`, 그 외는 `MM/DD HH:mm`으로 표시한다(`formatKstFeedTime`, UTC 원문 `slice` 금지). 요약은 13px(`sm+` 14px), 주체·지점·시각 메타 줄은 12px.)*
-       - **지우기·전체 비우기 (v0.15.0, API 0.13.0):** `예약 알림`·`이슈 알림` 두 팝오버 모두 항목 오른쪽 위 `✕`(`aria-label` `<요약> 알림 지우기`, 회색 — 테마색 미사용)로 1건을 지우고(`DELETE /admin/notifications/activity/:id`·`DELETE /admin/notifications/items/:id`, 이슈 항목은 `id` 그대로 `bounce:…`·`tg:…`·`user:…`), 머리글 오른쪽 `전체 비우기` 텍스트 버튼은 확인 `Dialog`(`이슈 알림을/예약 알림을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.`, `[취소]`·`[비우기]`) 후 `POST .../items/clear`·`POST .../activity/clear` 를 부른다. 로그인한 직원 본인 화면에서만 지워지고 원본 데이터·다른 직원 화면은 그대로이며, 배지 수도 함께 줄고 이후 새 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 사용자 관리의 승인 대기 목록에는 그대로 남는다. 실패하면 머리글 아래 `알림을 지우지 못했습니다. 다시 시도하세요.`(`role="alert"`).
-       - **탭 제목 알림 수 (v0.15.0):** 브라우저 탭 제목 앞에 두 헤더 배지 수의 합(`예약 알림` 안 읽음 `unreadCount` + `이슈 알림` `totalBadgeCount`)을 `(N) ` 으로 붙인다(예: `(3) Wangbijib RMS — 관리자 콘솔`, 개발 환경은 `(3) [DEV] Wangbijib RMS — 관리자 콘솔`). `예약 알림` 이 20건을 넘으면 20으로 더하고 `+` 를 붙인다(예: `(20+) …`, 이슈 3건이면 `(23+) …`, v0.20.0). 0이면 붙이지 않고, 쿼리·SSE 갱신과 지우기·전체 비우기에 맞춰 바로 바뀌며, 로그아웃(콘솔 화면 해제) 시 원래 제목으로 돌린다.
+       - **지우기·전체 비우기 (v0.15.0, API 0.13.0):** `예약 알림`·`시스템 알림`(v0.21.0 전 `이슈 알림`) 두 팝오버 모두 항목 오른쪽 위 `✕`(`aria-label` `<요약> 알림 지우기`, 회색 — 테마색 미사용)로 1건을 지우고(`DELETE /admin/notifications/activity/:id`·`DELETE /admin/notifications/items/:id`, 시스템 알림 항목은 `id` 그대로 `bounce:…`·`tg:…`·`deposit:…`·`user:…`), 머리글 오른쪽 `전체 비우기` 텍스트 버튼은 확인 `Dialog`(`시스템 알림을/예약 알림을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.`, `[취소]`·`[비우기]`) 후 `POST .../items/clear`·`POST .../activity/clear` 를 부른다. 로그인한 직원 본인 화면에서만 지워지고 원본 데이터·다른 직원 화면은 그대로이며, 배지 수도 함께 줄고 이후 새 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 사용자 관리의 승인 대기 목록에는 그대로 남는다. 실패하면 머리글 아래 `알림을 지우지 못했습니다. 다시 시도하세요.`(`role="alert"`).
+       - **탭 제목 알림 수 (v0.15.0):** 브라우저 탭 제목 앞에 두 헤더 배지 수의 합(`예약 알림` 안 읽음 `unreadCount` + `시스템 알림` `totalBadgeCount`)을 `(N) ` 으로 붙인다(예: `(3) Wangbijib RMS — 관리자 콘솔`, 개발 환경은 `(3) [DEV] Wangbijib RMS — 관리자 콘솔`). `예약 알림` 이 20건을 넘으면 20으로 더하고 `+` 를 붙인다(예: `(20+) …`, 시스템 알림 3건이면 `(23+) …`, v0.20.0). 0이면 붙이지 않고, 쿼리·SSE 갱신과 지우기·전체 비우기에 맞춰 바로 바뀌며, 로그아웃(콘솔 화면 해제) 시 원래 제목으로 돌린다.
        - **읽음·안 읽음 = 예약 읽음 (v0.20.0, API 0.18.0):** 항목의 읽음 여부는 API 가 내려 주는 `isRead`(본인이 그 이벤트 이후 해당 예약을 열었는지 — `reservation_reads.read_at` 기준, 이미 읽은 예약도 새 변경이 생기면 그 항목은 다시 안 읽음, 본인이 한 변경은 읽음)를 따른다. 안 읽은 항목은 요약 왼쪽에 초록 점(`aria-label` `읽지 않음`, 배지와 같은 `emerald-600` — 테마색 미사용), 읽은 항목은 흐리게(`opacity-60`) 그대로 목록에 남는다. 초록 배지는 `unreadCount`(숨김·비우기·지점 범위 적용, 받은 20건 안이 아니라 전체 기준, API 가 21에서 멈춤)이며 20 초과면 `20+`. 패널을 여는 것만으로는 배지를 비우지 않는다(이전 `POST .../activity/seen` 방식 삭제). 예약 상세 드로어가 읽음 호출(`POST /admin/reservations/:id/read`)을 보내면 — 열 때마다, 열어 둔 동안 예약 `version` 이 바뀔 때마다(이미 읽은 예약 포함) — 또는 목록 `전체 읽음` 이 성공하면 피드 쿼리를 다시 불러와 배지·점·탭 제목이 바로 바뀐다. SSE `RESERVATION_CHANGED` 수신 시에도 리페치하고, 같은 계정의 다른 탭은 창 포커스 리페치로 맞춘다(읽음은 본인 전용이라 SSE 이벤트가 없음).
-    3. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
+    3. **시스템 알림(Bell, v0.21.0 전 `이슈 알림`) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
-       - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 3종 미결 이슈 요약 리스트를 표시한다(방문 임박은 수동 카톡 안내 시절의 누락 방지용이라 텔레그램 자동 알림 도입 후 제거). 각 항목은 왼쪽 종류 배지(`반송` 장미·`텔레그램` 호박·`승인 대기` 보라) + 첫 줄 이름(고객·가입자) + 둘째 줄 세부(이메일·예약번호·지점)로, 각 줄은 줄바꿈 없이 말줄임(전체 문구는 툴팁)한다. 헤더에는 총 건수만 표시하고, `승인 대기` 는 설정 → 사용자(대기) 탭으로 이동한다. *(결제 대기 임시 점유(`PENDING_PAYMENT`)·결제 미완료(`EXPIRED`) 예약은 Bell 배지·드롭다운을 포함한 직원 화면 어디에도 노출하지 않는다 — 아래 예약 목록 상태 필터 참고.)*
+       - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 4종 미결 항목 요약 리스트를 표시한다(버튼 `aria-label`·패널 머리글 `시스템 알림`, 빈 목록 `확인할 시스템 알림이 없습니다.`)(방문 임박은 수동 카톡 안내 시절의 누락 방지용이라 텔레그램 자동 알림 도입 후 제거). 각 항목은 왼쪽 종류 배지(`반송` 장미·`텔레그램` 호박·`미결제` 주황(orange)·`승인 대기` 보라, 테마색 미사용) + 첫 줄 이름(고객·가입자) + 둘째 줄 세부(이메일·예약번호·지점)로, 각 줄은 줄바꿈 없이 말줄임(전체 문구는 툴팁)한다. 헤더에는 총 건수만 표시하고, `승인 대기` 는 설정 → 사용자(대기) 탭으로, 나머지는 예약 상세 드로어(`/reservations/:id`)로 이동한다. `미결제`(v0.21.0, API 0.19.0)는 `LEGACY_PENDING`·`AUTH_FAILED` 방문 예정 확정 예약으로 첫 줄 고객명, 둘째 줄 `예약번호 · 기한 MM/DD 23:59 · 미결제 시 자동 취소`(고객이 아직 결제 가능, 기한까지 미결제면 서버 자동 취소) 또는 `예약번호 · 직원 연락 필요`(자동 취소 대상 아님) · 지점이며, 결제·취소·방문일 경과 시 저절로 빠진다. `승인 대기` 는 승인 권한이 있는 `ADMIN` 에게만 온다. *(결제 대기 임시 점유(`PENDING_PAYMENT`)·결제 미완료(`EXPIRED`) 예약은 Bell 배지·드롭다운을 포함한 직원 화면 어디에도 노출하지 않는다 — 아래 예약 목록 상태 필터 참고.)*
        ```ts
        interface NotificationCountsResponse {
          totalBadgeCount: number;
          counts: {
            bouncedEmails: number;           // 이메일 반송(BOUNCED) 미조치 건수
            failedTelegram: number;          // 텔레그램 발송 실패(FAILED/PARTIAL_FAILED) 건수 (전 역할 노출, VIEWER는 조회만)
-           pendingApprovalUsers: number;    // ADMIN 전용 — PENDING 간편가입 신청 건수 (비 ADMIN은 0)
+           unpaidDeposits: number;          // 보증금 미결제(LEGACY_PENDING/AUTH_FAILED) 방문 예정 확정 예약 건수 (전 역할)
+           pendingApprovalUsers: number;    // ADMIN 전용(승인 권한과 동일) — PENDING 간편가입 신청 건수 (비 ADMIN은 0)
          };
        }
 
        interface NotificationItemsResponse {
          items: Array<{
            id: string;
-           category: 'bouncedEmails' | 'failedTelegram' | 'pendingApprovalUsers';
+           category: 'bouncedEmails' | 'failedTelegram' | 'unpaidDeposits' | 'pendingApprovalUsers';
            reservationId: string | null;    // 카테고리에 따라 null/생략 가능 (pendingApprovalUsers 등)
            reservationCode: string | null;
            branchId: string | null;
@@ -186,7 +187,7 @@
    - `안 읽음` (`unreadOnly=true`, 현재 로그인 사용자의 개인 읽음 상태 `reservation_reads` 기준)
    - `중복 의심 (N)` (`duplicatesOnly=true`, 방문 예정 `CONFIRMED` 중 이메일·연락처가 겹치는 예약, 날짜 범위 무시). 켜면 기본 **그룹 보기** — `GET /admin/reservations/duplicate-groups`로 이메일·연락처로 이어지는 예약을 그룹 카드 하나로 묶어 보여 준다(헤더: `그룹 N · K건`과 겹치는 이메일·연락처, 행: 예약번호·방문 일시·고객명·인원·지점·이메일·연락처(겹치는 값 보라색 굵게)·예약금·상태, 클릭 시 상세 드로어). 칩 옆 `그룹 보기 / 목록 보기` 전환(`목록 보기`는 URL `dupView=list`, 기존 표·페이지네이션), 칩을 끄면 `dupView`도 지운다. 그룹 보기는 지점 필터만 반영한다.
    - `이메일 오류 (N)` (`emailBounceStatus=BOUNCED` 건 필터, `지난 건 포함` 체크박스 제공 — 이슈 필터 시 상단 날짜 범위 무시)
-   - *(텔레그램 상태 컬럼·`텔레그램 실패` 칩은 목록에서 제거 — 2026.12.06 사용자 결정. 텔레그램 실패는 헤더 이슈 알림과 예약 상세에서 확인)*
+   - *(텔레그램 상태 컬럼·`텔레그램 실패` 칩은 목록에서 제거 — 2026.12.06 사용자 결정. 텔레그램 실패는 헤더 시스템 알림과 예약 상세에서 확인)*
 7. **총 건수 표시** 및 서버 페이지네이션(`pageSize`: 50 기본, 100/200 선택).
    - *(현재 구현: 필터·검색·정렬·`page`·`pageSize`는 모두 URL 쿼리(API 쿼리명 그대로, 기본값은 생략)에 두고 바꿀 때 `replace`로 갱신하며 필터 변경 시 `page`를 1로 되돌린다. 검색은 300ms 디바운스. 목록에서 드로어를 열고 닫아도 쿼리 문자열을 유지한다. 정렬 기본값은 `createdAt desc`. `이메일 오류` 칩 건수는 `GET /admin/emails/bounced`의 `BOUNCED` 건(지점 필터 반영, `지난 건 포함`이 꺼져 있으면 오늘 이후 방문 건만)이고, 칩을 켜면 상단 날짜 입력을 비활성화하고 `dateFrom=오늘`(지난 건 포함 시 날짜 조건 없음)로 조회한다(URL `includePast=true`). 모바일 카드에는 예약금·메일 반송 배지를 표시한다. 목록에는 텔레그램 열·`텔레그램 실패` 칩이 없다.)*
 8. **`[수동 예약]` 버튼 (`MANAGER+`):** 전화·현장·80인 이상 대형 단체 예약을 직접 입력하는 `CreateReservationModal`(제목 `수동 예약 등록`, 확정 버튼 `[예약 등록]`)을 연다.
@@ -611,7 +612,7 @@ wangbijib-rms-console/
 │   ├── api/                      # client.ts(openapi-fetch, 에러 문구), queries.ts(queryKeys + Query/Mutation 훅), idempotency.ts, schema.d.ts(openapi-typescript 자동 생성, 수동 편집 금지)
 │   ├── config/env.ts             # VITE_* 읽기
 │   ├── components/
-│   │   ├── layout/AppShell.tsx   # 사이드바·상단 바·이슈 알림·예약 알림 피드·배너
+│   │   ├── layout/AppShell.tsx   # 사이드바·상단 바·시스템 알림·예약 알림 피드·배너
 │   │   └── ui/                   # Select, BranchMultiSelect, StatusBadge, ModalFrame, DetailDialog, useDialogLayer, useUnsavedChangesGuard, RichHtmlEditor, TokenInput, mailTokens, CopyButton, StatusPage, ErrorPage
 │   ├── features/
 │   │   ├── auth/                 # LoginPage, OAuthCallbackPage, AuthStatusPage(/pending·/denied), useCan(<Can>), roles, logoutSync, returnTo

@@ -291,7 +291,7 @@ export function useNotificationCounts(enabled = true) {
 }
 
 export function useNotificationItems(
-  category?: 'bouncedEmails' | 'failedTelegram' | 'pendingApprovalUsers',
+  category?: 'bouncedEmails' | 'failedTelegram' | 'unpaidDeposits' | 'pendingApprovalUsers',
   enabled = true,
 ) {
   return useQuery({
