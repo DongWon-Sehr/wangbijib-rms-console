@@ -343,7 +343,7 @@ test('void: lost response reuses the Idempotency-Key, success rotates it', async
 test('visit passed: D+2 auto-void notice; payment history collapsed with copyable ids (super admin)', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, isSuperAdmin: true, reservationExtra: AUTHORIZED });
   await openDrawer(page, new Date('2026-12-25T03:00:00.000Z'));
-  await expect(page.getByTestId('deposit-auto-void-notice')).toHaveText('D+2 자동 해제 예정(노쇼는 D+1까지 마킹)');
+  await expect(page.getByTestId('deposit-auto-void-notice')).toHaveText('방문일+1 밤 12시에 해제 예정 (방문일+1 까지 노쇼 처리 가능)');
   const active = page.getByTestId('payment-active');
   await expect(active).toContainText('추가 가승인(증원');
   await expect(active).toContainText('authorizationId: AUTH-2');
