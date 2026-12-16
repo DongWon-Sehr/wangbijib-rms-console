@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.86
-**최근작성일:** 2026.12.16 13:36:33
+**버전:** Draft 0.87
+**최근작성일:** 2026.12.16 14:22:00
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -178,7 +178,7 @@
 
 #### 필터 및 검색 바 (URL Search Params 동기화 · 데스크톱 1행 flex-wrap / 모바일 아코디언)
 1. **통합 검색 (`search`):** 예약번호(`WBJ-` + 6자, 예: `WBJ-8K3P2M`), 고객명, 이메일, 전화번호, 메모 부분 일치 (디바운스 300ms 후 URL 쿼리 반영).
-2. **날짜 범위 및 정렬:** 기준 선택(`방문일` `dateType=reserved` / `예약요청일` `dateType=created`) + `dateFrom ~ dateTo` + 빠른 범위 버튼 `오늘`·`7일`(예약요청일 기준은 지난 7일, 방문일 기준은 앞으로 7일). 필터 없이 진입하면 `예약요청일` 기준 어제~오늘(KST)로 시작한다. 정렬은 표 머리글 `방문 일시`(`sortBy=reservedAt`)·`예약요청일`(`sortBy=createdAt`, 기본 `desc`) 클릭으로 바꾸며(`sortOrder=asc|desc`), 인원(`pax`) 정렬은 없다.
+2. **날짜 범위 및 정렬:** 기준 선택(`방문일` `dateType=reserved` / `예약요청일` `dateType=created`) + `dateFrom ~ dateTo` + 빠른 범위 버튼 `오늘`·`7일`(예약요청일 기준은 지난 7일, 방문일 기준은 앞으로 7일), 업무 프리셋 `신규 예약`(툴팁·`aria-label` `어제·오늘 들어온 예약` = `dateType=created`·어제~오늘·`sortBy=createdAt&sortOrder=desc`)·`오늘 방문`(`오늘 방문 예정 예약` = `방문일`·오늘~오늘·`sortBy=reservedAt&sortOrder=asc`, 이미 지난 오늘 방문도 포함해 하루 전체를 시간순으로)을 둔다. 프리셋은 누른 시점의 KST 날짜로 URL 필터(`dateType`·`dateFrom`·`dateTo`·`sortBy`·`sortOrder`)만 바꾸고 다른 필터는 유지하며, 날짜 기준·범위가 일치하면 선택 표시된다(진입 기본값 = `신규 예약`). 필터 없이 진입하면 `예약요청일` 기준 어제~오늘(KST)로 시작한다. 정렬은 표 머리글 `방문 일시`(`sortBy=reservedAt`)·`예약요청일`(`sortBy=createdAt`, 기본 `desc`) 클릭으로 바꾸며(`sortOrder=asc|desc`), 인원(`pax`) 정렬은 없다.
 3. **상태 필터 (`status`, 4종, 다중/단일):** 전체 / `CONFIRMED`(확정 — 방문 전) / `VISITED`(방문완료) / `NO_SHOW`(노쇼) / `CANCELLED`(취소). *(v0.14.0: `방문완료` 는 저장된 상태가 아니라 표시 상태다 — DB 는 `CONFIRMED` 그대로이고, 방문 시각 + 10분(노쇼 확정이 가능해지는 시각)이 지나면 API(0.12.0+)가 `displayStatus = 'VISITED'` 로 내려 준다. 필터 `CONFIRMED` 는 그 전의 확정만, `VISITED` 는 그 뒤의 확정만 고른다. 10분 규칙은 API 한 곳에만 있고 콘솔은 `displayStatus` 를 그대로 표시한다.)* 공용 `MultiSelect`의 `renderOption`으로 옵션 목록을 표와 같은 색상 `StatusBadge`로 표시한다(트리거는 `전체 예약 상태` / `예약 상태 (n/4)` 문구, 5.2절 UI 컴포넌트 규칙).
    - **확정된 예약만 노출:** 직원 화면(목록·검색·캘린더·상세 드로어·Bell·이메일 오류)은 한 번이라도 `CONFIRMED` 가 된 예약만 보여 준다. 9인+ 결제 대기 임시 점유(`PENDING_PAYMENT`)와 결제 미완료·카드 실패·이탈로 끝난 예약(`EXPIRED`)은 API가 반환하지 않으며(상세는 `404`) DB와 시스템 로그에만 남는다. 9인+ 예약은 PayPal 가승인 확정 시점에 처음 목록에 나타나고 SSE·텔레그램 `[신규]` 알림도 그때 온다.
 4. **보증금 필터 (`depositStatus`, v0.18.0 6묶음):** 전체 / `N/A`(`NA`) / `대기`(`LEGACY_PENDING,AUTH_FAILED` — 레거시 대기 + 가승인 실패) / `가승인`(`CARD_SAVED,AUTHORIZED`) / `승인 거절`(`CAPTURE_DECLINED`) / `환불`(`VOIDED,EXPIRED,TRANSFERRED,REFUNDED`) / `매입`(`CAPTURED,PARTIALLY_REFUNDED` — 승인·부분 승인·부분 환불). 필터만 묶고 배지·상세 문구는 종전대로 자세히(`카드 등록`·`가승인 실패`·`레거시 대기`·`부분 환불` 등) 표시한다.

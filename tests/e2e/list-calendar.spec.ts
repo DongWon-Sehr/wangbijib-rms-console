@@ -296,3 +296,30 @@ test('entering the list defaults to request date yesterday~today; 오늘/7일 hi
   await expect(today).toHaveAttribute('aria-pressed', 'true');
   await expect(week).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('신규 예약 / 오늘 방문 presets set date basis, KST range and sort', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await mockConsoleApi(page, { authed: true });
+  const reqs = listRequests(page);
+  await page.goto('/reservations');
+  const fresh = page.getByRole('button', { name: '어제·오늘 들어온 예약' });
+  const visit = page.getByRole('button', { name: '오늘 방문 예정 예약' });
+  await expect(fresh).toHaveText('신규 예약');
+  await expect(fresh).toHaveAttribute('aria-pressed', 'true'); // entry default is the same view
+  // Labels stay on one line (mobile included).
+  for (const b of [fresh, visit]) expect((await b.boundingBox())!.height).toBeLessThan(30);
+
+  const urlParams = () => Object.fromEntries(new URL(page.url()).searchParams);
+  await visit.click();
+  await expect.poll(urlParams).toEqual({ dateFrom: '2026-12-20', dateTo: '2026-12-20', sortBy: 'reservedAt', sortOrder: 'asc' });
+  await expect.poll(() => reqs.at(-1)?.searchParams.get('sortBy')).toBe('reservedAt');
+  expect(reqs.at(-1)?.searchParams.get('dateType')).toBe('reserved');
+  await expect(visit).toHaveAttribute('aria-pressed', 'true');
+  await expect(fresh).toHaveAttribute('aria-pressed', 'false');
+
+  await fresh.click();
+  await expect.poll(urlParams).toEqual({ dateType: 'created', dateFrom: '2026-12-19', dateTo: '2026-12-20', sortBy: 'createdAt', sortOrder: 'desc' });
+  await expect.poll(() => reqs.at(-1)?.searchParams.get('sortBy')).toBe('createdAt');
+  await expect(fresh).toHaveAttribute('aria-pressed', 'true');
+  await expect(visit).toHaveAttribute('aria-pressed', 'false');
+});
