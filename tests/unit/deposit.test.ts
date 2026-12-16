@@ -131,6 +131,7 @@ describe('depositLabel (staff-visible deposit states)', () => {
   it('labels the saved-card states and names the provider only when the API sends one', () => {
     expect(depositLabel('CARD_SAVED', 100)).toBe('카드 등록');
     expect(depositLabel('AUTH_FAILED', 100)).toBe('가승인 실패');
+    expect(depositLabel('LEGACY_PENDING', 100)).toBe('레거시 대기');
     expect(PAYMENT_STATUS_LABELS.CARD_SAVED).toBe('카드 등록');
     expect(providerName('paypal')).toBe('PayPal');
     expect(providerName('stripe')).toBe('Stripe');
