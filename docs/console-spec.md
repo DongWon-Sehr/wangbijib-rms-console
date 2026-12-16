@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.90
-**최근작성일:** 2026.12.16 16:38:29
+**버전:** Draft 0.91
+**최근작성일:** 2026.12.16 17:01:18
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -13,7 +13,7 @@
 
 `wangbijib-rms-console`은 왕비집 전 지점의 예약·보증금·슬롯·이메일·텔레그램 직원 알림·감사 로그를 통합 관리하는 관리자 전용 SPA(Single Page Application)이다. Cloudflare Pages(`admin.wangbijib-restaurant.com`)에 배포되며, `wangbijib-rms-api`(`https://api.wangbijib-restaurant.com/api/v1`)와 PostgreSQL을 단일 데이터 원천(Source of Truth)으로 사용한다. 매장 직원이 텔레그램 자동 알림을 수신한 뒤 모바일·태블릿에서 즉시 예약을 확인·응대할 수 있도록 **모바일 반응형 UI** (모바일 카드 뷰, 터치 친화적 컨트롤, 반응형 드로어)를 전 화면에 기본 적용한다.
 
-기존 Google Apps Script 기반 어드민(`wangbijib-rms-admin` v2.3.6)의 검증된 현장 운영 UX를 계승하되, Google Workspace 종속 기능(Google Sheets, Google Calendar, Gmail 스레드/라벨)을 제거하고 PayPal 단체 보증금 관리·자체 캘린더·Fastify SSE 실시간 푸시·트랜잭션 이메일 바운스 추적·지점 운영 정책 관리 기능을 통합한다. 한국 공휴일은 본사가 관리하는 공휴일 목록(`public_holidays`, 공공데이터포털 특일정보 자동 동기화 + 수동 관리)으로 운영하며, `holidayUsesSundayHours`가 켜진 지점만 공휴일에 일요일 영업시간을 적용한다. 그 밖의 명절·특수일 휴무 및 단축 영업은 지점별 **다중 날짜 지정 오버라이드(`slot_overrides`)** 로 개별 관리한다.
+기존 Google Apps Script 기반 어드민(`wangbijib-rms-admin` v2.3.6)의 검증된 현장 운영 UX를 계승하되, Google Workspace 종속 기능(Google Sheets, Google Calendar, Gmail 스레드/라벨)을 제거하고 PayPal 단체 보증금 관리·자체 캘린더·Fastify SSE 실시간 푸시·트랜잭션 이메일 바운스 추적·지점 운영 정책 관리 기능을 통합한다. 한국 공휴일은 본사가 관리하는 공휴일 목록(`public_holidays`, 공공데이터포털 특일정보 자동 동기화 + 수동 관리)으로 운영하며, 공휴일에는 전 지점이 일요일 영업시간을 적용한다(지점별 옵션 `holidayUsesSundayHours`는 v0.24.0 · API 0.21.0 에서 삭제). 그 밖의 명절·특수일 휴무 및 단축 영업은 지점별 **다중 날짜 지정 오버라이드(`slot_overrides`)** 로 개별 관리한다.
 
 ### 레거시(`wangbijib-rms-admin` v2.3.6) 계승·제거·신규 범위
 
@@ -32,7 +32,7 @@
 | **전환기 임시** | Squarespace 외부 환불 링크 | `전환기 임시 작업` 박스(`ADMIN` 전용, 모든 예약, 4.2절 보증금 패널 아래) — `[카톡 전송]`, 이관 예약(`legacy_squarespace`)이면 `[Squarespace 환불처리]` 링크·`[환불 완료 처리]`(PG 호출 없음)도, 보증금 `레거시 대기` 예약이면 `[Squarespace 결제 확인]`(v0.23.0)도. 레거시 환불이 끝나면 박스째 삭제한다. 신규 예약은 PayPal·Stripe API 직접 제어 |
 | **신규** | PayPal 단체 보증금 관리 | 9인 이상 예약당 활성 가승인 1건(`INITIAL`, 증원으로 보증금 구간 상승 시 새 전체 금액 재가승인 `INCREMENTAL`로 교체 — 기존 가승인은 해제), 인원 축소 시(8인 이하 포함) 원래 보증금 유지, 활성 가승인 만료일(`depositExpiresAt`) 표시(날짜 연기로 만료 범위를 넘으면 고객 관리 링크 재가승인, 콘솔 변경은 `REAUTHORIZATION_REQUIRED`), **`totalAuthorizedAmountUsd` 단일 기준 4단계 취소·노쇼 위약금 정책** (D-3+ `0%` Void / D-2 `50%` Partial Capture + `final_capture: true` / D-1·당일·노쇼 `100%` Full Capture), 가승인 상태 관리자 수동 취소 시 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)의 0~2일 전 예외 사유 기반 `VOID`(전액 해제, 청구 없음)/`CAPTURE_50`(50% 승인, 나머지 해제)/`CAPTURE_100`(100% 승인) 선택 지원, 승인 완료(`CAPTURED`) 건의 `MANAGER` 이상 사후 수동 환불(전체 100% / 부분 50%, `PARTIALLY_REFUNDED` 배지 및 `refundedAmountUsd` 표시), 정상 방문 시 현장 즉시 `[보증금 환불]` 및 **방문일 + 2일(`D+2` `00:00 KST` 이후 매시간 배치) 노쇼 미처리 건 자동 `Void`(수수료 `$0`, `CONFIRMED` 유지, 8인 이하 축소 유지 건 포함)**, 승인 완료 건 본사 PayPal 입금 후 수수료(`paypalFeeUsd`) 차감 순수령액(`netAmountUsd`) 지점 정산 표시, 결제 처리 실패 시 서버 자동 재시도(`DEAD` 건은 원래 버튼으로 다시 처리) |
 | **신규** | 트랜잭션 이메일 발송·바운스 로그 | `email_logs` 기반 도달(`DELIVERED`)/반송(`BOUNCED`) 이력 조회 및 `/admin/emails/bounced` 전용 연동 |
-| **신규** | 지점 운영 규칙 · 영업시간 관리 | 통합 다국어 필드(`nameI18n`, `descriptionI18n`, `promoTextI18n`), 3단계 예약 모드(`bookingMode`: `ONLINE` / `WALK_IN_ONLY` / `HIDDEN`), `maxPax`, `bookingCutoffHours`(신규 6시간 전), `modifyCutoffMinutes`(변경 30분 전), `cancelCutoffMinutes`(취소 1분 전), `maxAdvanceDays`, 공휴일 일요일 영업시간 적용(`holidayUsesSundayHours`) 및 정규화된 **요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`)** CRUD |
+| **신규** | 지점 운영 규칙 · 영업시간 관리 | 통합 다국어 필드(`nameI18n`, `descriptionI18n`, `promoTextI18n`), 3단계 예약 모드(`bookingMode`: `ONLINE` / `WALK_IN_ONLY` / `HIDDEN`), `maxPax`, `bookingCutoffHours`(신규 6시간 전), `modifyCutoffMinutes`(변경 30분 전), `cancelCutoffMinutes`(취소 1분 전), `maxAdvanceDays` 및 정규화된 **요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`)** CRUD |
 | **신규** | 한국 공휴일 관리 | 설정 `공휴일` 탭(`tab=holidays`) — 연도별 공휴일 목록(`public_holidays`), 공공데이터포털 특일정보 자동 동기화(`sync-public-holidays`) 결과 확인·`[공휴일 API 동기화]`, 수동(`MANUAL`) 공휴일 추가·삭제, 공휴일 활성/비활성 전환 (변경은 `ADMIN` 전용) |
 | **신규** | 자체 예약 현황 캘린더 | 전용 집계 API(`GET /admin/calendar`) 기반 일/주/월 예약·잔여 슬롯 시각화 캘린더 |
 | **신규** | 예약 통계 대시보드 (`/analytics`) | 기간·지점·시간대별 유효 예약 수, 과거 도래 기준 노쇼율, `EXPIRED` 제외 취소율, **보증금 순승인액(`depositCapturedUsd`) 및 수수료 차감 순정산액(`depositNetSettlementUsd`) 병기** (노쇼 + 늦은 취소 위약금, 전체·부분 환불 차감), 전화번호 국가코드 기준 국가별 예약 분포 및 시계열 추이 차트 |
@@ -78,7 +78,7 @@
 | **통계 (`/analytics`)** 조회 (유효 예약·노쇼율·취소율·국가별) | O (전 지점) | O (할당 지점) | O (할당 지점) |
 | **설정 (`/settings`)** — 슬롯 기본·다중 날짜 지정 오버라이드 조회 | O | O | O (읽기 전용) |
 | 설정 — 슬롯 목록(시간대 추가·삭제·정원)·다중 날짜 지정 오버라이드 수정 | O | O (할당 지점) | X |
-| 설정 — 지점 조회 / 정보·정책(공휴일 일요일 영업시간 적용 `holidayUsesSundayHours` 포함)·예약 모드·요일별 영업시간 수정 | O | O (할당 지점 수정) | O (조회만) |
+| 설정 — 지점 조회 / 정보·정책·예약 모드·요일별 영업시간 수정 | O | O (할당 지점 수정) | O (조회만) |
 | 설정 — **공휴일** 목록 조회 (`GET /admin/holidays?year=`) | O | O | O (조회만) |
 | 설정 — 공휴일 수동 추가·이름 수정(`MANUAL`)·삭제·활성/비활성 전환·`[공휴일 API 동기화]` | O | X (조회만) | X (조회만) |
 | 설정 — 지점 텔레그램 채널 ID(`telegramChatId`) 조회·수정 | O | X (필드 숨김, API 응답 제외 · 수정 시 `403 FORBIDDEN`) | X (필드 숨김) |
@@ -380,7 +380,7 @@
 
 ### 4.4 시스템 설정 (`/settings`, `ViewSettings` & `ModalSystemSettings` 계승 + 확장)
 
-탭 기반 레이아웃(`?tab=slots|branches|mail|users|holidays|telegram|payments|migration`). `users`·`telegram`·`payments` 탭은 `ADMIN`에게만, `migration` 탭은 **슈퍼 관리자** (`GET /admin/auth/me`의 `isSuperAdmin = true`)에게만 노출한다. `holidays`(공휴일) 탭은 전 역할에 노출하되 동기화·추가·이름 수정·삭제 컨트롤은 `ADMIN`에게만 렌더링하고, 행의 `활성`/`비활성` 상태 버튼은 비 `ADMIN`에게 비활성(disabled)으로 보인다. *(공휴일 자체의 영업 적용 여부는 지점별 `holidayUsesSundayHours`로 정하며, 특정 날짜 휴무·단축은 `slots` 탭의 다중 날짜 지정 오버라이드를 사용한다.)*
+탭 기반 레이아웃(`?tab=slots|branches|mail|users|holidays|telegram|payments|migration`). `users`·`telegram`·`payments` 탭은 `ADMIN`에게만, `migration` 탭은 **슈퍼 관리자** (`GET /admin/auth/me`의 `isSuperAdmin = true`)에게만 노출한다. `holidays`(공휴일) 탭은 전 역할에 노출하되 동기화·추가·이름 수정·삭제 컨트롤은 `ADMIN`에게만 렌더링하고, 행의 `활성`/`비활성` 상태 버튼은 비 `ADMIN`에게 비활성(disabled)으로 보인다. *(공휴일에는 전 지점이 일요일 영업시간을 따르며, 공휴일 예외·특정 날짜 휴무·단축은 `slots` 탭의 다중 날짜 지정 오버라이드를 사용한다.)*
 
 - **현재 구현 (콘솔):** 탭은 `?tab=` URL로 동기화하며 기본 탭은 `slots`다. `VIEWER`도 `/settings`에 진입해 `slots`·`branches`·`mail`·`holidays` 탭을 **읽기 전용** 으로 본다(입력 비활성, 저장·추가·삭제 버튼 미렌더링 — 공휴일 행의 `활성`/`비활성` 상태 버튼만 비활성 상태로 보임). 지점 저장·영업시간 저장·슬롯 수정은 `MANAGER+` 이면서 해당 지점 권한이 있을 때만 렌더링하고, 저장 직전에도 지점 권한을 다시 확인한다. 공휴일 탭 변경 컨트롤과 `telegram`·`users` 탭은 `ADMIN` 전용, `migration` 탭은 슈퍼 관리자 전용이다. 권한 없는 탭을 `?tab=`으로 직접 열면 기본 탭(`slots`)으로 돌아간다. 저장·삭제 결과는 화면 아래 토스트로 보여 준다: 성공은 연한 초록 배경으로 2초 뒤 흐려지며 사라지고, 오류는 빨간 배경으로 `×` 를 누를 때까지 남는다.
 
@@ -411,13 +411,13 @@
     - 상단 일괄 입력 + 프리셋: 프리셋 `점심 (17:00 이전)`·`오후 (17:00 이후)`·`종일` 은 시간대 체크만 바꾼다. 임시 마감은 체크한 칸에 정원 `0` 을 넣어 저장하고(`정원 (일괄)` + `[체크한 시간대에 적용]`), 해제는 기본 정원과 같은 값으로 저장한다(원클릭 `[점심 임시 마감(0)]` 등의 버튼은 없음).
     - 저장 시 기본 슬롯과 정원이 동일한 오버라이드 항목은 백엔드에서 자동 정리됨을 안내.
   - **기존 확정 예약 보호 경고:** 확정(`CONFIRMED`) 예약이 있는 시간대를 `임시 마감(0)`으로 저장할 때, 영향받는 날짜·시간대와 기존 확정 예약 건수를 표시하는 확인 `Dialog`를 띄운다(기존 예약은 자동 취소되지 않으며 신규 예약만 차단됨을 명시).
-- **슬롯 평가 우선순위 (4단계):** (1) `branches.bookingMode` (`ONLINE`인 지점만 온라인 예약 가능) → (2) `branch_operating_hours` (정기 휴무 / 영업시간 외 미노출 / 브레이크타임 `BREAK_TIME`; 활성 공휴일(`public_holidays.is_active`)이면서 지점 `holidayUsesSundayHours = true`이면 일요일(`dayOfWeek = 0`) 행을 적용하고, 그 외에는 공휴일을 무시) → (3) `slot_overrides` (행 존재 시 `capacity >= 0` 우선, `capacity: null` 해제 시 행 삭제 후 기본값 복귀) → (4) `slot_defaults` (`capacity >= 0`, 기본 `1`, `0` = 마감). `slot_defaults`에 없는 시간대는 해당 지점에 존재하지 않는다.
+- **슬롯 평가 우선순위 (4단계):** (1) `branches.bookingMode` (`ONLINE`인 지점만 온라인 예약 가능) → (2) `branch_operating_hours` (정기 휴무 / 영업시간 외 미노출 / 브레이크타임 `BREAK_TIME`; 활성 공휴일(`public_holidays.is_active`)이면 전 지점 일요일(`dayOfWeek = 0`) 행을 적용) → (3) `slot_overrides` (행 존재 시 `capacity >= 0` 우선, `capacity: null` 해제 시 행 삭제 후 기본값 복귀) → (4) `slot_defaults` (`capacity >= 0`, 기본 `1`, `0` = 마감). `slot_defaults`에 없는 시간대는 해당 지점에 존재하지 않는다.
 
 #### 탭 2. 지점 · 영업시간 관리 (`tab=branches`, `SettingsPage` 인라인 폼 + `OperatingHoursEditor`)
 
 - **Google Maps Embed URL 입력 (2026.12.14):** Google 지도 `지도 퍼가기` 의 HTML(`<iframe src="…" …></iframe>`)을 그대로 붙여 넣으면 `src` 주소만 남긴다(`&amp;` 는 `&` 로 복원). 주소만 넣으면 그대로 둔다.
-- **현재 구현 (콘솔, 2026.12.15 v0.11.0):** 지점 드롭다운으로 고른 한 지점의 인라인 폼에서 `노출 상태`(`bookingMode`), `최대 인원`(`maxPax`, 클라이언트 범위 검증 없음), `예약 마감 (시간 전)`(`bookingCutoffHours`), `셀프 변경 마감 (분 전)`(`modifyCutoffMinutes`, 0~43200), `셀프 취소 마감 (분 전)`(`cancelCutoffMinutes`, 0~43200), `노출 순서`(`displayOrder`, 0~999), `사전예약 최대일`(`maxAdvanceDays`), `지점명` 4개 언어(`nameI18n`, 한국어·영어 필수, 100자), `주소`(`address`, 300자), `Google Maps 링크 (길찾기)`(`googleMapLink`, `https://` 만, 비우면 `null`), `Google Maps Embed URL`(`googleMapEmbedUrl`), `지점 텔레그램 Chat ID`(`telegramChatId`, `ADMIN`만), `공휴일 일요일 영업시간 적용`(`holidayUsesSundayHours`), `신규 오픈 배지`(`isNew`), `지점 소개` 4개 언어(`descriptionI18n`, 여러 줄), `프로모션 문구` 4개 언어(`promoTextI18n`, 모두 비우면 `null` = 배너 없음)를 수정한다(`[저장]` → `PATCH /admin/branches/:id`). 다국어 칸은 앞뒤 공백을 지우고 빈 언어는 빼고 보낸다(API가 객체 전체를 바꾸므로 지운 언어는 삭제됨). 카드 제목 옆에 슬러그(`/slug`)를 읽기 전용으로 보여 준다 — API `PATCH` 가 `slug` 를 받지 않으므로 슬러그는 등록할 때만 정한다. 저장하면 관리용·공개 지점 목록 쿼리를 함께 새로 고친다. 정책 폼 아래에 7요일 영업시간 편집기(휴무 토글, 영업·브레이크 시간, 기준 요일 `[전요일 동일 적용]`·`[평일·주말 분리]`(월→월~금, 토→토·일), 아래 검증 규칙 실시간 표시)를 두고 별도 `[영업시간 저장]`(`PUT /admin/branches/:id/operating-hours`)으로 저장한다.
-- **`[지점 추가]` (현재 구현, `ADMIN` 전용, 지점 드롭다운 오른쪽):** `지점 추가` 창(`ModalFrame`, ESC·X 닫기)에서 `POST /admin/branches` 가 받는 항목만 입력한다 — 슬러그(필수, 영문 소문자·숫자·하이픈, 50자, 브라우저 형식 검사), 지점명 4개 언어(한국어·영어 필수), 주소, Google Maps 링크, 노출 상태(기본 `HIDDEN`), 노출 순서, 최대 인원, 공휴일 일요일 영업시간 적용. 안내 문구: 등록하면 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 만들어지므로 영업시간·슬롯·지점 소개를 확인한 뒤 노출 상태를 바꾼다. 같은 슬러그가 있으면 `409 CONFLICT`(`details.reason = SLUG_ALREADY_EXISTS`) → 창 안에 "이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요." 등록되면 새 지점을 드롭다운에서 골라 폼을 연다(소개·프로모션·마감·텔레그램은 그 폼에서 입력). 편집 중인 폼이 있으면 창을 열기 전에 버릴지 확인한다.
+- **현재 구현 (콘솔, 2026.12.15 v0.11.0):** 지점 드롭다운으로 고른 한 지점의 인라인 폼에서 `노출 상태`(`bookingMode`), `최대 인원`(`maxPax`, 클라이언트 범위 검증 없음), `예약 마감 (시간 전)`(`bookingCutoffHours`), `셀프 변경 마감 (분 전)`(`modifyCutoffMinutes`, 0~43200), `셀프 취소 마감 (분 전)`(`cancelCutoffMinutes`, 0~43200), `노출 순서`(`displayOrder`, 0~999), `사전예약 최대일`(`maxAdvanceDays`), `지점명` 4개 언어(`nameI18n`, 한국어·영어 필수, 100자), `주소`(`address`, 300자), `Google Maps 링크 (길찾기)`(`googleMapLink`, `https://` 만, 비우면 `null`), `Google Maps Embed URL`(`googleMapEmbedUrl`), `지점 텔레그램 Chat ID`(`telegramChatId`, `ADMIN`만), `신규 오픈 배지`(`isNew`), `지점 소개` 4개 언어(`descriptionI18n`, 여러 줄), `프로모션 문구` 4개 언어(`promoTextI18n`, 모두 비우면 `null` = 배너 없음)를 수정한다(`[저장]` → `PATCH /admin/branches/:id`). 다국어 칸은 앞뒤 공백을 지우고 빈 언어는 빼고 보낸다(API가 객체 전체를 바꾸므로 지운 언어는 삭제됨). 카드 제목 옆에 슬러그(`/slug`)를 읽기 전용으로 보여 준다 — API `PATCH` 가 `slug` 를 받지 않으므로 슬러그는 등록할 때만 정한다. 저장하면 관리용·공개 지점 목록 쿼리를 함께 새로 고친다. 정책 폼 아래에 7요일 영업시간 편집기(휴무 토글, 영업·브레이크 시간, 기준 요일 `[전요일 동일 적용]`·`[평일·주말 분리]`(월→월~금, 토→토·일), 아래 검증 규칙 실시간 표시)를 두고 별도 `[영업시간 저장]`(`PUT /admin/branches/:id/operating-hours`)으로 저장한다.
+- **`[지점 추가]` (현재 구현, `ADMIN` 전용, 지점 드롭다운 오른쪽):** `지점 추가` 창(`ModalFrame`, ESC·X 닫기)에서 `POST /admin/branches` 가 받는 항목만 입력한다 — 슬러그(필수, 영문 소문자·숫자·하이픈, 50자, 브라우저 형식 검사), 지점명 4개 언어(한국어·영어 필수), 주소, Google Maps 링크, 노출 상태(기본 `HIDDEN`), 노출 순서, 최대 인원. 안내 문구: 등록하면 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 만들어지므로 영업시간·슬롯·지점 소개를 확인한 뒤 노출 상태를 바꾼다. 같은 슬러그가 있으면 `409 CONFLICT`(`details.reason = SLUG_ALREADY_EXISTS`) → 창 안에 "이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요." 등록되면 새 지점을 드롭다운에서 골라 폼을 연다(소개·프로모션·마감·텔레그램은 그 폼에서 입력). 편집 중인 폼이 있으면 창을 열기 전에 버릴지 확인한다.
 - **원 설계와 다른 점:** 아래 목록 테이블·등록/수정 `Dialog` 대신 지점 드롭다운 + 인라인 폼 + `[지점 추가]` 창을 쓴다(한 지점씩 보는 슬롯 탭과 같은 구조).
 **연동 API:** `GET /admin/branches`, `POST /admin/branches`(`ADMIN`), `PATCH /admin/branches/:id`, `PUT /admin/branches/:id/operating-hours`
 - **목록 테이블 (원 설계, 미채택 — 위 드롭다운으로 대체):** 지점명(`nameI18n.ko` / `nameI18n.en`), `slug`, **예약 모드(`bookingMode`: `ONLINE` 온라인 예약 / `WALK_IN_ONLY` 현장 방문 전용 / `HIDDEN` 숨김)**, `maxPax`, 마감 정책(`bookingCutoffHours` / `modifyCutoffMinutes` / `cancelCutoffMinutes`), 프로모션 배너 여부(`promoTextI18n`). 우측 상단 `[지점 추가]`(`ADMIN` 전용). 신규 지점 등록(`POST /admin/branches`) 시 서버가 요일별 영업시간의 가장 이른 `openTime` ~ 가장 늦은 `closeTime` 구간을 10분 간격으로 나눈 슬롯 목록(`slot_defaults`, 정원 `1`)을 자동 생성하며, 이후 슬롯 관리 탭에서 시간대를 추가·삭제한다.
@@ -434,14 +434,13 @@
     - **고객 셀프 변경 마감(`modifyCutoffMinutes`, 기본 `30` = 기존 방문 예정 시각 30분 전)** *(보증금이 걸린 예약은 D-2 이후 위약금 구간에서 고객 셀프 **날짜 변경(연기)** 만 제한; 인원 축소는 원래 보증금 유지)*
     - **고객 셀프 취소 마감(`cancelCutoffMinutes`, 기본 `1` = 기존 방문 예정 시각 1분 전)** *(보증금이 걸린 예약은 KST D-Day `totalAuthorizedAmountUsd` 단일 기준 4단계 위약금 정책 자동 적용)*
     - 최대 사전 예약 일수(`maxAdvanceDays`, 기본 21=3주)
-    - **공휴일 일요일 영업시간 적용(`holidayUsesSundayHours`, 기본 `false`, `MANAGER+` 할당 지점 수정):** 켜면 활성 공휴일(설정 `공휴일` 탭 목록)에 이 지점의 일요일(`dayOfWeek = 0`) 영업시간·브레이크타임을 적용하고, 끄면 공휴일을 평소 요일대로 운영한다(초기 시드는 `jongno`만 `true`). 날짜 지정 오버라이드는 그 뒤에 그대로 적용된다.
     - 통합 다국어 프로모션 문구 **`promoTextI18n`** (`ko` / `en` / `ja` / `zh`, 예: `🧀 Free Grilling Cheese on BBQ meat orders`)
     - 텔레그램 지점 채널 ID(`telegramChatId`, **`ADMIN`에게만 노출·편집 가능** — `MANAGER`/`VIEWER`에게는 필드를 렌더링하지 않으며 `GET /admin/branches` 응답에도 포함되지 않음. 예약 알림 시 본사 예약 채널과 2곳 동시 발송 · 미설정(`NULL`) 시 본사 예약 채널만 발송. 초기값은 서버 시드 파일에서 적재되며, 지점 채널 ID는 이 칸에서만 수정한다 — `텔레그램 채널` 탭은 `HQ`·`ALERT` 만 다룬다)
   - **요일별(일~토) 영업시간 & 브레이크타임 설정 UI (`branch_operating_hours` / `operatingHours`, `PUT /admin/branches/:id/operating-hours`):**
     - 지점별 **7개 요일 고정 행(`dayOfWeek`: `0=일` ~ `6=토`)** 으로 구성되며, 각 행마다 **정기 휴무 토글(`isClosed`)**, **영업 시작·종료 시간 피커(`openTime`, `closeTime`)**, **브레이크타임 시작·종료 시간 피커(`breakStartTime`, `breakEndTime`, 미운영 시 `null`)** 를 제공한다. (`isClosed = true`인 요일은 시간 피커를 비활성화하고 해당 요일 전체 슬롯을 미노출한다.)
     - **빠른 프리셋:** **`[전요일 동일 적용]`** (기준 요일 영업시간·브레이크타임을 일~토 7요일 전체 일괄 복사), **`[평일·주말 분리]`** (월~금 / 토·일 그룹별 일괄 적용).
     - **클라이언트 유효성 검증 (`validateHours`, `operatingHours.ts`):** 영업일(`isClosed = false`)은 `openTime < closeTime` 필수이며, 브레이크타임은 `breakStartTime`·`breakEndTime`이 **모두 `null`** 이거나 **`openTime < breakStartTime < breakEndTime <= closeTime`** 조건을 충족해야 저장된다.
-    - 영업시간 외 슬롯은 자동 미노출되고 브레이크타임 구간 슬롯은 `BREAK_TIME`으로 비활성화된다. 상단에 `"공휴일에 일요일 영업시간을 쓰려면 '공휴일 일요일 영업시간 적용'을 켜세요. 그 밖의 명절·특수일 휴무 및 단축 영업은 슬롯 관리 탭의 날짜 지정 오버라이드로 설정하세요"` 안내를 표시한다.
+    - 영업시간 외 슬롯은 자동 미노출되고 브레이크타임 구간 슬롯은 `BREAK_TIME`으로 비활성화된다. 편집기에 `"공휴일은 일요일 영업시간을 따릅니다. 다르게 운영하려면 슬롯 관리 탭의 날짜 지정 오버라이드로 설정하세요."` 안내를 표시한다(v0.24.0 — 지점별 `공휴일 일요일 영업시간 적용` 체크박스 삭제).
 
 #### 탭 3. 메일 템플릿 관리 (`tab=mail`, `ModalMailTemplate` 계승 · 자동 발송 메일 + 직원 수동 템플릿)
 **연동 API:** `GET /admin/system-mail-templates`, `PUT /admin/system-mail-templates/:code`, `GET /admin/mail-template-presets`, `GET/POST/PATCH/DELETE /admin/mail-templates`, `POST /admin/mail-templates/preview` (구현: `src/features/settings/MailTemplatesTab.tsx`, 에디터 `src/components/ui/RichHtmlEditor.tsx`)
@@ -683,7 +682,7 @@ export const queryKeys = {
 | 템플릿 메일 발송 | `['admin','reservation',id]` |
 | 기본 슬롯 저장 / 선택 지점 일괄 적용 | `['admin','ops','slot-defaults',지점]`, `['admin','ops','slot-overrides',지점]`, `['admin','slots']` |
 | 다중 날짜 지정 오버라이드 저장 | `['admin','ops','slot-overrides',지점]`, `['admin','slots']`, `['admin','calendar']` |
-| 지점 수정(`holidayUsesSundayHours` 포함) / 영업시간(`operatingHours`) 저장 | `['admin','ops','branches']` |
+| 지점 수정 / 영업시간(`operatingHours`) 저장 | `['admin','ops','branches']` |
 | 공휴일 수동 추가 / 활성 전환 / 삭제 / `[공휴일 API 동기화]` (`/admin/holidays*`) | `['admin','ops','holidays']` |
 | 본사 텔레그램 채널 수정 (`PATCH /admin/telegram-channels/:code`) | `['admin','ops','telegram-channels']` |
 | 결제사 켜기·끄기 (`PATCH /admin/payment-providers/:code`) | `['admin','ops','payment-providers']` |
@@ -753,7 +752,7 @@ export const queryKeys = {
      - 슬롯 탭(`SlotsTab`) 기본 슬롯(지점별 시간대 추가·삭제, `capacity >= 0`, 기본 `1`, `선택 지점에 일괄 적용` 지점별 `PUT`) vs 다중 날짜(`dates: string[]`) 오버라이드(`capacity >= 0`, `0` = 임시 마감 / `capacity: null` 행 삭제 해제 + `[임시 마감(0)]` 프리셋 + 기존 확정 예약 경고)
      - 텔레그램 채널 탭·미설정 배너 `ADMIN` 전용 렌더링(비 `ADMIN` 탭·배너 숨김), `HQ`/`ALERT` `null` 저장
      - 공휴일 탭 연도별 목록, `ADMIN` 전용 변경 컨트롤(`MANUAL` 추가·수정·삭제, `API` 행 비활성화/재활성화만, `[공휴일 API 동기화]`), 비 `ADMIN` 조회 전용 렌더링
-     - 지점 탭 `nameI18n`/`descriptionI18n`/`promoTextI18n`, `telegramChatId` 필드 `ADMIN` 전용 노출, `holidayUsesSundayHours` 토글(`MANAGER+`), 3단계 `bookingMode`(`ONLINE`/`WALK_IN_ONLY`/`HIDDEN`), 요일별 영업시간(`operatingHours`) 프리셋(`[전요일 동일 적용]` / `[평일·주말 분리]`) 및 Zod 시간 검증(`openTime < closeTime`, 브레이크타임 양쪽 `null` 또는 `openTime < breakStartTime < breakEndTime <= closeTime`)
+     - 지점 탭 `nameI18n`/`descriptionI18n`/`promoTextI18n`, `telegramChatId` 필드 `ADMIN` 전용 노출, 3단계 `bookingMode`(`ONLINE`/`WALK_IN_ONLY`/`HIDDEN`), 요일별 영업시간(`operatingHours`) 프리셋(`[전요일 동일 적용]` / `[평일·주말 분리]`) 및 Zod 시간 검증(`openTime < closeTime`, 브레이크타임 양쪽 `null` 또는 `openTime < breakStartTime < breakEndTime <= closeTime`)
      - `ActivityLogsPage` `changesJson` 경량 필드 Diff 테이블 렌더링, URL Search Params 필터 동기화(`actorType`·`targetType`·`status`·`action`·`search`·`dateFrom`·`dateTo`·`period`·`page`) 포맷
    - **핵심 E2E 테스트 (Playwright):**
      - OAuth 로그인 → `PENDING`/`DENIED`/`APPROVED` 라우팅 및 `ADMIN` 가입 승인 흐름
@@ -793,7 +792,7 @@ export const queryKeys = {
 | `ViewList.html` | `features/reservations/ReservationsPage.tsx` (`/reservations`) | 계승 + 확장 (URL Search Params 필터, `createdAt` 기준, 5종 상태·`VISITED` 제거, 사용자별 개인 읽음 `POST .../read`, PayPal 보증금 필터, 모바일 반응형 카드 뷰) |
 | `ModalReservation.html` | `features/reservations/ReservationDrawer.tsx` + `DepositPanel.tsx` (`/reservations/:id`) | 계승 + 대폭 확장 (자체 드로어 + `ModalFrame` `Dialog`, **PayPal 예약당 단일 활성 가승인(`INITIAL`/증원 재가승인 `INCREMENTAL`)·결제 실패 서버 자동 재시도·`totalAuthorizedAmountUsd` 단일 기준 4단계 위약금 및 `MANAGER+` 수동 취소 예외 선택·사후 100%/50% 수동 환불(`PARTIALLY_REFUNDED`/`refundedAmountUsd`)·`D+2` 자동 `Void` 안내·승인 수수료/지점 정산액 표시 `DepositPanel`**, `version` 낙관적 락, API 제공 `suggestedEmail` 교정·토큰 회전, 채널별 `telegramLogs[]`·60초 쿨다운 재발송, Gmail 스레드/Squarespace 환불 링크 제거) |
 | `ViewCalendar.html` | `features/calendar/CalendarPage.tsx` (`/calendar`) | **전면 재구축** (Google Calendar iFrame 제거 → 전용 `GET /admin/calendar` 기반 일/주/월 예약·잔여 슬롯 캘린더) |
-| `ViewSettings.html` | `features/settings/SettingsPage.tsx` (`/settings`) | 계승 + 확장 (슬롯·지점·메일·공휴일·텔레그램·사용자·마이그레이션 7탭 구조, 지점별 슬롯 목록(`slot_defaults`)·다중 날짜 `PATCH /admin/slots/overrides`, 한국 공휴일 목록(`public_holidays`) 관리 및 지점별 `holidayUsesSundayHours`) |
+| `ViewSettings.html` | `features/settings/SettingsPage.tsx` (`/settings`) | 계승 + 확장 (슬롯·지점·메일·공휴일·텔레그램·사용자·마이그레이션 7탭 구조, 지점별 슬롯 목록(`slot_defaults`)·다중 날짜 `PATCH /admin/slots/overrides`, 한국 공휴일 목록(`public_holidays`) 관리) |
 | `ModalSystemSettings.html` | `features/settings/SettingsPage.tsx`(지점 탭 인라인 폼) + `OperatingHoursEditor.tsx` | 계승 + 확장 (지점 `calendar_id` 제거 → `nameI18n`/`descriptionI18n`/`promoTextI18n`, 3단계 `bookingMode`, 마감 정책 및 요일별 영업시간·브레이크타임(`operatingHours`) 설정 UI 추가) |
 | `ModalMailTemplate.html` | `features/settings/MailTemplatesTab.tsx` + `components/ui/RichHtmlEditor.tsx` | 계승 + 교체 (Summernote → Jodit 기반 `RichHtmlEditor`(변수 배지·`블록` 프리셋·소스 보기), 자동 발송 메일 제목·본문 수정(`ADMIN`) + 직원 수동 템플릿, `requiresAltBranch` 토글, 속성 안 `[[manage_url]]` 등은 배지화하지 않음) |
 | `ViewActivityLog.html` | `features/logs/ActivityLogsPage.tsx` (`/activity-logs`) | 계승 + 확장 (`GUEST`/`ADMIN`/`SYSTEM`/`WEBHOOK` 주체 필터, 서버 페이지네이션, `changesJson` 민감 키 제외 경량 Diff 표) |

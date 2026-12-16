@@ -26,7 +26,6 @@ async function mockSettingsApi(page: Page) {
     maxPax: 38,
     bookingCutoffHours: 6,
     maxAdvanceDays: 21,
-    holidayUsesSundayHours: false,
     googleMapLink: null,
     googleMapEmbedUrl: null,
     operatingHours: hours(),
@@ -976,7 +975,6 @@ test('branches tab (ADMIN): edit names, intro, promo, address, order, self-servi
       modifyCutoffMinutes: 30,
       cancelCutoffMinutes: 1,
       maxAdvanceDays: 21,
-      holidayUsesSundayHours: false,
       googleMapLink: null,
       googleMapEmbedUrl: null,
       telegramChatId: null,
@@ -1051,7 +1049,6 @@ test('branches tab (ADMIN): edit names, intro, promo, address, order, self-servi
     googleMapLink: null,
     maxPax: 20,
     bookingMode: 'HIDDEN',
-    holidayUsesSundayHours: false,
   });
   await expect(page.getByText('왕비집 홍대점 지점을 등록했습니다. 노출 상태는 HIDDEN 입니다.')).toBeVisible();
   await expect(page.getByTestId(`branch-slug-${BRANCH_3}`)).toHaveText('/hongdae');

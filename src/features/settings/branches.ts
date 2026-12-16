@@ -23,7 +23,6 @@ export type AdminBranch = {
   modifyCutoffMinutes?: number;
   cancelCutoffMinutes?: number;
   maxAdvanceDays: number;
-  holidayUsesSundayHours: boolean;
   googleMapLink: string | null;
   googleMapEmbedUrl: string | null;
   telegramChatId?: string | null;

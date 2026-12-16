@@ -252,7 +252,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                       modifyCutoffMinutes: Number(fd.get('modifyCutoffMinutes')),
                       cancelCutoffMinutes: Number(fd.get('cancelCutoffMinutes')),
                       maxAdvanceDays: Number(fd.get('maxAdvanceDays')),
-                      holidayUsesSundayHours: fd.get('holidayUsesSundayHours') === 'on',
                       googleMapEmbedUrl: String(fd.get('googleMapEmbedUrl') || '').trim() || null,
                       ...(isAdmin
                         ? { telegramChatId: String(fd.get('telegramChatId') || '').trim() || null }
@@ -408,15 +407,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                     />
                   </label>
                 )}
-                <label className="flex items-center gap-2 pt-4">
-                  <input
-                    type="checkbox"
-                    name="holidayUsesSundayHours"
-                    defaultChecked={b.holidayUsesSundayHours}
-                    className="h-4 w-4 accent-[#8B2635]"
-                  />
-                  <span>공휴일 일요일 영업시간 적용</span>
-                </label>
                 <label className="flex items-center gap-2 pt-4">
                   <input type="checkbox" name="isNew" defaultChecked={b.isNew ?? false} className="h-4 w-4 accent-[#8B2635]" />
                   <span>신규 오픈 배지</span>
