@@ -293,7 +293,8 @@ test('bell and activity feed items open the specific reservation', async ({ page
   await expect(page.getByText('메일 반송 WBJ-9NEW22')).toBeHidden();
   await page.getByTestId('notification-bell-btn').click();
   await page.getByText('메일 반송 WBJ-9NEW22').click();
-  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_2}$`));
+  // Opened over the list, so it keeps the list query.
+  await expect(page).toHaveURL(new RegExp(`/reservations/${RES_2}\\?.*dateFrom=`));
   await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-9NEW22');
 });
 

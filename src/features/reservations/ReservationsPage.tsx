@@ -116,12 +116,14 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   }
   const setPage = (p: number) => setParams({ page: p > 1 ? p : null }, false);
 
-  // Entering the page with no filters: request date, yesterday ~ today (KST).
+  // Entering the page with no filters: request date, yesterday ~ today (KST). Also when the page stays mounted and
+  // a link drops the query (GNB 예약 목록, bell items): the list query is held while the URL is empty.
+  const emptyParams = params.toString() === '';
   useEffect(() => {
-    if (params.toString() !== '') return;
+    if (!emptyParams) return;
     const today = getTodayKst();
     setParams({ dateType: 'created', dateFrom: addDaysYmd(today, -1), dateTo: today });
-  }, []);
+  }, [emptyParams]);
 
   // Search input is local and debounced 300ms into the URL.
   const [searchInput, setSearchInput] = useState(search);
