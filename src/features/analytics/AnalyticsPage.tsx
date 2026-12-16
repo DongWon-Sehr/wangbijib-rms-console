@@ -144,7 +144,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
       <div className={`${card} space-y-3`}>
         <div className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-[#8B2635]" />
-          <h1 className="text-base font-bold text-stone-900">예약 · 보증금 통계</h1>
+          <h1 className="text-base font-bold text-stone-900">예약 · 예약금 통계</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 font-semibold">
@@ -223,7 +223,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
               ['유효 예약', `${num(s.bookedTeams)}팀`, `전체 ${num(s.totalReservations)}건 · ${num(s.totalPax)}명`],
               ['노쇼율', formatRate(s.noShowRate), `노쇼 ${num(s.noShowCount)}건 · 확정 ${num(s.confirmedCount)}건`],
               ['취소율', formatRate(s.cancelRate), `취소 ${num(s.cancelledCount)}건`],
-              ['보증금 순승인액', formatUsd(s.depositCapturedUsd), `수수료 차감 순정산 ${formatUsd(s.depositNetSettlementUsd)}`],
+              ['예약금 순승인액', formatUsd(s.depositCapturedUsd), `수수료 차감 순정산 ${formatUsd(s.depositNetSettlementUsd)}`],
             ].map(([label, value, sub]) => (
               <div key={label} className={card}>
                 <div className="text-xs text-stone-500">{label}</div>

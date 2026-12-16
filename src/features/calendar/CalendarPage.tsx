@@ -428,7 +428,7 @@ function MonthBadges({ day }: { day: MonthDayRow }) {
   return (
     <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold" data-testid={`cal-badges-${day.date}`}>
       {closed && <span className="rounded bg-stone-100 px-1 text-stone-500">휴무</span>}
-      {deposits > 0 && <span className="rounded bg-blue-50 px-1 text-blue-700">보증금 {deposits}</span>}
+      {deposits > 0 && <span className="rounded bg-blue-50 px-1 text-blue-700">예약금 {deposits}</span>}
       {override && <span className="rounded bg-amber-100 px-1 text-amber-800">날짜 지정</span>}
     </div>
   );

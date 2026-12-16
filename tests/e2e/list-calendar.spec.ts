@@ -172,7 +172,7 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
     });
   });
   await page.goto('/calendar');
-  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('보증금 1');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('예약금 1');
   await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('점유');
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('날짜 지정');
   // No occupancy badge; days without reservations show no "0팀" count or zero branch rows.

@@ -105,9 +105,9 @@ describe('deposit error messages', () => {
     expect(formatApiError(new ApiError(409, 'IDEMPOTENCY_MISMATCH', 'x'))).toContain('처리 중이거나');
     expect(formatApiError(new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'x'))).toContain('처리 중이거나');
     expect(formatApiError(new ApiError(409, 'CONFLICT', 'x', { reason: 'ALREADY_PROCESSED' }))).toBe(
-      '이미 처리된 보증금입니다. 최신 상태를 확인하세요.',
+      '이미 처리된 예약금입니다. 최신 상태를 확인하세요.',
     );
-    expect(formatApiError(new ApiError(409, 'CONFLICT', 'x', { reason: 'INVALID_DEPOSIT_STATE' }))).toContain('보증금 상태');
+    expect(formatApiError(new ApiError(409, 'CONFLICT', 'x', { reason: 'INVALID_DEPOSIT_STATE' }))).toContain('예약금 상태');
     expect(formatApiError(new ApiError(409, 'CONFLICT', 'x'))).toBe('현재 상태에서는 처리할 수 없는 요청입니다.');
   });
 

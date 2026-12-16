@@ -46,7 +46,7 @@ export function DepositStatusDialog({
   const reasonOk = reasonLen >= MIN_REASON;
   const graceOk = kind === 'CANCELLED' || graceChecked;
   const valid = reasonOk && graceOk;
-  const title = kind === 'NO_SHOW' ? '노쇼 확정 + 보증금 승인' : '예약 취소 + 보증금 처리';
+  const title = kind === 'NO_SHOW' ? '노쇼 확정 + 예약금 승인' : '예약 취소 + 예약금 처리';
   const dayLabel = days > 0 ? `D-${days}` : days === 0 ? '당일' : `D+${-days}`;
 
   return (
@@ -142,13 +142,13 @@ export function DepositStatusDialog({
         <>
           <p data-testid="deposit-status-summary" className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-900">
             {kind === 'NO_SHOW' ? '노쇼로 확정하고' : '예약을 취소하고'}{' '}
-            {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 청구 없이 취소합니다.` : `보증금 ${formatUsd(amount)}을 승인(청구)합니다.`} 이 작업은
+            {action === 'VOID' ? `가승인 ${formatUsd(authorized)}을 청구 없이 취소합니다.` : `예약금 ${formatUsd(amount)}을 승인(청구)합니다.`} 이 작업은
             되돌릴 수 없습니다.
           </p>
           <p data-testid="deposit-status-effect" className="rounded-lg bg-red-50 px-3 py-2 text-red-800">
             {kind === 'NO_SHOW'
-              ? '지점·본사 텔레그램 [노쇼]가 즉시 발송됩니다. 승인이 끝나면 고객에게 보증금 승인 메일과 텔레그램 [보증금]이 발송됩니다.'
-              : `고객에게 취소 메일, 지점·본사 텔레그램이 즉시 발송됩니다. 결제사 처리가 끝나면 고객에게 보증금 ${action === 'VOID' ? '해제' : '승인'} 메일과 텔레그램 [보증금]이 발송됩니다.`}
+              ? '지점·본사 텔레그램 [노쇼]가 즉시 발송됩니다. 승인이 끝나면 고객에게 예약금 승인 메일과 텔레그램 [예약금]이 발송됩니다.'
+              : `고객에게 취소 메일, 지점·본사 텔레그램이 즉시 발송됩니다. 결제사 처리가 끝나면 고객에게 예약금 ${action === 'VOID' ? '해제' : '승인'} 메일과 텔레그램 [예약금]이 발송됩니다.`}
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

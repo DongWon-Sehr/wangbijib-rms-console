@@ -39,32 +39,32 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   PROVIDER_CHECK_FAILED: '연동 확인에 실패해 켜지 않았습니다. 서버의 API 키를 확인해 주세요.',
   LAST_PROVIDER: '결제사는 최소 1곳이 켜져 있어야 합니다.',
   REAUTHORIZATION_REQUIRED:
-    '새 날짜가 보증금 승인 유효기간을 넘습니다. 원래 날짜로 두거나, 고객이 관리 링크에서 직접 날짜를 변경(카드 재승인)하도록 안내하세요.',
+    '새 날짜가 예약금 승인 유효기간을 넘습니다. 원래 날짜로 두거나, 고객이 관리 링크에서 직접 날짜를 변경(카드 재승인)하도록 안내하세요.',
   IDEMPOTENCY_MISMATCH: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
   IDEMPOTENCY_IN_PROGRESS: '처리 중이거나 이미 다른 요청으로 처리되었습니다. 상태를 새로고침해 확인하세요.',
   PAYMENT_PROVIDER_ERROR: '결제사 응답 오류입니다. 잠시 후 다시 시도해 주세요.',
-  DEPOSIT_JOB_IN_PROGRESS: '이 보증금의 결제 처리가 아직 진행 중입니다. 완료된 뒤 상태를 새로고침하세요.',
+  DEPOSIT_JOB_IN_PROGRESS: '이 예약금의 결제 처리가 아직 진행 중입니다. 완료된 뒤 상태를 새로고침하세요.',
   HOLIDAY_SYNC_FAILED: '공휴일 동기화에 실패했습니다. 다음 정기 실행에서 자동으로 재시도됩니다.',
   // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제
-  LEGACY_REFUND_NOT_ALLOWED: '환불이 필요한(승인) 상태의 이전 사이트 보증금이 아니어서 환불 완료로 처리할 수 없습니다. 최신 상태를 확인하세요.',
-  LEGACY_REFUND_MANUAL: '이전 사이트(Squarespace) 보증금은 결제사로 환불할 수 없습니다. Squarespace에서 환불한 뒤 [환불 완료 처리]로 기록하세요.',
-  LEGACY_PAID_NOT_ALLOWED: '보증금 결제 대기(레거시 대기) 중인 확정 예약이 아니어서 Squarespace 결제로 기록할 수 없습니다. 최신 상태를 확인하세요.',
+  LEGACY_REFUND_NOT_ALLOWED: '환불이 필요한(승인) 상태의 이전 사이트 예약금이 아니어서 환불 완료로 처리할 수 없습니다. 최신 상태를 확인하세요.',
+  LEGACY_REFUND_MANUAL: '이전 사이트(Squarespace) 예약금은 결제사로 환불할 수 없습니다. Squarespace에서 환불한 뒤 [환불 완료 처리]로 기록하세요.',
+  LEGACY_PAID_NOT_ALLOWED: '예약금 결제 대기(레거시 대기) 중인 확정 예약이 아니어서 Squarespace 결제로 기록할 수 없습니다. 최신 상태를 확인하세요.',
   LEGACY_PAID_CHECKOUT_ACTIVE: '고객이 새 사이트에서 결제를 진행 중이거나 카드가 등록되어 있습니다. 결제 진행 상태를 먼저 확인하세요.',
 };
 
 // `409 CONFLICT` carries the reason in details.reason (reservation-api.md 6.9 deposits, 8.3 users).
 const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
-  ALREADY_PROCESSED: '이미 처리된 보증금입니다. 최신 상태를 확인하세요.',
-  INVALID_DEPOSIT_STATE: '현재 보증금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
+  ALREADY_PROCESSED: '이미 처리된 예약금입니다. 최신 상태를 확인하세요.',
+  INVALID_DEPOSIT_STATE: '현재 예약금 상태에서는 처리할 수 없습니다. 최신 상태를 확인하세요.',
   INVALID_STATUS: '노쇼 확정된 예약만 노쇼 위약금을 승인할 수 있습니다. 최신 상태를 확인하세요.',
   EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
   INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
   SLUG_ALREADY_EXISTS: '이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.',
   // DELETE /admin/reservations/:id (reservation-api.md 6.13)
-  DEPOSIT_HELD: '보증금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다. 먼저 [예약 취소] 또는 [보증금 환불]로 해제하세요.',
-  DEPOSIT_CAPTURED: '받은 보증금이 남아 있어 삭제할 수 없습니다. 전액 [환불] 후 삭제하세요(일부 환불 건은 매출 기록으로 남습니다).',
-  LEGACY_REFUND_REQUIRED: '이전 사이트(Squarespace) 보증금이 환불되지 않아 삭제할 수 없습니다. 환불 후 [환불 완료 처리]를 먼저 하세요.',
-  CHECKOUT_IN_PROGRESS: '고객이 보증금을 결제하는 중이라 삭제할 수 없습니다. 잠시 후 다시 시도하세요.',
+  DEPOSIT_HELD: '예약금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다. 먼저 [예약 취소] 또는 [예약금 환불]로 해제하세요.',
+  DEPOSIT_CAPTURED: '받은 예약금이 남아 있어 삭제할 수 없습니다. 전액 [환불] 후 삭제하세요(일부 환불 건은 매출 기록으로 남습니다).',
+  LEGACY_REFUND_REQUIRED: '이전 사이트(Squarespace) 예약금이 환불되지 않아 삭제할 수 없습니다. 환불 후 [환불 완료 처리]를 먼저 하세요.',
+  CHECKOUT_IN_PROGRESS: '고객이 예약금을 결제하는 중이라 삭제할 수 없습니다. 잠시 후 다시 시도하세요.',
 };
 
 /** Only 401/403 end the session; 429, 5xx and network errors keep it (the session check retries). */

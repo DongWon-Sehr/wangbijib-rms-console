@@ -200,7 +200,7 @@ test('create modal: no defaults, gated submit, slot dropdown, booking-style emai
   await page.goto('/reservations');
   await page.getByTestId('open-create-btn').click();
   const modal = page.getByTestId('create-reservation-modal');
-  await expect(modal).toContainText('보증금이 적용되지 않습니다');
+  await expect(modal).toContainText('예약금이 적용되지 않습니다');
   const submit = page.getByTestId('submit-create-btn');
   // No defaults: branch "선택 없음", empty date/pax/phone, time waits for branch + date.
   await expect(page.getByTestId('create-branch-select')).toHaveText('선택 없음');

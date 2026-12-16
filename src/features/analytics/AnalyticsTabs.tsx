@@ -10,7 +10,7 @@ import { Spinner } from '../../components/ui/Spinner';
 const AnalyticsPage = lazy(() => import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 
 const TABS = [
-  { path: 'deposits', label: '예약 보증금' },
+  { path: 'deposits', label: '예약금' },
   { path: 'card-payments', label: '해외 카드 결제' },
 ];
 const FRAME_CHECK_TICKS = 100; // x 100 ms = 10 s, only reached when the frame never finishes loading
