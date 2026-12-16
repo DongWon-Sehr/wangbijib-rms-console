@@ -123,12 +123,14 @@ export function ReservationDrawer({
 
   const d = detailQuery.data;
 
-  // Auto mark-read when opening an unread reservation
+  // Mark read on every open and on every change seen while open (read already or not): read_at moves forward,
+  // which clears the newer header 예약 알림 items for this reservation.
   useEffect(() => {
-    if (!d || d.isRead || markedRef.current === d.id) return;
-    markedRef.current = d.id;
+    if (!reservationId) markedRef.current = null;
+    if (!d || markedRef.current === `${d.id}:${d.version}`) return;
+    markedRef.current = `${d.id}:${d.version}`;
     markRead.mutate(d.id);
-  }, [d, markRead]);
+  }, [reservationId, d, markRead]);
 
   function syncEditForm(src: NonNullable<typeof d>) {
     setReservedDate(src.reservedDate);

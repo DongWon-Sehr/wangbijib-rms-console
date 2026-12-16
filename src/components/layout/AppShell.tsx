@@ -23,7 +23,6 @@ import {
   useClearNotifications,
   useDismissNotification,
   useLogout,
-  useMarkActivitySeen,
   useNotificationCounts,
   useNotificationItems,
   type AdminMe,
@@ -65,7 +64,9 @@ function menuPosition(anchor: HTMLElement): CSSProperties {
 }
 
 const COLLAPSE_KEY = 'console-gnb-collapsed';
-const TITLE_COUNT = /^\(\d+\) /;
+const TITLE_COUNT = /^\(\d+\+?\) /;
+// The 예약 알림 panel lists the latest 20; a larger unread count shows as `20+`.
+const ACTIVITY_SHOWN = 20;
 
 const CHANGE_BADGE: Record<'CREATED' | 'UPDATED' | 'CANCELLED', { text: string; cls: string }> = {
   CREATED: { text: '신규', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
@@ -171,7 +172,6 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const countsQuery = useNotificationCounts(true);
   const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
   const activityQuery = useActivityFeed(true);
-  const markSeen = useMarkActivitySeen();
   const dismiss = useDismissNotification();
   const clearAll = useClearNotifications();
   const [clearConfirm, setClearConfirm] = useState<'items' | 'activity' | null>(null);
@@ -201,14 +201,6 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     navigate('/login', { replace: true });
   }
 
-  function toggleActivity(anchor: HTMLElement) {
-    const opening = openMenu !== 'activity';
-    toggleMenu('activity', anchor);
-    if (opening && (activityQuery.data?.unreadCount ?? 0) > 0) {
-      markSeen.mutate();
-    }
-  }
-
   // One nav tree for both layouts: a horizontal scroller in the mobile top bar, a vertical list in the md+ sidebar.
   const navClass = ({ isActive }: { isActive: boolean }) =>
     `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-3.5 sm:text-sm md:w-full ${
@@ -219,14 +211,19 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     'relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50';
 
   const bellBadge = countsQuery.data?.totalBadgeCount ?? 0;
-  const activityBadge = activityQuery.data?.unreadCount ?? 0;
+  // Unread 예약 알림 (not opened since the event). The API stops counting at 21, shown as `20+`.
+  const activityUnread = activityQuery.data?.unreadCount ?? 0;
+  const activityOver = activityUnread > ACTIVITY_SHOWN;
+  const activityBadge = activityOver ? `${ACTIVITY_SHOWN}+` : String(activityUnread);
 
-  // Tab title shows the same numbers as the two header badges: `(N) 왕비집 …`; plain again at 0 and on logout/unmount.
-  const alertTotal = bellBadge + activityBadge;
+  // Tab title shows the same numbers as the two header badges: `(N) 왕비집 …` (`(N+)` past 20 예약 알림);
+  // plain again at 0 and on logout/unmount.
+  const alertTotal = bellBadge + Math.min(activityUnread, ACTIVITY_SHOWN);
+  const alertLabel = `${alertTotal}${activityOver ? '+' : ''}`;
   useEffect(() => {
     const base = document.title.replace(TITLE_COUNT, '');
-    document.title = alertTotal > 0 ? `(${alertTotal}) ${base}` : base;
-  }, [alertTotal]);
+    document.title = alertTotal > 0 ? `(${alertLabel}) ${base}` : base;
+  }, [alertTotal, alertLabel]);
   useEffect(() => () => void (document.title = document.title.replace(TITLE_COUNT, '')), []);
 
   const panelHeader = (title: string, feed: 'items' | 'activity', hasItems: boolean, note?: ReactNode) => (
@@ -337,15 +334,18 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <div className="relative">
               <button
                 type="button"
-                onClick={(e) => toggleActivity(e.currentTarget)}
+                onClick={(e) => toggleMenu('activity', e.currentTarget)}
                 aria-label="예약 알림 피드"
                 data-testid="activity-feed-btn"
                 className={iconBtn}
               >
                 <Bell className="h-4 w-4" />
-                {activityBadge > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
-                    {activityBadge > 99 ? '99+' : activityBadge}
+                {activityUnread > 0 && (
+                  <span
+                    data-testid="activity-badge"
+                    className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                  >
+                    {activityBadge}
                   </span>
                 )}
               </button>
@@ -362,7 +362,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
                     ) : (
                       activityQuery.data.items.map((item) => (
-                        <div key={item.id} className="relative">
+                        <div key={item.id} className="relative" data-testid="activity-item" data-read={item.isRead}>
                         <button
                           type="button"
                           onClick={() => {
@@ -371,9 +371,19 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                               item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
                             );
                           }}
-                          className="block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
+                          className={`block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50 ${
+                            item.isRead ? 'opacity-60' : ''
+                          }`}
                         >
                           <div className="flex items-start gap-2">
+                            {!item.isRead && (
+                              <span
+                                data-testid="activity-unread-dot"
+                                role="img"
+                                aria-label="읽지 않음"
+                                className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600"
+                              />
+                            )}
                             <span
                               data-testid="activity-change-badge"
                               className={`mt-0.5 shrink-0 rounded-md border px-1.5 py-px text-xs font-bold ${changeBadge(item.changeType).cls}`}

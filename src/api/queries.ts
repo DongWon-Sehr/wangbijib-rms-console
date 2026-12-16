@@ -168,7 +168,11 @@ export function useMarkReservationRead() {
     },
     onSuccess: (_data, id) => {
       void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
-      void qc.invalidateQueries({ queryKey: queryKeys.reservation(id) });
+      // Patch, not refetch: the drawer reads again after each change, and a refetch would drop the one-off
+      // `depositProcessing` the status/deposit response just put in the cache.
+      qc.setQueryData(queryKeys.reservation(id), (old: { isRead: boolean } | undefined) => old && { ...old, isRead: true });
+      // The header 예약 알림 read state and badge follow reservation reads.
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
     },
   });
 }
@@ -186,6 +190,7 @@ export function useMarkAllReservationsRead() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'reservation'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
     },
   });
 }
@@ -310,19 +315,6 @@ export function useActivityFeed(enabled = true) {
         params: { query: { limit: 20 } },
       });
       return unwrap(res).data;
-    },
-  });
-}
-
-export function useMarkActivitySeen() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      const res = await apiClient.POST('/api/v1/admin/notifications/activity/seen');
-      if (!res.response.ok) throw new Error('활동 피드 확인 처리에 실패했습니다.');
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
     },
   });
 }
