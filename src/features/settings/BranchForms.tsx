@@ -87,7 +87,6 @@ export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void
               displayOrder: optInt('displayOrder'),
               maxPax: optInt('maxPax'),
               bookingMode: String(fd.get('bookingMode')),
-              holidayUsesSundayHours: fd.get('holidayUsesSundayHours') === 'on',
             }),
           })
             .then(onCreated)
@@ -141,10 +140,6 @@ export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void
             <input type="number" name="maxPax" min={0} max={79} className={input} />
           </label>
         </div>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="holidayUsesSundayHours" className="h-4 w-4 accent-[#8B2635]" />
-          <span>공휴일 일요일 영업시간 적용</span>
-        </label>
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
           등록하면 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 만들어집니다. 영업시간·슬롯·지점 소개를 확인한 뒤 노출 상태를 바꾸세요.
         </p>
