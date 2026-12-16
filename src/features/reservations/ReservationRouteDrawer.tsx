@@ -22,7 +22,8 @@ export function ReservationRouteDrawer({ me }: { me: AdminMe }) {
     [branchesQuery.data, can],
   );
 
-  function close() {
+  function close(message?: string) {
+    if (message) setToast(message);
     // List filters live in the query string; carry it back when the drawer was opened from the list.
     navigate(background ?? { pathname: '/reservations', search: location.search });
   }

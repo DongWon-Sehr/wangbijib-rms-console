@@ -40,6 +40,7 @@ import { SendTemplateDialog } from './SendTemplateDialog';
 import { SlotSelect } from './SlotSelect';
 import { NotificationLogTimeline } from './NotificationLogTimeline';
 import { LegacyTransitionBox } from './LegacyTransitionBox';
+import { DeleteReservationAction } from './DeleteReservationDialog';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -47,7 +48,8 @@ interface ReservationDrawerProps {
   reservationId: string | null;
   me: AdminMe;
   branches: PublicBranch[];
-  onClose: () => void;
+  /** `toast`: message shown after the drawer closed (e.g. the reservation was deleted). */
+  onClose: (toast?: string) => void;
   onSelectReservation: (id: string) => void;
 }
 
@@ -971,6 +973,17 @@ export function ReservationDrawer({
                       onFailure={handleDepositFailure}
                       onRefresh={() => void detailQuery.refetch()}
                     />
+                    {can.isAdmin && (
+                      <DeleteReservationAction
+                        d={d}
+                        onDeleted={() => {
+                          releaseGuard();
+                          setEditing(false);
+                          setTransferring(false);
+                          onClose(`예약 ${d.reservationCode} 을(를) 삭제했습니다.`);
+                        }}
+                      />
+                    )}
                   </section>
                 </div>
               )}
