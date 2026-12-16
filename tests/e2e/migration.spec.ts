@@ -26,6 +26,8 @@ const result = (mode: 'preview' | 'apply', inserted: number, existing: number, k
   depositCorrections: [{ id: ID_B, reservationCode: 'WBJ-LEG001', branch: 'myeongdong-central', visitDate: '2026-12-28', amount: 120 }],
   pastVisitDepositConfirm: 3,
   privateNoteMarkers: existing ? [{ id: ID_B, reservationCode: 'WBJ-LEG001' }, { id: ID_KRW, reservationCode: 'WBJ-LEG002' }] : [],
+  legacyDepositPending: existing ? [] : [{ id: ID_KRW, reservationCode: 'WBJ-LEG003', branch: 'myeongdong-central', visitDate: '2027-01-20', amount: 100, existing: false }],
+  legacyDepositManual: existing ? [] : [{ id: ID_PAX, reservationCode: 'WBJ-LEG004', branch: 'myeongdong-central', visitDate: '2026-12-25', reason: 'DEADLINE_PASSED' }],
 });
 
 /** Stateful mock: apply inserts once, so a re-run reports inserted 0 / existing N.
@@ -91,6 +93,9 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await expect(preview.getByTestId('migration-captured-corrections')).toContainText('$120.00');
   await expect(preview.getByTestId('migration-past-confirm')).toContainText('확정(confirm) 행 3건은 변경하지 않습니다');
   await expect(preview.getByTestId('migration-private-note-markers')).toContainText('추가할 기존 예약 0건');
+  await expect(preview.getByTestId('migration-legacy-pending')).toContainText('결제 링크 메일 발송 예정 (1건)');
+  await expect(preview.getByTestId('migration-legacy-pending')).toContainText('WBJ-LEG003');
+  await expect(preview.getByTestId('migration-legacy-manual')).toContainText('결제 기한 지남');
   expect(bodies[0]).toEqual({ mode: 'preview', csv: CSV + 'row' });
   expect(page.url()).not.toContain('row');
 
@@ -129,6 +134,8 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await expect(page.getByTestId('migration-confirm-pax')).toContainText('1건');
   await expect(page.getByTestId('migration-confirm-captured')).toContainText('1건의 보증금을 승인(환불 필요)으로 보정');
   await expect(page.getByTestId('migration-confirm-markers')).toHaveCount(0); // nothing to mark on a first import
+  await expect(page.getByTestId('migration-confirm-legacy-pending')).toContainText('1건을 레거시 대기로 바꾸고');
+  await expect(page.getByTestId('migration-confirm-legacy-manual')).toContainText('1건은 메일 없이');
   await page.getByTestId('migration-confirm-apply').click();
   await expect(page.getByTestId('migration-confirm')).toHaveCount(0);
   await expect(page.getByTestId('migration-result-apply').getByTestId('migration-stat-inserted')).toContainText('5');
@@ -147,6 +154,7 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   // Re-upload: existing reservations without the private-note marker get it once.
   await expect(rerun.getByTestId('migration-private-note-markers')).toContainText('[이관] 레거시 예약');
   await expect(rerun.getByTestId('migration-private-note-markers')).toContainText('추가할 기존 예약 2건');
+  await expect(rerun.getByTestId('migration-legacy-pending')).toHaveCount(0); // converted once only
 });
 
 test('missing columns error lists the column names', async ({ page }) => {
