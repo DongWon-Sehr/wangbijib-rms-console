@@ -1,7 +1,8 @@
 // Ported from the AS-IS admin (wangbijib-rms-admin javascript.html: generateKakaoMessageData).
 
 export interface KakaoReservation {
-  id: string;
+  /** Guest-facing WBJ-… code, same label the Telegram notice uses. */
+  reservationCode: string;
   status: string;
   /** Bumped by every guest/admin change (edit, status, cancel, pax, email correction); 1 = untouched since creation. */
   version: number;
@@ -41,6 +42,6 @@ export function buildKakaoShareText(r: KakaoReservation): string {
   if (r.notes) body += `- 고객메모:\n${r.notes}\n`;
   if (r.internalNotes) body += `- 관리자메모:\n${r.internalNotes}\n`;
   body += `- 이메일: ${r.guestEmail}\n`;
-  body += `\n- 예약ID: ${r.id}\n`;
+  body += `\n- 예약번호: ${r.reservationCode}\n`;
   return `${kakaoTitle(r, branch)}\n\n${body.trim()}`;
 }

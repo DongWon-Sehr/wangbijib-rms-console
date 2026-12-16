@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildKakaoShareText } from '../../src/features/reservations/kakaoShare';
 
 const base = {
-  id: '11111111-1111-4111-8111-111111111111',
+  reservationCode: 'WBJ-8K3P2M',
   status: 'CONFIRMED',
   version: 2,
   branchNameKo: '왕비집 명동중앙점',
@@ -28,7 +28,7 @@ describe('buildKakaoShareText (AS-IS format)', () => {
         '케이크 보관',
         '- 이메일: jane@example.com',
         '',
-        `- 예약ID: ${base.id}`,
+        `- 예약번호: ${base.reservationCode}`,
       ].join('\n'),
     );
   });
@@ -37,7 +37,7 @@ describe('buildKakaoShareText (AS-IS format)', () => {
     const text = buildKakaoShareText({ ...base, status: 'CANCELLED', notes: null, internalNotes: '' });
     expect(text.startsWith('🔴 [취소] 명동중앙점 예약알림\n\n- 방문일: 01/05 09:30\n')).toBe(true);
     expect(text).not.toContain('메모');
-    expect(text.endsWith(`- 이메일: jane@example.com\n\n- 예약ID: ${base.id}`)).toBe(true);
+    expect(text.endsWith(`- 이메일: jane@example.com\n\n- 예약번호: ${base.reservationCode}`)).toBe(true);
   });
 });
 

@@ -647,7 +647,7 @@ test('legacy (Squarespace) CAPTURED, ADMIN: 환불 필요 badge, no PayPal refun
     return (w.__kakaoArgs ?? w.__shared)?.text ?? null;
   });
   await expect.poll(async () => (await alert.count()) > 0 || (await sent()) !== null).toBe(true);
-  const kakaoText = `🟡 [변경] 명동중앙점 예약알림\n\n- 방문일: 12/24 18:00\n- 이름: Jane Doe\n- 인원: 22\n- 고객메모:\nWindow seat\n- 관리자메모:\nVIP\n- 이메일: jane@example.com\n\n- 예약ID: ${RES_1}`;
+  const kakaoText = `🟡 [변경] 명동중앙점 예약알림\n\n- 방문일: 12/24 18:00\n- 이름: Jane Doe\n- 인원: 22\n- 고객메모:\nWindow seat\n- 관리자메모:\nVIP\n- 이메일: jane@example.com\n\n- 예약번호: WBJ-8K3P2M`;
   if ((await alert.count()) > 0) {
     await expect(alert).toContainText('VITE_KAKAO_JS_KEY');
     expect(sdkReqs).toHaveLength(0);
