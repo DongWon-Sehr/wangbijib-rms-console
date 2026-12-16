@@ -167,12 +167,16 @@ export function useMarkReservationRead() {
       return unwrap(res).data;
     },
     onSuccess: (_data, id) => {
-      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      // Cancel first: on a fresh load (Telegram deep link) the first list/feed load can still be in flight, sent
+      // before this read, and an invalidate would only join it (React Query does not restart a fetch with no data yet).
+      const refetch = (queryKey: readonly unknown[]) =>
+        void qc.cancelQueries({ queryKey }).then(() => qc.invalidateQueries({ queryKey }));
+      refetch(['admin', 'reservations']);
       // Patch, not refetch: the drawer reads again after each change, and a refetch would drop the one-off
       // `depositProcessing` the status/deposit response just put in the cache.
       qc.setQueryData(queryKeys.reservation(id), (old: { isRead: boolean } | undefined) => old && { ...old, isRead: true });
       // The header 예약 알림 read state and badge follow reservation reads.
-      void qc.invalidateQueries({ queryKey: ['admin', 'notifications', 'activity'] });
+      refetch(['admin', 'notifications', 'activity']);
     },
   });
 }
