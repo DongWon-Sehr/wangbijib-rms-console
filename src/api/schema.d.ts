@@ -2228,6 +2228,7 @@ export interface paths {
                                 counts: {
                                     bouncedEmails: number;
                                     failedTelegram: number;
+                                    unpaidDeposits: number;
                                     pendingApprovalUsers: number;
                                 };
                             };
@@ -2255,7 +2256,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    category?: "bouncedEmails" | "failedTelegram" | "pendingApprovalUsers";
+                    category?: "bouncedEmails" | "failedTelegram" | "unpaidDeposits" | "pendingApprovalUsers";
                     limit?: number;
                 };
                 header?: never;
@@ -2275,7 +2276,7 @@ export interface paths {
                                 items: {
                                     id: string;
                                     /** @enum {string} */
-                                    category: "bouncedEmails" | "failedTelegram" | "pendingApprovalUsers";
+                                    category: "bouncedEmails" | "failedTelegram" | "unpaidDeposits" | "pendingApprovalUsers";
                                     reservationId: string | null;
                                     reservationCode: string | null;
                                     branchId: string | null;
