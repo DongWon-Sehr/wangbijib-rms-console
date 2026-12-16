@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.84
-**최근작성일:** 2026.12.16 12:49:11
+**버전:** Draft 0.85
+**최근작성일:** 2026.12.16 13:09:06
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -21,7 +21,7 @@
 |---|---|---|
 | **계승** | 예약 통합 리스트 및 다중 필터 | 검색, 지점 멀티셀렉트, 날짜(`방문일` / `예약요청일(createdAt)`), 상태(4종 — `방문완료` 포함), 보증금, 이슈(이메일 오류) 필터, 상태 배지 표시(변경은 상세 드로어), 사용자별 개인 미열람 `NEW` 배지(`reservation_reads`, 레거시 `N` 배지와 같은 모양)·`전체 읽음`, 모바일 반응형 카드 뷰 |
 | **계승** | GNB 실시간 알림(Bell) & 실시간 푸시 | Fastify SSE(`GET /api/v1/admin/events`) 기반 1초 이내 자동 리페치 + 변경 행 하이라이트(+ 창 포커스 리페치, 수동 새로고침 버튼 없음), 경량 배지(`GET /admin/notifications/counts`) 및 클릭 시 지연 로딩(`GET /admin/notifications/items`) — 3종 이슈(이메일 오류·텔레그램 실패·가입승인대기) |
-| **신규** | 예약 알림 피드 | 헤더 `예약 알림` 활동 피드(`GET /admin/notifications/activity`) — 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함) 최신순, 사용자별 미확인 배지(`admin_users.activity_feed_seen_at`) |
+| **신규** | 예약 알림 피드 | 헤더 `예약 알림` 활동 피드(`GET /admin/notifications/activity`) — 할당 지점의 예약 생성·변경·취소(고객 셀프 변경·결제 관련 취소 포함) 최신순, 사용자별 안 읽음 배지(본인 예약 읽음 `reservation_reads` 기준, v0.20.0) |
 | **계승** | 예약 상세·수정 및 3종 메모 | 자체 드로어(데스크톱 우측 드로어 / 모바일 전체 화면) + 공용 `ModalFrame` `Dialog`, 고객 요청(`notes`, 읽기 전용), 매장 공유(`internalNotes`, 텔레그램 알림 포함), 비공개 메모(`privateNotes`, 콘솔 전용·텔레그램 비공개) 구분 |
 | **계승** | 이메일 오타 교정 및 템플릿 메일 | API 제공 오타 도메인 추천(`suggestedEmail`)·주소 변경 시 **관리 토큰 재발급(회전)** + 확정메일 재발송, 직원 수동 템플릿(명시적 `requiresAltBranch` 토글) 메일 발송 및 `확정 메일 재발송` 옵션 *(자동 발송 메일 문구는 DB(`mail_templates.system_code`) 한 곳에만 있음 — 콘솔 `설정 > 메일 템플릿` 에서 `ADMIN` 이 제목·본문만 수정, 삭제 불가)* |
 | **계승** | 지점별 슬롯 목록·날짜 지정 오버라이드 | 지점 슬롯 목록(`slot_defaults`) 기반 시간대×지점 피벗 테이블, 기본 슬롯(지점별 10분 단위 시간대 추가·삭제, `capacity >= 0` 숫자, 기본 `1`, `0` = 마감, `선택 지점에 일괄 적용`), 단일· **다중 날짜(`dates: string[]`)** 오버라이드(`capacity` `1` 열림 / `0` 임시 마감, `capacity: null`로 해제 시 행 삭제 후 기본값 복귀) |
@@ -106,13 +106,13 @@
   - **역할 라벨:** `ADMIN` `관리자`(기존 `최고관리자`), 슈퍼 관리자 `슈퍼관리자`, `MANAGER` `지점관리자`, `VIEWER` `열람전용`(`src/features/auth/roles.ts`).
   - **유틸리티 (알림·연결 상태):**
     1. **실시간 연결 상태(SSE), 수동 새로고침 없음:** 화면은 푸시로만 갱신하므로 헤더·예약 목록의 수동 새로고침 버튼은 두지 않는다(2026.12.06 사용자 결정 — 활동 로그 화면의 `새로고침` 아이콘 버튼만 예외). `useAdminEvents()` SSE 훅(`GET /api/v1/admin/events`) 연결 상태는 연결됨일 때 아무것도 표시하지 않고, 문제가 있을 때만 헤더 우측에 상태 점(`role="status"`, 툴팁 안내)을 띄운다(연결 중·재연결 중 주황 / 연결 제한 빨강 — 스트림이 HTTP 오류(`401`, 세션당 5개 초과 `429 RATE_LIMITED`)로 닫힌 상태. 세션을 재확인(`401`이면 `/login`)하고 60초 뒤 재연결을 시도한다). 끊겼다가 다시 연결되면(다른 탭이 연결을 넘겨받은 경우 포함, 처음 연결은 제외) 끊긴 동안의 이벤트는 다시 오지 않으므로 `['admin']` 쿼리 전체를 한 번 다시 불러온다(v0.15.0, 서버 재시작·배포 뒤 화면이 낡은 채 남지 않게), 서버 이벤트 수신 시 **1초 이내** 관련 TanStack Query 키를 자동 리페치하고 변경된 예약 행·카드·캘린더 칩을 하이라이트한다(5.3절 5항). `refetchOnWindowFocus: true`를 보조 안전망으로 병행한다(주기 폴링 없음). 헤더 아이콘은 예약 알림 피드 = 종(`Bell`, 초록 배지), 이슈 알림 = 경고 삼각형(`TriangleAlert`, 브랜드색 배지)이다.
-    2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity` + `POST /admin/notifications/activity/seen`):** 이슈 Bell과 별도의 헤더 아이콘.
+    2. **예약 알림 피드 (`ActivityFeed`, `GET /admin/notifications/activity`):** 이슈 Bell과 별도의 헤더 아이콘.
        - 할당 지점(`ADMIN`은 전 지점)의 예약 생성·변경·취소 이벤트(고객 셀프 변경, 결제 관련 취소 포함)를 최신순으로 표시한다. 서버는 `activity_logs`의 `RESERVATION_CREATE` / `RESERVATION_UPDATE` / `RESERVATION_STATUS_CHANGE` / `RESERVATION_CANCEL` / `RESERVATION_TRANSFER` 액션을 지점 범위로 조회하며, API는 `?limit=&before=` 커서를 지원하지만 콘솔은 최근 20건(`limit=20`, 패널 머리글 `최근 20건`)만 불러오며 더 보기는 쓰지 않는다(더 보기 — 구현 예정). 지점 이동은 별도 표시 없이 서버가 내려 준 `신규`/`변경`/`취소` 항목으로 보인다(전용 `지점 이동` 표시 — 구현 예정).
        - 각 항목: 변경 유형 배지(`changeType` — `CREATED` → `신규` 초록 / `UPDATED` → `변경` 주황 / `CANCELLED` → `취소` 빨강), 예약번호·고객명·지점·방문일시 요약, 수행 주체(`actorType` — `GUEST` 고객 / `ADMIN` 관리자 / `SYSTEM` 시스템 / `WEBHOOK` 결제), 발생 시각. 클릭 시 예약 상세 드로어(`/reservations/:id`)로 이동한다.
        - *(현재 구현: 발생 시각은 KST로 변환해 오늘(KST) 항목은 `HH:mm`, 그 외는 `MM/DD HH:mm`으로 표시한다(`formatKstFeedTime`, UTC 원문 `slice` 금지). 요약은 13px(`sm+` 14px), 주체·지점·시각 메타 줄은 12px.)*
        - **지우기·전체 비우기 (v0.15.0, API 0.13.0):** `예약 알림`·`이슈 알림` 두 팝오버 모두 항목 오른쪽 위 `✕`(`aria-label` `<요약> 알림 지우기`, 회색 — 테마색 미사용)로 1건을 지우고(`DELETE /admin/notifications/activity/:id`·`DELETE /admin/notifications/items/:id`, 이슈 항목은 `id` 그대로 `bounce:…`·`tg:…`·`user:…`), 머리글 오른쪽 `전체 비우기` 텍스트 버튼은 확인 `Dialog`(`이슈 알림을/예약 알림을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.`, `[취소]`·`[비우기]`) 후 `POST .../items/clear`·`POST .../activity/clear` 를 부른다. 로그인한 직원 본인 화면에서만 지워지고 원본 데이터·다른 직원 화면은 그대로이며, 배지 수도 함께 줄고 이후 새 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 사용자 관리의 승인 대기 목록에는 그대로 남는다. 실패하면 머리글 아래 `알림을 지우지 못했습니다. 다시 시도하세요.`(`role="alert"`).
-       - **탭 제목 알림 수 (v0.15.0):** 브라우저 탭 제목 앞에 두 헤더 배지 수의 합(`예약 알림` 미확인 `unreadCount` + `이슈 알림` `totalBadgeCount`)을 `(N) ` 으로 붙인다(예: `(3) Wangbijib RMS — 관리자 콘솔`, 개발 환경은 `(3) [DEV] Wangbijib RMS — 관리자 콘솔`). 0이면 붙이지 않고, 쿼리·SSE 갱신과 지우기·전체 비우기에 맞춰 바로 바뀌며, 로그아웃(콘솔 화면 해제) 시 원래 제목으로 돌린다.
-       - **사용자별 미확인 배지:** `admin_users.activity_feed_seen_at` 이후 항목 수를 배지로 표시하며, 피드를 열면 `POST .../activity/seen`(`seen_at = NOW()`)을 호출해 배지를 비운다. SSE `RESERVATION_CHANGED` 수신 시 피드 쿼리를 리페치한다.
+       - **탭 제목 알림 수 (v0.15.0):** 브라우저 탭 제목 앞에 두 헤더 배지 수의 합(`예약 알림` 안 읽음 `unreadCount` + `이슈 알림` `totalBadgeCount`)을 `(N) ` 으로 붙인다(예: `(3) Wangbijib RMS — 관리자 콘솔`, 개발 환경은 `(3) [DEV] Wangbijib RMS — 관리자 콘솔`). `예약 알림` 이 20건을 넘으면 20으로 더하고 `+` 를 붙인다(예: `(20+) …`, 이슈 3건이면 `(23+) …`, v0.20.0). 0이면 붙이지 않고, 쿼리·SSE 갱신과 지우기·전체 비우기에 맞춰 바로 바뀌며, 로그아웃(콘솔 화면 해제) 시 원래 제목으로 돌린다.
+       - **읽음·안 읽음 = 예약 읽음 (v0.20.0, API 0.18.0):** 항목의 읽음 여부는 API 가 내려 주는 `isRead`(본인이 그 이벤트 이후 해당 예약을 열었는지 — `reservation_reads.read_at` 기준, 이미 읽은 예약도 새 변경이 생기면 그 항목은 다시 안 읽음, 본인이 한 변경은 읽음)를 따른다. 안 읽은 항목은 요약 왼쪽에 초록 점(`aria-label` `읽지 않음`, 배지와 같은 `emerald-600` — 테마색 미사용), 읽은 항목은 흐리게(`opacity-60`) 그대로 목록에 남는다. 초록 배지는 `unreadCount`(숨김·비우기·지점 범위 적용, 받은 20건 안이 아니라 전체 기준, API 가 21에서 멈춤)이며 20 초과면 `20+`. 패널을 여는 것만으로는 배지를 비우지 않는다(이전 `POST .../activity/seen` 방식 삭제). 예약 상세 드로어가 읽음 호출(`POST /admin/reservations/:id/read`)을 보내면 — 열 때마다, 열어 둔 동안 예약 `version` 이 바뀔 때마다(이미 읽은 예약 포함) — 또는 목록 `전체 읽음` 이 성공하면 피드 쿼리를 다시 불러와 배지·점·탭 제목이 바로 바뀐다. SSE `RESERVATION_CHANGED` 수신 시에도 리페치하고, 같은 계정의 다른 탭은 창 포커스 리페치로 맞춘다(읽음은 본인 전용이라 SSE 이벤트가 없음).
     3. **실시간 알림(Bell) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
        - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 3종 미결 이슈 요약 리스트를 표시한다(방문 임박은 수동 카톡 안내 시절의 누락 방지용이라 텔레그램 자동 알림 도입 후 제거). 각 항목은 왼쪽 종류 배지(`반송` 장미·`텔레그램` 호박·`승인 대기` 보라) + 첫 줄 이름(고객·가입자) + 둘째 줄 세부(이메일·예약번호·지점)로, 각 줄은 줄바꿈 없이 말줄임(전체 문구는 툴팁)한다. 헤더에는 총 건수만 표시하고, `승인 대기` 는 설정 → 사용자(대기) 탭으로 이동한다. *(결제 대기 임시 점유(`PENDING_PAYMENT`)·결제 미완료(`EXPIRED`) 예약은 Bell 배지·드롭다운을 포함한 직원 화면 어디에도 노출하지 않는다 — 아래 예약 목록 상태 필터 참고.)*
@@ -216,7 +216,7 @@
 - **데스크톱 표 정렬 (현재 구현):** 머리글(`th`)은 모두 가운데 정렬한다. 셀은 짧은 값인 NO.·방문 일시·지점·인원·상태·예약금·예약요청일을 가운데 정렬하고, 길이가 들쭉날쭉하고 말줄임되는 고객명(+예약번호·`중복` 배지)·이메일(+복사 버튼)·메모 3종은 읽기 쉽도록 왼쪽 정렬을 유지한다.
 - **행 클릭 및 개인 읽음 처리 (`reservation_reads`):** 행(또는 모바일 카드) 클릭 시 예약 상세 드로어(`ReservationDrawer`)를 연다. 현재 로그인 사용자 기준 미열람(`isRead === false`) 상태이면 **`ADMIN`, `MANAGER`, `VIEWER` 모든 역할에서** `POST /admin/reservations/:id/read`를 호출해 해당 직원의 개인 읽음 상태만 갱신한다. 각 직원은 자신만의 독립된 읽음 상태를 가지므로 다른 직원의 미열람 배지에 영향을 주지 않으며, `VIEWER`는 개인 읽음 표시 외의 모든 공유 데이터 수정·발송 액션이 여전히 차단된다.
 - **미열람 `NEW` 배지 (현재 구현):** 본인 미열람(`isRead === false`) 예약은 데스크톱 표와 모바일 카드 모두 예약번호 바로 오른쪽에 `NEW` 배지를 붙인다. 모양은 레거시 어드민(`ViewList.html`)의 `N` 배지와 같다 — 빨간 바탕(`bg-red-500`)·흰 글씨·`10px` 굵은 글씨·작은 둥근 모서리, 깜빡임(`animate-pulse`)은 동작 줄이기 설정이 없을 때만. 레거시 `N` 과 같은 뜻이라 직원이 익숙한 빨간색을 그대로 쓰고, 브랜드색(`#8B2635`, 액션 버튼 전용)과 연한 바탕의 `중복`(보라)·`반송`(장미) 배지와는 진한 단색이라 구분된다. 화면 읽기 프로그램에는 `읽지 않은 예약`(`aria-label`·`title`)으로 읽힌다. 예전의 브랜드색 점·노란 행 배경·카드 테두리 강조는 없앴다.
-- **`전체 읽음` (현재 구현):** 현재 목록에 안 읽은 행이 있을 때만 툴바 오른쪽(총 건수 앞)에 흰 바탕 보조 버튼 **`[전체 읽음]`** 이 보인다. 누르면 확인 창(`ModalFrame`, 알림 `전체 비우기` 와 같은 형식)이 뜨고, 확인하면 `POST /admin/reservations/read-all` 을 지점 필터(`branchIds`, 전체 선택이면 생략)와 함께 보낸다. 날짜·검색 등 다른 필터와 관계없이 그 지점들의 안 읽은 예약 전체가 본인 계정에서만 읽음으로 바뀐다(확인 창에 안내). 성공하면 목록·상세 쿼리를 다시 불러온다. 헤더 알림 배지·탭 제목 숫자는 읽음 상태와 무관해 건드리지 않는다.
+- **`전체 읽음` (현재 구현):** 현재 목록에 안 읽은 행이 있을 때만 툴바 오른쪽(총 건수 앞)에 흰 바탕 보조 버튼 **`[전체 읽음]`** 이 보인다. 누르면 확인 창(`ModalFrame`, 알림 `전체 비우기` 와 같은 형식)이 뜨고, 확인하면 `POST /admin/reservations/read-all` 을 지점 필터(`branchIds`, 전체 선택이면 생략)와 함께 보낸다. 날짜·검색 등 다른 필터와 관계없이 그 지점들의 안 읽은 예약 전체가 본인 계정에서만 읽음으로 바뀐다(확인 창에 안내). 성공하면 목록·상세 쿼리와 헤더 `예약 알림` 피드를 다시 불러온다 — 그 지점들의 예약 알림이 읽음이 되어 배지·탭 제목 숫자도 줄어든다(v0.20.0).
 - **모바일 반응형 카드 뷰:** 매장 직원이 텔레그램 자동 알림 수신 후 모바일·태블릿에서 바로 예약을 점검·응대할 수 있도록 `< md` 화면에서는 카드 레이아웃으로 전환해 방문일시·지점·고객명·인원·상태·보증금·이슈 배지를 한눈에 표시한다. 최신 데이터 동기화는 SSE 실시간 푸시으로 처리한다.
 
 ---
@@ -686,7 +686,7 @@ export const queryKeys = {
 | 본사 텔레그램 채널 수정 (`PATCH /admin/telegram-channels/:code`) | `['admin','ops','telegram-channels']` |
 | 결제사 켜기·끄기 (`PATCH /admin/payment-providers/:code`) | `['admin','ops','payment-providers']` |
 | 메일 템플릿 저장·삭제 / 자동 발송 메일 저장 | `['admin','ops','templates']` / `['admin','ops','system-templates']` |
-| 예약 알림 피드 확인 (`POST /admin/notifications/activity/seen`) | `['admin','notifications','activity']` |
+| 예약 읽음·전체 읽음 (`POST /admin/reservations/:id/read`, `POST /admin/reservations/read-all`) | `['admin','reservations']`·예약 상세 + `['admin','notifications','activity']` (예약 알림 읽음 표시·배지, v0.20.0) |
 | 헤더 알림 지우기·전체 비우기 (`DELETE /admin/notifications/{items,activity}/:id`, `POST .../{items,activity}/clear`) | `['admin','notifications']` (counts·items·activity 전체) |
 | 사용자 승인 / 거절 / 권한·상태 수정 | `['admin','ops','users']` |
 
@@ -743,7 +743,7 @@ export const queryKeys = {
 2. **테스트 전략 (Vitest + Playwright):**
    - **단위 테스트 (Vitest + jsdom, `tests/unit/`):** 순수 로직과 소수 컴포넌트 — 권한 매트릭스(`can-matrix`, `rbac-and-kst`), 보증금 계산·다이얼로그(`deposit`, `deposit-status-dialog`), 통계 포맷(`analytics`), 메일 토큰(`mail-tokens`), 고객명 검증(`guest-name`), 슬롯·영업시간·지점 다국어 칸 유틸(`settings-utils`), 사용자(`users`), 다이얼로그 계층(`dialog-layer`, `detail-dialog`), 로그인 복귀 경로(`return-to`), QA 회귀(`live-qa-regressions`). React Testing Library·MSW는 쓰지 않는다. 아래는 원 설계의 검증 대상 시나리오이며, 화면 동작(SSE 리페치·Bell·설정 탭·보증금 흐름 등)은 단위 테스트가 아니라 Playwright E2E(`tests/e2e/`)가 맡는다(컴포넌트 단위 테스트 확대는 구현 예정):
      - `useCan` / `<Can>` 매트릭스(`VIEWER` 행 클릭 시 개인 읽음 `POST .../read` 호출 및 공유 변경 액션 전면 차단, `MANAGER` 할당 지점 환불(`deposit.refund`) 허용 및 미할당 지점 차단·수동 메일 템플릿 `MANAGER+` 자유 CRUD, 수동 메일 발송 모달의 템플릿/`확정 메일 재발송` 택일 요청 본문 검증, 마지막 `ADMIN` 보호)
-     - `useAdminEvents()` SSE 이벤트 수신 시 1초 이내 TanStack Query 리페치, `changeType`별 하이라이트 색상·`prefers-reduced-motion` 대응, `GET /admin/notifications/counts` 갱신 및 Bell 클릭 시 `GET /admin/notifications/items` 지연 로딩, 예약 알림 피드(`GET /admin/notifications/activity` 커서 페이지네이션·미확인 배지·`POST .../activity/seen`) 검증
+     - `useAdminEvents()` SSE 이벤트 수신 시 1초 이내 TanStack Query 리페치, `changeType`별 하이라이트 색상·`prefers-reduced-motion` 대응, `GET /admin/notifications/counts` 갱신 및 Bell 클릭 시 `GET /admin/notifications/items` 지연 로딩, 예약 알림 피드(`GET /admin/notifications/activity` 커서 페이지네이션·예약 읽음 기준 안 읽음 배지·`20+`) 검증
      - `PATCH /reservations/:id` `409 VERSION_CONFLICT` 충돌 복구 및 `409 IDEMPOTENCY_MISMATCH` / `409 IDEMPOTENCY_IN_PROGRESS` 에러 처리 흐름
      - PayPal 단일 활성 가승인 `DepositPanel`(`totalAuthorizedAmountUsd`, `depositExpiresAt`, 승인 완료·환불 건 `capturedAmountUsd`·`refundedAmountUsd`·`paypalFeeUsd`·`netAmountUsd`, `PARTIALLY_REFUNDED` 배지, 미해제 방문 완료 건 `"방문일+1 밤 12시에 해제 예정 (방문일+1 까지 노쇼 처리 가능)"` 안내 문구, 결제 상세 구분 `최초/증원 재가승인`·금액·상태·만료일·`captureReason`·`penaltyRate`, 교체되어 해제된 이전 가승인 이력) 렌더링 및 8인 이하 인원 축소 후에도 `depositStatus === 'AUTHORIZED'`이면 보증금 패널·`[보증금 환불]` 동일 노출 검증
      - PayPal `Void`(상태 `CONFIRMED` 유지, 활성 가승인 해제), 관리자 취소 시 KST D-Day 4단계 정책 기본값 자동 선택(`totalAuthorizedAmountUsd` 단일 기준) + `MANAGER+`의 0~2일 전 예외 사유 입력 후 `VOID`(전액 해제, 청구 없음)/`CAPTURE_50`(50% 승인, 나머지 해제)/`CAPTURE_100`(100% 승인) 명시 선택 검증, 노쇼 `CAPTURE_100`(`PATCH .../status`, `totalAuthorizedAmountUsd` 100% 승인 + 10분 유예 + 사유 필수 + `retry: false` + Optimistic UI 미적용), `Refund`(`MANAGER+` 허용, 이중 확인 `Dialog`에서 전체 100%/부분 50% 명시 선택 + 사유 필수 + `retry: false` + Optimistic UI 미적용 + `PARTIALLY_REFUNDED`/`REFUNDED` 배지 및 `refundedAmountUsd` 갱신), 결제 처리 실패(`depositProcessing: "RETRYING"`) 시 `재시도 중` 표시 및 `DEAD` 건 `[재시도]` 동작, `/analytics`의 `depositCapturedUsd`(순승인액) 및 `depositNetSettlementUsd`(수수료 차감 순정산액) 계산·렌더링(전체·부분 환불 반영) 검증

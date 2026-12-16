@@ -22,6 +22,7 @@ const feedItem = (id: string, summary: string) => ({
   branchNameKo: null,
   summary,
   occurredAt: '2026-12-06T00:10:00Z',
+  isRead: false,
 });
 
 /** Stateful mock of the per-admin dismiss / clear-all endpoints; counts follow the remaining items. */
@@ -54,7 +55,6 @@ async function mockNotifications(page: Page) {
     const req = r.request();
     const path = new URL(req.url()).pathname;
     if (req.method() === 'GET') return r.fulfill({ json: { data: { unreadCount: feed.length, items: feed } } });
-    if (path.endsWith('/seen')) return r.fulfill({ status: 204, body: '' });
     calls.push(`${req.method()} ${path}`);
     if (path.endsWith('/activity/clear')) feed = [];
     else feed = feed.filter((i) => !path.endsWith(`/activity/${i.id}`));
