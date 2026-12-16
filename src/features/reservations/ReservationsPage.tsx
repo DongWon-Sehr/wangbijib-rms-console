@@ -62,6 +62,18 @@ const selectedOf = (options: { value: string }[], param: string) => {
   return options.filter((o) => o.value.split(',').every((v) => set.has(v))).map((o) => o.value);
 };
 
+// Work-view presets also pick the date basis and sort (KST dates).
+// 오늘 방문 covers the whole day (visits already past included) sorted by time, so staff see the full day's book.
+const viewPresetsFor = (today: string) =>
+  ({
+    new: { label: '신규 예약', title: '어제·오늘 들어온 예약', dateType: 'created', dateFrom: addDaysYmd(today, -1), dateTo: today, sortBy: 'createdAt', sortOrder: 'desc' },
+    visitToday: { label: '오늘 방문', title: '오늘 방문 예정 예약', dateType: 'reserved', dateFrom: today, dateTo: today, sortBy: 'reservedAt', sortOrder: 'asc' },
+  }) as const;
+type ViewPreset = keyof ReturnType<typeof viewPresetsFor>;
+
+const presetButtonClass = (active: boolean) =>
+  `rounded-md px-1.5 py-1 text-[11px] font-semibold ${active ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100'}`;
+
 export function ReservationsPage({ me }: { me: AdminMe }) {
   const can = useCan(me);
   const branchesQuery = useBranches();
@@ -192,10 +204,18 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     const [from, to] = presetRange(preset);
     setParams({ dateFrom: from, dateTo: to });
   }
-  const presetClass = (preset: 'today' | 'week') =>
-    `rounded-md px-1.5 py-1 text-[11px] font-semibold ${
-      isPresetActive(preset) ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100'
-    }`;
+  const presetClass = (preset: 'today' | 'week') => presetButtonClass(isPresetActive(preset));
+
+  // Dates are recomputed at click time so a tab left open past midnight still gets the new day.
+  const viewPresets = viewPresetsFor(todayKst);
+  const isViewPresetActive = (key: ViewPreset) => {
+    const p = viewPresets[key];
+    return !issueOnly && dateType === p.dateType && dateFrom === p.dateFrom && dateTo === p.dateTo;
+  };
+  function applyViewPreset(key: ViewPreset) {
+    const { dateType: dt, dateFrom: from, dateTo: to, sortBy: sb, sortOrder: so } = viewPresetsFor(getTodayKst())[key];
+    setParams({ dateType: dt === 'created' ? 'created' : null, dateFrom: from, dateTo: to, sortBy: sb, sortOrder: so });
+  }
 
   function handleCopyEmail(e: React.MouseEvent, id: string, email: string) {
     e.stopPropagation();
@@ -270,6 +290,21 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           >
             7일
           </button>
+          <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
+          {(Object.keys(viewPresets) as ViewPreset[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => applyViewPreset(key)}
+              aria-pressed={isViewPresetActive(key)}
+              aria-label={viewPresets[key].title}
+              title={viewPresets[key].title}
+              data-testid={`preset-${key}`}
+              className={`whitespace-nowrap ${presetButtonClass(isViewPresetActive(key))}`}
+            >
+              {viewPresets[key].label}
+            </button>
+          ))}
         </div>
 
         {/* Status */}
