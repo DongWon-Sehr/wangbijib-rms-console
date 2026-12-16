@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.87
-**최근작성일:** 2026.12.16 14:22:00
+**버전:** Draft 0.88
+**최근작성일:** 2026.12.16 14:37:10
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -112,7 +112,7 @@
        - *(현재 구현: 발생 시각은 KST로 변환해 오늘(KST) 항목은 `HH:mm`, 그 외는 `MM/DD HH:mm`으로 표시한다(`formatKstFeedTime`, UTC 원문 `slice` 금지). 요약은 13px(`sm+` 14px), 주체·지점·시각 메타 줄은 12px.)*
        - **지우기·전체 비우기 (v0.15.0, API 0.13.0):** `예약 알림`·`시스템 알림`(v0.21.0 전 `이슈 알림`) 두 팝오버 모두 항목 오른쪽 위 `✕`(`aria-label` `<요약> 알림 지우기`, 회색 — 테마색 미사용)로 1건을 지우고(`DELETE /admin/notifications/activity/:id`·`DELETE /admin/notifications/items/:id`, 시스템 알림 항목은 `id` 그대로 `bounce:…`·`tg:…`·`deposit:…`·`user:…`), 머리글 오른쪽 `전체 비우기` 텍스트 버튼은 확인 `Dialog`(`시스템 알림을/예약 알림을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.`, `[취소]`·`[비우기]`) 후 `POST .../items/clear`·`POST .../activity/clear` 를 부른다. 로그인한 직원 본인 화면에서만 지워지고 원본 데이터·다른 직원 화면은 그대로이며, 배지 수도 함께 줄고 이후 새 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 사용자 관리의 승인 대기 목록에는 그대로 남는다. 실패하면 머리글 아래 `알림을 지우지 못했습니다. 다시 시도하세요.`(`role="alert"`).
        - **탭 제목 알림 수 (v0.15.0):** 브라우저 탭 제목 앞에 두 헤더 배지 수의 합(`예약 알림` 안 읽음 `unreadCount` + `시스템 알림` `totalBadgeCount`)을 `(N) ` 으로 붙인다(예: `(3) Wangbijib RMS — 관리자 콘솔`, 개발 환경은 `(3) [DEV] Wangbijib RMS — 관리자 콘솔`). `예약 알림` 이 20건을 넘으면 20으로 더하고 `+` 를 붙인다(예: `(20+) …`, 시스템 알림 3건이면 `(23+) …`, v0.20.0). 0이면 붙이지 않고, 쿼리·SSE 갱신과 지우기·전체 비우기에 맞춰 바로 바뀌며, 로그아웃(콘솔 화면 해제) 시 원래 제목으로 돌린다.
-       - **읽음·안 읽음 = 예약 읽음 (v0.20.0, API 0.18.0):** 항목의 읽음 여부는 API 가 내려 주는 `isRead`(본인이 그 이벤트 이후 해당 예약을 열었는지 — `reservation_reads.read_at` 기준, 이미 읽은 예약도 새 변경이 생기면 그 항목은 다시 안 읽음, 본인이 한 변경은 읽음)를 따른다. 안 읽은 항목은 요약 왼쪽에 초록 점(`aria-label` `읽지 않음`, 배지와 같은 `emerald-600` — 테마색 미사용), 읽은 항목은 흐리게(`opacity-60`) 그대로 목록에 남는다. 초록 배지는 `unreadCount`(숨김·비우기·지점 범위 적용, 받은 20건 안이 아니라 전체 기준, API 가 21에서 멈춤)이며 20 초과면 `20+`. 패널을 여는 것만으로는 배지를 비우지 않는다(이전 `POST .../activity/seen` 방식 삭제). 예약 상세 드로어가 읽음 호출(`POST /admin/reservations/:id/read`)을 보내면 — 열 때마다, 열어 둔 동안 예약 `version` 이 바뀔 때마다(이미 읽은 예약 포함) — 또는 목록 `전체 읽음` 이 성공하면 피드 쿼리를 다시 불러와 배지·점·탭 제목이 바로 바뀐다. SSE `RESERVATION_CHANGED` 수신 시에도 리페치하고, 같은 계정의 다른 탭은 창 포커스 리페치로 맞춘다(읽음은 본인 전용이라 SSE 이벤트가 없음).
+       - **읽음·안 읽음 = 예약 읽음 (v0.20.0, API 0.18.0):** 항목의 읽음 여부는 API 가 내려 주는 `isRead`(본인이 그 이벤트 이후 해당 예약을 열었는지 — `reservation_reads.read_at` 기준, 이미 읽은 예약도 새 변경이 생기면 그 항목은 다시 안 읽음, 본인이 한 변경은 읽음)를 따른다. 안 읽은 항목은 요약 왼쪽에 초록 점(`aria-label` `읽지 않음`, 배지와 같은 `emerald-600` — 테마색 미사용), 읽은 항목은 흐리게(`opacity-60`) 그대로 목록에 남는다. 초록 배지는 `unreadCount`(숨김·비우기·지점 범위 적용, 받은 20건 안이 아니라 전체 기준, API 가 21에서 멈춤)이며 20 초과면 `20+`. 패널을 여는 것만으로는 배지를 비우지 않는다(이전 `POST .../activity/seen` 방식 삭제). 예약 상세 드로어가 읽음 호출(`POST /admin/reservations/:id/read`)을 보내면 — 열 때마다, 열어 둔 동안 예약 `version` 이 바뀔 때마다(이미 읽은 예약 포함) — 또는 목록 `전체 읽음` 이 성공하면 피드 쿼리를 다시 불러와 배지·점·탭 제목이 바로 바뀐다. 개별 읽음은 진행 중인 피드·목록 조회를 먼저 취소하고 다시 불러온다 — 텔레그램 링크로 새로 열면 첫 조회가 읽음보다 먼저 나가 응답 전일 수 있고, 무효화만으로는 그 조회에 합쳐져 읽기 전 숫자가 남는다(v0.22.1). SSE `RESERVATION_CHANGED` 수신 시에도 리페치하고, 같은 계정의 다른 탭은 창 포커스 리페치로 맞춘다(읽음은 본인 전용이라 SSE 이벤트가 없음).
     3. **시스템 알림(Bell, v0.21.0 전 `이슈 알림`) 드롭다운 (`GET /admin/notifications/counts` + 지연 로딩 `GET /admin/notifications/items`):**
        - 헤더 배지 숫자는 경량 엔드포인트 `GET /admin/notifications/counts`로 유지하며 SSE 이벤트 수신 시 실시간 갱신된다.
        - 사용자가 Bell 아이콘을 클릭할 때만 `GET /admin/notifications/items`를 지연 호출(Lazy Fetch)하여 권한 범위(할당 지점 및 역할) 내 4종 미결 항목 요약 리스트를 표시한다(버튼 `aria-label`·패널 머리글 `시스템 알림`, 빈 목록 `확인할 시스템 알림이 없습니다.`)(방문 임박은 수동 카톡 안내 시절의 누락 방지용이라 텔레그램 자동 알림 도입 후 제거). 각 항목은 왼쪽 종류 배지(`반송` 장미·`텔레그램` 호박·`미결제` 주황(orange)·`승인 대기` 보라, 테마색 미사용) + 첫 줄 이름(고객·가입자) + 둘째 줄 세부(이메일·예약번호·지점)로, 각 줄은 줄바꿈 없이 말줄임(전체 문구는 툴팁)한다. 헤더에는 총 건수만 표시하고, `승인 대기` 는 설정 → 사용자(대기) 탭으로, 나머지는 예약 상세 드로어(`/reservations/:id`)로 이동한다. `미결제`(v0.21.0, API 0.19.0)는 `LEGACY_PENDING`·`AUTH_FAILED` 방문 예정 확정 예약으로 첫 줄 고객명, 둘째 줄 `예약번호 · 기한 MM/DD 23:59 · 미결제 시 자동 취소`(고객이 아직 결제 가능, 기한까지 미결제면 서버 자동 취소) 또는 `예약번호 · 직원 연락 필요`(자동 취소 대상 아님) · 지점이며, 결제·취소·방문일 경과 시 저절로 빠진다. `승인 대기` 는 승인 권한이 있는 `ADMIN` 에게만 온다. *(결제 대기 임시 점유(`PENDING_PAYMENT`)·결제 미완료(`EXPIRED`) 예약은 Bell 배지·드롭다운을 포함한 직원 화면 어디에도 노출하지 않는다 — 아래 예약 목록 상태 필터 참고.)*
@@ -675,7 +675,7 @@ export const queryKeys = {
 | Mutation 액션 | 무효화 대상 Query Keys (접두어) |
 |---|---|
 | 예약 수정 / 상태 변경 / 수동 예약 추가 / 지점 이동 | `['admin','reservations']`, `['admin','calendar']` (수정·상태 변경은 응답으로 `['admin','reservation',id]` 캐시 갱신. 알림 배지·피드는 SSE `RESERVATION_CHANGED` 로 갱신) |
-| 개인 읽음 표시 (`POST /reservations/:id/read`) | `['admin','reservations']`, `['admin','reservation',id]` |
+| 개인 읽음 표시 (`POST /reservations/:id/read`) | `['admin','reservations']`·`['admin','notifications','activity']`(진행 중 조회 취소 후 리페치, v0.22.1), `['admin','reservation',id]`(`isRead` 패치) |
 | 전체 읽음 (`POST /reservations/read-all`) | `['admin','reservations']`, `['admin','reservation']` |
 | 보증금 `Void` / `Refund` / `Retry` | `['admin','reservation',id]`, `['admin','reservations']` |
 | 이메일 오타 교정 재발송 | `['admin','reservation',id]`, `['admin','reservations']`, `['admin','notifications']` |
