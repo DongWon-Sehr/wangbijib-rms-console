@@ -101,6 +101,11 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   // The mail template editor lays out list | editor | variables | preview side by side, so it gets the full width.
   const { pathname, search } = useLocation();
   const wide = pathname === '/settings' && new URLSearchParams(search).get('tab') === 'mail';
+  // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
+  const reservationLink = (id: string | null) => ({
+    pathname: id ? `/reservations/${id}` : '/reservations',
+    search: pathname.startsWith('/reservations') ? search : '',
+  });
   const logout = useLogout();
   const qc = useQueryClient();
   const sseStatus = useAdminEvents(true);
@@ -370,9 +375,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           type="button"
                           onClick={() => {
                             setOpenMenu(null);
-                            navigate(
-                              item.reservationId ? `/reservations/${item.reservationId}` : '/reservations',
-                            );
+                            navigate(reservationLink(item.reservationId));
                           }}
                           className={`block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50 ${
                             item.isRead ? 'opacity-60' : ''
@@ -460,9 +463,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                               navigate(
                                 item.category === 'pendingApprovalUsers'
                                   ? '/settings?tab=users&status=PENDING'
-                                  : item.reservationId
-                                    ? `/reservations/${item.reservationId}`
-                                    : '/reservations',
+                                  : reservationLink(item.reservationId),
                               );
                             }}
                             className="flex w-full items-center gap-2.5 rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
