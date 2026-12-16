@@ -470,6 +470,27 @@ export function useMarkLegacyRefunded() {
   });
 }
 
+// shortcut: 전환기 전용, 레거시 환불 완료 후 삭제. LEGACY_PENDING paid on the old Squarespace link -> legacy CAPTURED (환불 필요).
+export function useMarkLegacyPaid() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: DEPOSIT_MUTATION_KEY,
+    mutationFn: async (params: { id: string; amountUsd: number; idempotencyKey: string }) => {
+      const res = await apiClient.POST('/api/v1/admin/reservations/{id}/deposit/legacy-paid', {
+        params: { path: { id: params.id } },
+        headers: { 'Idempotency-Key': params.idempotencyKey },
+        body: { amountUsd: params.amountUsd },
+      });
+      return unwrap(res).data;
+    },
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(vars.id) });
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'notifications'] });
+    },
+  });
+}
+
 // Hard delete (ADMIN): the row leaves lists, calendar, slots and analytics; the open detail is dropped, not refetched.
 export function useDeleteReservation() {
   const qc = useQueryClient();
