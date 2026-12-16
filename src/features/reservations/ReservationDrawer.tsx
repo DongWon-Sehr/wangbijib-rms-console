@@ -497,6 +497,12 @@ export function ReservationDrawer({
                     <dt className="text-stone-500">고객 요청사항 (읽기 전용)</dt>
                     <dd className="mt-0.5 whitespace-pre-wrap text-stone-800">{d.notes || '-'}</dd>
                   </div>
+                  {d.promoText && (
+                    <div className="col-span-2" data-testid="drawer-promo">
+                      <dt className="text-stone-500">프로모션 (예약 시 적용)</dt>
+                      <dd className="mt-0.5 font-medium text-[#B03A0A]">{d.promoText}</dd>
+                    </div>
+                  )}
                   <div className="col-span-2">
                     <dt className="text-stone-500">내부 메모 (지점 공유)</dt>
                     <dd className="mt-0.5 whitespace-pre-wrap text-stone-800">

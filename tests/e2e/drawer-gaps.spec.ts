@@ -189,6 +189,19 @@ test('email correction asks before rotating the manage token; copy buttons copy 
   }
 });
 
+test('drawer shows the promotion the guest booked with, only when set', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: { promoText: 'Free Grilling Cheese on BBQ meat orders' } });
+  await page.goto(`/reservations/${RES_1}`);
+  await expect(page.getByTestId('drawer-promo')).toContainText('Free Grilling Cheese on BBQ meat orders');
+});
+
+test('drawer has no promotion line without one', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto(`/reservations/${RES_1}`);
+  await expect(page.getByTestId('copy-email')).toBeVisible();
+  await expect(page.getByTestId('drawer-promo')).toHaveCount(0);
+});
+
 test('create modal: no defaults, gated submit, slot dropdown, booking-style email/phone, English-only name', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSlots(page);
