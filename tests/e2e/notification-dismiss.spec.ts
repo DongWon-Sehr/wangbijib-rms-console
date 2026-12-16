@@ -38,6 +38,7 @@ async function mockNotifications(page: Page) {
     counts: {
       bouncedEmails: items.filter((i) => i.category === 'bouncedEmails').length,
       failedTelegram: 0,
+      unpaidDeposits: 0,
       pendingApprovalUsers: items.filter((i) => i.category === 'pendingApprovalUsers').length,
     },
   });
@@ -67,7 +68,7 @@ test('header popovers: dismiss one and clear all, badges and tab title follow', 
   await mockConsoleApi(page, { authed: true });
   const calls = await mockNotifications(page);
   await page.goto('/reservations');
-  // Tab title = 이슈 2 + 예약 알림 미확인 2.
+  // Tab title = 시스템 알림 2 + 예약 알림 미확인 2.
   await expect(page).toHaveTitle(/^\(4\) \[DEV\] Wangbijib RMS/);
 
   // Issue bell: dismiss one.
@@ -83,7 +84,7 @@ test('header popovers: dismiss one and clear all, badges and tab title follow', 
   // Clear all asks first; cancel keeps the item.
   await bell.getByTestId('items-clear-btn').click();
   const dialog = page.getByTestId('notification-clear-dialog');
-  await expect(dialog).toContainText('이슈 알림을 모두 비우시겠습니까?');
+  await expect(dialog).toContainText('시스템 알림을 모두 비우시겠습니까?');
   await dialog.getByRole('button', { name: '취소' }).click();
   await expect(dialog).toHaveCount(0);
   expect(calls).toHaveLength(1);

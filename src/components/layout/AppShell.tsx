@@ -78,6 +78,7 @@ const changeBadge = (t: string) => CHANGE_BADGE[t as keyof typeof CHANGE_BADGE] 
 const ISSUE_BADGE: Record<string, { text: string; cls: string }> = {
   bouncedEmails: { text: '반송', cls: 'border-rose-200 bg-rose-50 text-rose-800' },
   failedTelegram: { text: '텔레그램', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+  unpaidDeposits: { text: '미결제', cls: 'border-orange-200 bg-orange-50 text-orange-800' },
   pendingApprovalUsers: { text: '승인 대기', cls: 'border-violet-200 bg-violet-50 text-violet-800' },
 };
 /**
@@ -86,10 +87,12 @@ const ISSUE_BADGE: Record<string, { text: string; cls: string }> = {
  */
 function issueLines(category: string, summary: string): [string, string] {
   const rest = summary.includes(' — ') ? summary.slice(summary.indexOf(' — ') + 3) : summary;
-  const m = /^(.*) \(([^()]*)\)$/.exec(rest);
+  // Optional ` · …` tail (unpaid deposit: deadline / staff contact) stays in the detail line.
+  const m = /^(.*?) \(([^()]*)\)( · .*)?$/.exec(rest);
   if (!m) return [rest, ''];
-  // Telegram: `WBJ-XXXX (Name)` → name first, code as detail.
-  return category === 'failedTelegram' ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
+  const tail = m[3] ?? '';
+  // Telegram, unpaid deposit: `WBJ-XXXX (Name)` → name first, code as detail.
+  return category === 'failedTelegram' || category === 'unpaidDeposits' ? [m[2]!, m[1]! + tail] : [m[1]!, m[2]! + tail];
 }
 const ACTOR_LABEL: Record<string, string> = { GUEST: '고객', ADMIN: '관리자', SYSTEM: '시스템', WEBHOOK: '결제' };
 
@@ -412,12 +415,12 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               )}
             </div>
 
-            {/* GNB Issue Bell button */}
+            {/* GNB 시스템 알림 (bell) button */}
             <div className="relative">
               <button
                 type="button"
                 onClick={(e) => toggleMenu('bell', e.currentTarget)}
-                aria-label="이슈 알림"
+                aria-label="시스템 알림"
                 data-testid="notification-bell-btn"
                 className={iconBtn}
               >
@@ -435,15 +438,15 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   style={menuStyle}
                   className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
-                  {panelHeader('이슈 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
+                  {panelHeader('시스템 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
                   <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
                       <Spinner className="py-6" />
                     ) : !itemsQuery.data?.length ? (
-                      <p className="py-6 text-center text-stone-400">확인할 이슈가 없습니다.</p>
+                      <p className="py-6 text-center text-stone-400">확인할 시스템 알림이 없습니다.</p>
                     ) : (
                       itemsQuery.data.map((item) => {
-                        const badge = ISSUE_BADGE[item.category] ?? { text: '이슈', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
+                        const badge = ISSUE_BADGE[item.category] ?? { text: '알림', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
                         const [title, detail] = issueLines(item.category, item.summary);
                         const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
                         return (
@@ -590,7 +593,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       {clearConfirm && (
         <ModalFrame title="전체 비우기" onClose={() => setClearConfirm(null)} busy={clearAll.isPending} testId="notification-clear-dialog">
           <p className="text-stone-700">
-            {clearConfirm === 'items' ? '이슈 알림' : '예약 알림'}을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.
+            {clearConfirm === 'items' ? '시스템 알림' : '예약 알림'}을 모두 비우시겠습니까? 내 화면에서만 지워지며, 이후 새 알림은 다시 표시됩니다.
           </p>
           <div className="flex justify-end gap-2 pt-1">
             <button
