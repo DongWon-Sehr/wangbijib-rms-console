@@ -315,7 +315,7 @@ export function ReservationDrawer({
       setStatusDialog(null);
       const processing = res.depositProcessing ?? 'COMPLETED';
       handleDepositResult(
-        depositResultNotice(kind === 'NO_SHOW' ? '노쇼 확정·보증금 승인' : '예약 취소·보증금 처리', processing),
+        depositResultNotice(kind === 'NO_SHOW' ? '노쇼 확정·예약금 승인' : '예약 취소·예약금 처리', processing),
         processing,
       );
     } catch (err) {
@@ -1051,7 +1051,7 @@ export function ReservationDrawer({
 function ReauthWarning() {
   return (
     <p role="alert" data-testid="reauth-warning" className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-red-800">
-      새 날짜가 보증금 승인 유효기간(새 방문일 + 2일)을 넘어 저장할 수 없습니다. 고객이 관리 링크에서 직접 날짜를 변경(카드
+      새 날짜가 예약금 승인 유효기간(새 방문일 + 2일)을 넘어 저장할 수 없습니다. 고객이 관리 링크에서 직접 날짜를 변경(카드
       재승인)하도록 안내하세요.
     </p>
   );

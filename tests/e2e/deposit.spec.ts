@@ -166,7 +166,7 @@ test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 nee
   await page.getByTestId('deposit-status-reason').fill('고객 항공편 결항 증빙 확인');
   await page.screenshot({ path: test.info().outputPath('deposit-cancel-dialog.png') });
   await page.getByTestId('deposit-status-next').click();
-  await expect(page.getByTestId('deposit-status-summary')).toContainText('보증금 $100.00을 승인');
+  await expect(page.getByTestId('deposit-status-summary')).toContainText('예약금 $100.00을 승인');
   await page.getByTestId('deposit-status-confirm').click();
 
   await expect(dialog).toBeHidden();
@@ -178,14 +178,14 @@ test('cancel with deposit: D-1 defaults to CAPTURE_100, exception CAPTURE_50 nee
   });
   await expect(page.getByTestId('drawer-notice')).toContainText('자동 재시도 중');
   await expect(page.getByTestId('deposit-retrying-badge')).toBeVisible();
-  await expect(page.getByTestId('deposit-retrying-notice')).toContainText('보증금 승인 1회 시도 · 다음 시도 2026-12-23 12:04');
+  await expect(page.getByTestId('deposit-retrying-notice')).toContainText('예약금 승인 1회 시도 · 다음 시도 2026-12-23 12:04');
   await expect(page.getByTestId('deposit-job-error')).toContainText('PAYPAL 503');
   await expect(page.getByTestId('deposit-void-btn')).toBeHidden();
   // Auto retry still running: the money buttons wait.
   await expect(page.getByTestId('deposit-capture-btn')).toHaveCount(0);
 });
 
-test('void died on cancel: failure notice with clamped reason, no [재시도], [보증금 환불] on CANCELLED calls void', async ({ page }) => {
+test('void died on cancel: failure notice with clamped reason, no [재시도], [예약금 환불] on CANCELLED calls void', async ({ page }) => {
   const longError = `PAYPAL 422 UNPROCESSABLE_ENTITY ${'x'.repeat(8000)}`;
   await mockConsoleApi(page, {
     authed: true,
@@ -200,8 +200,8 @@ test('void died on cancel: failure notice with clamped reason, no [재시도], [
   await expect(page.getByTestId('deposit-dead-badge')).toHaveText('결제 처리 실패');
   await expect(page.getByTestId('deposit-retrying-badge')).toBeHidden();
   const notice = page.getByTestId('deposit-dead-notice');
-  await expect(notice).toContainText('보증금 해제 실패 · 2026-12-23 12:00');
-  await expect(page.getByTestId('deposit-dead-guide')).toHaveText('아래 [보증금 환불] 버튼으로 다시 처리하세요.');
+  await expect(notice).toContainText('예약금 해제 실패 · 2026-12-23 12:00');
+  await expect(page.getByTestId('deposit-dead-guide')).toHaveText('아래 [예약금 환불] 버튼으로 다시 처리하세요.');
   await expect(notice).not.toContainText('PayPal');
   const err = page.getByTestId('deposit-job-error');
   await expect(err).toHaveAttribute('title', longError);
@@ -218,7 +218,7 @@ test('void died on cancel: failure notice with clamped reason, no [재시도], [
   await expect(dialog).toBeHidden();
   expect(reqs).toHaveLength(1);
   expect(reqs[0]!.headers()['idempotency-key']).toMatch(UUID);
-  await expect(page.getByTestId('drawer-notice')).toContainText('보증금 환불 처리가 완료');
+  await expect(page.getByTestId('drawer-notice')).toContainText('예약금 환불 처리가 완료');
 });
 
 test('capture died on no-show: [노쇼 위약금 승인] on NO_SHOW calls capture; a later finished job hides the old failure', async ({ page }) => {
@@ -232,7 +232,7 @@ test('capture died on no-show: [노쇼 위약금 승인] on NO_SHOW calls captur
     return route.fulfill({ json: { data: { reservationId: RES_1, paymentId: authorizedPayment.id, captureAmountUsd: 200, depositProcessing: 'COMPLETED' } } });
   });
   await openDrawer(page, VISIT_PLUS_30);
-  await expect(page.getByTestId('deposit-dead-notice')).toContainText('보증금 승인 실패 · 2026-12-23 12:00');
+  await expect(page.getByTestId('deposit-dead-notice')).toContainText('예약금 승인 실패 · 2026-12-23 12:00');
   await expect(page.getByTestId('deposit-dead-guide')).toHaveText('아래 [노쇼 위약금 승인] 버튼으로 다시 처리하세요.');
   await expect(page.getByTestId('deposit-retry-btn')).toHaveCount(0);
   // Releasing instead of charging stays possible.
@@ -275,7 +275,7 @@ test('cancel dialog maps VERSION_CONFLICT and CONFLICT inside the dialog', async
   await page.getByTestId('deposit-status-confirm').click();
   await expect(page.getByTestId('deposit-dialog-error')).toContainText('다른 직원이 먼저 예약을 수정했습니다');
   await page.getByTestId('deposit-status-confirm').click();
-  await expect(page.getByTestId('deposit-dialog-error')).toContainText('현재 보증금 상태에서는 처리할 수 없습니다');
+  await expect(page.getByTestId('deposit-dialog-error')).toContainText('현재 예약금 상태에서는 처리할 수 없습니다');
 });
 
 test('no-show with deposit: window gating, grace checkbox, CAPTURE_100, COMPLETED', async ({ page }) => {
@@ -301,7 +301,7 @@ test('no-show with deposit: window gating, grace checkbox, CAPTURE_100, COMPLETE
   await page.getByTestId('deposit-status-confirm').click();
   await expect(dialog).toBeHidden();
   expect(statusBody).toMatchObject({ status: 'NO_SHOW', depositAction: 'CAPTURE_100', reason: '30분 경과 연락 두절' });
-  await expect(page.getByTestId('drawer-notice')).toContainText('노쇼 확정·보증금 승인 처리가 완료');
+  await expect(page.getByTestId('drawer-notice')).toContainText('노쇼 확정·예약금 승인 처리가 완료');
   await expect(page.getByTestId('deposit-status-badge')).toHaveText('승인');
 });
 
@@ -317,11 +317,11 @@ test('void: lost response reuses the Idempotency-Key, success rotates it', async
   });
 
   await openDrawer(page, new Date('2026-12-24T12:00:00.000Z'));
-  await expect(page.getByTestId('deposit-void-btn')).toHaveText('보증금 환불');
+  await expect(page.getByTestId('deposit-void-btn')).toHaveText('예약금 환불');
   await page.getByTestId('deposit-void-btn').click();
   const dialog = page.getByTestId('deposit-void-dialog');
-  await expect(dialog.getByRole('heading')).toHaveText('보증금 환불');
-  await expect(page.getByTestId('deposit-void-confirm')).toHaveText('보증금 환불');
+  await expect(dialog.getByRole('heading')).toHaveText('예약금 환불');
+  await expect(page.getByTestId('deposit-void-confirm')).toHaveText('예약금 환불');
   await expect(dialog).toContainText('가승인액 $200.00 전액을 해제');
   await expect(dialog).toContainText('수수료는 $0');
   await page.getByTestId('deposit-void-confirm').click();
@@ -330,7 +330,7 @@ test('void: lost response reuses the Idempotency-Key, success rotates it', async
 
   await page.getByTestId('deposit-void-confirm').click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId('drawer-notice')).toContainText('보증금 환불 처리가 완료');
+  await expect(page.getByTestId('drawer-notice')).toContainText('예약금 환불 처리가 완료');
   expect(keys[0]).toMatch(UUID);
   expect(keys[1]).toBe(keys[0]);
 
@@ -395,7 +395,7 @@ test('refund (MANAGER): amounts, 50% two-step confirm with Idempotency-Key, CONF
   await expect(page.getByTestId('deposit-refund-summary')).toContainText('$100.00 (50%)');
   await expect(page.getByTestId('deposit-refund-dialog')).toContainText('승인 때 낸 결제사 수수료는');
   await page.getByTestId('deposit-refund-confirm').click();
-  await expect(page.getByTestId('deposit-dialog-error')).toHaveText('이미 처리된 보증금입니다. 최신 상태를 확인하세요.');
+  await expect(page.getByTestId('deposit-dialog-error')).toHaveText('이미 처리된 예약금입니다. 최신 상태를 확인하세요.');
   await page.getByTestId('deposit-refund-confirm').click();
   await expect(page.getByTestId('deposit-refund-dialog')).toBeHidden();
   await expect(page.getByTestId('drawer-notice')).toContainText('50% 환불 ($100.00) 처리가 완료');
@@ -487,7 +487,7 @@ test('LEGACY_PENDING (MANAGER): 레거시 대기 badge and legacy notice, no dep
   });
   await openDrawer(page, D_MINUS_1);
   await expect(page.getByTestId('deposit-status-badge')).toHaveText('레거시 대기');
-  await expect(page.getByTestId('deposit-status-help')).toContainText('이전 홈페이지에서 받은 예약으로 보증금이 아직 결제되지 않았습니다.');
+  await expect(page.getByTestId('deposit-status-help')).toContainText('이전 홈페이지에서 받은 예약으로 예약금이 아직 결제되지 않았습니다.');
   for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
@@ -589,7 +589,7 @@ test('MANAGER without the branch is read-only; non-deposit reservation shows the
 
   await mockConsoleApi(page, { authed: true });
   await page.goto(`/reservations/${RES_1}`);
-  await expect(page.getByTestId('deposit-na')).toHaveText('보증금 대상 아님 (1~8인)');
+  await expect(page.getByTestId('deposit-na')).toHaveText('예약금 대상 아님 (1~8인)');
 });
 
 // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제
@@ -665,7 +665,7 @@ test('legacy (Squarespace) CAPTURED, ADMIN: 환불 필요 badge, no PayPal refun
   expect(calls).toHaveLength(1);
   expect(calls[0]!.method()).toBe('POST');
   expect(calls[0]!.headers()['idempotency-key']).toMatch(UUID);
-  await expect(page.getByTestId('drawer-notice')).toContainText('보증금 환불 완료로 처리했습니다');
+  await expect(page.getByTestId('drawer-notice')).toContainText('예약금 환불 완료로 처리했습니다');
 });
 
 test('transition box: hidden for MANAGER/VIEWER; ADMIN non-legacy shows only Kakao share; REFUNDED legacy has no mark button', async ({ page }) => {

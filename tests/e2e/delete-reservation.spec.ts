@@ -52,7 +52,7 @@ test('409 reason shows inside the dialog and nothing closes', async ({ page }) =
   await page.getByTestId('delete-reservation-code-input').fill('WBJ-8K3P2M');
   await page.getByTestId('delete-reservation-confirm').click();
   const dialog = page.getByTestId('delete-reservation-dialog');
-  await expect(dialog.getByRole('alert')).toContainText('보증금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다');
+  await expect(dialog.getByRole('alert')).toContainText('예약금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다');
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('reservation-drawer')).toBeVisible();
 });

@@ -58,9 +58,9 @@ export function dialogErrorMessage(err: unknown): string {
 }
 
 const JOB_TYPE_LABELS: Record<string, string> = {
-  PAYPAL_VOID: '보증금 해제',
-  PAYPAL_CAPTURE: '보증금 승인',
-  PAYPAL_REFUND: '보증금 환불',
+  PAYPAL_VOID: '예약금 해제',
+  PAYPAL_CAPTURE: '예약금 승인',
+  PAYPAL_REFUND: '예약금 환불',
 };
 
 /** Provider errors can be ~8KB: clamp to 3 lines, full text on hover. */
@@ -102,7 +102,7 @@ function depositFlags(d: AdminReservationDetail, canAct: boolean, retrying: bool
 function retryButtonLabel(jobType: string, f: ReturnType<typeof depositFlags>): string | null {
   if (jobType === 'PAYPAL_REFUND') return f.canRefund ? '환불 (Refund)' : null;
   if (jobType === 'PAYPAL_CAPTURE' && f.canCapture) return '노쇼 위약금 승인';
-  return f.canVoid ? '보증금 환불' : null;
+  return f.canVoid ? '예약금 환불' : null;
 }
 
 export function DepositPanel({
@@ -124,7 +124,7 @@ export function DepositPanel({
   if (d.depositStatus === 'NA' && payments.length === 0) {
     return (
       <p data-testid="deposit-na" className="rounded-xl border border-stone-200 px-3.5 py-2.5 text-xs text-stone-500">
-        보증금 대상 아님 (1~8인)
+        예약금 대상 아님 (1~8인)
       </p>
     );
   }
@@ -145,7 +145,7 @@ export function DepositPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-bold text-stone-900">
           <CreditCard className="h-3.5 w-3.5 text-amber-700" />
-          보증금
+          예약금
           <span
             data-testid="deposit-status-badge"
             className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
@@ -230,7 +230,7 @@ export function DepositPanel({
       )}
       {d.depositStatus === 'EXPIRED' && (
         <p className="rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-800">
-          가승인이 만료되어 보증금 처리를 할 수 없습니다. 필요하면 재예약을 안내하세요.
+          가승인이 만료되어 예약금 처리를 할 수 없습니다. 필요하면 재예약을 안내하세요.
         </p>
       )}
       {d.depositStatus === 'CAPTURE_DECLINED' && (
@@ -318,7 +318,7 @@ export function DepositActions({
 
   return (
     <div data-testid="danger-deposit" className="space-y-2 border-t border-red-200 pt-3">
-      <DangerGroupHeading title="보증금" note={`${providerWord}에 즉시 반영되며 되돌릴 수 없습니다.`} />
+      <DangerGroupHeading title="예약금" note={`${providerWord}에 즉시 반영되며 되돌릴 수 없습니다.`} />
       {(canVoid || canCapture || canRefund) && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {canCapture && (
@@ -328,7 +328,7 @@ export function DepositActions({
           )}
           {canVoid && (
             <button type="button" disabled={busy} onClick={() => openDialog('void')} data-testid="deposit-void-btn" className={DANGER_BTN}>
-              보증금 환불
+              예약금 환불
             </button>
           )}
           {canRefund && (
@@ -352,7 +352,7 @@ export function DepositActions({
                 voidMut.mutateAsync({ ...payload, idempotencyKey }),
               );
               openDialog(null);
-              onResult(depositResultNotice('보증금 환불', res.depositProcessing), res.depositProcessing);
+              onResult(depositResultNotice('예약금 환불', res.depositProcessing), res.depositProcessing);
             } catch (err) {
               dialogFail(err);
             }
@@ -510,7 +510,7 @@ function VoidDialog({
 }) {
   const [reason, setReason] = useState('');
   return (
-    <ModalFrame title="보증금 환불" onClose={onClose} busy={busy} testId="deposit-void-dialog">
+    <ModalFrame title="예약금 환불" onClose={onClose} busy={busy} testId="deposit-void-dialog">
       {error}
       <p className="font-semibold text-stone-900">
         가승인액 {formatUsd(d.totalAuthorizedAmountUsd)} 전액을 해제합니다.
@@ -520,7 +520,7 @@ function VoidDialog({
         있습니다.
       </p>
       <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-void-effect">
-        해제가 끝나면 고객에게 보증금 해제 메일, 지점·본사 텔레그램이 발송됩니다.
+        해제가 끝나면 고객에게 예약금 해제 메일, 지점·본사 텔레그램이 발송됩니다.
       </p>
       <input
         type="text"
@@ -529,7 +529,7 @@ function VoidDialog({
         placeholder="메모 (선택)"
         className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
       />
-      <DialogButtons busy={busy} onClose={onClose} confirmLabel="보증금 환불" testId="deposit-void-confirm" onConfirm={() => void onConfirm(reason.trim())} />
+      <DialogButtons busy={busy} onClose={onClose} confirmLabel="예약금 환불" testId="deposit-void-confirm" onConfirm={() => void onConfirm(reason.trim())} />
     </ModalFrame>
   );
 }
@@ -557,7 +557,7 @@ function CaptureDialog({
       </p>
       <p className="text-stone-600">고객 카드에 실제로 청구되며 되돌릴 수 없습니다. 예약 상태(노쇼)는 바뀌지 않습니다.</p>
       <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-capture-effect">
-        승인이 끝나면 고객에게 보증금 승인 메일, 지점·본사 텔레그램이 발송됩니다.
+        승인이 끝나면 고객에게 예약금 승인 메일, 지점·본사 텔레그램이 발송됩니다.
       </p>
       <input
         type="text"
@@ -593,7 +593,7 @@ function RefundDialog({
   const valid = rate != null && reason.trim().length >= 5;
 
   return (
-    <ModalFrame title="보증금 환불 (Refund)" onClose={onClose} busy={busy} testId="deposit-refund-dialog">
+    <ModalFrame title="예약금 환불 (Refund)" onClose={onClose} busy={busy} testId="deposit-refund-dialog">
       {error}
       {step === 1 ? (
         <>
@@ -623,7 +623,7 @@ function RefundDialog({
             {formatUsd(amount)} ({rate}%)를 고객 카드로 환불합니다. 환불은 취소할 수 없습니다.
           </p>
           <p className="text-stone-600">
-            승인 때 낸 {providerWord} 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 보증금 패널에 표시됩니다.
+            승인 때 낸 {providerWord} 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 예약금 패널에 표시됩니다.
           </p>
           <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-refund-effect">
             환불이 끝나면 고객에게 환불 완료 메일, 지점 텔레그램과 본사 알림 채널 [업무]가 발송됩니다.

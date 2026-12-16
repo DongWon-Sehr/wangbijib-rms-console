@@ -165,7 +165,7 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
           <h2 className="text-sm font-bold text-stone-900">예약 데이터 CSV 업로드</h2>
           <p className="mt-1 text-stone-600">
             이전 시스템의 예약 데이터를 가져옵니다. 먼저 미리보기로 결과를 확인한 뒤 가져오기를 실행하세요. 이미 있는 예약은
-            건너뛰므로 같은 파일을 다시 올려도 중복되지 않습니다. 텔레그램은 발송되지 않고, 고객 메일은 보증금을 결제하지 않은 9인 이상 예약(레거시 대기)의 결제 요청만 예약당 1회 발송됩니다.
+            건너뛰므로 같은 파일을 다시 올려도 중복되지 않습니다. 텔레그램은 발송되지 않고, 고객 메일은 예약금을 결제하지 않은 9인 이상 예약(레거시 대기)의 결제 요청만 예약당 1회 발송됩니다.
           </p>
         </div>
         <details className="rounded-xl bg-stone-50 px-3 py-2" data-testid="migration-help">
@@ -298,11 +298,11 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
         <ModalFrame title="예약 데이터 가져오기" onClose={() => setConfirmOpen(false)} busy={busy === 'apply'} testId="migration-confirm">
           <p className="text-stone-700">
             신규 <b>{preview.inserted.toLocaleString()}건</b>을 적재합니다. 이미 있는 {preview.existing.toLocaleString()}건과 제외 {preview.rejected.length}건은
-            건너뜁니다. 텔레그램은 발송되지 않고, 고객 메일은 아래 보증금 결제 요청만 발송됩니다.
+            건너뜁니다. 텔레그램은 발송되지 않고, 고객 메일은 아래 예약금 결제 요청만 발송됩니다.
           </p>
           {(preview.legacyDepositPending?.length ?? 0) > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-legacy-pending">
-              보증금을 결제하지 않은 9인 이상 예약 {preview.legacyDepositPending!.length}건을 <b>레거시 대기</b>로 바꾸고 고객에게 보증금 결제
+              예약금을 결제하지 않은 9인 이상 예약 {preview.legacyDepositPending!.length}건을 <b>레거시 대기</b>로 바꾸고 고객에게 예약금 결제
               링크 메일을 보냅니다. 방문 3일 전 23:59까지 결제하지 않으면 자동 취소됩니다.
             </p>
           )}
@@ -314,7 +314,7 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
           )}
           {(preview.depositCorrections?.length ?? 0) > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-captured">
-              이미 가져온 예약 {preview.depositCorrections!.length}건의 보증금을 승인(환불 필요)으로 보정합니다.
+              이미 가져온 예약 {preview.depositCorrections!.length}건의 예약금을 승인(환불 필요)으로 보정합니다.
             </p>
           )}
           {(preview.privateNoteMarkers?.length ?? 0) > 0 && (
@@ -366,7 +366,7 @@ function ResultView({ r }: { r: ImportResult }) {
     ['이미 있음 (건너뜀)', r.existing, 'existing'],
     ['제외', r.rejected.length, 'rejected'],
     ['시각 보정', r.corrected.length, 'corrected'],
-    ['보증금 이력 생성', r.paymentsInserted, 'payments'],
+    ['예약금 이력 생성', r.paymentsInserted, 'payments'],
     ['전화번호 미인식', r.phoneUnparsed, 'phone'],
     ['원화 의심 금액', r.krwSuspects.length, 'krw'],
   ];
@@ -410,7 +410,7 @@ function ResultView({ r }: { r: ImportResult }) {
       )}
       {(r.depositCorrections?.length ?? 0) > 0 && (
         <Table
-          title={`보증금 승인 보정 — 환불 필요 (${r.depositCorrections!.length}건)`}
+          title={`예약금 승인 보정 — 환불 필요 (${r.depositCorrections!.length}건)`}
           testId="migration-captured-corrections"
           head={['지점', '예약', '방문일', '금액']}
           rows={r.depositCorrections!.map((x) => [x.branch, x.reservationCode, x.visitDate, `$${x.amount.toFixed(2)}`])}
@@ -420,7 +420,7 @@ function ResultView({ r }: { r: ImportResult }) {
         <Table
           title={`레거시 대기 — 결제 링크 메일 ${isPreview ? '발송 예정' : '발송'} (${r.legacyDepositPending!.length}건)`}
           testId="migration-legacy-pending"
-          head={['지점', '예약', '방문일', '보증금', '구분']}
+          head={['지점', '예약', '방문일', '예약금', '구분']}
           rows={r.legacyDepositPending!.map((x) => [x.branch, x.reservationCode, x.visitDate, `$${x.amount.toFixed(2)}`, x.existing ? '기존 예약 보정' : '신규'])}
         />
       )}
