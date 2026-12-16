@@ -88,7 +88,7 @@ describe('DepositStatusDialog', () => {
     expect(q('deposit-status-hint')!.textContent).toContain('• 지각 유예·연락 두절 확인 체크');
     click('noshow-grace-checkbox');
     click('deposit-status-next');
-    expect(q('deposit-status-summary')!.textContent).toContain('보증금 $200.00을 승인');
+    expect(q('deposit-status-summary')!.textContent).toContain('예약금 $200.00을 승인');
     click('deposit-status-confirm');
     expect(onConfirm).toHaveBeenCalledWith('CAPTURE_100', '30분 경과 연락 두절');
   });

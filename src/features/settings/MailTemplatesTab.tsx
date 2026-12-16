@@ -61,10 +61,10 @@ export const TEMPLATE_VARIABLES: Array<{ group: string; vars: Array<[key: string
     ],
   },
   {
-    group: '보증금',
+    group: '예약금',
     vars: [
-      ['deposit_amount', '보증금'],
-      ['deposit_status', '보증금 상태'],
+      ['deposit_amount', '예약금'],
+      ['deposit_status', '예약금 상태'],
       ['penalty_rate', '위약 비율'],
       ['penalty_amount', '위약금'],
       ['release_amount', '해제 금액'],
@@ -82,7 +82,7 @@ export const TEMPLATE_VARIABLES: Array<{ group: string; vars: Array<[key: string
   {
     group: '계산 문단',
     vars: [
-      ['deposit_notice', '보증금 안내 문단'],
+      ['deposit_notice', '예약금 안내 문단'],
       ['cancel_reason', '자동 취소 사유 문장 (시스템 자동 취소일 때만, 그 밖에는 빈 값)'],
       ['change_summary', '변경 내역 표'],
     ],
@@ -296,7 +296,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
   return (
     <div className="space-y-3 text-xs">
       <p className="rounded-xl border border-[#E7E2DA] bg-white px-4 py-2.5 text-stone-600">
-        <span className="font-semibold text-stone-800">자동 발송 메일</span> 은 예약 확정·변경·취소·리마인더·보증금 등 시스템이
+        <span className="font-semibold text-stone-800">자동 발송 메일</span> 은 예약 확정·변경·취소·리마인더·예약금 등 시스템이
         자동으로 보내는 메일입니다. 삭제할 수 없고 제목·본문만 수정할 수 있습니다(관리자). <span className="font-semibold text-stone-800">수동 메일 템플릿</span> 은
         직원이 예약 상세에서 골라 직접 보내는 메일입니다.
       </p>

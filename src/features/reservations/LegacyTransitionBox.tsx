@@ -42,7 +42,7 @@ export function LegacyTransitionBox({
     try {
       await keys.run('legacy-paid', { id: d.id, amountUsd }, (idempotencyKey) => paidMut.mutateAsync({ id: d.id, amountUsd, idempotencyKey }));
       setPaidOpen(false);
-      onNotice('Squarespace 결제를 기록했습니다. 보증금이 \'환불 필요\' 상태로 바뀌었고 리마인더·자동 취소는 멈췄습니다.');
+      onNotice('Squarespace 결제를 기록했습니다. 예약금이 \'환불 필요\' 상태로 바뀌었고 리마인더·자동 취소는 멈췄습니다.');
     } catch (err) {
       setDialogError(dialogErrorMessage(err));
     }
@@ -53,7 +53,7 @@ export function LegacyTransitionBox({
     try {
       await keys.run('legacy-refunded', { id: d.id }, (idempotencyKey) => mut.mutateAsync({ id: d.id, idempotencyKey }));
       setConfirmOpen(false);
-      onNotice('보증금 환불 완료로 처리했습니다. 고객에게 환불 안내 메일을 이메일 알림의 [메일 발송](템플릿 메일)으로 보내세요.');
+      onNotice('예약금 환불 완료로 처리했습니다. 고객에게 환불 안내 메일을 이메일 알림의 [메일 발송](템플릿 메일)으로 보내세요.');
     } catch (err) {
       setDialogError(dialogErrorMessage(err));
     }
@@ -109,7 +109,7 @@ export function LegacyTransitionBox({
         <ModalFrame title="Squarespace 결제 확인" onClose={() => setPaidOpen(false)} busy={paidMut.isPending} testId="legacy-paid-dialog">
           <DialogError message={dialogError} onRefresh={() => setPaidOpen(false)} />
           <p className="text-stone-600">
-            이전 Squarespace 결제 링크로 보증금을 받은 경우. 레거시 대기를 해제하고 '환불 필요' 상태로 바꿉니다. 리마인더·자동 취소가 멈춥니다.
+            이전 Squarespace 결제 링크로 예약금을 받은 경우. 레거시 대기를 해제하고 '환불 필요' 상태로 바꿉니다. 리마인더·자동 취소가 멈춥니다.
           </p>
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">받은 금액 (USD)</span>
@@ -140,7 +140,7 @@ export function LegacyTransitionBox({
           <DialogError message={dialogError} onRefresh={() => setConfirmOpen(false)} />
           <p className="font-semibold text-stone-900">Squarespace에서 환불을 먼저 마친 뒤 실행하세요.</p>
           <p className="text-stone-600">
-            보증금과 결제 상태를 환불 완료로 바꿉니다. 결제사 요청은 보내지 않으며 되돌릴 수 없습니다.
+            예약금과 결제 상태를 환불 완료로 바꿉니다. 결제사 요청은 보내지 않으며 되돌릴 수 없습니다.
           </p>
           <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="legacy-refunded-effect">
             고객 메일은 자동 발송되지 않습니다. 환불 안내 메일은 이메일 알림의 [메일 발송](템플릿 메일)으로 따로 보내세요.

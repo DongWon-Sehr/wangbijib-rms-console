@@ -48,7 +48,7 @@ export function DeleteReservationAction({ d, onDeleted }: { d: AdminReservationD
           </p>
           <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="delete-reservation-effect">
             예약과 결제 기록·메일/텔레그램 기록이 함께 지워지고 목록·캘린더·통계에서 빠집니다. 되돌릴 수 없습니다. 고객 메일과
-            텔레그램은 보내지 않습니다. 보증금이 잡혀 있거나 받은 보증금이 남아 있으면 먼저 취소·환불하세요.
+            텔레그램은 보내지 않습니다. 예약금이 잡혀 있거나 받은 예약금이 남아 있으면 먼저 취소·환불하세요.
           </p>
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">확인을 위해 예약번호 {d.reservationCode} 를 입력하세요</span>

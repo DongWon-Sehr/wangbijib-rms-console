@@ -781,7 +781,7 @@ test('mail templates: system templates edit subject/body only, data-if rows kept
   // Picker: only this template's variables; computed paragraph offered, legacy blocks hidden.
   await subject(page).click();
   await openVars(page);
-  await expect(page.getByTestId('mail-var-deposit_notice')).toHaveAttribute('title', '보증금 안내 문단 (본문 전용)');
+  await expect(page.getByTestId('mail-var-deposit_notice')).toHaveAttribute('title', '예약금 안내 문단 (본문 전용)');
   await expect(page.getByTestId('mail-var-reservation_details')).toHaveCount(0);
   await expect(page.getByTestId('mail-var-manage_button')).toHaveCount(0);
   await expect(page.getByTestId('mail-var-pax')).toHaveCount(0);

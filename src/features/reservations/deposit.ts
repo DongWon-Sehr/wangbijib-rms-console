@@ -69,7 +69,7 @@ export const DEPOSIT_LABELS: Record<string, string> = {
 export const DEPOSIT_HELP: Record<string, string> = {
   CARD_SAVED: '아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다.',
   AUTH_FAILED: '저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다. 방문 3일 전 23:59까지 재결제가 없으면 예약이 자동 취소됩니다.',
-  LEGACY_PENDING: '이전 홈페이지에서 받은 예약으로 보증금이 아직 결제되지 않았습니다. 기한 전에 가져온 예약은 고객에게 결제 링크 메일(기한 전날 리마인더 포함)을 보냈고, 방문 3일 전 23:59까지 결제가 없으면 자동 취소됩니다. 기한이 지났거나 방문일이 지났거나 이메일이 없어 메일을 보내지 못한 예약은 자동 취소되지 않으니 고객에게 연락해 주세요.',
+  LEGACY_PENDING: '이전 홈페이지에서 받은 예약으로 예약금이 아직 결제되지 않았습니다. 기한 전에 가져온 예약은 고객에게 결제 링크 메일(기한 전날 리마인더 포함)을 보냈고, 방문 3일 전 23:59까지 결제가 없으면 자동 취소됩니다. 기한이 지났거나 방문일이 지났거나 이메일이 없어 메일을 보내지 못한 예약은 자동 취소되지 않으니 고객에게 연락해 주세요.',
 };
 
 const PROVIDER_NAMES: Record<string, string> = { paypal: 'PayPal', stripe: 'Stripe', legacy_squarespace: 'Squarespace' };
