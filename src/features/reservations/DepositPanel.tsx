@@ -217,7 +217,7 @@ export function DepositPanel({
       )}
       {d.status === 'CONFIRMED' && d.depositStatus === 'AUTHORIZED' && visitPassed && (
         <p data-testid="deposit-auto-void-notice" className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-blue-900">
-          D+2 자동 해제 예정(노쇼는 D+1까지 마킹)
+          방문일+1 밤 12시에 해제 예정 (방문일+1 까지 노쇼 처리 가능)
         </p>
       )}
       {help && (
