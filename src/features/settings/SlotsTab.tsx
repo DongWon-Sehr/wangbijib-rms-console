@@ -82,7 +82,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
     if (
       removed.length > 0 &&
       !(await confirmDialog({
-        message: `${removed.map((r) => r.slotTime).join(', ')} 시간대를 삭제하면 그 시간대의 날짜 지정 오버라이드도 함께 삭제됩니다. 계속할까요?`,
+        message: `${removed.map((r) => r.slotTime).join(', ')} 시간대를 삭제하면 그 시간대의 임시 지정도 함께 삭제됩니다. 계속할까요?`,
         confirmLabel: '삭제하고 저장',
         tone: 'danger',
       }))
@@ -95,7 +95,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
       !(await confirmDialog({
         message:
           `선택한 다른 지점 ${others.length}곳(${others.map(nameOf).join(', ')})의 기본 슬롯 목록도 이 목록으로 교체됩니다. ` +
-          '그 지점 목록에 있던 시간대가 빠지면 해당 시간대의 날짜 지정 오버라이드도 삭제됩니다. 계속할까요?',
+          '그 지점 목록에 있던 시간대가 빠지면 해당 시간대의 임시 지정도 삭제됩니다. 계속할까요?',
         confirmLabel: '교체하고 저장',
         tone: 'danger',
       }))
@@ -322,9 +322,9 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
                 const label = (
                   <>
                     <span className="font-mono font-bold">{effective}</span>
-                    {ov && (
+                    {ov && effective > 0 && (
                       <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                        날짜 지정
+                        임시 지정
                       </span>
                     )}
                     {effective === 0 && (
@@ -451,8 +451,8 @@ function SlotsPivotTable({
                 ) : (
                   <>
                     <span className="font-mono font-bold">{c.effectiveCapacity}</span>
-                    {c.source === 'OVERRIDE' && (
-                      <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-bold text-amber-800">날짜 지정</span>
+                    {c.source === 'OVERRIDE' && c.effectiveCapacity > 0 && (
+                      <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-bold text-amber-800">임시 지정</span>
                     )}
                     {c.effectiveCapacity === 0 && (
                       <span className="ml-1 rounded bg-stone-100 px-1 py-0.5 text-[10px] font-semibold text-stone-500">
@@ -590,10 +590,10 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
       void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
       onResult(
         cap === null
-          ? '날짜 지정 오버라이드를 해제했습니다 (기본값 복귀).'
+          ? '임시 지정을 해제했습니다 (기본값 복귀).'
           : cap === undefined
-            ? `날짜 지정 오버라이드를 저장했습니다 (${selected.length}개 시간대).`
-            : `날짜 지정 오버라이드를 저장했습니다 (정원 ${cap}).`,
+            ? `임시 지정을 저장했습니다 (${selected.length}개 시간대).`
+            : `임시 지정을 저장했습니다 (정원 ${cap}).`,
         null,
       );
       onClose();

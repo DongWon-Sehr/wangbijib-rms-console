@@ -4,6 +4,7 @@ import { formatApiError } from '../../api/client';
 import { apiJson } from './api';
 import { bookingModeLabel } from './BranchForms';
 import type { AdminBranch } from './branches';
+import { BRANCH_MAP_EDIT_URL } from './SiteSettingsSwitch';
 
 const MODE_STYLE: Record<string, string> = {
   ONLINE: 'bg-emerald-50 text-emerald-700',
@@ -34,6 +35,7 @@ export function BranchListPanel({
   const [order, setOrder] = useState<AdminBranch[]>(branches);
   const [dragId, setDragId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mapNotice, setMapNotice] = useState(false);
   // Outside order editing the list follows the server (a branch added or renamed elsewhere).
   useEffect(() => {
     if (!editing) setOrder(branches);
@@ -64,6 +66,7 @@ export function BranchListPanel({
       });
       await onSaved();
       setEditing(false);
+      setMapNotice(true);
       onResult('지점 노출 순서를 저장했습니다.', null);
     } catch (e) {
       onResult(null, formatApiError(e));
@@ -79,12 +82,9 @@ export function BranchListPanel({
         <p className="text-stone-500">
           {editing ? (
             <span className="font-semibold text-[#8B2635]">
-              끌어서 놓거나 ↑↓ 로 순서를 바꾼 뒤 저장하세요. 예약 사이트 지점 목록이 이 순서로 나오며, 워크인 안내 지점은 예약 가능 지점 뒤에, 숨김 지점은 나오지 않습니다.
+              끌어서 놓거나 ↑↓ 로 순서를 바꾼 뒤 저장하세요.
             </span>
-          ) : canReorder ? (
-            <>지점 {branches.length}개 · 예약 사이트 노출 순서</>
           ) : (
-            // Only the assigned branches are listed, so positions would not match the booking site.
             <>지점 {branches.length}개</>
           )}
         </p>
@@ -113,7 +113,10 @@ export function BranchListPanel({
           ) : (
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                setEditing(true);
+                setMapNotice(false);
+              }}
               disabled={branches.length < 2}
               data-testid="branch-order-edit"
               className="rounded-lg border border-stone-200 px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
@@ -201,6 +204,14 @@ export function BranchListPanel({
           );
         })}
       </ol>
+      {mapNotice && (
+        <p className="rounded-b-2xl border-t border-stone-100 bg-amber-50 px-4 py-3 font-semibold text-amber-800" data-testid="branch-map-notice">
+          구글맵 커스텀 지도의 지점 핀 순서(번호)도 이 순서에 맞게 직접 바꿔 주세요. 예약 사이트 지도 핀 번호는 자동으로 바뀌지 않습니다.{' '}
+          <a href={BRANCH_MAP_EDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            구글맵 커스텀 지도 편집 ↗
+          </a>
+        </p>
+      )}
     </div>
   );
 }
