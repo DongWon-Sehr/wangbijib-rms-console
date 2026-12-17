@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.92
-**최근작성일:** 2026.12.17 01:09:32
+**버전:** Draft 0.93
+**최근작성일:** 2026.12.17 07:24:46
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -271,6 +271,7 @@
   - **고객 셀프 이메일 수정:** 고객도 관리 화면(`/r/:token`, 이메일 링크 또는 예약번호 + 이메일/전화번호 조회로 진입)에서 이메일 주소를 직접 수정할 수 있으며(`PATCH /public/manage/:token`의 `guestEmail`), 이때도 관리 토큰이 회전되고 `emailBounceStatus`는 새 주소 기준으로 다시 산출되며(이전 주소 반송 이력이 있으면 `CORRECTED`, 없으면 `NONE`) 새 주소로 확정 메일이 발송된다(감사 로그 `EMAIL_CORRECT_RESEND`, 행위자 `GUEST`). 고객이 직접 고칠 수 없는 경우(예약번호 분실 등)에 위 직원 교정 기능을 사용한다. 이름·전화번호는 직원만 수정한다.
 - **메모 3종 구분:**
   - `고객 요청사항 (읽기 전용)` (`notes`): **읽기 전용** (고객 입력 원문 보존).
+  - `프로모션 (예약 시 적용)` (`promoText`, v0.25.0): 고객이 온라인 예약할 때 적용된 지점 프로모션 문구(영문). 값이 있을 때만 표시하며, 지점 설정의 문구를 나중에 바꿔도 이 예약의 값은 그대로다. 메일 템플릿 변수 목록에도 `[[promo]]` 를 추가했다.
   - `내부 메모 (지점 공유)` (`internalNotes`, 수정 폼 라벨 `내부 메모`): `ADMIN`/`MANAGER` 편집 가능(`VIEWER` 읽기 전용) — 매장·본사 텔레그램 알림에 포함된다(별도 안내 라벨은 없음).
   - `비공개 메모 (콘솔 전용)` (`privateNotes`, 수정 폼 라벨 `비공개 메모`): `ADMIN`/`MANAGER` 편집 가능(`VIEWER` 읽기 전용, 관리자 간 열람 권한 분기 없음) — 고객·텔레그램에 공개되지 않는다(별도 안내 라벨은 없음).
 

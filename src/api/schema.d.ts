@@ -544,6 +544,7 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 notes: string | null;
+                                promoText: string | null;
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
@@ -657,6 +658,7 @@ export interface paths {
                                 guestEmail: string;
                                 guestPhone: string;
                                 notes: string | null;
+                                promoText: string | null;
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
@@ -1223,6 +1225,7 @@ export interface paths {
                                 telegramLastSentAt: string | null;
                                 version: number;
                                 notes: string | null;
+                                promoText: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
                                 createdAt: string;
@@ -1311,6 +1314,7 @@ export interface paths {
                                 telegramLastSentAt: string | null;
                                 version: number;
                                 notes: string | null;
+                                promoText: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
                                 createdAt: string;
@@ -1453,6 +1457,7 @@ export interface paths {
                                     telegramLastSentAt: string | null;
                                     version: number;
                                     notes: string | null;
+                                    promoText: string | null;
                                     internalNotes: string | null;
                                     privateNotes: string | null;
                                     createdAt: string;
@@ -1531,6 +1536,7 @@ export interface paths {
                                 telegramLastSentAt: string | null;
                                 version: number;
                                 notes: string | null;
+                                promoText: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
                                 createdAt: string;
@@ -1698,6 +1704,7 @@ export interface paths {
                                 telegramLastSentAt: string | null;
                                 version: number;
                                 notes: string | null;
+                                promoText: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
                                 createdAt: string;
@@ -1936,6 +1943,7 @@ export interface paths {
                                 telegramLastSentAt: string | null;
                                 version: number;
                                 notes: string | null;
+                                promoText: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
                                 createdAt: string;
@@ -2087,6 +2095,7 @@ export interface paths {
                                 telegramLastSentAt: string | null;
                                 version: number;
                                 notes: string | null;
+                                promoText: string | null;
                                 internalNotes: string | null;
                                 privateNotes: string | null;
                                 createdAt: string;
