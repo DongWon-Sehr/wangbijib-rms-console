@@ -9,7 +9,7 @@ test('operating hours: edit Monday on the branches tab, public API reflects it, 
   const req = await admin();
   const before = (await json<any[]>(await req.get('admin/branches'))).find((b) => b.id === id).operatingHours;
   try {
-    await page.goto('/settings?tab=branches');
+    await page.goto(`/settings?tab=branches&branch=${id}`);
     const editor = page.getByTestId(`hours-${id}`);
     await editor.getByLabel('월요일 영업 시작').fill('12:00');
     await page.getByTestId(`save-hours-${id}`).click();

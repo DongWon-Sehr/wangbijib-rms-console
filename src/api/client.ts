@@ -87,6 +87,9 @@ export function formatApiError(err: unknown): string {
       const sec = Number(err.details?.retryAfter ?? err.details?.retryAfterSec);
       return sec > 0 ? `요청이 너무 많습니다. ${sec}초 후 다시 시도해 주세요.` : ERROR_MESSAGES_KO.RATE_LIMITED!;
     }
+    if (err.code === 'VALIDATION_ERROR' && err.details?.reason === 'BRANCH_LIST_MISMATCH') {
+      return '그사이 지점 목록이 바뀌었습니다. [취소] 후 최신 목록에서 다시 정렬해 주세요.';
+    }
     if (err.code === 'VALIDATION_ERROR' && Array.isArray(err.details?.unknownBranchIds)) {
       return '존재하지 않는 지점이 포함되어 있습니다. 새로고침 후 지점을 다시 선택해 주세요.';
     }

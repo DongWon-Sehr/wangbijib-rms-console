@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.43
-**최근작성일:** 2026.12.17 01:09:32
+**버전:** Draft 0.44
+**최근작성일:** 2026.12.17 10:41:39
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -287,7 +287,7 @@
 
 ### 3.4 지점 운영 정책(`branches`) 및 요일별 영업시간(`branch_operating_hours`) 변경 절차
 
-- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·노출 순서·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 모두 고친다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
+- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 마감 정책 3종(`bookingCutoffHours`, `modifyCutoffMinutes`, `cancelCutoffMinutes`), `maxAdvanceDays`(사전 예약 가능 일수), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 지점 상세에서 고친다. 예약 사이트의 지점 노출 순서는 지점 목록의 `[순서 편집]`(`ADMIN`, 끌어서 놓기·↑↓ 후 `[순서 저장]`)으로만 바꾸며, 새로 등록한 지점은 맨 뒤에 붙는다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
 - **신규 지점 등록 (`ADMIN` 전용):** `지점 · 영업시간 관리` 탭 `[지점 추가]` 에서 슬러그·지점명(한국어·영어 필수)·주소 등을 넣어 등록한다. 등록된 지점은 노출 상태 기본값이 `HIDDEN` 이고 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 자동으로 만들어지므로, 실제 영업시간·슬롯·지점 소개·마감 정책·지점 텔레그램 채널을 맞춘 뒤 `ONLINE` 으로 바꾼다. 기존 `MANAGER`·`VIEWER` 계정은 새 지점에 자동으로 권한이 생기지 않으므로 필요하면 `사용자 관리` 탭에서 지점 권한을 더한다.
 - **텔레그램 채널 ID (`ADMIN` 전용):** 본사 예약 채널(`HQ`)·알림 채널(`ALERT`)은 DB `telegram_channels`, 지점 채널은 `branches.telegram_chat_id`에만 저장되며 환경변수로 관리하지 않는다. 초기값은 서버 운영자가 직접 작성한 시드 파일(`seed/telegram-channels.local.json`, Git 미추적)에서 비어 있는 값만 채워지므로, **오픈 전 `ADMIN`은 설정 `텔레그램 채널` 탭에서 `HQ`·`ALERT`, `지점 · 영업시간` 탭에서 각 지점 chat ID가 맞게 들어갔는지 확인** 하고, 이후 변경도 각각 그 화면에서 한다. `HQ`가 비어 있으면 본사 발송이 생략되고 `ADMIN` 화면에 "텔레그램 채널 미설정" 배너가 뜬다. `ALERT`를 바꾸면 서버 `<배포 경로>/.env`의 `TELEGRAM_CHAT_ID_ALERT`(백업·디스크 경보용)도 운영자에게 갱신을 요청한다. `MANAGER`/`VIEWER`에게는 조회·수정 모두 노출되지 않는다(API 응답 제외, 수정 시 `403 FORBIDDEN`).
 - **3단계 예약 모드 (`bookingMode`) 운영 기준:**

@@ -224,7 +224,7 @@ test('slots tab: edit defaults, single-cell override, multi-date batch override'
 test('operating hours editor validates, applies presets and saves 7 days', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const calls = await mockSettingsApi(page);
-  await page.goto('/settings?tab=branches');
+  await page.goto(`/settings?tab=branches&branch=${BRANCH_1}`);
   const editor = page.getByTestId(`hours-${BRANCH_1}`);
 
   await editor.getByLabel('월요일 영업 시작').fill('23:00');
@@ -258,6 +258,9 @@ test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch',
 
   await page.getByTestId('settings-tab-branches').click();
   await expect(page).toHaveURL(/tab=branches/);
+  await expect(page.getByTestId('branch-order-edit')).toHaveCount(0);
+  await page.getByTestId(`branch-row-${BRANCH_1}`).click();
+  await expect(page).toHaveURL(new RegExp(`branch=${BRANCH_1}`));
   const form = page.getByTestId(`branch-form-${BRANCH_1}`);
   await expect(form.getByText('읽기 전용')).toBeVisible();
   await expect(form.getByRole('button', { name: '저장' })).toHaveCount(0);
@@ -375,21 +378,17 @@ test('MANAGER: only assigned branch is editable', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1] });
   await mockSettingsApi(page);
   await page.goto('/settings?tab=branches');
+  // Registering a branch and the booking-site order are ADMIN-only.
+  await expect(page.getByTestId('create-branch-btn')).toHaveCount(0);
+  await expect(page.getByTestId('branch-order-edit')).toHaveCount(0);
+  await page.getByTestId(`branch-row-${BRANCH_1}`).click();
   await expect(page.getByTestId(`branch-form-${BRANCH_1}`).getByRole('button', { name: '저장', exact: true })).toBeVisible();
-  // The dropdown closes on a click in the empty space right of its trigger (the trigger is narrower than its row).
-  const branchSelect = page.getByTestId('branches-branch-select');
-  await branchSelect.click();
-  await expect(page.getByRole('listbox')).toBeVisible();
-  const box = (await branchSelect.boundingBox())!;
-  await page.mouse.click(box.x + box.width + 40, box.y + box.height / 2);
-  await expect(page.getByRole('listbox')).toHaveCount(0);
-  // One branch at a time: pick the unassigned branch from the dropdown.
-  await chooseOption(page.getByTestId('branches-branch-select'), BRANCH_2);
+  // One branch at a time: back to the list, open the unassigned branch.
+  await page.getByTestId('branch-back-to-list').click();
+  await page.getByTestId(`branch-row-${BRANCH_2}`).click();
   await expect(page.getByTestId(`branch-form-${BRANCH_1}`)).toHaveCount(0);
   await expect(page.getByTestId(`branch-form-${BRANCH_2}`).getByText('읽기 전용')).toBeVisible();
   await expect(page.getByTestId(`save-hours-${BRANCH_2}`)).toHaveCount(0);
-  // Registering a branch is ADMIN-only.
-  await expect(page.getByTestId('create-branch-btn')).toHaveCount(0);
 
   await page.getByTestId('settings-tab-slots').click();
   await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
@@ -584,7 +583,7 @@ test('settings: unsaved branch edit confirms before leaving; dismiss stays, acce
   test.skip(test.info().project.name.startsWith('mobile'), 'top nav links are desktop-only');
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
-  await page.goto('/settings?tab=branches');
+  await page.goto(`/settings?tab=branches&branch=${BRANCH_1}`);
   const form = page.getByTestId(`branch-form-${BRANCH_1}`);
   await form.locator('input[name="maxPax"]').fill('40');
   await expect(page.getByTestId('settings-page')).toHaveAttribute('data-dirty', 'true');
@@ -880,7 +879,7 @@ test('mail templates: MANAGER sees system templates read-only', async ({ page })
 test('branches tab: pasting the Google Maps embed HTML keeps only the embed URL; tab names end with 관리', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
-  await page.goto('/settings?tab=branches');
+  await page.goto(`/settings?tab=branches&branch=${BRANCH_1}`);
   const input = page.getByTestId(`branch-form-${BRANCH_1}`).locator('input[name="googleMapEmbedUrl"]');
   await input.fill('<iframe src="https://www.google.com/maps/embed?pb=!1m18&amp;hl=ko" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>');
   await expect(input).toHaveValue('https://www.google.com/maps/embed?pb=!1m18&hl=ko');
@@ -955,7 +954,67 @@ test('branches tab (ADMIN): the all-branches map switch turns the booking-site m
   await expect(page.getByTestId('all-locations-map-state')).toHaveText('꺼짐');
 });
 
-test('branches tab (ADMIN): edit names, intro, promo, address, order, self-service cutoffs; add a branch', async ({ page }) => {
+test('branches tab (ADMIN): reorder the list with ↑↓ and drag, cancel restores, stale list error, save sends the whole order', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  const BRANCH_3 = '11111111-1111-4111-8111-111111111109';
+  const branch = (id: string, ko: string, slug: string) => ({
+    id,
+    slug,
+    nameI18n: { ko, en: slug },
+    bookingMode: 'ONLINE',
+    maxPax: 38,
+    operatingHours: hours(),
+  });
+  let list = [branch(BRANCH_1, '명동중앙점', 'myeongdong-central'), branch(BRANCH_2, '종로점', 'jongno'), branch(BRANCH_3, '홍대점', 'hongdae')];
+  await page.route('**/api/v1/admin/branches', (r) => r.fulfill({ json: { data: list } }));
+  const puts: unknown[] = [];
+  let stale = true;
+  await page.route('**/api/v1/admin/branches/order', async (r) => {
+    const { branchIds } = r.request().postDataJSON() as { branchIds: string[] };
+    puts.push(branchIds);
+    if (stale) {
+      stale = false;
+      return r.fulfill({ status: 400, json: { error: { code: 'VALIDATION_ERROR', message: 'x', details: { reason: 'BRANCH_LIST_MISMATCH' } } } });
+    }
+    list = branchIds.map((id) => list.find((b) => b.id === id)!);
+    await r.fulfill({ json: { data: { ok: true } } });
+  });
+  const rowOrder = () => page.getByTestId('branch-rows').locator('li').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+
+  await page.goto('/settings?tab=branches');
+  await expect(page.getByTestId(`branch-row-${BRANCH_3}`)).toBeVisible();
+  await page.getByTestId('branch-order-edit').click();
+  await expect(page.getByTestId('branch-order-save')).toBeDisabled();
+  await page.getByRole('button', { name: '홍대점 위로' }).click();
+  await expect(page.getByTestId('branch-order-save')).toBeEnabled();
+  await expect(page.getByTestId('settings-page')).toHaveAttribute('data-dirty', 'true');
+  // Cancel drops the local order and goes back to the server order.
+  await page.getByTestId('branch-order-cancel').click();
+  expect(await rowOrder()).toEqual([`branch-row-${BRANCH_1}`, `branch-row-${BRANCH_2}`, `branch-row-${BRANCH_3}`]);
+  await expect(page.getByTestId('settings-page')).not.toHaveAttribute('data-dirty', 'true');
+
+  await page.getByTestId('branch-order-edit').click();
+  await page.getByRole('button', { name: '명동중앙점 아래로' }).click(); // 종로, 명동, 홍대
+  await page.getByRole('button', { name: '홍대점 위로' }).click(); // 종로, 홍대, 명동
+  await page.getByTestId(`branch-row-${BRANCH_1}`).dragTo(page.getByTestId(`branch-row-${BRANCH_2}`)); // 명동, 종로, 홍대
+  expect(await rowOrder()).toEqual([`branch-row-${BRANCH_1}`, `branch-row-${BRANCH_2}`, `branch-row-${BRANCH_3}`]);
+  await page.getByRole('button', { name: '홍대점 위로' }).click(); // 명동, 홍대, 종로
+  // A list changed elsewhere meanwhile: the API refuses, the edit stays open for a retry.
+  await page.getByTestId('branch-order-save').click();
+  await expect(page.getByText('그사이 지점 목록이 바뀌었습니다. [취소] 후 최신 목록에서 다시 정렬해 주세요.')).toBeVisible();
+  await expect(page.getByTestId('branch-order-save')).toBeEnabled();
+  await page.getByTestId('branch-order-save').click();
+  await expect(page.getByText('지점 노출 순서를 저장했습니다.')).toBeVisible();
+  expect(puts).toEqual([
+    [BRANCH_1, BRANCH_3, BRANCH_2],
+    [BRANCH_1, BRANCH_3, BRANCH_2],
+  ]);
+  await expect(page.getByTestId('branch-order-save')).toHaveCount(0);
+  expect(await rowOrder()).toEqual([`branch-row-${BRANCH_1}`, `branch-row-${BRANCH_3}`, `branch-row-${BRANCH_2}`]);
+});
+
+test('branches tab (ADMIN): edit names, intro, promo, address, self-service cutoffs; add a branch', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
   const BRANCH_3 = '11111111-1111-4111-8111-111111111109';
@@ -998,16 +1057,17 @@ test('branches tab (ADMIN): edit names, intro, promo, address, order, self-servi
     await r.fulfill({ json: { data: {} } });
   });
 
-  await page.goto('/settings?tab=branches');
+  await page.goto(`/settings?tab=branches&branch=${BRANCH_1}`);
   const form = page.getByTestId(`branch-form-${BRANCH_1}`);
   await expect(form.getByTestId(`branch-slug-${BRANCH_1}`)).toHaveText('/myeongdong-central');
+  // The order is set on the list (PUT /admin/branches/order), not in the detail form.
+  await expect(form.locator('input[name="displayOrder"]')).toHaveCount(0);
   await expect(form.getByLabel('영어 (필수)').first()).toHaveValue('Myeongdong Central');
   await form.locator('input[name="nameI18n.ja"]').fill('ワンビジプ 明洞中央店');
   await form.locator('textarea[name="descriptionI18n.en"]').fill('BBQ since 1990');
   await form.locator('input[name="promoTextI18n.en"]').fill('');
   await form.locator('input[name="address"]').fill('Seoul, Jung-gu');
   await form.locator('input[name="googleMapLink"]').fill('https://maps.app.goo.gl/abc');
-  await form.locator('input[name="displayOrder"]').fill('3');
   await form.locator('input[name="modifyCutoffMinutes"]').fill('120');
   await form.locator('input[name="cancelCutoffMinutes"]').fill('60');
   await form.getByLabel('신규 오픈 배지').check();
@@ -1019,12 +1079,12 @@ test('branches tab (ADMIN): edit names, intro, promo, address, order, self-servi
     promoTextI18n: null,
     address: 'Seoul, Jung-gu',
     googleMapLink: 'https://maps.app.goo.gl/abc',
-    displayOrder: 3,
     isNew: true,
     modifyCutoffMinutes: 120,
     cancelCutoffMinutes: 60,
   });
 
+  await page.getByTestId('branch-back-to-list').click();
   await page.getByTestId('create-branch-btn').click();
   const dialog = page.getByTestId('create-branch-dialog');
   await expect(dialog).toBeVisible();
@@ -1052,7 +1112,8 @@ test('branches tab (ADMIN): edit names, intro, promo, address, order, self-servi
   });
   await expect(page.getByText('왕비집 홍대점 지점을 등록했습니다. 노출 상태는 HIDDEN 입니다.')).toBeVisible();
   await expect(page.getByTestId(`branch-slug-${BRANCH_3}`)).toHaveText('/hongdae');
-  await expect(page.getByTestId('branches-branch-select')).toContainText('왕비집 홍대점');
+  await page.getByTestId('branch-back-to-list').click();
+  await expect(page.getByTestId(`branch-row-${BRANCH_3}`)).toContainText('왕비집 홍대점');
 });
 
 test('holidays tab (ADMIN): rename a manual holiday with Enter, Escape cancels; API rows cannot be renamed', async ({ page }) => {

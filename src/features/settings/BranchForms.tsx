@@ -84,7 +84,6 @@ export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void
               nameI18n: i18nFromForm(fd, 'nameI18n'),
               address: String(fd.get('address') ?? '').trim(),
               googleMapLink: String(fd.get('googleMapLink') ?? '').trim() || null,
-              displayOrder: optInt('displayOrder'),
               maxPax: optInt('maxPax'),
               bookingMode: String(fd.get('bookingMode')),
             }),
@@ -126,14 +125,10 @@ export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void
           <span className="font-semibold text-stone-700">Google Maps 링크 (길찾기)</span>
           <input type="url" name="googleMapLink" pattern="https://.*" placeholder="https://maps.app.goo.gl/..." className={`${input} font-mono`} />
         </label>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">노출 상태</span>
             <Select name="bookingMode" defaultValue="HIDDEN" options={BOOKING_MODE_OPTIONS} className="w-full rounded-lg border-stone-200 bg-white px-2 py-1.5" />
-          </label>
-          <label className="block space-y-1">
-            <span className="font-semibold text-stone-700">노출 순서</span>
-            <input type="number" name="displayOrder" min={0} max={999} className={input} />
           </label>
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">최대 인원</span>

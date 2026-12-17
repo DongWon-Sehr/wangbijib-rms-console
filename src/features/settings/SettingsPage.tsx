@@ -1,6 +1,6 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Settings } from 'lucide-react';
+import { ChevronLeft, Settings } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
@@ -10,6 +10,7 @@ import { useCan } from '../auth/useCan';
 import { queryKeys } from '../../api/queries';
 import { apiJson } from './api';
 import { BOOKING_MODE_OPTIONS, CreateBranchDialog, I18nFields } from './BranchForms';
+import { BranchListPanel } from './BranchListPanel';
 import { i18nFromForm, type AdminBranch } from './branches';
 import { MailTemplatesTab } from './MailTemplatesTab';
 import { MigrationTab } from './MigrationTab';
@@ -77,9 +78,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
     ]);
   const [creatingBranch, setCreatingBranch] = useState(false);
 
-  // Branches tab shows one branch at a time, like the slots tab.
-  const [pickedBranchId, setPickedBranchId] = useState('');
-  const shownBranch = (branchesQ.data ?? []).find((b) => b.id === pickedBranchId) ?? branchesQ.data?.[0];
+  // Branches tab: the list, or one branch's detail when ?branch=<id> (browser back returns to the list).
+  const pickedBranchId = params.get('branch');
+  const shownBranch = pickedBranchId ? branchesQ.data?.find((b) => b.id === pickedBranchId) : undefined;
+  const openBranch = (branchId: string | null) => {
+    if (!confirmDiscard(anyDirty)) return;
+    setDirtyForms({});
+    setParams(branchId ? { tab: 'branches', branch: branchId } : { tab: 'branches' });
+  };
+  const markOrderDirty = useCallback((dirty: boolean) => markDirty('branch-order', dirty), [markDirty]);
 
   // Holidays state
   const [holidayYear, setHolidayYear] = useState(() => new Date().getFullYear());
@@ -181,45 +188,60 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       {/* Branches tab */}
       {tab === 'branches' && (
         <div className="space-y-3">
-          {isAdmin && (
-            <SiteSettingsSwitch
-              onResult={(m, e) => {
-                setMsg(m);
-                setErr(e);
-              }}
-            />
-          )}
-          <div className="flex items-center justify-between gap-2">
-          <Select
-            value={shownBranch?.id ?? ''}
-            onChange={(v) => {
-              if (!confirmDiscard(anyDirty)) return;
-              setDirtyForms({});
-              setPickedBranchId(v);
-            }}
-            aria-label="지점 선택"
-            data-testid="branches-branch-select"
-            options={(branchesQ.data ?? []).map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
-            className="w-48 rounded-lg border-stone-200 bg-white px-2 py-1.5 text-xs"
-          />
-          {isAdmin && (
+          {shownBranch ? (
             <button
               type="button"
-              onClick={() => confirmDiscard(anyDirty) && setCreatingBranch(true)}
-              data-testid="create-branch-btn"
-              className="rounded-xl bg-[#8B2635] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#731F2B]"
+              onClick={() => openBranch(null)}
+              data-testid="branch-back-to-list"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100"
             >
-              지점 추가
+              <ChevronLeft className="h-4 w-4" />
+              지점 목록
             </button>
+          ) : (
+            branchesQ.data && (
+              <>
+                {isAdmin && (
+                  <SiteSettingsSwitch
+                    onResult={(m, e) => {
+                      setMsg(m);
+                      setErr(e);
+                    }}
+                  />
+                )}
+                {isAdmin && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => confirmDiscard(anyDirty) && setCreatingBranch(true)}
+                      data-testid="create-branch-btn"
+                      className="rounded-xl bg-[#8B2635] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#731F2B]"
+                    >
+                      지점 추가
+                    </button>
+                  </div>
+                )}
+                <BranchListPanel
+                  branches={branchesQ.data}
+                  canReorder={isAdmin}
+                  onOpen={openBranch}
+                  onDirtyChange={markOrderDirty}
+                  onSaved={refreshBranches}
+                  onResult={(m, e) => {
+                    setMsg(m);
+                    setErr(e);
+                  }}
+                />
+              </>
+            )
           )}
-          </div>
           {creatingBranch && (
             <CreateBranchDialog
               onClose={() => setCreatingBranch(false)}
               onCreated={(created) => {
                 setCreatingBranch(false);
                 setDirtyForms({});
-                setPickedBranchId(created.id);
+                setParams({ tab: 'branches', branch: created.id });
                 setErr(null);
                 setMsg(`${created.nameI18n.ko} 지점을 등록했습니다. 노출 상태는 ${created.bookingMode} 입니다.`);
                 void refreshBranches();
@@ -244,7 +266,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                       promoTextI18n: Object.keys(i18nFromForm(fd, 'promoTextI18n')).length ? i18nFromForm(fd, 'promoTextI18n') : null,
                       address: String(fd.get('address') ?? '').trim(),
                       googleMapLink: String(fd.get('googleMapLink') || '').trim() || null,
-                      displayOrder: Number(fd.get('displayOrder')),
                       isNew: fd.get('isNew') === 'on',
                       bookingMode: String(fd.get('bookingMode')),
                       maxPax: Number(fd.get('maxPax')),
@@ -337,17 +358,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                     min={0}
                     max={43200}
                     defaultValue={b.cancelCutoffMinutes ?? 1}
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-stone-500">노출 순서</span>
-                  <input
-                    type="number"
-                    name="displayOrder"
-                    min={0}
-                    max={999}
-                    defaultValue={b.displayOrder ?? 0}
                     className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
                   />
                 </label>

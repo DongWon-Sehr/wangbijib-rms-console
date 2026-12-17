@@ -3314,7 +3314,6 @@ export interface paths {
                         };
                         address?: string;
                         googleMapLink?: string | null;
-                        displayOrder?: number;
                         maxPax?: number;
                         /** @enum {string} */
                         bookingMode?: "ONLINE" | "WALK_IN_ONLY" | "HIDDEN";
@@ -3471,7 +3470,6 @@ export interface paths {
                             zh?: string;
                         } | null;
                         isNew?: boolean;
-                        displayOrder?: number;
                         maxPax?: number;
                         bookingCutoffHours?: number;
                         modifyCutoffMinutes?: number;
@@ -3493,6 +3491,46 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/admin/branches/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the booking-site branch order: every branch id once, in the new order (ADMIN) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        branchIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/branches/{id}/operating-hours": {
