@@ -48,6 +48,7 @@ export const TEMPLATE_VARIABLES: Array<{ group: string; vars: Array<[key: string
       ['reservation_date', '방문일'],
       ['reservation_time', '방문 시간'],
       ['notes', '고객 요청사항'],
+      ['promo', '프로모션 (예약 시 적용된 지점 프로모션, 영문 · 없으면 빈 값)'],
       ['manage_url', '예약 관리 링크'],
     ],
   },
