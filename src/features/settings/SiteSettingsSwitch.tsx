@@ -5,6 +5,8 @@ import { apiJson } from './api';
 
 type SiteSettings = { allLocationsMap: boolean };
 const KEY = ['public', 'site-settings'];
+// The map's pins are numbered by hand, so they must follow the admin branch order.
+export const BRANCH_MAP_EDIT_URL = 'https://www.google.com/maps/d/edit?mid=1vjNaSvfDteXNHsUTlmXeglI28ymmclg';
 
 /** Booking-site display switch: the all-branches map under the Step 1 branch list (ADMIN only). */
 export function SiteSettingsSwitch({ onResult }: { onResult: (msg: string | null, err: string | null) => void }) {
@@ -37,6 +39,15 @@ export function SiteSettingsSwitch({ onResult }: { onResult: (msg: string | null
         {on ? '표시 중' : '꺼짐'}
       </span>
       <span className="flex-1 text-stone-500">예약 사이트 지점 선택 화면에 모든 지점을 한 지도에 모아 보여 줍니다. 모든 지점에 공통으로 적용됩니다.</span>
+      <a
+        href={BRANCH_MAP_EDIT_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="branch-map-link"
+        className="font-semibold text-[#8B2635] underline underline-offset-2 hover:text-[#731F2B]"
+      >
+        구글맵 커스텀 지도 편집 (예약 사이트 지점 핀 번호) ↗
+      </a>
       <button
         type="button"
         data-testid="all-locations-map-toggle"

@@ -20,7 +20,7 @@ export function OperatingHoursEditor({ branchId, rows, canEdit, onChange }: Prop
     <div className="mt-4 space-y-2 border-t border-stone-100 pt-3" data-testid={`hours-${branchId}`}>
       <span className="font-bold text-stone-800">요일별 영업시간 · 브레이크타임</span>
       <p className="text-[11px] text-stone-500">
-        공휴일은 일요일 영업시간을 따릅니다. 다르게 운영하려면 슬롯 관리 탭의 날짜 지정 오버라이드로 설정하세요.
+        공휴일은 일요일 영업시간을 따릅니다. 다르게 운영하려면 슬롯 관리 탭의 임시 지정으로 설정하세요.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left">
