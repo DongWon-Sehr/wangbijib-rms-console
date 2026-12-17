@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { copyDay, normalizeHours, validateHours, WEEKDAYS, WEEKEND, type OperatingHour } from '../../src/features/settings/operatingHours';
+import { normalizeHours, validateHours, type OperatingHour } from '../../src/features/settings/operatingHours';
 import { bookedInSelection, datesBetween, isTenMinuteSlot, pivotSlots, presetSlotTimes } from '../../src/features/settings/slots';
-import { i18nFromForm } from '../../src/features/settings/branches';
+import { fieldsChangedFromDefaults, i18nFromForm } from '../../src/features/settings/branches';
 import { changeEntries, formatValue } from '../../src/features/logs/changes';
 import { toKstDateTime } from '../../src/utils/kst';
 
@@ -36,14 +36,6 @@ describe('operating hours', () => {
     ).toBeNull();
     // closed days are not validated
     expect(validateHours(ok.map((r) => ({ ...r, isClosed: true, openTime: '23:00', closeTime: '01:00' })))).toBeNull();
-  });
-
-  it('copies a day to targets (all / weekday-weekend presets)', () => {
-    const rows = normalizeHours([day(1, { openTime: '10:00' }), day(6, { isClosed: true })]);
-    const split = copyDay(copyDay(rows, 1, WEEKDAYS), 6, WEEKEND);
-    expect(split.filter((r) => r.openTime === '10:00').map((r) => r.dayOfWeek)).toEqual([1, 2, 3, 4, 5]);
-    expect(split.filter((r) => r.isClosed).map((r) => r.dayOfWeek)).toEqual([0, 6]);
-    expect(split.every((r, i) => r.dayOfWeek === i)).toBe(true);
   });
 });
 
@@ -127,5 +119,27 @@ describe('branch i18n form fields', () => {
     expect(i18nFromForm(fd, 'nameI18n')).toEqual({ ko: '왕비집 명동점', en: 'Myeongdong' });
     expect(i18nFromForm(fd, 'promoTextI18n')).toEqual({ en: 'Free cheese' });
     expect(i18nFromForm(fd, 'descriptionI18n')).toEqual({});
+  });
+});
+
+describe('branch form dirty check', () => {
+  const fieldset = (html: string) => {
+    const fs = document.createElement('fieldset');
+    fs.innerHTML = html;
+    return fs;
+  };
+  it('compares trimmed text and numeric values, like the save', () => {
+    const fs = fieldset('<input name="address" value="Busan"><input name="maxPax" type="number" value="40">');
+    const [address, maxPax] = [...fs.elements] as [HTMLInputElement, HTMLInputElement];
+    address.value = 'Busan ';
+    maxPax.value = '040';
+    expect(fieldsChangedFromDefaults(fs)).toBe(false);
+    maxPax.value = '41';
+    expect(fieldsChangedFromDefaults(fs)).toBe(true);
+    maxPax.value = '';
+    expect(fieldsChangedFromDefaults(fs)).toBe(true);
+    maxPax.value = '40';
+    address.value = 'Busan 2';
+    expect(fieldsChangedFromDefaults(fs)).toBe(true);
   });
 });

@@ -56,10 +56,6 @@ export async function mockConsoleApi(
       googleMapLink: null,
       googleMapEmbedUrl: null,
       maxPax: 38,
-      bookingCutoffHours: 6,
-      modifyCutoffMinutes: 30,
-      cancelCutoffMinutes: 1,
-      maxAdvanceDays: 21,
       promoTextI18n: null,
       operatingHours: [],
     },
@@ -75,10 +71,6 @@ export async function mockConsoleApi(
       googleMapLink: null,
       googleMapEmbedUrl: null,
       maxPax: 64,
-      bookingCutoffHours: 6,
-      modifyCutoffMinutes: 30,
-      cancelCutoffMinutes: 1,
-      maxAdvanceDays: 21,
       promoTextI18n: null,
       operatingHours: [],
     },
@@ -266,6 +258,22 @@ export async function mockConsoleApi(
             branchNameKo: '왕비집 명동중앙점',
           },
         }),
+      },
+    }),
+  );
+
+  // Global booking rules (all branches) and the deposit provider whose limit they follow; tests override as needed.
+  await page.route('**/api/v1/public/booking-policy', (route) =>
+    route.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21 } } }),
+  );
+  await page.route('**/api/v1/admin/booking-policy', (route) => route.fulfill({ json: { data: route.request().postDataJSON() } }));
+  await page.route('**/api/v1/admin/payment-providers', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { code: 'paypal', configured: true, enabled: false, checkedAt: null },
+          { code: 'stripe', configured: true, enabled: true, checkedAt: null },
+        ],
       },
     }),
   );

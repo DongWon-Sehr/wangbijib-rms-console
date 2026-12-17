@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import { answerConfirm } from '../e2e/confirm';
 import { chooseOption } from '../e2e/select';
 import {
   ADMIN,
@@ -179,8 +180,8 @@ test('email typo correction rotates the manage token and re-sends confirmation',
   await expect(drawer(page).getByRole('button', { name: /추천:/ })).toBeVisible();
   const fixed = testEmail();
   await drawer(page).getByPlaceholder(/gmail\.com|교정할 이메일/).fill(fixed);
-  page.once('dialog', (dlg) => void dlg.accept());
   await page.getByTestId('correct-email-btn').click();
+  await answerConfirm(page, true);
   await expect(page.getByTestId('drawer-notice')).toContainText('기존 관리 링크 무효화됨');
   const d = await detail(r.id);
   expect(d.guestEmail).toBe(fixed);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { answerConfirm } from './confirm';
 import { expectInViewport } from './layout';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1 } from './mock-api';
 import { chooseOption, openList } from './select';
@@ -165,14 +166,11 @@ test('email correction asks before rotating the manage token; copy buttons copy 
   });
   await page.goto(`/reservations/${RES_1}`);
   await drawer(page).getByRole('button', { name: '추천: jane@gmail.com' }).click();
-  page.once('dialog', (d) => {
-    expect(d.message()).toContain('기존 예약 관리 링크는 보안상 즉시 무효화');
-    void d.dismiss();
-  });
   await page.getByTestId('correct-email-btn').click();
+  await answerConfirm(page, false, '기존 예약 관리 링크는 보안상 즉시 무효화');
   expect(corrections).toBe(0);
-  page.once('dialog', (d) => void d.accept());
   await page.getByTestId('correct-email-btn').click();
+  await answerConfirm(page, true);
   await expect(page.getByTestId('drawer-notice')).toContainText('기존 관리 링크 무효화됨');
   expect(corrections).toBe(1);
 
@@ -187,6 +185,27 @@ test('email correction asks before rotating the manage token; copy buttons copy 
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
   }
+});
+
+test('an open email-correction confirm is cancelled by browser Back: no mail is sent', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: { emailBounceStatus: 'BOUNCED', suggestedEmail: 'jane@gmail.com' } });
+  let corrections = 0;
+  await page.route('**/api/v1/admin/reservations/*/email/correct-and-resend', (route) => {
+    corrections += 1;
+    return route.fulfill({ json: { data: { reservationId: RES_1, newEmail: 'jane@gmail.com' } } });
+  });
+  // Open the drawer in-app so Back is a router POP, not a page load.
+  await page.goto('/reservations');
+  await page.getByTestId('res-row-WBJ-8K3P2M').or(page.getByTestId('res-card-WBJ-8K3P2M')).locator('visible=true').click({ position: { x: 8, y: 8 } });
+  await drawer(page).getByRole('button', { name: '추천: jane@gmail.com' }).click();
+  await page.getByTestId('correct-email-btn').click();
+  await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
+  await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
+  await expect(drawer(page)).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(corrections).toBe(0);
 });
 
 test('drawer shows the promotion the guest booked with, only when set', async ({ page }) => {
