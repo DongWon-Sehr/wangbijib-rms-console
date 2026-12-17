@@ -1,7 +1,7 @@
 import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Settings } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
@@ -9,12 +9,14 @@ import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useU
 import { useCan } from '../auth/useCan';
 import { queryKeys } from '../../api/queries';
 import { apiJson } from './api';
-import { BOOKING_MODE_OPTIONS, CreateBranchDialog, I18nFields } from './BranchForms';
+import { BookingPolicyForm } from './BookingPolicyForm';
+import { BOOKING_MODE_OPTIONS, bookingModeLabel, CreateBranchDialog, I18nFields } from './BranchForms';
 import { BranchListPanel } from './BranchListPanel';
-import { i18nFromForm, type AdminBranch } from './branches';
+import { fieldsChangedFromDefaults, i18nFromForm, NAME_LANGS, type AdminBranch } from './branches';
 import { MailTemplatesTab } from './MailTemplatesTab';
 import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
+import { normalizeHours, validateHours, type OperatingHour } from './operatingHours';
 import { PaymentProvidersTab } from './PaymentProvidersTab';
 import { SiteSettingsSwitch } from './SiteSettingsSwitch';
 import { SlotsTab } from './SlotsTab';
@@ -50,9 +52,34 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const markSlotsDirty = useCallback((dirty: boolean) => markDirty('slots', dirty), [markDirty]);
   const anyDirty = Object.values(dirtyForms).some(Boolean);
   useUnsavedChangesGuard(anyDirty);
-  const setTab = (next: Tab) => {
-    if (!confirmDiscard(anyDirty)) return false;
+  // Sticky unsaved banner sits under the mobile top bar (sticky there, a fixed sidebar at md+).
+  const [bannerTop, setBannerTop] = useState(8);
+  useEffect(() => {
+    const gnb = document.querySelector<HTMLElement>('[data-testid="gnb"]');
+    if (!gnb) return;
+    const update = () => setBannerTop(getComputedStyle(gnb).position === 'sticky' ? gnb.offsetHeight : 8);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(gnb);
+    window.addEventListener('resize', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+  // Fields focused while tabbing upward scroll clear of the sticky top bar + banner (~40px tall).
+  useEffect(() => {
+    if (!anyDirty) return;
+    const html = document.documentElement;
+    html.style.scrollPaddingTop = `${bannerTop + 48}px`;
+    return () => {
+      html.style.scrollPaddingTop = '';
+    };
+  }, [anyDirty, bannerTop]);
+  const setTab = async (next: Tab) => {
+    if (!(await confirmDiscard(anyDirty))) return false;
     setDirtyForms({});
+    setHoursDraft(null);
     setParams({ tab: next });
     return true;
   };
@@ -77,16 +104,36 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       qc.invalidateQueries({ queryKey: queryKeys.branches }),
     ]);
   const [creatingBranch, setCreatingBranch] = useState(false);
+  // Operating-hours edits of the open branch (null = server values); the branch form's one [저장] sends them.
+  const [hoursDraft, setHoursDraft] = useState<{ branchId: string; rows: OperatingHour[] } | null>(null);
+  // Branch save in flight: the form is locked so edits made meanwhile are not dropped or marked clean.
+  const [saving, setSaving] = useState(false);
+  const branchFieldsRef = useRef<HTMLFieldSetElement>(null);
 
   // Branches tab: the list, or one branch's detail when ?branch=<id> (browser back returns to the list).
   const pickedBranchId = params.get('branch');
   const shownBranch = pickedBranchId ? branchesQ.data?.find((b) => b.id === pickedBranchId) : undefined;
-  const openBranch = (branchId: string | null) => {
-    if (!confirmDiscard(anyDirty)) return;
+  const openBranch = async (branchId: string | null) => {
+    if (!(await confirmDiscard(anyDirty))) return;
     setDirtyForms({});
+    setHoursDraft(null);
     setParams(branchId ? { tab: 'branches', branch: branchId } : { tab: 'branches' });
   };
+  // Browser Back/Forward can switch tab or branch without the in-page confirm path: drop the old forms' dirty keys.
+  useEffect(() => {
+    setDirtyForms({});
+    setHoursDraft(null);
+  }, [tab, pickedBranchId]);
+  // The open branch vanished from a refetched list: drop its form's dirty keys and hours draft.
+  const branchGone = !!pickedBranchId && !!branchesQ.data && !shownBranch;
+  useEffect(() => {
+    if (!branchGone || !pickedBranchId) return;
+    markDirty(`branch-${pickedBranchId}`, false);
+    markDirty(`hours-${pickedBranchId}`, false);
+    setHoursDraft(null);
+  }, [branchGone, pickedBranchId, markDirty]);
   const markOrderDirty = useCallback((dirty: boolean) => markDirty('branch-order', dirty), [markDirty]);
+  const markPolicyDirty = useCallback((dirty: boolean) => markDirty('booking-policy', dirty), [markDirty]);
 
   // Holidays state
   const [holidayYear, setHolidayYear] = useState(() => new Date().getFullYear());
@@ -138,8 +185,8 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 key={t.id}
                 type="button"
                 data-testid={`settings-tab-${t.id}`}
-                onClick={() => {
-                  if (t.id === tab || !setTab(t.id)) return;
+                onClick={async () => {
+                  if (t.id === tab || !(await setTab(t.id))) return;
                   setErr(null);
                   setMsg(null);
                 }}
@@ -173,6 +220,19 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
+      {/* The live region stays mounted so screen readers announce the text when it appears; mb-0 keeps the
+          empty wrapper from adding a space-y gap (the banner carries it). */}
+      <div role="status" className="sticky z-20 mb-0" style={{ top: bannerTop }}>
+        {anyDirty && (
+          <p
+            data-testid="unsaved-banner"
+            className="mb-4 rounded-lg border border-amber-200 text-center bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shadow-sm"
+          >
+            저장하지 않은 변경 사항이 있습니다.
+          </p>
+        )}
+      </div>
+
       {tab === 'slots' && (
         <SlotsTab
           me={me}
@@ -191,7 +251,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
           {shownBranch ? (
             <button
               type="button"
-              onClick={() => openBranch(null)}
+              onClick={() => void openBranch(null)}
               data-testid="branch-back-to-list"
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100"
             >
@@ -210,10 +270,19 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   />
                 )}
                 {isAdmin && (
+                  <BookingPolicyForm
+                    onDirtyChange={markPolicyDirty}
+                    onResult={(m, e) => {
+                      setMsg(m);
+                      setErr(e);
+                    }}
+                  />
+                )}
+                {isAdmin && (
                   <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => confirmDiscard(anyDirty) && setCreatingBranch(true)}
+                      onClick={async () => (await confirmDiscard(anyDirty)) && setCreatingBranch(true)}
                       data-testid="create-branch-btn"
                       className="rounded-xl bg-[#8B2635] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#731F2B]"
                     >
@@ -241,47 +310,78 @@ export function SettingsPage({ me }: { me: AdminMe }) {
               onCreated={(created) => {
                 setCreatingBranch(false);
                 setDirtyForms({});
+                setHoursDraft(null);
                 setParams({ tab: 'branches', branch: created.id });
                 setErr(null);
-                setMsg(`${created.nameI18n.ko} 지점을 등록했습니다. 노출 상태는 ${created.bookingMode} 입니다.`);
+                setMsg(`${created.nameI18n.ko} 지점을 등록했습니다. 노출 상태는 ${bookingModeLabel(created.bookingMode)}입니다.`);
                 void refreshBranches();
               }}
             />
           )}
-          {(shownBranch ? [shownBranch] : []).map((b) => (
+          {(shownBranch ? [shownBranch] : []).map((b) => {
+            const serverHours = normalizeHours(b.operatingHours);
+            const hoursRows = hoursDraft?.branchId === b.id ? hoursDraft.rows : serverHours;
+            const hoursError = validateHours(hoursRows);
+            const fieldsDirty = !!dirtyForms[`branch-${b.id}`];
+            const hoursDirty = !!dirtyForms[`hours-${b.id}`];
+            // Dirty = differs from the server values, so typing a value back clears it (and the banner).
+            const checkFieldsDirty = (mode: string) =>
+              markDirty(
+                `branch-${b.id}`,
+                mode !== b.bookingMode || (!!branchFieldsRef.current && fieldsChangedFromDefaults(branchFieldsRef.current)),
+              );
+            return (
             <form
               key={b.id}
               data-testid={`branch-form-${b.id}`}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (saving) return;
                 if (!canEditBranch(b.id)) return setErr('이 지점을 수정할 권한이 없습니다.');
+                if (hoursError) return setErr(hoursError);
+                if (!fieldsDirty && !hoursDirty) return;
                 const fd = new FormData(e.currentTarget);
+                setSaving(true);
                 void runAction(async () => {
-                  await apiJson(`/admin/branches/${b.id}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify({
-                      nameI18n: i18nFromForm(fd, 'nameI18n'),
-                      descriptionI18n: i18nFromForm(fd, 'descriptionI18n'),
-                      // No promo text in any language = no banner.
-                      promoTextI18n: Object.keys(i18nFromForm(fd, 'promoTextI18n')).length ? i18nFromForm(fd, 'promoTextI18n') : null,
-                      address: String(fd.get('address') ?? '').trim(),
-                      googleMapLink: String(fd.get('googleMapLink') || '').trim() || null,
-                      isNew: fd.get('isNew') === 'on',
-                      bookingMode: String(fd.get('bookingMode')),
-                      maxPax: Number(fd.get('maxPax')),
-                      bookingCutoffHours: Number(fd.get('bookingCutoffHours')),
-                      modifyCutoffMinutes: Number(fd.get('modifyCutoffMinutes')),
-                      cancelCutoffMinutes: Number(fd.get('cancelCutoffMinutes')),
-                      maxAdvanceDays: Number(fd.get('maxAdvanceDays')),
-                      googleMapEmbedUrl: String(fd.get('googleMapEmbedUrl') || '').trim() || null,
-                      ...(isAdmin
-                        ? { telegramChatId: String(fd.get('telegramChatId') || '').trim() || null }
-                        : {}),
-                    }),
-                  });
-                  await refreshBranches();
-                  markDirty(`branch-${b.id}`, false);
-                }, `${b.nameI18n.ko} 설정을 저장했습니다.`);
+                  // PATCH first, then PUT hours; a failed part keeps its inputs and stays dirty.
+                  if (fieldsDirty) {
+                    await apiJson(`/admin/branches/${b.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        // ja/zh names have no inputs: send the stored ones back, as the API replaces the whole object.
+                        nameI18n: { ja: b.nameI18n.ja || undefined, zh: b.nameI18n.zh || undefined, ...i18nFromForm(fd, 'nameI18n') },
+                        // No promo text in any language = no banner.
+                        promoTextI18n: Object.keys(i18nFromForm(fd, 'promoTextI18n')).length ? i18nFromForm(fd, 'promoTextI18n') : null,
+                        address: String(fd.get('address') ?? '').trim(),
+                        googleMapLink: String(fd.get('googleMapLink') || '').trim() || null,
+                        isNew: fd.get('isNew') === 'on',
+                        bookingMode: String(fd.get('bookingMode')),
+                        maxPax: Number(fd.get('maxPax')),
+                        googleMapEmbedUrl: String(fd.get('googleMapEmbedUrl') || '').trim() || null,
+                        ...(isAdmin
+                          ? { telegramChatId: String(fd.get('telegramChatId') || '').trim() || null }
+                          : {}),
+                      }),
+                    });
+                    markDirty(`branch-${b.id}`, false);
+                  }
+                  if (hoursDirty) {
+                    try {
+                      await apiJson(`/admin/branches/${b.id}/operating-hours`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ hours: hoursRows }),
+                      });
+                    } catch (e) {
+                      if (fieldsDirty) await refreshBranches();
+                      throw new Error(
+                        `${fieldsDirty ? '지점 정보는 저장했지만 ' : ''}영업시간은 저장하지 못했습니다: ${formatApiError(e)}`,
+                      );
+                    }
+                    await refreshBranches();
+                    setHoursDraft(null);
+                    markDirty(`hours-${b.id}`, false);
+                  } else await refreshBranches();
+                }, `${b.nameI18n.ko} 설정을 저장했습니다.`).finally(() => setSaving(false));
               }}
               className="rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs"
             >
@@ -295,17 +395,22 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 {canEditBranch(b.id) ? (
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#731F2B]"
+                    disabled={(!fieldsDirty && !hoursDirty) || !!hoursError || saving}
+                    data-testid={`branch-save-${b.id}`}
+                    className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#731F2B] disabled:opacity-50"
                   >
-                    저장
+                    {saving ? '저장 중...' : '저장'}
                   </button>
                 ) : (
                   <span className="rounded bg-stone-100 px-2 py-1 text-[11px] text-stone-500">읽기 전용</span>
                 )}
               </div>
               <fieldset
-                disabled={!canEditBranch(b.id)}
-                onChange={() => markDirty(`branch-${b.id}`, true)}
+                ref={branchFieldsRef}
+                disabled={!canEditBranch(b.id) || saving}
+                onChange={(e) =>
+                  checkFieldsDirty((e.currentTarget.elements.namedItem('bookingMode') as HTMLInputElement | null)?.value ?? b.bookingMode)
+                }
                 className="grid gap-3 disabled:opacity-80 sm:grid-cols-4"
               >
                 <label className="space-y-1">
@@ -313,8 +418,8 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   <Select
                     name="bookingMode"
                     defaultValue={b.bookingMode}
-                    // No native change event reaches the fieldset's onChange, so mark dirty here.
-                    onChange={() => markDirty(`branch-${b.id}`, true)}
+                    // No native change event reaches the fieldset's onChange, so check here (the hidden input still holds the old value).
+                    onChange={checkFieldsDirty}
                     data-testid={`booking-mode-${b.id}`}
                     // Labels only; the API values stay ONLINE / WALK_IN_ONLY / HIDDEN.
                     options={BOOKING_MODE_OPTIONS}
@@ -330,47 +435,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                     className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
                   />
                 </label>
-                <label className="space-y-1">
-                  <span className="text-stone-500">예약 마감 (시간 전)</span>
-                  <input
-                    type="number"
-                    name="bookingCutoffHours"
-                    defaultValue={b.bookingCutoffHours}
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-stone-500">셀프 변경 마감 (분 전)</span>
-                  <input
-                    type="number"
-                    name="modifyCutoffMinutes"
-                    min={0}
-                    max={43200}
-                    defaultValue={b.modifyCutoffMinutes ?? 30}
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-stone-500">셀프 취소 마감 (분 전)</span>
-                  <input
-                    type="number"
-                    name="cancelCutoffMinutes"
-                    min={0}
-                    max={43200}
-                    defaultValue={b.cancelCutoffMinutes ?? 1}
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-stone-500">사전예약 최대일</span>
-                  <input
-                    type="number"
-                    name="maxAdvanceDays"
-                    defaultValue={b.maxAdvanceDays}
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-                  />
-                </label>
-                <I18nFields name="nameI18n" label="지점명" values={b.nameI18n} required maxLength={100} />
+                <I18nFields name="nameI18n" label="지점명" values={b.nameI18n} langs={NAME_LANGS} required maxLength={100} />
                 <label className="space-y-1 sm:col-span-2">
                   <span className="text-stone-500">주소</span>
                   <input
@@ -421,21 +486,21 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   <input type="checkbox" name="isNew" defaultChecked={b.isNew ?? false} className="h-4 w-4 accent-[#8B2635]" />
                   <span>신규 오픈 배지</span>
                 </label>
-                <I18nFields name="descriptionI18n" label="지점 소개" values={b.descriptionI18n} multiline />
+                {/* 지점 소개 (descriptionI18n) has no input: unused, and the PATCH leaves the stored value alone. */}
                 <I18nFields name="promoTextI18n" label="프로모션 문구 (모두 비우면 배너 없음)" values={b.promoTextI18n} />
               </fieldset>
               <OperatingHoursEditor
                 branchId={b.id}
-                branchName={b.nameI18n.ko}
-                hours={b.operatingHours}
-                canEdit={canEditBranch(b.id)}
-                onResult={(m, e) => {
-                  setMsg(m);
-                  setErr(e);
+                rows={hoursRows}
+                canEdit={canEditBranch(b.id) && !saving}
+                onChange={(rows) => {
+                  setHoursDraft({ branchId: b.id, rows });
+                  markDirty(`hours-${b.id}`, JSON.stringify(rows) !== JSON.stringify(serverHours));
                 }}
               />
             </form>
-          ))}
+            );
+          })}
         </div>
       )}
 

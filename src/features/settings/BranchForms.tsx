@@ -3,53 +3,44 @@ import { formatApiError } from '../../api/client';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { Select } from '../../components/ui/Select';
 import { apiJson } from './api';
-import { i18nFromForm, LANG_LABEL, LANGS, SLUG_PATTERN, type AdminBranch, type I18nText } from './branches';
+import { i18nFromForm, LANG_LABEL, LANGS, NAME_LANGS, SLUG_PATTERN, type AdminBranch, type I18nText, type Lang } from './branches';
 
 const input = 'w-full rounded-lg border border-stone-200 px-2 py-1.5';
 
-/** One labelled input per language, named `${name}.${lang}`; ko/en can be required (branch name). */
+/** One labelled input per language (`langs`, default all four), named `${name}.${lang}`; ko/en can be required (branch name). */
 export function I18nFields({
   name,
   label,
   values,
   required = false,
   maxLength,
-  multiline = false,
+  langs = LANGS,
 }: {
   name: string;
   label: string;
   values?: I18nText | null;
   required?: boolean;
   maxLength?: number;
-  multiline?: boolean;
+  langs?: readonly Lang[];
 }) {
   return (
     <fieldset className="space-y-1 sm:col-span-4">
       <legend className="text-stone-500">{label}</legend>
       <div className="grid gap-2 sm:grid-cols-4">
-        {LANGS.map((lang) => (
+        {langs.map((lang) => (
           <label key={lang} className="space-y-0.5">
             <span className="text-[11px] text-stone-400">
               {LANG_LABEL[lang]}
               {required && (lang === 'ko' || lang === 'en') ? ' (필수)' : ''}
             </span>
-            {multiline ? (
-              <textarea
-                name={`${name}.${lang}`}
-                defaultValue={values?.[lang] ?? ''}
-                rows={2}
-                className={input}
-              />
-            ) : (
-              <input
-                type="text"
-                name={`${name}.${lang}`}
-                defaultValue={values?.[lang] ?? ''}
-                maxLength={maxLength}
-                required={required && (lang === 'ko' || lang === 'en')}
-                className={input}
-              />
-            )}
+            <input
+              type="text"
+              name={`${name}.${lang}`}
+              defaultValue={values?.[lang] ?? ''}
+              maxLength={maxLength}
+              required={required && (lang === 'ko' || lang === 'en')}
+              className={input}
+            />
           </label>
         ))}
       </div>
@@ -58,10 +49,12 @@ export function I18nFields({
 }
 
 export const BOOKING_MODE_OPTIONS = [
-  { value: 'ONLINE', label: 'SHOW_ACTIVE' },
-  { value: 'WALK_IN_ONLY', label: 'SHOW_WALK-IN-ONLY' },
-  { value: 'HIDDEN', label: 'HIDDEN' },
+  { value: 'ONLINE', label: '노출 (예약 가능)' },
+  { value: 'WALK_IN_ONLY', label: '노출 (예약 불가 · 워크인 안내)' },
+  { value: 'HIDDEN', label: '숨김' },
 ];
+
+export const bookingModeLabel = (mode: string) => BOOKING_MODE_OPTIONS.find((o) => o.value === mode)?.label ?? mode;
 
 /** `[지점 추가]` (ADMIN): `POST /admin/branches` with the fields the API takes on create. */
 export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (b: AdminBranch) => void }) {
@@ -108,12 +101,10 @@ export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void
           />
         </label>
         <div className="grid gap-2 sm:grid-cols-2">
-          {LANGS.map((lang) => (
+          {NAME_LANGS.map((lang) => (
             <label key={lang} className="block space-y-1">
-              <span className="font-semibold text-stone-700">
-                지점명 ({LANG_LABEL[lang]}){lang === 'ko' || lang === 'en' ? ' *' : ''}
-              </span>
-              <input type="text" name={`nameI18n.${lang}`} required={lang === 'ko' || lang === 'en'} maxLength={100} className={input} />
+              <span className="font-semibold text-stone-700">지점명 ({LANG_LABEL[lang]}) *</span>
+              <input type="text" name={`nameI18n.${lang}`} required maxLength={100} className={input} />
             </label>
           ))}
         </div>
@@ -136,7 +127,7 @@ export function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void
           </label>
         </div>
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-          등록하면 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 만들어집니다. 영업시간·슬롯·지점 소개를 확인한 뒤 노출 상태를 바꾸세요.
+          등록하면 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 만들어집니다. 영업시간·슬롯을 확인한 뒤 노출 상태를 바꾸세요.
         </p>
         {error && (
           <div role="alert" data-testid="create-branch-error" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">

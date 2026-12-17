@@ -1,7 +1,8 @@
 import { ArrowRightLeft, Mail, X } from 'lucide-react';
 import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { UNSAVED_MESSAGE, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
+import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { ApiError, formatApiError, isNetworkError } from '../../api/client';
 import { CopyButton } from '../../components/ui/CopyButton';
 import {
@@ -198,8 +199,8 @@ export function ReservationDrawer({
     setTransferring(false);
   }, [reservationId]);
 
-  function requestClose() {
-    if (dirty && !window.confirm(UNSAVED_MESSAGE)) return;
+  async function requestClose() {
+    if (!(await confirmDiscard(dirty))) return;
     // Already asked: the close navigation must not be blocked again.
     releaseGuard();
     setEditing(false);
@@ -211,7 +212,7 @@ export function ReservationDrawer({
   const panelRef = useDialogLayer(Boolean(reservationId), () => {
     if (busy) return;
     if (transferring) setTransferring(false);
-    else requestClose();
+    else void requestClose();
   });
 
   if (!reservationId) return null;
@@ -818,9 +819,12 @@ export function ReservationDrawer({
                             data-testid="correct-email-btn"
                             onClick={async () => {
                               if (
-                                !window.confirm(
-                                  '기존 예약 관리 링크는 보안상 즉시 무효화되며 새 링크가 발송됩니다. 주소를 변경하고 확정 메일을 재발송할까요?',
-                                )
+                                !(await confirmDialog({
+                                  title: '이메일 교정',
+                                  message:
+                                    '기존 예약 관리 링크는 보안상 즉시 무효화되며 새 링크가 발송됩니다. 주소를 변경하고 확정 메일을 재발송할까요?',
+                                  confirmLabel: '변경 후 재발송',
+                                }))
                               )
                                 return;
                               setError(null);

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 // One document keydown handler for every open overlay: ESC closes only the topmost layer
 // (legacy javascript.html order: alert/confirm → sub-modal/dropdown → base modal).
-// Native window.confirm already sits above every layer, so it needs no entry here.
+// The shared ConfirmDialog (confirm/alert replacement) registers here too, so it is always the topmost layer.
 interface Layer {
   onEscape: () => void;
   trap: boolean;

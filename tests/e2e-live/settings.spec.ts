@@ -11,12 +11,15 @@ test('operating hours: edit Monday on the branches tab, public API reflects it, 
   try {
     await page.goto(`/settings?tab=branches&branch=${id}`);
     const editor = page.getByTestId(`hours-${id}`);
-    await editor.getByLabel('월요일 영업 시작').fill('12:00');
-    await page.getByTestId(`save-hours-${id}`).click();
-    await expect(page.getByText(/영업시간을 저장했습니다/)).toBeVisible();
+    const mondayOpen = editor.getByLabel('월요일 영업 시작');
+    // [저장] only enables on a real change, so pick a time that differs from the current one.
+    const target = (await mondayOpen.inputValue()) === '12:00' ? '12:30' : '12:00';
+    await mondayOpen.fill(target);
+    await page.getByTestId(`branch-form-${id}`).getByRole('button', { name: '저장', exact: true }).click();
+    await expect(page.getByText(/설정을 저장했습니다/)).toBeVisible();
     await expect
       .poll(async () => (await json<any[]>(await req.get('admin/branches'))).find((b) => b.id === id).operatingHours[1].openTime)
-      .toBe('12:00');
+      .toBe(target);
   } finally {
     await json(await req.put(`admin/branches/${id}/operating-hours`, { data: { hours: before } }));
   }
@@ -83,7 +86,7 @@ test('holidays: add + delete a manual holiday; API sync without DATA_GO_KR key f
     await page.getByPlaceholder('수동 공휴일명').fill(name);
     await page.getByRole('button', { name: /추가/ }).click();
     await expect(page.getByText(name)).toBeVisible();
-    page.once('dialog', (d) => void d.accept());
+    // Manual holiday delete has no confirm step.
     await page.locator('div').filter({ hasText: name }).filter({ has: page.getByRole('button', { name: '삭제' }) }).last().getByRole('button', { name: '삭제' }).click();
     await expect(page.getByText(name)).toBeHidden();
 

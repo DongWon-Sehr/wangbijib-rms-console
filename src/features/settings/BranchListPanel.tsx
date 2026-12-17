@@ -2,10 +2,9 @@ import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatApiError } from '../../api/client';
 import { apiJson } from './api';
-import { BOOKING_MODE_OPTIONS } from './BranchForms';
+import { bookingModeLabel } from './BranchForms';
 import type { AdminBranch } from './branches';
 
-const MODE_LABEL = Object.fromEntries(BOOKING_MODE_OPTIONS.map((o) => [o.value, o.label]));
 const MODE_STYLE: Record<string, string> = {
   ONLINE: 'bg-emerald-50 text-emerald-700',
   WALK_IN_ONLY: 'bg-amber-50 text-amber-700',
@@ -41,6 +40,7 @@ export function BranchListPanel({
   }, [branches, editing]);
   const changed = order.some((b, i) => b.id !== branches[i]?.id);
   useEffect(() => onDirtyChange(editing && changed), [editing, changed, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length || from === to) return;
@@ -78,9 +78,14 @@ export function BranchListPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-4 py-3">
         <p className="text-stone-500">
           {editing ? (
-            <span className="font-semibold text-[#8B2635]">끌어서 놓거나 ↑↓ 로 순서를 바꾼 뒤 저장하세요. 예약 사이트 지점 목록이 이 순서로 나옵니다.</span>
-          ) : (
+            <span className="font-semibold text-[#8B2635]">
+              끌어서 놓거나 ↑↓ 로 순서를 바꾼 뒤 저장하세요. 예약 사이트 지점 목록이 이 순서로 나오며, 워크인 안내 지점은 예약 가능 지점 뒤에, 숨김 지점은 나오지 않습니다.
+            </span>
+          ) : canReorder ? (
             <>지점 {branches.length}개 · 예약 사이트 노출 순서</>
+          ) : (
+            // Only the assigned branches are listed, so positions would not match the booking site.
+            <>지점 {branches.length}개</>
           )}
         </p>
         {canReorder &&
@@ -122,16 +127,16 @@ export function BranchListPanel({
           const promo = b.promoTextI18n && Object.values(b.promoTextI18n).some(Boolean);
           const cells = (
             <>
-              <span className="w-6 shrink-0 text-right font-mono text-stone-400">{i + 1}</span>
+              {canReorder && <span className="w-6 shrink-0 text-right font-mono text-stone-400">{i + 1}</span>}
               <span className="min-w-0 flex-1">
                 <span className="font-semibold text-stone-900">{b.nameI18n.ko}</span>
                 <span className="ml-2 font-mono text-stone-400">/{b.slug}</span>
-                {b.isNew && <span className="ml-2 rounded bg-[#8B2635]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#8B2635]">NEW</span>}
+                {b.isNew && <span className="ml-2 rounded bg-[#8B2635]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#8B2635]">신규오픈</span>}
                 {promo && <span className="ml-1 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B03A0A]">프로모션</span>}
               </span>
               <span className="hidden w-20 shrink-0 text-right text-stone-500 sm:inline">최대 {b.maxPax}명</span>
               <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${MODE_STYLE[b.bookingMode] ?? MODE_STYLE.HIDDEN}`}>
-                {MODE_LABEL[b.bookingMode] ?? b.bookingMode}
+                {bookingModeLabel(b.bookingMode)}
               </span>
             </>
           );
@@ -142,6 +147,7 @@ export function BranchListPanel({
               className={`border-b border-stone-100 last:border-0 ${dragId === b.id ? 'opacity-40' : ''}`}
               draggable={editing}
               onDragStart={(e) => {
+                if (!editing) return; // a text drag in the read-only list must not reorder it
                 setDragId(b.id);
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', b.id); // Firefox starts a drag only with data set
