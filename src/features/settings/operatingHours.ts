@@ -42,11 +42,3 @@ export function validateHours(rows: OperatingHour[]): string | null {
   return null;
 }
 
-/** Copy `source` day's hours to the given days. */
-export function copyDay(rows: OperatingHour[], source: number, targets: number[]): OperatingHour[] {
-  const src = rows[source]!;
-  return rows.map((r) => (targets.includes(r.dayOfWeek) ? { ...src, dayOfWeek: r.dayOfWeek } : r));
-}
-
-export const WEEKDAYS = [1, 2, 3, 4, 5];
-export const WEEKEND = [0, 6];

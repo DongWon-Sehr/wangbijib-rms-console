@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { answerConfirm } from './confirm';
 import { mockConsoleApi, RES_1 } from './mock-api';
 
 const ROW = '[data-testid="res-row-WBJ-8K3P2M"]:visible, [data-testid="res-card-WBJ-8K3P2M"]:visible';
@@ -15,13 +16,8 @@ async function openDirtyDrawer(page: import('@playwright/test').Page) {
 
 test('dirty edit blocks Back navigation and tab close', async ({ page }) => {
   await openDirtyDrawer(page);
-  let message = '';
-  page.once('dialog', (d) => {
-    message = d.message();
-    void d.dismiss();
-  });
   await page.goBack();
-  await expect.poll(() => message).toContain('저장하지 않은 변경 사항');
+  await answerConfirm(page, false, '저장하지 않은 변경 사항');
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}`));
   await expect(page.getByTestId('save-edit-btn')).toBeVisible();
 
@@ -36,8 +32,8 @@ test('dirty edit blocks Back navigation and tab close', async ({ page }) => {
 
 test('dirty edit: accepting the prompt leaves; clean drawer leaves freely', async ({ page }) => {
   await openDirtyDrawer(page);
-  page.once('dialog', (d) => void d.accept());
   await page.goBack();
+  await answerConfirm(page, true);
   await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
   await expect(page.getByTestId('reservation-drawer')).toHaveCount(0);
 

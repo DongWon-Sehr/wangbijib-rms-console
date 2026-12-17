@@ -87,6 +87,15 @@ export function formatApiError(err: unknown): string {
       const sec = Number(err.details?.retryAfter ?? err.details?.retryAfterSec);
       return sec > 0 ? `요청이 너무 많습니다. ${sec}초 후 다시 시도해 주세요.` : ERROR_MESSAGES_KO.RATE_LIMITED!;
     }
+    if (err.code === 'VALIDATION_ERROR' && err.details?.reason === 'BRANCH_LIST_MISMATCH') {
+      return '그사이 지점 목록이 바뀌었습니다. [취소] 후 최신 목록에서 다시 정렬해 주세요.';
+    }
+    // PayPal safety guard: 409 on turning PayPal on, 400 on a booking-policy PATCH while PayPal is active.
+    if (err.details?.reason === 'PAYPAL_MAX_ADVANCE_DAYS_EXCEEDED') {
+      return err.code === 'CONFLICT'
+        ? 'PayPal 은 사전예약 최대일(전 지점 공통)이 21일 이하일 때만 켤 수 있습니다. 지점 목록 화면의 예약 정책에서 먼저 21일 이하로 낮춰 주세요.'
+        : 'PayPal 사용 중에는 사전예약 최대일을 21일 넘게 설정할 수 없습니다.';
+    }
     if (err.code === 'VALIDATION_ERROR' && Array.isArray(err.details?.unknownBranchIds)) {
       return '존재하지 않는 지점이 포함되어 있습니다. 새로고침 후 지점을 다시 선택해 주세요.';
     }

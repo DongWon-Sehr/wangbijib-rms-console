@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { answerConfirm } from './confirm';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1, RES_2 } from './mock-api';
 
 test('admin login callback -> reservations list -> drawer edit/transfer -> calendar -> logout', async ({
@@ -122,16 +123,13 @@ test('ESC closes the transfer sub-form first, asks before discarding a dirty edi
   await page.goto(`/reservations/${RES_1}`);
   await page.getByTestId('open-edit-btn').click();
   await drawer.locator('input[type="number"]').fill('6');
-  page.once('dialog', (d) => {
-    expect(d.message()).toContain('저장하지 않은 변경 사항');
-    void d.dismiss();
-  });
   await page.keyboard.press('Escape');
+  await answerConfirm(page, false, '저장하지 않은 변경 사항');
   await expect(drawer).toBeVisible();
   await expect(page.getByTestId('save-edit-btn')).toBeVisible();
 
-  page.once('dialog', (d) => void d.accept());
   await drawer.getByRole('button', { name: '닫기' }).click();
+  await answerConfirm(page, true);
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
 });

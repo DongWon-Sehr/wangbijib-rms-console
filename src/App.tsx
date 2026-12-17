@@ -11,6 +11,7 @@ import { saveReturnTo } from './features/auth/returnTo';
 import { AccountPage } from './features/account/AccountPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ActivityLogsPage } from './features/logs/ActivityLogsPage';
+import { ConfirmDialogHost } from './components/ui/ConfirmDialog';
 import { UnsavedChangesBlocker } from './components/ui/useUnsavedChangesGuard';
 import { ReservationRouteDrawer } from './features/reservations/ReservationRouteDrawer';
 import { ReservationsPage } from './features/reservations/ReservationsPage';
@@ -96,6 +97,7 @@ export function App() {
   return (
     <>
       <EnvBanner />
+      <ConfirmDialogHost />
       <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/:provider/callback" element={<OAuthCallbackPage />} />

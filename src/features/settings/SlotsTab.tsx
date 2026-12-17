@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
@@ -80,19 +81,24 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
     const removed = defaults.filter((d) => !draft.some((x) => x.slotTime === d.slotTime));
     if (
       removed.length > 0 &&
-      !window.confirm(
-        `${removed.map((r) => r.slotTime).join(', ')} 시간대를 삭제하면 그 시간대의 날짜 지정 오버라이드도 함께 삭제됩니다. 계속할까요?`,
-      )
+      !(await confirmDialog({
+        message: `${removed.map((r) => r.slotTime).join(', ')} 시간대를 삭제하면 그 시간대의 날짜 지정 오버라이드도 함께 삭제됩니다. 계속할까요?`,
+        confirmLabel: '삭제하고 저장',
+        tone: 'danger',
+      }))
     ) {
       return;
     }
     const others = applyTo.filter((id) => id !== branchId && canEditBranch(id));
     if (
       others.length > 0 &&
-      !window.confirm(
-        `선택한 다른 지점 ${others.length}곳(${others.map(nameOf).join(', ')})의 기본 슬롯 목록도 이 목록으로 교체됩니다. ` +
+      !(await confirmDialog({
+        message:
+          `선택한 다른 지점 ${others.length}곳(${others.map(nameOf).join(', ')})의 기본 슬롯 목록도 이 목록으로 교체됩니다. ` +
           '그 지점 목록에 있던 시간대가 빠지면 해당 시간대의 날짜 지정 오버라이드도 삭제됩니다. 계속할까요?',
-      )
+        confirmLabel: '교체하고 저장',
+        tone: 'danger',
+      }))
     ) {
       return;
     }
@@ -140,8 +146,8 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={pivot ? ALL_BRANCHES : branchId}
-            onChange={(v) => {
-              if (!confirmDiscard(draft !== null)) return;
+            onChange={async (v) => {
+              if (!(await confirmDiscard(draft !== null))) return;
               setBranchId(v);
               setDraft(null);
               setApplyTo([]);
@@ -510,10 +516,10 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
     allTimes.some((t) => (caps[t] ?? '') !== (initialCaps[t] ?? '')) ||
     reason !== '';
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-  const requestClose = () => {
-    if (!saving && confirmDiscard(dirty)) onClose();
+  const requestClose = async () => {
+    if (!saving && (await confirmDiscard(dirty))) onClose();
   };
-  const panelRef = useDialogLayer(true, requestClose);
+  const panelRef = useDialogLayer(true, () => void requestClose());
 
   const dates = datesBetween(dateFrom, dateTo);
 
@@ -547,7 +553,11 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
         const total = booked.reduce((n, b) => n + b.bookedTeams, 0);
         if (
           total > 0 &&
-          !window.confirm(
+          !(await confirmDialog({
+            title: '임시 마감',
+            tone: 'danger',
+            confirmLabel: '임시 마감',
+            message:
             `기존 점유(확정 + 결제 진행 중) ${total}건이 있는 시간대를 임시 마감합니다.\n` +
               booked
                 .slice(0, 10)
@@ -555,7 +565,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                 .join('\n') +
               (booked.length > 10 ? `\n· 외 ${booked.length - 10}개 시간대` : '') +
               '\n\n기존 예약은 자동 취소되지 않으며 신규 예약만 차단됩니다. 계속할까요?',
-          )
+          }))
         ) {
           setSaving(false);
           return;

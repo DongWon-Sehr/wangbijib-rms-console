@@ -1,96 +1,24 @@
-import { formatApiError } from '../../api/client';
-import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Select } from '../../components/ui/Select';
-import { apiJson } from './api';
-import {
-  copyDay,
-  DAY_LABELS,
-  normalizeHours,
-  validateHours,
-  WEEKDAYS,
-  WEEKEND,
-  type OperatingHour,
-} from './operatingHours';
+import { DAY_LABELS, validateHours, type OperatingHour } from './operatingHours';
 
 interface Props {
   branchId: string;
-  branchName: string;
-  hours: OperatingHour[] | undefined;
+  /** Always 7 rows; the branch form owns them and saves them with its single [저장]. */
+  rows: OperatingHour[];
   canEdit: boolean;
-  onResult: (msg: string | null, err: string | null) => void;
+  onChange: (rows: OperatingHour[]) => void;
 }
 
-export function OperatingHoursEditor({ branchId, branchName, hours, canEdit, onResult }: Props) {
-  const qc = useQueryClient();
-  const [rows, setRows] = useState(() => normalizeHours(hours));
-  const [baseDay, setBaseDay] = useState(1);
-  const [saving, setSaving] = useState(false);
+export function OperatingHoursEditor({ branchId, rows, canEdit, onChange }: Props) {
   const error = validateHours(rows);
 
   const update = (day: number, patch: Partial<OperatingHour>) =>
-    setRows((prev) => prev.map((r) => (r.dayOfWeek === day ? { ...r, ...patch } : r)));
-
-  async function save() {
-    if (error) return;
-    setSaving(true);
-    onResult(null, null);
-    try {
-      await apiJson(`/admin/branches/${branchId}/operating-hours`, {
-        method: 'PUT',
-        body: JSON.stringify({ hours: rows }),
-      });
-      await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'branches'] });
-      onResult(`${branchName} 영업시간을 저장했습니다.`, null);
-    } catch (e) {
-      onResult(null, formatApiError(e));
-    } finally {
-      setSaving(false);
-    }
-  }
+    onChange(rows.map((r) => (r.dayOfWeek === day ? { ...r, ...patch } : r)));
 
   const input = 'rounded-lg border border-stone-200 px-1.5 py-1 font-mono disabled:bg-stone-50 disabled:text-stone-400';
 
   return (
     <div className="mt-4 space-y-2 border-t border-stone-100 pt-3" data-testid={`hours-${branchId}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold text-stone-800">요일별 영업시간 · 브레이크타임</span>
-        {canEdit && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Select
-              value={String(baseDay)}
-              onChange={(v) => setBaseDay(Number(v))}
-              aria-label="기준 요일"
-              options={DAY_LABELS.map((l, i) => ({ value: String(i), label: `기준: ${l}` }))}
-              className="w-24 rounded-lg border-stone-200 bg-white px-1.5 py-1"
-            />
-            <button
-              type="button"
-              onClick={() => setRows((r) => copyDay(r, baseDay, [0, 1, 2, 3, 4, 5, 6]))}
-              className="rounded-lg border border-stone-300 px-2 py-1 font-semibold"
-            >
-              전요일 동일 적용
-            </button>
-            <button
-              type="button"
-              onClick={() => setRows((r) => copyDay(copyDay(r, 1, WEEKDAYS), 6, WEEKEND))}
-              title="월요일 → 월~금, 토요일 → 토·일"
-              className="rounded-lg border border-stone-300 px-2 py-1 font-semibold"
-            >
-              평일·주말 분리
-            </button>
-            <button
-              type="button"
-              disabled={!!error || saving}
-              onClick={() => void save()}
-              data-testid={`save-hours-${branchId}`}
-              className="rounded-lg bg-[#8B2635] px-3 py-1 font-semibold text-white disabled:opacity-50"
-            >
-              {saving ? '저장 중...' : '영업시간 저장'}
-            </button>
-          </div>
-        )}
-      </div>
+      <span className="font-bold text-stone-800">요일별 영업시간 · 브레이크타임</span>
       <p className="text-[11px] text-stone-500">
         공휴일은 일요일 영업시간을 따릅니다. 다르게 운영하려면 슬롯 관리 탭의 날짜 지정 오버라이드로 설정하세요.
       </p>

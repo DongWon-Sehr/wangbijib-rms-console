@@ -177,8 +177,8 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  const select = (id: string) => {
-    if (id === activeId || !confirmDiscard(dirty)) return;
+  const select = async (id: string) => {
+    if (id === activeId || !(await confirmDiscard(dirty))) return;
     setSelectedId(id);
     onResult(null, null);
   };
@@ -334,12 +334,12 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
           <input
             type="checkbox"
             checked={showInactive}
-            onChange={(e) => {
+            onChange={async (e) => {
               const on = e.target.checked;
               // Hiding inactive ones while one of them is open: move to the first active template.
               const current = allOptions.find((o) => o.value === activeId);
               if (!on && current && !current.isActive) {
-                if (!confirmDiscard(dirty)) return;
+                if (!(await confirmDiscard(dirty))) return;
                 setSelectedId(allOptions.find((o) => o.isActive)?.value ?? null);
               }
               setShowInactive(on);
