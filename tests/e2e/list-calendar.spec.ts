@@ -174,7 +174,7 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
   await page.goto('/calendar');
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('예약금 1');
   await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('점유');
-  await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('날짜 지정');
+  await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('임시 지정');
   // No occupancy badge; days without reservations show no "0팀" count or zero branch rows.
   await expect(page.getByTestId('cal-badges-2026-12-23')).toHaveCount(0);
   await expect(page.getByTestId('cal-day-2026-12-23')).not.toContainText('0팀');
@@ -188,7 +188,7 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
   // No booked/capacity counts in the day view; the date carries its weekday.
   await expect(page.getByTestId(`day-cell-${BRANCH_1}-18:00`)).toHaveText('');
   await expect(grid).not.toContainText('2팀');
-  await expect(page.getByTestId(`day-cell-${BRANCH_2}-18:00`).getByLabel('날짜 지정')).toBeVisible();
+  await expect(page.getByTestId(`day-cell-${BRANCH_2}-18:00`)).toHaveText('');
   await expect(page.getByText('2026-12-24 (목)', { exact: true })).toBeVisible();
   await expect(page.getByTestId(`day-cell-${BRANCH_1}-15:00`)).toHaveText('영업 외');
   await expect(grid.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();

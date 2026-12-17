@@ -142,8 +142,10 @@ test('slots tab: edit defaults, single-cell override, multi-date batch override'
   const calls = await mockSettingsApi(page);
   await page.goto('/settings?tab=slots');
 
-  await expect(page.getByTestId('slot-row-18:00')).toContainText('날짜 지정');
+  // Override with capacity 0: only the 임시 마감 badge (no 임시 지정).
   await expect(page.getByTestId('slot-cell-18:00')).toContainText('임시 마감');
+  await expect(page.getByTestId('slot-row-18:00')).not.toContainText('임시 지정');
+  await expect(page.getByTestId('slot-row-18:00')).not.toContainText('날짜 지정');
 
   // Defaults: add 12:10, change capacity, remove 11:30 (confirm about overrides)
   await page.getByTestId('edit-defaults-btn').click();
@@ -485,7 +487,9 @@ test('slots tab: branch × time pivot, close warning with booked count, apply de
   const pivot = page.getByTestId('slots-pivot');
   await expect(pivot).toBeVisible();
   await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-18:00`)).toHaveText('2');
-  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).toContainText('날짜 지정');
+  // Override with capacity > 0: 임시 지정, no 마감 badge.
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).toContainText('임시 지정');
+  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).not.toContainText('마감');
   await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-15:30`)).toHaveText('영업시간 외');
   await expect(page.getByTestId('edit-defaults-btn')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('slots-pivot.png') });
@@ -500,8 +504,7 @@ test('MANAGER: only assigned branch is editable', async ({ page }) => {
   // Registering a branch and the booking-site order are ADMIN-only.
   await expect(page.getByTestId('create-branch-btn')).toHaveCount(0);
   await expect(page.getByTestId('branch-order-edit')).toHaveCount(0);
-  // Assigned branches only: no position numbers or site-order caption.
-  await expect(page.getByTestId('branch-list')).not.toContainText('예약 사이트 노출 순서');
+  await expect(page.getByTestId('branch-map-link')).toHaveCount(0);
   await page.getByTestId(`branch-row-${BRANCH_1}`).click();
   await expect(page.getByTestId(`branch-form-${BRANCH_1}`).getByRole('button', { name: '저장', exact: true })).toBeVisible();
   // One branch at a time: back to the list, open the unassigned branch.
@@ -1277,6 +1280,12 @@ test('branches tab (ADMIN): reorder the list with ↑↓ and drag, cancel restor
   // isNew badge reads 신규오픈 (not NEW) in the console.
   await expect(page.getByTestId(`branch-row-${BRANCH_3}`)).toContainText('신규오픈');
   await expect(page.getByTestId(`branch-row-${BRANCH_1}`)).not.toContainText('신규오픈');
+  // The hand-numbered booking-site map is linked from the 전 지점 지도 card and opens in a new tab.
+  const mapLink = page.getByTestId('site-settings').getByTestId('branch-map-link');
+  await expect(mapLink).toHaveAttribute('href', 'https://www.google.com/maps/d/edit?mid=1vjNaSvfDteXNHsUTlmXeglI28ymmclg');
+  await expect(mapLink).toHaveAttribute('target', '_blank');
+  await expect(mapLink).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByTestId('branch-map-notice')).toHaveCount(0);
   await page.getByTestId('branch-order-edit').click();
   await expect(page.getByTestId('branch-order-save')).toBeDisabled();
   await page.getByRole('button', { name: '홍대점 위로' }).click();
@@ -1296,9 +1305,16 @@ test('branches tab (ADMIN): reorder the list with ↑↓ and drag, cancel restor
   // A list changed elsewhere meanwhile: the API refuses, the edit stays open for a retry.
   await page.getByTestId('branch-order-save').click();
   await expect(page.getByText('그사이 지점 목록이 바뀌었습니다. [취소] 후 최신 목록에서 다시 정렬해 주세요.')).toBeVisible();
+  await expect(page.getByTestId('branch-map-notice')).toHaveCount(0);
   await expect(page.getByTestId('branch-order-save')).toBeEnabled();
   await page.getByTestId('branch-order-save').click();
   await expect(page.getByText('지점 노출 순서를 저장했습니다.')).toBeVisible();
+  // Only a successful save reminds the admin to renumber the map pins by hand.
+  await expect(page.getByTestId('branch-map-notice')).toContainText('구글맵 커스텀 지도의 지점 핀 순서(번호)');
+  await expect(page.getByTestId('branch-map-notice').getByRole('link')).toHaveAttribute(
+    'href',
+    'https://www.google.com/maps/d/edit?mid=1vjNaSvfDteXNHsUTlmXeglI28ymmclg',
+  );
   expect(puts).toEqual([
     [BRANCH_1, BRANCH_3, BRANCH_2],
     [BRANCH_1, BRANCH_3, BRANCH_2],

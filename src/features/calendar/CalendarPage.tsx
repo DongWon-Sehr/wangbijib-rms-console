@@ -38,7 +38,6 @@ interface MonthDayRow {
     authorizedDepositCount?: number;
     bookedTeams?: number;
     slotCapacity?: number;
-    hasSlotOverride?: boolean;
   }>;
 }
 
@@ -416,20 +415,18 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 /** api returns every branch per day (console-spec 4.3); the cell lists only branches with reservations. */
 const bookedBranches = (day: MonthDayRow) => day.byBranch.filter((b) => b.totalPax > 0);
 
-/** Month cell badges: group deposits, date overrides, closed day (console-spec 4.3). */
+/** Month cell badges: group deposits, closed day (console-spec 4.3). */
 function MonthBadges({ day }: { day: MonthDayRow }) {
   const booked = day.byBranch.reduce((n, b) => n + (b.bookedTeams ?? 0), 0);
   const capacity = day.byBranch.reduce((n, b) => n + (b.slotCapacity ?? 0), 0);
   const deposits = day.byBranch.reduce((n, b) => n + (b.authorizedDepositCount ?? 0), 0);
-  const override = day.byBranch.some((b) => b.hasSlotOverride);
   // Effective capacity 0 across all branches = closed (operating hours, holiday or full-day override).
   const closed = day.byBranch.length > 0 && capacity === 0 && booked === 0;
-  if (!deposits && !override && !closed) return null;
+  if (!deposits && !closed) return null;
   return (
     <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold" data-testid={`cal-badges-${day.date}`}>
       {closed && <span className="rounded bg-stone-100 px-1 text-stone-500">휴무</span>}
       {deposits > 0 && <span className="rounded bg-blue-50 px-1 text-blue-700">예약금 {deposits}</span>}
-      {override && <span className="rounded bg-amber-100 px-1 text-amber-800">날짜 지정</span>}
     </div>
   );
 }
@@ -488,12 +485,7 @@ function DayBranchGrid({
                 const blocked = !closed && c?.effectiveCapacity === 0;
                 const tone = !c ? 'text-stone-300' : closed ? 'bg-stone-100 text-stone-400' : blocked ? 'bg-red-50 text-red-700' : '';
                 const label = c ? (
-                  <>
-                    {closed ? '영업 외' : blocked ? '마감' : ''}
-                    {c.source === 'OVERRIDE' && (
-                      <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="날짜 지정" />
-                    )}
-                  </>
+                  closed ? '영업 외' : blocked ? '마감' : ''
                 ) : (
                   '—'
                 );
@@ -530,7 +522,7 @@ function DayBranchGrid({
         </tbody>
       </table>
       <p className="mt-2 text-[11px] text-stone-500">
-        회색 = 영업 외 · 빨강 = 마감(정원 0) · 주황 점 = 날짜 지정 오버라이드. 정원 변경은 설정 → 슬롯 관리에서 합니다.
+        회색 = 영업 외 · 빨강 = 마감(정원 0). 정원 변경은 설정 → 슬롯 관리에서 합니다.
       </p>
     </div>
   );
