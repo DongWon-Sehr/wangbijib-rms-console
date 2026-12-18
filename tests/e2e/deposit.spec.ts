@@ -478,16 +478,17 @@ test('AUTH_FAILED (MANAGER): 가승인 실패 badge and notice, provider hidden,
   }
 });
 
-test('LEGACY_PENDING (MANAGER): 레거시 대기 badge and legacy notice, no deposit actions', async ({ page }) => {
+test('DEPOSIT_PENDING (MANAGER): 결제 대기 badge and payment notice, no deposit actions', async ({ page }) => {
   await mockConsoleApi(page, {
     authed: true,
     role: 'MANAGER',
     branchIds: [BRANCH_1],
-    reservationExtra: { ...CARD_SAVED, depositStatus: 'LEGACY_PENDING', payments: [] },
+    reservationExtra: { ...CARD_SAVED, depositStatus: 'DEPOSIT_PENDING', depositDueAt: '2026-12-18T05:30:00.000Z', payments: [] },
   });
   await openDrawer(page, D_MINUS_1);
-  await expect(page.getByTestId('deposit-status-badge')).toHaveText('레거시 대기');
-  await expect(page.getByTestId('deposit-status-help')).toContainText('이전 홈페이지에서 받은 예약으로 예약금이 아직 결제되지 않았습니다.');
+  await expect(page.getByTestId('deposit-status-badge')).toHaveText('결제 대기');
+  await expect(page.getByTestId('deposit-status-help')).toContainText('직원이 만든 9인 이상 예약 또는 이전 홈페이지에서 가져온 예약');
+  await expect(page.getByTestId('deposit-due-at')).toHaveText('결제 기한: 12/18 14:30 (KST)');
   for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
@@ -696,10 +697,10 @@ test('transition box: hidden for MANAGER/VIEWER; ADMIN non-legacy shows only Kak
   await expect(page.getByTestId('legacy-refunded-btn')).toHaveCount(0);
 });
 
-const LEGACY_PENDING = { ...AUTHORIZED, status: 'CONFIRMED', depositStatus: 'LEGACY_PENDING', depositAmountUsd: 200, totalAuthorizedAmountUsd: 0, depositExpiresAt: null, payments: [] };
+const IMPORTED_DEPOSIT_PENDING = { ...AUTHORIZED, status: 'CONFIRMED', depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 200, totalAuthorizedAmountUsd: 0, depositExpiresAt: null, payments: [], privateNotes: '[이관] 레거시 예약' };
 
-test('LEGACY_PENDING, ADMIN: Squarespace 결제 확인 sends the amount; 409 shown in the dialog; only on LEGACY_PENDING; MANAGER no box', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true, reservationExtra: LEGACY_PENDING });
+test('imported DEPOSIT_PENDING, ADMIN: Squarespace 결제 확인 sends the amount; 409 shown in the dialog; only on imported DEPOSIT_PENDING; MANAGER no box', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: IMPORTED_DEPOSIT_PENDING });
   const calls: Request[] = [];
   let reply: 'conflict' | 'ok' = 'conflict';
   await page.route('**/api/v1/admin/reservations/*/deposit/legacy-paid', (route) => {
@@ -730,13 +731,19 @@ test('LEGACY_PENDING, ADMIN: Squarespace 결제 확인 sends the amount; 409 sho
   expect(calls).toHaveLength(2);
   await expect(page.getByTestId('drawer-notice')).toContainText('Squarespace 결제를 기록했습니다');
 
-  // Not LEGACY_PENDING: no button.
+  // Staff-created DEPOSIT_PENDING (no import marker) pays on the new site: no button.
+  await mockConsoleApi(page, { authed: true, reservationExtra: { ...IMPORTED_DEPOSIT_PENDING, privateNotes: null } });
+  await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
+  await expect(page.getByTestId('legacy-transition-box')).toBeVisible();
+  await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
+
+  // Not DEPOSIT_PENDING: no button.
   await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
   await expect(page.getByTestId('legacy-transition-box')).toBeVisible();
   await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
 
-  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: LEGACY_PENDING });
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: IMPORTED_DEPOSIT_PENDING });
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
   await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0);
   await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
