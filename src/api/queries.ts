@@ -470,7 +470,7 @@ export function useMarkLegacyRefunded() {
   });
 }
 
-// shortcut: 전환기 전용, 레거시 환불 완료 후 삭제. LEGACY_PENDING paid on the old Squarespace link -> legacy CAPTURED (환불 필요).
+// shortcut: 전환기 전용, 레거시 환불 완료 후 삭제. Imported DEPOSIT_PENDING paid on the old Squarespace link -> legacy CAPTURED (환불 필요).
 export function useMarkLegacyPaid() {
   const qc = useQueryClient();
   return useMutation({

@@ -549,7 +549,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
@@ -663,7 +663,7 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "PENDING_PAYMENT" | "CONFIRMED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
@@ -1212,9 +1212,10 @@ export interface paths {
                                 /** @enum {string} */
                                 displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
+                                depositDueAt: string | null;
                                 depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
@@ -1301,9 +1302,10 @@ export interface paths {
                                 /** @enum {string} */
                                 displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
+                                depositDueAt: string | null;
                                 depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
@@ -1374,7 +1376,7 @@ export interface paths {
                                 telegramLogs: {
                                     id: string;
                                     /** @enum {string} */
-                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
                                     eventType: string;
                                     /** @enum {string} */
                                     status: "SENT" | "FAILED" | "SKIPPED";
@@ -1444,9 +1446,10 @@ export interface paths {
                                     /** @enum {string} */
                                     displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                     /** @enum {string} */
-                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                    depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                     totalAuthorizedAmountUsd: number;
                                     depositAmountUsd: number;
+                                    depositDueAt: string | null;
                                     depositCapturedAmountUsd: number | null;
                                     depositExpiresAt: string | null;
                                     isRead: boolean;
@@ -1523,9 +1526,10 @@ export interface paths {
                                 /** @enum {string} */
                                 displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
+                                depositDueAt: string | null;
                                 depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
@@ -1596,7 +1600,7 @@ export interface paths {
                                 telegramLogs: {
                                     id: string;
                                     /** @enum {string} */
-                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
                                     eventType: string;
                                     /** @enum {string} */
                                     status: "SENT" | "FAILED" | "SKIPPED";
@@ -1691,9 +1695,10 @@ export interface paths {
                                 /** @enum {string} */
                                 displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
+                                depositDueAt: string | null;
                                 depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
@@ -1764,7 +1769,7 @@ export interface paths {
                                 telegramLogs: {
                                     id: string;
                                     /** @enum {string} */
-                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
                                     eventType: string;
                                     /** @enum {string} */
                                     status: "SENT" | "FAILED" | "SKIPPED";
@@ -1930,9 +1935,10 @@ export interface paths {
                                 /** @enum {string} */
                                 displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
+                                depositDueAt: string | null;
                                 depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
@@ -2003,7 +2009,7 @@ export interface paths {
                                 telegramLogs: {
                                     id: string;
                                     /** @enum {string} */
-                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
                                     eventType: string;
                                     /** @enum {string} */
                                     status: "SENT" | "FAILED" | "SKIPPED";
@@ -2082,9 +2088,10 @@ export interface paths {
                                 /** @enum {string} */
                                 displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
                                 /** @enum {string} */
-                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "LEGACY_PENDING";
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
                                 depositAmountUsd: number;
+                                depositDueAt: string | null;
                                 depositCapturedAmountUsd: number | null;
                                 depositExpiresAt: string | null;
                                 isRead: boolean;
@@ -2155,7 +2162,7 @@ export interface paths {
                                 telegramLogs: {
                                     id: string;
                                     /** @enum {string} */
-                                    targetType: "BRANCH" | "HQ" | "ALERT";
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
                                     eventType: string;
                                     /** @enum {string} */
                                     status: "SENT" | "FAILED" | "SKIPPED";
@@ -3006,7 +3013,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark a LEGACY_PENDING deposit as paid on the old Squarespace link (ADMIN) */
+        /** Mark an imported legacy DEPOSIT_PENDING deposit as paid on the old Squarespace link (ADMIN) */
         post: {
             parameters: {
                 query?: never;

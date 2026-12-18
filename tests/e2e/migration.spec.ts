@@ -134,7 +134,7 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await expect(page.getByTestId('migration-confirm-pax')).toContainText('1건');
   await expect(page.getByTestId('migration-confirm-captured')).toContainText('1건의 예약금을 승인(환불 필요)으로 보정');
   await expect(page.getByTestId('migration-confirm-markers')).toHaveCount(0); // nothing to mark on a first import
-  await expect(page.getByTestId('migration-confirm-legacy-pending')).toContainText('1건을 레거시 대기로 바꾸고');
+  await expect(page.getByTestId('migration-confirm-legacy-pending')).toContainText('1건을 결제 대기로 바꾸고');
   await expect(page.getByTestId('migration-confirm-legacy-manual')).toContainText('1건은 메일 없이');
   await page.getByTestId('migration-confirm-apply').click();
   await expect(page.getByTestId('migration-confirm')).toHaveCount(0);

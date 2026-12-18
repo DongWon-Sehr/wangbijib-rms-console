@@ -21,7 +21,7 @@ export interface KakaoReservation {
 }
 
 /** First line the legacy import puts in private_notes; those were already shared in the old KakaoTalk room. */
-const LEGACY_IMPORT_MARKER = '[이관] 레거시 예약';
+export const LEGACY_IMPORT_MARKER = '[이관] 레거시 예약';
 
 /** 🔴 cancelled, 🟢 confirmed and never changed (not imported), 🟡 everything else. Uses DB status, not displayStatus. */
 function kakaoTitle(r: KakaoReservation, branch: string): string {

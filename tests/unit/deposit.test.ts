@@ -8,6 +8,7 @@ import {
   providerName,
   dDayLabel,
   daysUntilVisit,
+  depositRequestTooLate,
   isNoShowWindowOpen,
   policyDepositAction,
   requiresReauthorization,
@@ -59,6 +60,13 @@ describe('deposit policy helpers', () => {
     expect(isNoShowWindowOpen('2026-12-20', '18:00', at('2026-12-21T15:00:00.000Z'))).toBe(false);
   });
 
+  it('depositRequestTooLate: 9+ staff reservations need the visit 2 hours or more away (KST)', () => {
+    // 18:00 KST = 09:00Z
+    expect(depositRequestTooLate('2026-12-20', '18:00', new Date('2026-12-20T07:00:00.000Z'))).toBe(false);
+    expect(depositRequestTooLate('2026-12-20', '18:00', new Date('2026-12-20T07:00:01.000Z'))).toBe(true);
+    expect(depositRequestTooLate('', '18:00', new Date('2026-12-20T08:00:00.000Z'))).toBe(false);
+  });
+
   it('labels expiry as D-n / D-day / D+n in KST', () => {
     expect(dDayLabel('2027-01-01T00:00:00.000Z', NOW)).toBe('D-12');
     expect(dDayLabel('2026-12-20T14:00:00.000Z', NOW)).toBe('D-day');
@@ -104,6 +112,7 @@ describe('deposit error messages', () => {
     expect(formatApiError(new ApiError(409, 'REAUTHORIZATION_REQUIRED', 'x'))).toContain('관리 링크');
     expect(formatApiError(new ApiError(409, 'IDEMPOTENCY_MISMATCH', 'x'))).toContain('처리 중이거나');
     expect(formatApiError(new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'x'))).toContain('처리 중이거나');
+    expect(formatApiError(new ApiError(422, 'DEPOSIT_REQUEST_TOO_LATE', 'x'))).toContain('방문 2시간 전부터는 9인 이상 예약');
     expect(formatApiError(new ApiError(409, 'CONFLICT', 'x', { reason: 'ALREADY_PROCESSED' }))).toBe(
       '이미 처리된 예약금입니다. 최신 상태를 확인하세요.',
     );
@@ -131,7 +140,7 @@ describe('depositLabel (staff-visible deposit states)', () => {
   it('labels the saved-card states and names the provider only when the API sends one', () => {
     expect(depositLabel('CARD_SAVED', 100)).toBe('카드 등록');
     expect(depositLabel('AUTH_FAILED', 100)).toBe('가승인 실패');
-    expect(depositLabel('LEGACY_PENDING', 100)).toBe('레거시 대기');
+    expect(depositLabel('DEPOSIT_PENDING', 100)).toBe('결제 대기');
     expect(PAYMENT_STATUS_LABELS.CARD_SAVED).toBe('카드 등록');
     expect(providerName('paypal')).toBe('PayPal');
     expect(providerName('stripe')).toBe('Stripe');

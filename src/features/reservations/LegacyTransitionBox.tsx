@@ -6,13 +6,14 @@ import { useMarkLegacyPaid, useMarkLegacyRefunded, type AdminReservationDetail }
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { DANGER_BTN, DialogButtons, DialogError, dialogErrorMessage } from './DepositPanel';
 import { KakaoShareButton } from './KakaoShareButton';
+import { LEGACY_IMPORT_MARKER } from './kakaoShare';
 import { legacyCapturedPayment, legacyPayment, squarespaceOrderLink } from './legacyTransition';
 
 const ACTION_BTN =
   'inline-flex items-center justify-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-2 font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50';
 
 /** ADMIN only (caller gates), every reservation: KakaoTalk share; old-site (Squarespace) ones add the manual refund link and mark-refunded;
- *  LEGACY_PENDING ones paid on the old Squarespace link instead get mark-paid. */
+ *  imported DEPOSIT_PENDING ones paid on the old Squarespace link instead get mark-paid (staff-created ones pay on the new site). */
 export function LegacyTransitionBox({
   d,
   dirty,
@@ -31,6 +32,7 @@ export function LegacyTransitionBox({
   const link = squarespaceOrderLink(navigator.userAgent, navigator.maxTouchPoints);
   const isLegacy = !!legacyPayment(d.payments);
   const needsRefund = !!legacyCapturedPayment(d.payments);
+  const legacyUnpaid = d.depositStatus === 'DEPOSIT_PENDING' && d.privateNotes?.split('\n')[0] === LEGACY_IMPORT_MARKER;
   const paidMut = useMarkLegacyPaid();
   const [paidOpen, setPaidOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -88,7 +90,7 @@ export function LegacyTransitionBox({
             환불 완료 처리
           </button>
         )}
-        {d.depositStatus === 'LEGACY_PENDING' && (
+        {legacyUnpaid && (
           <button
             type="button"
             disabled={paidMut.isPending}
@@ -109,7 +111,7 @@ export function LegacyTransitionBox({
         <ModalFrame title="Squarespace 결제 확인" onClose={() => setPaidOpen(false)} busy={paidMut.isPending} testId="legacy-paid-dialog">
           <DialogError message={dialogError} onRefresh={() => setPaidOpen(false)} />
           <p className="text-stone-600">
-            이전 Squarespace 결제 링크로 예약금을 받은 경우. 레거시 대기를 해제하고 '환불 필요' 상태로 바꿉니다. 리마인더·자동 취소가 멈춥니다.
+            이전 Squarespace 결제 링크로 예약금을 받은 경우. 결제 대기를 해제하고 '환불 필요' 상태로 바꿉니다. 리마인더·자동 취소가 멈춥니다.
           </p>
           <label className="block space-y-1">
             <span className="font-semibold text-stone-700">받은 금액 (USD)</span>
