@@ -147,8 +147,8 @@ export function DepositStatusDialog({
           </p>
           <p data-testid="deposit-status-effect" className="rounded-lg bg-red-50 px-3 py-2 text-red-800">
             {kind === 'NO_SHOW'
-              ? '지점·본사 텔레그램 [노쇼]가 즉시 발송됩니다. 승인이 끝나면 고객에게 예약금 승인 메일과 텔레그램 [예약금]이 발송됩니다.'
-              : `고객에게 취소 메일, 지점·본사 텔레그램이 즉시 발송됩니다. 결제사 처리가 끝나면 고객에게 예약금 ${action === 'VOID' ? '해제' : '승인'} 메일과 텔레그램 [예약금]이 발송됩니다.`}
+              ? '지점·통합 예약알림 텔레그램 [노쇼]가 즉시 발송됩니다. 승인이 끝나면 고객에게 예약금 승인 메일과 텔레그램 [예약금]이 발송됩니다.'
+              : `고객에게 취소 메일, 지점·통합 예약알림 텔레그램이 즉시 발송됩니다. 결제사 처리가 끝나면 고객에게 예약금 ${action === 'VOID' ? '해제' : '승인'} 메일과 텔레그램 [예약금]이 발송됩니다.`}
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

@@ -696,6 +696,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       {tab === 'telegram' && isAdmin && (
         <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
           {(['HQ', 'ALERT'] as const).map((code) => {
+            const label = code === 'HQ' ? '통합 예약알림' : '시스템알림';
             const current = (tgQ.data ?? []).find((c) => c.code === code);
             return (
               <form
@@ -710,12 +711,12 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                       body: JSON.stringify({ chatId }),
                     });
                     await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'telegram-channels'] });
-                  }, `${code} 텔레그램 채널을 저장했습니다.`);
+                  }, `${label} 텔레그램 채널을 저장했습니다.`);
                 }}
                 className="flex flex-wrap items-center gap-3"
               >
                 <span className="w-28 font-bold text-stone-900">
-                  {code === 'HQ' ? '본사 예약 (HQ)' : '본사 알림 (ALERT)'}
+                  {label}
                 </span>
                 <input
                   type="text"
