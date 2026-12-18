@@ -89,7 +89,7 @@ export function NotificationLogTimeline({
           type="button"
           onClick={() => setShowAll((v) => !v)}
           data-testid="notification-log-toggle"
-          className="px-1 font-semibold text-[#8B2635] underline"
+          className="px-1 font-semibold text-stone-700 underline"
         >
           {showAll ? '최근만 보기' : `전체 보기 (${entries.length})`}
         </button>

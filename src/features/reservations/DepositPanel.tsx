@@ -58,9 +58,9 @@ export function dialogErrorMessage(err: unknown): string {
 }
 
 const JOB_TYPE_LABELS: Record<string, string> = {
-  PAYPAL_VOID: '예약금 해제',
-  PAYPAL_CAPTURE: '예약금 승인',
-  PAYPAL_REFUND: '예약금 환불',
+  PAYMENT_VOID: '예약금 해제',
+  PAYMENT_CAPTURE: '예약금 승인',
+  PAYMENT_REFUND: '예약금 환불',
 };
 
 /** Provider errors can be ~8KB: clamp to 3 lines, full text on hover. */
@@ -100,8 +100,8 @@ function depositFlags(d: AdminReservationDetail, canAct: boolean, retrying: bool
 
 /** Which original button fixes a failed job, shown only when that button is on screen. */
 function retryButtonLabel(jobType: string, f: ReturnType<typeof depositFlags>): string | null {
-  if (jobType === 'PAYPAL_REFUND') return f.canRefund ? '환불 (Refund)' : null;
-  if (jobType === 'PAYPAL_CAPTURE' && f.canCapture) return '노쇼 위약금 승인';
+  if (jobType === 'PAYMENT_REFUND') return f.canRefund ? '환불 (Refund)' : null;
+  if (jobType === 'PAYMENT_CAPTURE' && f.canCapture) return '노쇼 위약금 승인';
   return f.canVoid ? '예약금 환불' : null;
 }
 
@@ -133,7 +133,7 @@ export function DepositPanel({
   const [active, ...history] = payments;
   const flags = depositFlags(d, canAct, retrying);
   const { captured, failedJob, activeJob, pending, legacyCaptured } = flags;
-  const retryWith = failedJob ? retryButtonLabel(failedJob.jobType, flags) : null;
+  const retryWith = failedJob ? retryButtonLabel(failedJob.paymentJobType, flags) : null;
   const visitPassed = d.reservedDate < getTodayKst();
   const refunded = captured ? (num(captured, 'refundedAmountUsd') ?? 0) : 0;
   // ADMIN only: the API sends provider null to MANAGER/VIEWER, who get the neutral word instead.
@@ -187,7 +187,7 @@ export function DepositPanel({
           <>
             <Field label="승인액" value={money(captured, 'capturedAmountUsd')} />
             <Field label="환불액" value={money(captured, 'refundedAmountUsd')} />
-            <Field label={`${providerName(captured.provider) ?? '결제사'} 수수료`} value={money(captured, 'paypalFeeUsd')} />
+            <Field label={`${providerName(captured.provider) ?? '결제사'} 수수료`} value={money(captured, 'providerFeeUsd')} />
             <Field label="지점 정산액" value={money(captured, 'netAmountUsd')} />
             {refunded > 0 && <RefundFeeFields p={captured} refunded={refunded} />}
           </>
@@ -199,7 +199,7 @@ export function DepositPanel({
           결제 처리를 서버가 자동 재시도하고 있습니다. 완료되면 자동으로 갱신됩니다.
           {activeJob && activeJob.attempts > 0 && (
             <span className="mt-1 block break-words">
-              {JOB_TYPE_LABELS[activeJob.jobType]} {activeJob.attempts}회 시도 · 다음 시도{' '}
+              {JOB_TYPE_LABELS[activeJob.paymentJobType]} {activeJob.attempts}회 시도 · 다음 시도{' '}
               {toKstDateTime(activeJob.nextAttemptAt).slice(0, 16)}
               {activeJob.lastError && <JobError text={activeJob.lastError} />}
             </span>
@@ -209,7 +209,7 @@ export function DepositPanel({
       {failedJob && (
         <div data-testid="deposit-dead-notice" className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-800 break-words">
           <p className="font-semibold">
-            {JOB_TYPE_LABELS[failedJob.jobType]} 실패 · {toKstDateTime(failedJob.updatedAt).slice(0, 16)}
+            {JOB_TYPE_LABELS[failedJob.paymentJobType]} 실패 · {toKstDateTime(failedJob.updatedAt).slice(0, 16)}
           </p>
           {failedJob.lastError && <JobError text={failedJob.lastError} />}
           {retryWith && <p data-testid="deposit-dead-guide" className="mt-1">아래 [{retryWith}] 버튼으로 다시 처리하세요.</p>}
@@ -414,7 +414,7 @@ export function DepositActions({
 
 /** Fee the provider returned on refund and what the store finally bears (capture fee - returned fee). */
 function RefundFeeFields({ p, refunded }: { p: Payment; refunded: number }) {
-  const fee = num(p, 'paypalFeeUsd');
+  const fee = num(p, 'providerFeeUsd');
   const returned = num(p, 'refundedFeeUsd');
   const net = num(p, 'netAmountUsd');
   const borne = fee != null && returned != null ? Math.round((fee - returned) * 100) / 100 : null;
@@ -451,7 +451,7 @@ function PaymentCard({ p, showIds, testId }: { p: Payment; showIds: boolean; tes
     [
       ['승인액', 'capturedAmountUsd'],
       ['환불액', 'refundedAmountUsd'],
-      ['수수료', 'paypalFeeUsd'],
+      ['수수료', 'providerFeeUsd'],
       ['반환 수수료', 'refundedFeeUsd'],
       ['정산액', 'netAmountUsd'],
     ] as const

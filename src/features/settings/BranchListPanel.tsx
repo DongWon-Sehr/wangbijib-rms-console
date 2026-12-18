@@ -81,7 +81,7 @@ export function BranchListPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-4 py-3">
         <p className="text-stone-500">
           {editing ? (
-            <span className="font-semibold text-[#8B2635]">
+            <span className="font-semibold text-stone-700">
               끌어서 놓거나 ↑↓ 로 순서를 바꾼 뒤 저장하세요.
             </span>
           ) : (
@@ -134,7 +134,7 @@ export function BranchListPanel({
               <span className="min-w-0 flex-1">
                 <span className="font-semibold text-stone-900">{b.nameI18n.ko}</span>
                 <span className="ml-2 font-mono text-stone-400">/{b.slug}</span>
-                {b.isNew && <span className="ml-2 rounded bg-[#8B2635]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#8B2635]">신규오픈</span>}
+                {b.isNew && <span className="ml-2 rounded border border-blue-200 bg-blue-50 text-blue-800 px-1.5 py-0.5 text-[10px] font-semibold">신규오픈</span>}
                 {promo && <span className="ml-1 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B03A0A]">프로모션</span>}
               </span>
               <span className="hidden w-20 shrink-0 text-right text-stone-500 sm:inline">최대 {b.maxPax}명</span>

@@ -8,7 +8,7 @@ test('missing lazy chunk after a deploy: one auto reload, then a friendly error 
     chunkHits += 1;
     return r.fulfill({ status: 404, body: 'not found' });
   });
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
   const err = page.getByTestId('status-page');
   await expect(err).toBeVisible();
   await expect(err).toHaveAttribute('data-kind', 'update');

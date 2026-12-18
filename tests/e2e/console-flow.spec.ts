@@ -1,3 +1,4 @@
+import { clickMy, clickNav } from './layout';
 import { expect, test, type Page } from '@playwright/test';
 import { answerConfirm } from './confirm';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1, RES_2 } from './mock-api';
@@ -35,17 +36,17 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
 
   // Close drawer & switch to Calendar
   await page.getByRole('button', { name: '닫기' }).click();
-  await page.getByTestId('nav-calendar').click();
+  await clickNav(page, 'nav-calendar');
   await expect(page).toHaveURL(/\/calendar$/);
   await expect(page.getByTestId('cal-day-2026-12-24')).toBeVisible();
 
   // Logout asks first: cancel stays, confirm logs out
-  await page.getByTestId('logout-btn').click();
+  await clickMy(page, 'logout-btn');
   await expect(page.getByTestId('logout-confirm-dialog')).toBeVisible();
   await page.getByTestId('logout-confirm-dialog').getByRole('button', { name: '취소' }).click();
   await expect(page.getByTestId('logout-confirm-dialog')).toBeHidden();
   await expect(page).toHaveURL(/\/calendar$/);
-  await page.getByTestId('logout-btn').click();
+  await clickMy(page, 'logout-btn');
   await page.getByTestId('logout-confirm-btn').click();
   await expect(page).toHaveURL(/\/login$/);
 });
@@ -68,6 +69,32 @@ test('unauthenticated deep link -> login -> returns to the reservation drawer', 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('reservation-drawer')).toBeHidden();
   await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
+});
+
+test('Google callback leaves with a fresh page: styles a Google-page extension injected into the callback do not stay', async ({ page }) => {
+  // Stand-in for "Dark Theme for Google": its URL globs (*://accounts.google.*/*) match the real callback query.
+  await page.addInitScript(() => {
+    if (!location.href.includes('://accounts.google.')) return;
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.classList.add('dark');
+      const style = document.createElement('style');
+      style.textContent = 'html, body, .bg-white { background: rgb(29, 30, 31) !important; }';
+      document.head.appendChild(style);
+    });
+  });
+  await mockConsoleApi(page);
+  await page.goto('/settings/branches');
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto(
+    '/auth/google/callback?state=valid-state&iss=https://accounts.google.com&code=ok&scope=email+profile+https://www.googleapis.com/auth/userinfo.email+openid&authuser=0&prompt=none',
+  );
+  await expect(page).toHaveURL(/\/settings\/branches$/);
+  await expect(page.getByTestId('settings-page')).toBeVisible();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(248, 247, 244)');
+  // The one-time code is gone and Back does not return to the callback.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/callback/);
 });
 
 test('list row pushes /reservations/:id, focus is trapped, ESC closes and keeps list filters', async ({ page }) => {
@@ -277,7 +304,7 @@ test('bell and activity feed items open the specific reservation', async ({ page
     }),
   );
 
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
   await page.getByTestId('activity-feed-btn').click();
   await page.getByTestId('activity-panel').getByText('신규 예약 WBJ-8K3P2M').click(); // the item, not its ✕
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}(\\?[^/]*)?$`));

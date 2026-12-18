@@ -167,7 +167,7 @@ export async function seedPublic(opts: { branch: string; daysAhead: number; pax:
   );
   if (created.paypal) {
     await json(
-      await req.post(`public/reservations/${created.reservationCode}/paypal/authorize`, {
+      await req.post(`public/reservations/${created.reservationCode}/payment/authorize`, {
         headers: idem(),
         data: { orderId: created.paypal.orderId },
       }),

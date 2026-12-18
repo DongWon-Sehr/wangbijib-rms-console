@@ -10,11 +10,13 @@ const KEY = ['public', 'booking-policy'];
 // PayPal's authorization hold lasts ~29 days, so bookings further out than 21 days are refused while it is on.
 export const PAYPAL_MAX_ADVANCE_DAYS = 21;
 
-const FIELDS: Array<{ name: keyof BookingPolicy; label: string; min: number; max: number }> = [
-  { name: 'bookingCutoffHours', label: '예약 마감 (시간 전)', min: 0, max: 720 },
-  { name: 'modifyCutoffMinutes', label: '고객 변경 마감 (분 전)', min: 0, max: 43200 },
-  { name: 'cancelCutoffMinutes', label: '고객 취소 마감 (분 전)', min: 0, max: 43200 },
-  { name: 'maxAdvanceDays', label: '사전예약 최대일', min: 1, max: 30 },
+// Order and wording per the owner (2026-12-18): request cutoff + booking window, then guest change + cancel cutoffs.
+// Units sit next to the input (prefix/suffix), never in the label.
+const FIELDS: Array<{ name: keyof BookingPolicy; label: string; prefix: string; suffix: string; min: number; max: number }> = [
+  { name: 'bookingCutoffHours', label: '예약 요청 마감', prefix: '방문', suffix: '시간 전', min: 0, max: 720 },
+  { name: 'maxAdvanceDays', label: '예약 가능 기간', prefix: '오늘부터', suffix: '일 후까지', min: 1, max: 30 },
+  { name: 'modifyCutoffMinutes', label: '고객 변경 마감', prefix: '방문', suffix: '분 전', min: 0, max: 43200 },
+  { name: 'cancelCutoffMinutes', label: '고객 취소 마감', prefix: '방문', suffix: '분 전', min: 0, max: 43200 },
 ];
 
 /** Booking rules shared by every branch (ADMIN only): `GET /public/booking-policy`, `PATCH /admin/booking-policy`. */
@@ -89,36 +91,45 @@ export function BookingPolicyForm({
         key={JSON.stringify(q.data)}
         disabled={saving}
         onChange={(e) => setDirty(fieldsChangedFromDefaults(e.currentTarget))}
-        className="grid gap-3 disabled:opacity-80 sm:grid-cols-4"
+        className="grid gap-x-6 gap-y-3 disabled:opacity-80 sm:grid-cols-2"
       >
         {FIELDS.map((f) => (
-          <label key={f.name} className="space-y-1">
-            <span className="text-stone-500">{f.label}</span>
-            <input
-              type="number"
-              name={f.name}
-              required
-              min={f.min}
-              max={f.name === 'maxAdvanceDays' ? maxDays : f.max}
-              defaultValue={q.data[f.name]}
-              // Clamp while typing so a value over the PayPal limit can never be entered.
-              onInput={
-                f.name === 'maxAdvanceDays'
-                  ? (e) => {
-                      if (Number(e.currentTarget.value) > maxDays) e.currentTarget.value = String(maxDays);
-                    }
-                  : undefined
-              }
-              className="w-full rounded-lg border border-stone-200 px-2 py-1.5"
-            />
-          </label>
+          <div key={f.name} className="space-y-1">
+            <label htmlFor={`policy-${f.name}`} className="block text-stone-500">
+              {f.label}
+            </label>
+            <div className="flex items-center gap-1.5 text-stone-700">
+              <span aria-hidden="true">{f.prefix}</span>
+              <input
+                id={`policy-${f.name}`}
+                type="number"
+                name={f.name}
+                required
+                min={f.min}
+                max={f.name === 'maxAdvanceDays' ? maxDays : f.max}
+                defaultValue={q.data![f.name]}
+                aria-label={`${f.label}: ${f.prefix} N ${f.suffix}`}
+                aria-describedby={f.name === 'maxAdvanceDays' && paypalOn ? 'booking-policy-paypal-note' : undefined}
+                // Clamp while typing so a value over the PayPal limit can never be entered.
+                onInput={
+                  f.name === 'maxAdvanceDays'
+                    ? (e) => {
+                        if (Number(e.currentTarget.value) > maxDays) e.currentTarget.value = String(maxDays);
+                      }
+                    : undefined
+                }
+                className="w-[7ch] rounded-lg border border-stone-200 px-2 py-1.5 text-right"
+              />
+              <span aria-hidden="true">{f.suffix}</span>
+            </div>
+            {f.name === 'maxAdvanceDays' && paypalOn && (
+              <p id="booking-policy-paypal-note" data-testid="booking-policy-paypal-note" className="text-amber-800">
+                PayPal 사용 중에는 가승인 유지기간(약 29일) 때문에 예약 가능 기간을 최대 {PAYPAL_MAX_ADVANCE_DAYS}일까지만 설정할 수 있습니다.
+              </p>
+            )}
+          </div>
         ))}
       </fieldset>
-      {paypalOn && (
-        <p data-testid="booking-policy-paypal-note" className="mt-2 text-amber-800">
-          PayPal 사용 중에는 PayPal 가승인 유지기간(약 29일) 때문에 최대 21일까지만 설정할 수 있습니다.
-        </p>
-      )}
     </form>
   );
 }

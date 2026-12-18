@@ -42,3 +42,25 @@ export async function expectNoHorizontalOverflow(page: Page) {
   }));
   expect(sw, 'page must not scroll horizontally').toBeLessThanOrEqual(cw);
 }
+
+/** Clicks a left-GNB item (menu, 시스템 설정 submenu); below md it opens the menu drawer first. */
+export async function clickNav(page: Page, testId: string) {
+  // The shell renders after the session check; only then is the menu button's visibility meaningful.
+  await page.getByTestId('topbar').waitFor();
+  const closed = (await page.getByTestId('gnb').getAttribute('data-open')) !== 'true';
+  if (closed && (await page.getByTestId('gnb-drawer-btn').isVisible())) await page.getByTestId('gnb-drawer-btn').click();
+  await page.getByTestId(testId).click();
+}
+
+/** Clicks an item of the top bar's My menu (계정 설정, 로그아웃). */
+export async function clickMy(page: Page, testId: string) {
+  await page.getByTestId('my-menu-btn').click();
+  await page.getByTestId(testId).click();
+}
+
+/** Opens a parent's submenu if needed (parents only toggle, never navigate), then clicks the submenu item. */
+export async function clickSubNav(page: Page, parentId: string, childId: string) {
+  await clickNav(page, parentId);
+  if ((await page.getByTestId(parentId).getAttribute('aria-expanded')) !== 'true') await page.getByTestId(parentId).click();
+  await page.getByTestId(childId).click();
+}

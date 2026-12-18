@@ -1,3 +1,4 @@
+import { clickNav } from './layout';
 import { expect, test, type Page } from '@playwright/test';
 import { ANALYTICS_OVERVIEW, BRANCH_1, BRANCH_2, mockConsoleApi } from './mock-api';
 import { chooseOption } from './select';
@@ -18,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 test('overview: default 30 days by day, KPIs, null rates, tables', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const urls = trackOverview(page);
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
   const kpis = page.getByTestId('analytics-kpis');
   await expect(kpis).toContainText('1,242팀'); // thousands separators
   await expect(kpis).toContainText('전체 1,420건 · 5,180명');
@@ -47,7 +48,7 @@ test('overview: default 30 days by day, KPIs, null rates, tables', async ({ page
 test('filters live in the URL: preset, groupBy, branches; deep link restores them', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const urls = trackOverview(page);
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
   await page.getByTestId('analytics-preset-7d').click();
   await expect(page).toHaveURL(/preset=7d/);
   await chooseOption(page.getByTestId('analytics-group-by'), 'week');
@@ -72,7 +73,7 @@ test('filters live in the URL: preset, groupBy, branches; deep link restores the
   await expect(page.getByTestId('analytics-none')).toBeVisible();
   expect(urls.length).toBe(before);
 
-  await page.goto(`/analytics?preset=month&groupBy=month&branchIds=${BRANCH_1}`);
+  await page.goto(`/stats/reservations?preset=month&groupBy=month&branchIds=${BRANCH_1}`);
   await expect(page.getByTestId('analytics-preset-month')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('analytics-group-by')).toHaveAttribute('data-value', 'month');
   await expect
@@ -83,7 +84,7 @@ test('filters live in the URL: preset, groupBy, branches; deep link restores the
 test('custom range: >366 days and reversed range are blocked without a request', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const urls = trackOverview(page);
-  await page.goto('/analytics?preset=custom&dateFrom=2025-01-01&dateTo=2026-12-05');
+  await page.goto('/stats/reservations?preset=custom&dateFrom=2025-01-01&dateTo=2026-12-05');
   await expect(page.getByTestId('analytics-error')).toHaveText('조회 기간은 최대 366일입니다.');
   await page.getByTestId('analytics-date-from').fill('2026-12-10');
   await expect(page.getByTestId('analytics-error')).toHaveText('시작일이 종료일보다 늦습니다.');
@@ -97,7 +98,7 @@ test('custom range: >366 days and reversed range are blocked without a request',
 test('MANAGER sees only assigned branches; API 403 FORBIDDEN_BRANCH is shown in Korean', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1] });
   const urls = trackOverview(page);
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
   await expect(page.getByTestId('analytics-kpis')).toBeVisible();
   expect(urls.at(-1)!.searchParams.has('branchIds')).toBe(false);
   await page.getByTestId('branch-multiselect-trigger').click();
@@ -106,7 +107,7 @@ test('MANAGER sees only assigned branches; API 403 FORBIDDEN_BRANCH is shown in 
   await page.route('**/api/v1/admin/analytics/overview**', (route) =>
     route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN_BRANCH', message: 'x' } } }),
   );
-  await page.goto(`/analytics?branchIds=${BRANCH_2}`);
+  await page.goto(`/stats/reservations?branchIds=${BRANCH_2}`);
   await expect(page.getByTestId('analytics-error')).toHaveText('접근 권한이 없는 지점입니다.');
 });
 
@@ -116,7 +117,7 @@ test('country panel: top 5 in donut, legend and bars (same colors, most first, �
   const total = counts.reduce((s, [, n]) => s + n, 0);
   const byCountry = counts.map(([countryCode, n]) => ({ countryCode, reservations: n, pax: n * 2, share: n / total }));
   await page.route('**/api/v1/admin/analytics/overview**', (r) => r.fulfill({ json: { data: { ...ANALYTICS_OVERVIEW, byCountry } } }));
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
 
   await expect(page.getByTestId('analytics-country-legend').locator('li')).toHaveText(['미국', '캐나다', '대한민국', '일본', '오스트레일리아', '기타']);
   const legendColors = await page
@@ -145,19 +146,28 @@ async function mockCardPayments(page: Page, report: Parameters<Page['route']>[1]
   if (report) await page.route('https://script.google.com/**', report);
 }
 
-test('tabs: /analytics keeps old links; card-payments shows the external page once it has really loaded', async ({ page }) => {
+test('통계 2-step menu: /stats and old /analytics links redirect; 해외 카드 결제 shows the external page once it has really loaded', async ({ page }) => {
   await mockCardPayments(page, (r) => r.fulfill({ contentType: 'text/html', body: GAS_PAGE }));
 
+  await page.goto('/stats?preset=month');
+  await expect(page).toHaveURL(/\/stats\/reservations\?preset=month$/);
   await page.goto('/analytics?preset=month');
-  await expect(page).toHaveURL(/\/analytics\/deposits\?preset=month$/);
+  await expect(page).toHaveURL(/\/stats\/reservations\?preset=month$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('통계 · 예약현황 통계');
   await expect(page.getByTestId('analytics-kpis')).toBeVisible();
+  await expect(page.getByTestId('analytics-tab-card-payments')).toHaveCount(0); // no in-page tab bar
 
-  await page.getByTestId('analytics-tab-card-payments').click();
-  await expect(page).toHaveURL(/\/analytics\/card-payments$/);
+  await clickNav(page, 'stats-tab-overseas-cards');
+  await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('통계 · 해외 카드 결제');
   await expect(page.getByTestId('card-payments-frame')).toBeVisible();
   await expect(page.getByTestId('card-payments-frame')).toHaveAttribute('src', REPORT_URL);
   await expect(page.getByTestId('status-page')).toHaveCount(0);
-  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('stats-tab-overseas-cards')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-expanded', 'true');
+
+  await page.goto('/stats/overseas-cards');
+  await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
 });
 
 const BROKEN_REPORTS: Array<[string, Parameters<Page['route']>[1]]> = [
@@ -169,18 +179,18 @@ const BROKEN_REPORTS: Array<[string, Parameters<Page['route']>[1]]> = [
 for (const [name, report] of BROKEN_REPORTS) {
   test(`card-payments: shared 500 page, never the raw frame, for ${name}`, async ({ page }) => {
     await mockCardPayments(page, report);
-    await page.goto('/analytics/card-payments');
+    await page.goto('/stats/overseas-cards');
     // The frame is never visible: hidden while checking, removed on failure.
     await expect(page.getByTestId('card-payments-frame')).toBeHidden();
     await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error', { timeout: 2_000 }); // on frame load, not the 10 s fallback
     await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
-    await expect(page.getByTestId('analytics-tab-deposits')).toBeVisible();
+    await expect(page.getByTestId('stats-tab-reservations')).toBeAttached(); // the shell and its menu stay
   });
 }
 
 test('card-payments: shared 500 page when the API says unavailable or the check fails', async ({ page }) => {
   await mockCardPayments(page, null, false);
-  await page.goto('/analytics/card-payments');
+  await page.goto('/stats/overseas-cards');
   await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error');
   await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
 

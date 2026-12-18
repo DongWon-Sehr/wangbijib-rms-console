@@ -143,8 +143,10 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
     <section className="space-y-4">
       <div className={`${card} space-y-3`}>
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-[#8B2635]" />
-          <h1 className="text-base font-bold text-stone-900">예약 · 예약금 통계</h1>
+          <BarChart3 className="h-5 w-5 text-stone-500" />
+          <h1 className="text-base font-bold text-stone-900">
+            <span className="font-semibold text-stone-500">통계 · </span>예약현황 통계
+          </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 font-semibold">
@@ -161,7 +163,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
                       : { preset: p.id === '30d' ? null : p.id, dateFrom: null, dateTo: null },
                   )
                 }
-                className={`rounded-lg px-3 py-1.5 ${preset === p.id ? 'bg-[#8B2635] text-white' : 'text-stone-600'}`}
+                className={`rounded-lg px-3 py-1.5 ${preset === p.id ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600'}`}
               >
                 {p.label}
               </button>

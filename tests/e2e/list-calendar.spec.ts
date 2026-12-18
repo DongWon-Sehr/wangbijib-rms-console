@@ -231,7 +231,7 @@ test('calendar: day view via URL, cancelled toggle, month click drills into the 
     if (u.pathname.endsWith('/admin/calendar')) reqs.push(u);
   });
   await page.goto('/calendar?view=day&date=2026-12-24');
-  await expect(page.getByTestId('cal-view-day')).toHaveClass(/bg-\[#8B2635\]/);
+  await expect(page.getByTestId('cal-view-day')).toHaveClass(/bg-\(--select-bg\)/);
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
   expect(Object.fromEntries(reqs.at(-1)!.searchParams)).toMatchObject({
     view: 'day',
@@ -268,7 +268,7 @@ test('non-ADMIN with no assigned branch sees why lists are empty; ADMIN and assi
 test('no-branch banner hidden for ADMIN and for a MANAGER with a branch', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'ADMIN', branchIds: [] });
   await page.goto('/reservations');
-  await expect(page.getByTestId('nav-reservations')).toBeVisible();
+  await expect(page.getByTestId('topbar')).toBeVisible();
   await expect(page.getByTestId('no-branch-banner')).toHaveCount(0);
 });
 

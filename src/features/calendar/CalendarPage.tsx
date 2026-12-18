@@ -178,7 +178,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-3.5 shadow-2xs">
         <div className="flex items-center gap-2.5">
           <h1 className="text-base font-bold text-stone-900 sm:text-lg">예약 현황 캘린더</h1>
-          <span className="rounded-full bg-[#8B2635]/10 px-3 py-0.5 text-xs font-bold text-[#8B2635]">
+          <span className="rounded-full bg-stone-100 text-stone-700 px-3 py-0.5 text-xs font-bold">
             {range.label}
           </span>
         </div>
@@ -198,7 +198,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
               onClick={() => setView('month')}
               data-testid="cal-view-month"
               className={`rounded-lg px-3 py-1.5 ${
-                view === 'month' ? 'bg-[#8B2635] text-white' : 'text-stone-600'
+                view === 'month' ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600'
               }`}
             >
               월간
@@ -208,7 +208,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
               onClick={() => setView('week')}
               data-testid="cal-view-week"
               className={`rounded-lg px-3 py-1.5 ${
-                view === 'week' ? 'bg-[#8B2635] text-white' : 'text-stone-600'
+                view === 'week' ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600'
               }`}
             >
               주간
@@ -217,7 +217,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
               type="button"
               onClick={() => setView('day')}
               data-testid="cal-view-day"
-              className={`rounded-lg px-3 py-1.5 ${view === 'day' ? 'bg-[#8B2635] text-white' : 'text-stone-600'}`}
+              className={`rounded-lg px-3 py-1.5 ${view === 'day' ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600'}`}
             >
               일간
             </button>
@@ -229,7 +229,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
               checked={showCancelled}
               onChange={(e) => setParams({ showCancelled: e.target.checked ? 'true' : null })}
               data-testid="cal-show-cancelled"
-              className="h-3.5 w-3.5 accent-[#8B2635]"
+              className="h-3.5 w-3.5 accent-(--select-fg)"
             />
             취소 표시
           </label>
@@ -303,14 +303,14 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                   data-testid={`cal-day-${dateStr}`}
                   onClick={() => setParams({ view: 'day', date: dateStr === todayKst ? null : dateStr })}
                   className={`flex min-h-[108px] flex-col justify-start p-2 text-left transition hover:bg-amber-50/40 ${
-                    isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-[#8B2635]/40' : 'bg-white'
+                    isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-stone-400' : 'bg-white'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between">
                     <span
                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
                         isToday
-                          ? 'bg-[#8B2635] text-white'
+                          ? 'bg-stone-800 text-white'
                           : colIdx === 5
                             ? 'text-blue-600'
                             : colIdx === 6
@@ -321,7 +321,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                       {dayNum}
                     </span>
                     {day && day.totalReservations > 0 && (
-                      <span className="rounded-md bg-[#8B2635]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#8B2635]">
+                      <span className="rounded-md bg-stone-100 text-stone-700 px-1.5 py-0.5 font-mono text-[10px] font-bold">
                         {day.totalReservations}팀 · {day.totalPax}명
                       </span>
                     )}

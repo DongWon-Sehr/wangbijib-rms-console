@@ -80,6 +80,7 @@ export const TEMPLATE_VARIABLES: Array<{ group: string; vars: Array<[key: string
     ],
   },
   { group: '발송 시 입력', vars: [['custom_note', '직원 메모']] },
+  { group: '서명', vars: [['signature', '서명']] },
   {
     group: '계산 문단',
     vars: [
@@ -91,6 +92,8 @@ export const TEMPLATE_VARIABLES: Array<{ group: string; vars: Array<[key: string
 ];
 // Paragraphs the server computes per mail: only offered where the system template lists them, and never in subjects.
 const COMPUTED_VARS = new Set(['deposit_notice', 'cancel_reason', 'change_summary']);
+// Render empty in subjects (the server expands them in bodies only): picked from the subject, they go to the body.
+const BODY_ONLY_VARS = new Set([...COMPUTED_VARS, 'signature']);
 // Old block tokens still rendered by the server for existing templates; the toolbar 블록 presets replace them.
 const LEGACY_BLOCK_VARS = new Set(['reservation_details', 'manage_button']);
 
@@ -207,8 +210,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
     };
   }, []);
   const insertVar = (key: string) => {
-    // Computed paragraphs render empty in subjects, so they always go to the body.
-    if (activeField === 'subject' && !COMPUTED_VARS.has(key)) subjectRef.current?.insertVariable(key);
+    if (activeField === 'subject' && !BODY_ONLY_VARS.has(key)) subjectRef.current?.insertVariable(key);
     else bodyRef.current?.insertVariable(key);
     setVarsOpen(false);
   };
@@ -344,7 +346,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
               }
               setShowInactive(on);
             }}
-            className="accent-[#8B2635]"
+            className="accent-(--select-fg)"
             data-testid="mail-template-show-inactive"
           />
           비활성 포함
@@ -355,7 +357,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
             onClick={() => select(NEW)}
             data-testid="mail-template-new"
             className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-semibold ${
-              activeId === NEW ? 'border-[#8B2635] bg-[#8B2635]/5 text-[#8B2635]' : 'border-stone-300 text-stone-700 hover:bg-stone-50'
+              activeId === NEW ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)' : 'border-stone-300 text-stone-700 hover:bg-stone-50'
             }`}
           >
             <Plus className="h-3.5 w-3.5" /> 새 수동 템플릿
@@ -445,7 +447,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => insertVar(key)}
                                 data-testid={`mail-var-${key}`}
-                                className="block w-full truncate rounded px-2 py-1 text-left font-mono text-stone-700 hover:bg-white hover:text-[#8B2635]"
+                                className="block w-full truncate rounded px-2 py-1 text-left font-mono text-stone-700 hover:bg-white hover:text-stone-900"
                               >
                                 {/* Mail bodies are English: list the variable key, Korean only on hover. */}
                                 {key}
@@ -518,7 +520,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                   disabled={readOnly}
                   checked={draft.isActive}
                   onChange={(e) => setDraft((d) => ({ ...d, isActive: e.target.checked }))}
-                  className="accent-[#8B2635]"
+                  className="accent-(--select-fg)"
                   data-testid="mail-template-active"
                 />
                 <span>

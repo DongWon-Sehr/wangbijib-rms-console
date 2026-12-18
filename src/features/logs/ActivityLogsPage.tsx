@@ -98,7 +98,7 @@ export function ActivityLogsPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-5 w-5 text-[#8B2635]" />
+          <ShieldAlert className="h-5 w-5 text-stone-500" />
           <h1 className="text-base font-bold text-stone-900">시스템 감사 로그</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -152,7 +152,7 @@ export function ActivityLogsPage() {
               type="button"
               onClick={() => setFilter({ dateFrom: '', dateTo: '', period: allPeriod ? '' : 'all' })}
               data-testid="logs-period-toggle"
-              className="ml-1 font-semibold text-[#8B2635] hover:underline"
+              className="ml-1 font-semibold text-stone-700 hover:underline"
             >
               {allPeriod ? '최근 7일' : '전체 기간'}
             </button>
@@ -258,7 +258,7 @@ export function ActivityLogsPage() {
                           state={{ background: location }}
                           onClick={(e) => e.stopPropagation()}
                           data-testid={`log-target-link-${row.id}`}
-                          className="font-semibold text-[#8B2635] underline"
+                          className="font-semibold text-stone-700 underline"
                         >
                           {row.targetSummary ?? row.targetId}
                         </Link>
@@ -347,7 +347,7 @@ function LogDetail({ row, onClose }: { row: ActivityLogRow; onClose: () => void 
                   state={{ background: location }}
                   onClick={onClose}
                   data-testid="log-detail-reservation-link"
-                  className="ml-2 font-semibold text-[#8B2635] underline"
+                  className="ml-2 font-semibold text-stone-700 underline"
                 >
                   예약 상세 열기
                 </Link>

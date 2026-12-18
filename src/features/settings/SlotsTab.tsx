@@ -274,7 +274,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
                   type="checkbox"
                   checked={applyTo.includes(b.id)}
                   onChange={(e) => setApplyTo(e.target.checked ? [...applyTo, b.id] : applyTo.filter((x) => x !== b.id))}
-                  className="accent-[#8B2635]"
+                  className="accent-(--select-fg)"
                 />
                 {b.nameI18n.ko}
               </label>
@@ -700,7 +700,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                             setSelected(all ? selected.filter((x) => !times.includes(x)) : [...new Set([...selected, ...times])])
                           }
                           className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                            all ? 'border-[#8B2635] bg-[#8B2635] text-white' : 'border-stone-400 bg-white text-[#8B2635]'
+                            all ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)' : 'border-stone-400 bg-white text-stone-700'
                           }`}
                         >
                           {picked > 0 && <Check className="h-3 w-3" strokeWidth={3} />}
@@ -712,7 +712,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                                 type="checkbox"
                                 checked={selected.includes(t)}
                                 onChange={(e) => setSelected(e.target.checked ? [...selected, t] : selected.filter((x) => x !== t))}
-                                className="accent-[#8B2635]"
+                                className="accent-(--select-fg)"
                               />
                               {t}
                               <input

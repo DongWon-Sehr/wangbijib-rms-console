@@ -1,25 +1,47 @@
 import { expect, test } from '@playwright/test';
+import { clickMy, clickNav } from './layout';
 import pkg from '../../package.json' with { type: 'json' };
 import { mockConsoleApi } from './mock-api';
 
-test('sidebar GNB: settings/account at the bottom, collapse persists across reloads (desktop)', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'mobile keeps the top bar; collapse is desktop-only');
+test('top bar + left GNB: alerts and My up top, 시스템 설정 right after 로그, sand active item, hover-expand on a collapsed rail, pinned state persists (desktop)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop rail only');
   await mockConsoleApi(page, { authed: true });
-  await page.goto('/reservations');
-  const gnb = page.getByTestId('gnb');
-  const box = await gnb.boundingBox();
-  expect(box!.x).toBe(0);
-  expect(box!.height).toBeGreaterThan(500); // full-height left column
-  const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
-  expect(await y('notification-bell-btn')).toBeLessThan(await y('nav-reservations'));
-  expect(await y('nav-settings')).toBeGreaterThan(await y('nav-logs'));
-  expect(await y('nav-account')).toBeGreaterThan(await y('nav-settings'));
-  await expect(page.getByTestId('admin-user-name')).toBeVisible();
-  // App version: console package.json next to the logo, API version (GET /health) in the tooltip.
   await page.route('**/health', (route) => route.fulfill({ json: { data: { version: '9.9.9', status: 'ok' } } }));
-  await page.reload();
+  await page.goto('/reservations');
+  const top = (await page.getByTestId('topbar').boundingBox())!;
+  expect(top.y).toBe(0);
+  expect(top.width).toBeGreaterThan(page.viewportSize()!.width - 20); // full width (minus the scrollbar gutter)
+  for (const id of ['notification-bell-btn', 'activity-feed-btn', 'my-menu-btn', 'gnb-home-logo']) {
+    expect((await page.getByTestId(id).boundingBox())!.y, id).toBeLessThan(top.height);
+  }
+  const gnb = page.getByTestId('gnb');
+  const box = (await gnb.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(box.y).toBe(top.height); // under the top bar
+  // Left GNB = menu only; 시스템 설정 is the item right after 로그, nothing account-related.
+  await expect(page.getByTestId('nav-settings')).toHaveText(/시스템 설정/);
+  expect(await page.getByTestId('nav-logs').evaluate((el) => el.nextElementSibling?.getAttribute('data-testid'))).toBe('nav-settings');
+  for (const id of ['nav-account', 'logout-btn', 'admin-user-name', 'notification-bell-btn']) await expect(gnb.getByTestId(id)).toHaveCount(0);
+  // Active nav item = sand selection (booking-site tokens), not the theme colour — both levels.
+  const colours = (id: string) =>
+    page.getByTestId(id).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color].join(' '));
+  const SAND = 'rgb(236, 223, 204) rgb(110, 75, 42)';
+  await expect.poll(() => colours('nav-reservations')).toBe(SAND);
+  // A parent row only opens its submenu; the URL stays until a child is chosen.
+  await page.getByTestId('nav-settings').click();
+  await expect(page).toHaveURL(/\/reservations/);
+  await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-expanded', 'true');
+  await page.getByTestId('settings-tab-slots').click();
+  await expect(page).toHaveURL(/\/settings\/slots$/);
+  await expect.poll(() => colours('settings-tab-slots')).toBe(SAND);
+  // Child visible and selected: the parent is bold but not sand-filled.
+  await expect.poll(() => colours('nav-settings')).not.toContain('rgb(236, 223, 204)');
+  await expect(page.getByTestId('nav-settings')).toHaveCSS('font-weight', '700');
+  await expect.poll(() => colours('nav-reservations')).not.toContain('rgb(236, 223, 204)');
+  await page.goto('/reservations');
+
+  // App version next to the logo; logo and title lead home.
   await expect(page.getByTestId('app-version')).toHaveText(`v${pkg.version}`);
-  // Logo (app icon) and app title both lead back to the home screen.
   await expect(page.getByTestId('gnb-home-logo').locator('img')).toHaveAttribute('src', '/brand/wangbijib-logo.png');
   for (const id of ['gnb-home-logo', 'gnb-home-title']) {
     await page.goto('/calendar');
@@ -32,25 +54,126 @@ test('sidebar GNB: settings/account at the bottom, collapse persists across relo
   await page.getByTestId('app-version').hover();
   await expect(tip).toBeVisible();
   expect(await tip.innerText()).toBe(`UI v${pkg.version}\nAPI v9.9.9`);
-  await page.getByTestId('admin-user-name').hover();
+  await page.mouse.move(700, 600);
   await expect(tip).toBeHidden();
   await page.getByTestId('app-version-info').click();
-  await page.getByTestId('admin-user-name').hover();
+  await page.mouse.move(700, 600);
   await expect(tip).toBeVisible();
-  await page.getByTestId('admin-user-name').click();
+  await page.mouse.click(700, 600);
   await expect(tip).toBeHidden();
 
-  await page.getByTestId('gnb-collapse-btn').click();
-  await expect(gnb).toHaveAttribute('data-collapsed', 'true');
-  expect((await gnb.boundingBox())!.width).toBeLessThanOrEqual(64);
-  await expect(page.getByTestId('admin-user-name')).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByTestId('gnb')).toHaveAttribute('data-collapsed', 'true');
-  // Collapsed nav still works by icon
-  await page.getByTestId('nav-calendar').click();
-  await expect(page).toHaveURL(/\/calendar/);
-  await page.getByTestId('gnb-collapse-btn').click();
+  // Collapse to an icon rail; hovering opens it over the content (no layout shift), leaving closes it.
+  const mainX = async () => (await page.locator('main').boundingBox())!.x;
+  const x0 = await mainX();
+  // The toggle stays put (left-aligned) in every state, so repeated clicks need no mouse move.
+  const toggle = page.getByTestId('gnb-collapse-btn');
+  const toggleXY = async () => {
+    const b = (await toggle.boundingBox())!;
+    return [Math.round(b.x), Math.round(b.y)];
+  };
+  const t0 = await toggleXY();
+  await toggle.click();
+  await page.mouse.move(700, 600);
+  await expect.poll(async () => (await gnb.boundingBox())!.width).toBeLessThanOrEqual(64);
+  expect(await toggleXY()).toEqual(t0);
+  await toggle.click(); // same spot: expands again
   await expect(gnb).toHaveAttribute('data-collapsed', 'false');
+  await expect.poll(async () => (await gnb.boundingBox())!.width).toBe(240);
+  expect(await toggleXY()).toEqual(t0);
+  await toggle.click();
+  await page.mouse.move(700, 600);
+  await expect(gnb).toHaveAttribute('data-collapsed', 'true');
+  await expect(gnb).toHaveAttribute('data-expanded', 'false');
+  await expect.poll(async () => (await gnb.boundingBox())!.width).toBeLessThanOrEqual(64);
+  // The collapsed rail keeps the sand pill on the active icon.
+  await expect.poll(() => colours('nav-reservations')).toBe(SAND);
+  const xRail = await mainX();
+  expect(xRail).toBeLessThan(x0);
+  await page.getByTestId('nav-calendar').hover();
+  await expect(gnb).toHaveAttribute('data-expanded', 'true');
+  await expect.poll(async () => (await gnb.boundingBox())!.width).toBe(240);
+  expect(await mainX()).toBe(xRail);
+  expect(await toggleXY()).toEqual(t0); // hover-expanded too
+  await page.mouse.move(700, 600);
+  await expect(gnb).toHaveAttribute('data-expanded', 'false');
+  // Keyboard focus inside the rail opens it too.
+  await page.getByTestId('nav-calendar').focus();
+  await expect(gnb).toHaveAttribute('data-expanded', 'true');
+  await page.getByTestId('nav-calendar').blur();
+  await expect(gnb).toHaveAttribute('data-expanded', 'false');
+
+  await page.reload();
+  await expect(gnb).toHaveAttribute('data-collapsed', 'true');
+  // Collapsed nav still works by icon
+  await clickNav(page, 'nav-calendar');
+  await expect(page).toHaveURL(/\/calendar/);
+  // Expanding with the toggle pins it open, across reloads.
+  await page.getByTestId('gnb-collapse-btn').click();
+  await page.mouse.move(700, 600);
+  await expect(gnb).toHaveAttribute('data-collapsed', 'false');
+  await page.reload();
+  await expect(gnb).toHaveAttribute('data-collapsed', 'false');
+  await expect(gnb).toHaveAttribute('data-expanded', 'true');
+  expect(await mainX()).toBe(x0);
+});
+
+test('My menu: 내 정보, 계정 설정, red 로그아웃; closes on Esc (focus back), outside click and item select', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
+  await page.goto('/reservations');
+  const btn = page.getByTestId('my-menu-btn');
+  await expect(btn).toHaveAttribute('aria-label', '내 계정');
+  await expect(btn).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
+  await btn.click();
+  const menu = page.getByTestId('my-menu');
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  const info = menu.getByTestId('my-info');
+  await expect(info).toContainText('owner@wangbijib.com');
+  await expect(info).toContainText('슈퍼관리자 · 2개 지점');
+  await expect(info).not.toContainText('UI v'); // the version sits by the logo only
+  await expect(page.getByTestId('nav-account')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('logout-btn')).toBeFocused();
+  await expect(page.getByTestId('logout-btn')).toHaveClass(/text-rose-700/);
+  await page.screenshot({ path: test.info().outputPath('my-menu.png') });
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(btn).toBeFocused();
+
+  await btn.click();
+  await page.mouse.click(5, page.viewportSize()!.height - 5);
+  await expect(menu).toHaveCount(0);
+
+  await btn.click();
+  await page.getByTestId('nav-account').click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(menu).toHaveCount(0);
+
+  await btn.click();
+  await page.getByTestId('logout-btn').click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByTestId('logout-confirm-dialog')).toBeVisible();
+});
+
+test('mobile: tapping anywhere on the 시스템 설정 row toggles its submenu, even with the desktop rail collapsed', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile only');
+  // The bug: a collapsed desktop rail (saved in localStorage) blocked the toggle inside the mobile drawer.
+  await page.addInitScript(() => localStorage.setItem('console-gnb-collapsed', '1'));
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/settings/slots');
+  await page.getByTestId('gnb-drawer-btn').click();
+  const row = page.getByTestId('nav-settings');
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  const b = (await row.boundingBox())!;
+  for (const x of [b.width - 20, b.width / 2, 22]) {
+    const before = await row.getAttribute('aria-expanded');
+    await row.click({ position: { x, y: b.height / 2 } });
+    await expect(row).toHaveAttribute('aria-expanded', before === 'true' ? 'false' : 'true');
+  }
+  await expect(page.getByTestId('settings-tab-slots')).toHaveCount(0);
+  await row.click();
+  await expect(page.getByTestId('settings-tab-slots')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-slots')).toHaveCSS('background-color', 'rgb(236, 223, 204)');
 });
 
 test('account page: shows sign-in info and saves a trimmed display name', async ({ page }) => {
@@ -75,7 +198,7 @@ test('account page: shows sign-in info and saves a trimmed display name', async 
     });
   });
   await page.goto('/reservations');
-  await page.getByTestId('nav-account').click();
+  await clickMy(page, 'nav-account');
   await expect(page).toHaveURL(/\/account$/);
   const info = page.getByTestId('account-info');
   await expect(info).toContainText('owner@wangbijib.com');
@@ -87,4 +210,119 @@ test('account page: shows sign-in info and saves a trimmed display name', async 
   await page.getByTestId('account-name-save').click();
   await expect(page.getByTestId('account-notice')).toHaveText('이름을 저장했습니다.');
   expect(body).toEqual({ name: '새 닉네임' });
+});
+
+test('시스템 설정 submenu in the GNB: one route per tab, active child, role-hidden items, old ?tab= links redirect', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER' });
+  await page.goto('/settings?tab=holidays&x=1');
+  await expect(page).toHaveURL(/\/settings\/holidays\?x=1$/);
+  await expect(page.getByTestId('settings-tab-holidays')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-expanded', 'true');
+  // ADMIN-only tabs: no submenu item, and the URL falls back to 슬롯 관리.
+  for (const id of ['telegram', 'payments', 'users', 'migration']) await expect(page.getByTestId(`settings-tab-${id}`)).toHaveCount(0);
+  await page.goto('/settings/users');
+  await expect(page).toHaveURL(/\/settings\/slots$/);
+  await clickNav(page, 'settings-tab-mail');
+  await expect(page).toHaveURL(/\/settings\/mail$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/slots$/);
+  await expect(page.getByTestId('settings-tab-slots')).toHaveAttribute('aria-current', 'page');
+});
+
+test('시스템 설정 submenu collapses and expands (desktop)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'sidebar only');
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('settings-tab-slots')).toHaveCount(0);
+  await page.getByTestId('nav-settings').click();
+  await expect(page).toHaveURL(/\/reservations(\?|$)/); // parent never navigates
+  await expect(page.getByTestId('settings-tab-users')).toBeVisible();
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('settings-tab-users')).toHaveCount(0);
+  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('settings-tab-slots').click();
+  await expect(page).toHaveURL(/\/settings\/slots$/);
+  // Closing the submenu on its own page moves the sand fill to the parent (the only visible marker).
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('settings-tab-slots')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings\/slots$/);
+});
+
+test('mobile GNB is a left drawer: opens from the menu button, traps focus, closes on X / backdrop / Esc / item', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile only');
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  const btn = page.getByTestId('gnb-drawer-btn');
+  const drawer = page.getByTestId('gnb');
+  await expect(btn).toHaveAttribute('aria-controls', 'gnb-drawer');
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('nav-calendar')).toBeHidden();
+
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  await expect(drawer).toHaveAttribute('role', 'dialog');
+  await expect(page.getByTestId('gnb-drawer-close')).toBeFocused();
+  // Slides in from the left edge.
+  await expect.poll(async () => (await drawer.boundingBox())!.x).toBe(0);
+  const box = (await drawer.boundingBox())!;
+  expect(box.width).toBeLessThan(page.viewportSize()!.width);
+  // Close button sits at the top of the drawer.
+  expect((await page.getByTestId('gnb-drawer-close').boundingBox())!.y).toBeLessThan(box.y + 60);
+  await page.screenshot({ path: test.info().outputPath('gnb-drawer.png') });
+  // Focus stays inside: Shift+Tab from the first item wraps to the last.
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('#gnb-drawer'))).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('nav-calendar')).toBeHidden();
+  await expect(btn).toBeFocused();
+
+  await btn.click();
+  await page.getByTestId('gnb-drawer-close').click();
+  await expect(page.getByTestId('nav-calendar')).toBeHidden();
+
+  await btn.click();
+  await page.getByTestId('gnb-drawer-backdrop').click({ position: { x: page.viewportSize()!.width - 10, y: 400 } });
+  await expect(page.getByTestId('nav-calendar')).toBeHidden();
+
+  // 시스템 설정 expands its submenu inside the drawer; choosing an item navigates and closes the drawer.
+  await btn.click();
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('gnb')).toHaveAttribute('data-open', 'true'); // parent tap keeps the drawer open
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/\/settings\/holidays$/);
+  await expect(page.getByTestId('settings-tab-holidays')).toBeHidden();
+  await expect(btn).toBeFocused();
+});
+
+test('통계 submenu: 예약현황 통계 · 해외 카드 결제 for every role; row toggles on its pages', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'VIEWER' });
+  await page.goto('/reservations');
+  await clickNav(page, 'nav-analytics');
+  await expect(page).toHaveURL(/\/reservations(\?|$)/); // parent only opens the submenu
+  await page.getByTestId('stats-tab-reservations').click();
+  await expect(page).toHaveURL(/\/stats\/reservations$/);
+  if (test.info().project.name.startsWith('mobile')) await page.getByTestId('gnb-drawer-btn').click();
+  await expect(page.getByTestId('stats-tab-reservations')).toHaveText('예약현황 통계');
+  await expect(page.getByTestId('stats-tab-overseas-cards')).toHaveText('해외 카드 결제');
+  await expect(page.getByTestId('stats-tab-reservations')).toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('nav-analytics').click();
+  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('stats-tab-reservations')).toHaveCount(0);
+});
+
+test('collapsed rail: clicking a parent icon widens the rail and shows its submenu, without navigating', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'sidebar only');
+  await page.addInitScript(() => localStorage.setItem('console-gnb-collapsed', '1'));
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  const gnb = page.getByTestId('gnb');
+  await expect(gnb).toHaveAttribute('data-expanded', 'false');
+  await page.getByTestId('nav-analytics').click();
+  await expect(gnb).toHaveAttribute('data-expanded', 'true');
+  await expect(page.getByTestId('stats-tab-overseas-cards')).toBeVisible();
+  await expect(page).toHaveURL(/\/reservations(\?|$)/);
+  await page.getByTestId('stats-tab-overseas-cards').click();
+  await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
 });

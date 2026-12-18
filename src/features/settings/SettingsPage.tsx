@@ -2,7 +2,7 @@ import { formatApiError } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
 import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
@@ -14,6 +14,7 @@ import { BOOKING_MODE_OPTIONS, bookingModeLabel, CreateBranchDialog, I18nFields 
 import { BranchListPanel } from './BranchListPanel';
 import { fieldsChangedFromDefaults, i18nFromForm, NAME_LANGS, type AdminBranch } from './branches';
 import { MailTemplatesTab } from './MailTemplatesTab';
+import { SignatureTab } from './SignatureTab';
 import { MigrationTab } from './MigrationTab';
 import { OperatingHoursEditor } from './OperatingHoursEditor';
 import { normalizeHours, validateHours, type OperatingHour } from './operatingHours';
@@ -21,28 +22,32 @@ import { PaymentProvidersTab } from './PaymentProvidersTab';
 import { SiteSettingsSwitch } from './SiteSettingsSwitch';
 import { SlotsTab } from './SlotsTab';
 import { UsersTab } from './UsersTab';
+import { visibleSettingsTabs, type SettingsTab } from './tabs';
 
-type Tab = 'slots' | 'branches' | 'mail' | 'holidays' | 'telegram' | 'payments' | 'users' | 'migration';
-const TABS: Array<{ id: Tab; label: string; adminOnly?: boolean; superAdminOnly?: boolean }> = [
-  { id: 'slots', label: '슬롯 관리' },
-  { id: 'branches', label: '지점 · 영업시간 관리' },
-  { id: 'mail', label: '메일 템플릿 관리' },
-  { id: 'holidays', label: '공휴일 관리' },
-  { id: 'telegram', label: '텔레그램 채널 관리', adminOnly: true },
-  { id: 'payments', label: '결제 연동 관리', adminOnly: true },
-  { id: 'users', label: '사용자 관리', adminOnly: true },
-  { id: 'migration', label: '마이그레이션', superAdminOnly: true },
-];
+type Tab = SettingsTab;
 
-export function SettingsPage({ me }: { me: AdminMe }) {
+/**
+ * `/settings/:tab`. `/settings` and old `/settings?tab=<id>` links (telegram signup alert, bookmarks) redirect here,
+ * keeping the other query params; a tab this role cannot see falls back to 슬롯 관리.
+ */
+export function SettingsRoute({ me }: { me: AdminMe }) {
+  const { tab: pathTab } = useParams();
+  const [params] = useSearchParams();
+  const legacyTab = params.get('tab');
+  const tab = visibleSettingsTabs(me).find((t) => t.id === (pathTab ?? legacyTab))?.id;
+  if (tab && pathTab && !legacyTab) return <SettingsPage me={me} tab={tab} />;
+  const rest = new URLSearchParams(params);
+  rest.delete('tab');
+  return <Navigate replace to={{ pathname: `/settings/${tab ?? 'slots'}`, search: rest.toString() }} />;
+}
+
+export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
   const isAdmin = me.role === 'ADMIN';
   const can = useCan(me);
   // VIEWER sees every non-admin tab read-only; edits need MANAGER+ on that branch (console-spec 2.2).
   const canEditBranch = (branchId: string) => can.isManagerOrAbove && can.canAccessBranch(branchId);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const visibleTabs = TABS.filter((t) => (!t.adminOnly || isAdmin) && (!t.superAdminOnly || me.isSuperAdmin));
-  const tab: Tab = visibleTabs.find((t) => t.id === params.get('tab'))?.id ?? 'slots';
   // Unsaved edits per form (branch-<id>, mail, slots); one route-level guard covers them all.
   const [dirtyForms, setDirtyForms] = useState<Record<string, boolean>>({});
   const markDirty = useCallback(
@@ -52,15 +57,15 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   const markSlotsDirty = useCallback((dirty: boolean) => markDirty('slots', dirty), [markDirty]);
   const anyDirty = Object.values(dirtyForms).some(Boolean);
   useUnsavedChangesGuard(anyDirty);
-  // Sticky unsaved banner sits under the mobile top bar (sticky there, a fixed sidebar at md+).
+  // Sticky unsaved banner sits under the sticky top bar.
   const [bannerTop, setBannerTop] = useState(8);
   useEffect(() => {
-    const gnb = document.querySelector<HTMLElement>('[data-testid="gnb"]');
-    if (!gnb) return;
-    const update = () => setBannerTop(getComputedStyle(gnb).position === 'sticky' ? gnb.offsetHeight : 8);
+    const bar = document.querySelector<HTMLElement>('[data-testid="topbar"]');
+    if (!bar) return;
+    const update = () => setBannerTop(bar.offsetHeight);
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(gnb);
+    ro.observe(bar);
     window.addEventListener('resize', update);
     return () => {
       ro.disconnect();
@@ -76,13 +81,6 @@ export function SettingsPage({ me }: { me: AdminMe }) {
       html.style.scrollPaddingTop = '';
     };
   }, [anyDirty, bannerTop]);
-  const setTab = async (next: Tab) => {
-    if (!(await confirmDiscard(anyDirty))) return false;
-    setDirtyForms({});
-    setHoursDraft(null);
-    setParams({ tab: next });
-    return true;
-  };
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -117,13 +115,18 @@ export function SettingsPage({ me }: { me: AdminMe }) {
     if (!(await confirmDiscard(anyDirty))) return;
     setDirtyForms({});
     setHoursDraft(null);
-    setParams(branchId ? { tab: 'branches', branch: branchId } : { tab: 'branches' });
+    setParams(branchId ? { branch: branchId } : {});
   };
-  // Browser Back/Forward can switch tab or branch without the in-page confirm path: drop the old forms' dirty keys.
+  // A tab change (GNB submenu, guarded by the route blocker) or Back/Forward between branches: drop the old forms' dirty keys.
   useEffect(() => {
     setDirtyForms({});
     setHoursDraft(null);
   }, [tab, pickedBranchId]);
+  // A new tab starts without the previous tab's result toast.
+  useEffect(() => {
+    setErr(null);
+    setMsg(null);
+  }, [tab]);
   // The open branch vanished from a refetched list: drop its form's dirty keys and hours draft.
   const branchGone = !!pickedBranchId && !!branchesQ.data && !shownBranch;
   useEffect(() => {
@@ -151,6 +154,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
   });
 
   const markMailDirty = useCallback((dirty: boolean) => markDirty('mail', dirty), [markDirty]);
+  const markSignatureDirty = useCallback((dirty: boolean) => markDirty('signature', dirty), [markDirty]);
 
   // Telegram channels state
   const tgQ = useQuery({
@@ -176,29 +180,11 @@ export function SettingsPage({ me }: { me: AdminMe }) {
     <section className="space-y-4" data-testid="settings-page" data-dirty={anyDirty || undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4">
         <div className="flex items-center gap-2">
-          <Settings className="h-5 w-5 text-[#8B2635]" />
-          <h1 className="text-base font-bold text-stone-900">운영 설정</h1>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {visibleTabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                data-testid={`settings-tab-${t.id}`}
-                onClick={async () => {
-                  if (t.id === tab || !(await setTab(t.id))) return;
-                  setErr(null);
-                  setMsg(null);
-                }}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                  tab === t.id
-                    ? 'bg-[#8B2635] text-white'
-                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+          <Settings className="h-5 w-5 text-stone-500" />
+          <h1 className="text-base font-bold text-stone-900">
+            <span className="font-semibold text-stone-500">시스템 설정 · </span>
+            {visibleSettingsTabs(me).find((t) => t.id === tab)?.label}
+          </h1>
         </div>
       </div>
 
@@ -311,7 +297,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                 setCreatingBranch(false);
                 setDirtyForms({});
                 setHoursDraft(null);
-                setParams({ tab: 'branches', branch: created.id });
+                setParams({ branch: created.id });
                 setErr(null);
                 setMsg(`${created.nameI18n.ko} 지점을 등록했습니다. 노출 상태는 ${bookingModeLabel(created.bookingMode)}입니다.`);
                 void refreshBranches();
@@ -483,7 +469,7 @@ export function SettingsPage({ me }: { me: AdminMe }) {
                   </label>
                 )}
                 <label className="flex items-center gap-2 pt-4">
-                  <input type="checkbox" name="isNew" defaultChecked={b.isNew ?? false} className="h-4 w-4 accent-[#8B2635]" />
+                  <input type="checkbox" name="isNew" defaultChecked={b.isNew ?? false} className="h-4 w-4 accent-(--select-fg)" />
                   <span>신규 오픈 배지</span>
                 </label>
                 {/* 지점 소개 (descriptionI18n) has no input: unused, and the PATCH leaves the stored value alone. */}
@@ -508,6 +494,17 @@ export function SettingsPage({ me }: { me: AdminMe }) {
         <MailTemplatesTab
           me={me}
           onDirtyChange={markMailDirty}
+          onResult={(m, e) => {
+            setMsg(m);
+            setErr(e);
+          }}
+        />
+      )}
+
+      {tab === 'signature' && (
+        <SignatureTab
+          me={me}
+          onDirtyChange={markSignatureDirty}
           onResult={(m, e) => {
             setMsg(m);
             setErr(e);

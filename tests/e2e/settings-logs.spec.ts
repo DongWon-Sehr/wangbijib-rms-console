@@ -1,3 +1,4 @@
+import { clickNav, clickSubNav } from './layout';
 import { expect, test, type Page } from '@playwright/test';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1 } from './mock-api';
 import { answerConfirm } from './confirm';
@@ -276,10 +277,12 @@ test('operating hours: an hours-only edit marks the page dirty, shows the banner
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.getByTestId('unsaved-banner')).toBeInViewport();
   const banner = (await page.getByTestId('unsaved-banner').boundingBox())!;
-  const gnb = (await page.getByTestId('gnb').boundingBox())!;
-  const overlaps =
-    banner.x < gnb.x + gnb.width - 1 && gnb.x < banner.x + banner.width - 1 && banner.y < gnb.y + gnb.height - 1 && gnb.y < banner.y + banner.height - 1;
-  expect(overlaps).toBe(false);
+  for (const id of ['topbar', 'gnb']) {
+    const gnb = (await page.getByTestId(id).boundingBox())!;
+    const overlaps =
+      banner.x < gnb.x + gnb.width - 1 && gnb.x < banner.x + banner.width - 1 && banner.y < gnb.y + gnb.height - 1 && gnb.y < banner.y + banner.height - 1;
+    expect(overlaps, id).toBe(false);
+  }
 
   await page.getByTestId('branch-back-to-list').click();
   await answerConfirm(page, false, '저장하지 않은 변경 사항');
@@ -349,33 +352,12 @@ test('branch save: the form locks while saving and a double click sends one PUT'
   await expect(page.getByTestId('unsaved-banner')).toHaveCount(0);
 });
 
-test('settings: accepting a same-tab Back keeps the dirty guard, so leaving still asks', async ({ page }) => {
-  test.skip(test.info().project.name.startsWith('mobile'), 'top nav links are desktop-only');
-  await mockConsoleApi(page, { authed: true });
-  await mockSettingsApi(page);
-  await page.goto('/settings?tab=slots');
-  // Same page, same tab (slots), different query.
-  await page.getByTestId('nav-settings').click();
-  await expect(page).toHaveURL(/\/settings$/);
-  await page.getByTestId('edit-defaults-btn').click();
-  await expect(page.getByTestId('unsaved-banner')).toBeVisible();
-
-  await page.goBack();
-  await answerConfirm(page, true);
-  await expect(page).toHaveURL(/tab=slots/);
-  await expect(page.getByTestId('unsaved-banner')).toBeVisible();
-
-  await page.getByTestId('nav-calendar').click();
-  await answerConfirm(page, false);
-  await expect(page).toHaveURL(/\/settings/);
-});
-
 test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'VIEWER', branchIds: [BRANCH_1] });
   await mockSettingsApi(page);
   await page.goto('/reservations');
-  await page.getByTestId('nav-settings').click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await clickSubNav(page, 'nav-settings', 'settings-tab-slots');
+  await expect(page).toHaveURL(/\/settings\/slots$/);
 
   await expect(page.getByTestId('slots-readonly-note')).toBeVisible();
   await expect(page.getByTestId('edit-defaults-btn')).toHaveCount(0);
@@ -383,8 +365,8 @@ test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch',
   await expect(page.getByTestId('settings-tab-users')).toHaveCount(0);
   await expect(page.getByTestId('settings-tab-telegram')).toHaveCount(0);
 
-  await page.getByTestId('settings-tab-branches').click();
-  await expect(page).toHaveURL(/tab=branches/);
+  await clickNav(page, 'settings-tab-branches');
+  await expect(page).toHaveURL(/\/settings\/branches/);
   await expect(page.getByTestId('branch-order-edit')).toHaveCount(0);
   await page.getByTestId(`branch-row-${BRANCH_1}`).click();
   await expect(page).toHaveURL(new RegExp(`branch=${BRANCH_1}`));
@@ -394,13 +376,13 @@ test('VIEWER sees settings read-only; MANAGER cannot edit an unassigned branch',
   await expect(form.getByTestId(`booking-mode-${BRANCH_1}`)).toBeDisabled();
   await expect(form.getByLabel('월요일 영업 시작')).toBeDisabled();
 
-  await page.getByTestId('settings-tab-mail').click();
+  await clickNav(page, 'settings-tab-mail');
   await chooseOption(page.getByTestId('mail-template-select'), 't1');
   await expect(page.getByTestId('mail-template-select')).toContainText('대체 지점 안내');
   await expect(page.getByText('새 수동 메일 템플릿 추가')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '삭제' })).toHaveCount(0);
 
-  await page.getByTestId('settings-tab-holidays').click();
+  await clickNav(page, 'settings-tab-holidays');
   await expect(page.getByText('성탄절')).toBeVisible();
   await expect(page.getByRole('button', { name: '공휴일 API 동기화' })).toHaveCount(0);
 });
@@ -514,7 +496,7 @@ test('MANAGER: only assigned branch is editable', async ({ page }) => {
   await expect(page.getByTestId(`branch-form-${BRANCH_2}`).getByText('읽기 전용')).toBeVisible();
   await expect(page.getByTestId(`branch-form-${BRANCH_2}`).getByRole('button', { name: '저장', exact: true })).toHaveCount(0);
 
-  await page.getByTestId('settings-tab-slots').click();
+  await clickNav(page, 'settings-tab-slots');
   await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
   await chooseOption(page.getByTestId('slots-branch-select'), BRANCH_2);
   await expect(page.getByTestId('slots-readonly-note')).toBeVisible();
@@ -712,18 +694,18 @@ test('settings: unsaved branch edit confirms before leaving; dismiss stays, acce
   await form.locator('input[name="maxPax"]').fill('40');
   await expect(page.getByTestId('settings-page')).toHaveAttribute('data-dirty', 'true');
 
-  await page.getByTestId('nav-calendar').click();
+  await clickNav(page, 'nav-calendar');
   await answerConfirm(page, false, '저장하지 않은 변경 사항');
   await expect(page).toHaveURL(/\/settings/);
 
   // Switching settings tabs asks too.
-  await page.getByTestId('settings-tab-mail').click();
+  await clickNav(page, 'settings-tab-mail');
   await answerConfirm(page, false);
-  await expect(page).toHaveURL(/tab=branches/);
+  await expect(page).toHaveURL(/\/settings\/branches/);
   // Focus goes back to the control that asked.
   await expect(page.getByTestId('settings-tab-mail')).toBeFocused();
 
-  await page.getByTestId('nav-calendar').click();
+  await clickNav(page, 'nav-calendar');
   await answerConfirm(page, true);
   await expect(page).toHaveURL(/\/calendar/);
 });
@@ -733,7 +715,7 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   await mockSettingsApi(page);
   // An in-app history entry to go Back to.
   await page.goto('/settings?tab=holidays');
-  await page.getByTestId('settings-tab-slots').click();
+  await clickNav(page, 'settings-tab-slots');
   await page.getByTestId('open-batch-override-btn').click();
   const dialog = page.getByTestId('override-dialog');
   // Untouched dialog closes without asking.
@@ -751,7 +733,7 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
   await expect(dialog).toBeVisible();
-  await page.getByRole('button', { name: '닫기' }).click();
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
   // A destructive ask starts on cancel, so a held Enter keeps editing; confirming takes an explicit choice.
   await expect(page.getByTestId('confirm-dialog-cancel')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -764,18 +746,18 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   await expect(page.getByTestId('confirm-dialog')).toHaveCount(1);
   await answerConfirm(page, true);
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/tab=holidays/);
+  await expect(page).toHaveURL(/\/settings\/holidays/);
 
-  await page.getByTestId('settings-tab-mail').click();
+  await clickNav(page, 'settings-tab-mail');
   await page.getByTestId('mail-template-new').click();
   await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill('초안');
-  await page.getByTestId('settings-tab-holidays').click();
+  await clickNav(page, 'settings-tab-holidays');
   await answerConfirm(page, false);
-  await expect(page).toHaveURL(/tab=mail/);
-  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/\/settings\/mail/);
+  await clickNav(page, 'settings-tab-holidays');
   await answerConfirm(page, true);
-  await expect(page).toHaveURL(/tab=holidays/);
-  await page.getByTestId('settings-tab-mail').click();
+  await expect(page).toHaveURL(/\/settings\/holidays/);
+  await clickNav(page, 'settings-tab-mail');
   // The discarded draft is gone: back on the first template, and a new form starts empty.
   await expect(page.getByTestId('mail-system-info')).toBeVisible();
   await page.getByTestId('mail-template-new').click();
@@ -1090,7 +1072,7 @@ test('PayPal guard: turning PayPal on while the global booking window is over 21
   await page.getByTestId('payment-provider-toggle-paypal').click();
   await expect(
     page.getByText(
-      'PayPal 은 사전예약 최대일(전 지점 공통)이 21일 이하일 때만 켤 수 있습니다. 지점 목록 화면의 예약 정책에서 먼저 21일 이하로 낮춰 주세요.',
+      'PayPal 은 예약 가능 기간(전 지점 공통)이 21일 이하일 때만 켤 수 있습니다. 지점 목록 화면의 예약 정책에서 먼저 21일 이하로 낮춰 주세요.',
     ),
   ).toBeVisible();
   await expect(page.getByTestId('payment-provider-state-paypal')).toHaveText('꺼짐');
@@ -1113,21 +1095,21 @@ test('booking policy (ADMIN): global cutoffs and window; [저장] only when chan
   await expect(form).toContainText('예약 정책 (전 지점 공통)');
   const save = form.getByTestId('booking-policy-save');
   await expect(save).toBeDisabled();
-  await expect(form.getByLabel('예약 마감 (시간 전)')).toHaveValue('6');
-  await form.getByLabel('고객 변경 마감 (분 전)').fill('120');
+  await expect(form.getByLabel('예약 요청 마감')).toHaveValue('6');
+  await form.getByLabel('고객 변경 마감').fill('120');
   await expect(save).toBeEnabled();
   await expect(page.getByTestId('unsaved-banner')).toBeVisible();
-  await form.getByLabel('고객 변경 마감 (분 전)').fill('030');
+  await form.getByLabel('고객 변경 마감').fill('030');
   await expect(save).toBeDisabled();
   await expect(page.getByTestId('settings-page')).not.toHaveAttribute('data-dirty', 'true');
-  await form.getByLabel('고객 변경 마감 (분 전)').fill('120');
-  await form.getByLabel('고객 취소 마감 (분 전)').fill('60');
+  await form.getByLabel('고객 변경 마감').fill('120');
+  await form.getByLabel('고객 취소 마감').fill('60');
   await save.click();
   await expect(page.getByText('예약 정책을 저장했습니다. 모든 지점에 적용됩니다.')).toBeVisible();
   await expect(save).toBeDisabled();
   await expect(page.getByTestId('settings-page')).not.toHaveAttribute('data-dirty', 'true');
   expect(patches).toEqual([{ modifyCutoffMinutes: 120, cancelCutoffMinutes: 60 }]);
-  await expect(form.getByLabel('고객 취소 마감 (분 전)')).toHaveValue('60');
+  await expect(form.getByLabel('고객 취소 마감')).toHaveValue('60');
 });
 
 test('booking policy: while PayPal is on the window cannot go over 21 (clamped); with Stripe it goes to 30; a 400 shows the PayPal message', async ({ page }) => {
@@ -1154,11 +1136,11 @@ test('booking policy: while PayPal is on the window cannot go over 21 (clamped);
   );
   await page.goto('/settings?tab=branches');
   const form = page.getByTestId('booking-policy');
-  const days = form.getByLabel('사전예약 최대일');
+  const days = form.getByLabel('예약 가능 기간');
   await expect(days).toHaveAttribute('min', '1');
   await expect(days).toHaveAttribute('max', '21');
   await expect(form.getByTestId('booking-policy-paypal-note')).toHaveText(
-    'PayPal 사용 중에는 PayPal 가승인 유지기간(약 29일) 때문에 최대 21일까지만 설정할 수 있습니다.',
+    'PayPal 사용 중에는 가승인 유지기간(약 29일) 때문에 예약 가능 기간을 최대 21일까지만 설정할 수 있습니다.',
   );
   await days.fill('25');
   await expect(days).toHaveValue('21');
@@ -1167,7 +1149,7 @@ test('booking policy: while PayPal is on the window cannot go over 21 (clamped);
   // The API is the final guard (e.g. PayPal was switched on in another tab).
   const fetchesBefore = providerFetches;
   await form.getByTestId('booking-policy-save').click();
-  await expect(page.getByText('PayPal 사용 중에는 사전예약 최대일을 21일 넘게 설정할 수 없습니다.')).toBeVisible();
+  await expect(page.getByText('PayPal 사용 중에는 예약 가능 기간을 21일 넘게 설정할 수 없습니다.')).toBeVisible();
   // The 400 refetches the provider list so the limit and note are current.
   await expect.poll(() => providerFetches).toBeGreaterThan(fetchesBefore);
 
@@ -1205,11 +1187,11 @@ test('booking policy: a stored window over 21 with PayPal on can be kept (PATCH 
   });
   await page.goto('/settings?tab=branches');
   const form = page.getByTestId('booking-policy');
-  const days = form.getByLabel('사전예약 최대일');
+  const days = form.getByLabel('예약 가능 기간');
   await expect(days).toHaveValue('25');
   await expect(days).toHaveAttribute('max', '25');
   await expect(form.getByTestId('booking-policy-paypal-note')).toBeVisible();
-  await form.getByLabel('예약 마감 (시간 전)').fill('8');
+  await form.getByLabel('예약 요청 마감').fill('8');
   await form.getByTestId('booking-policy-save').click();
   await expect(page.getByText('예약 정책을 저장했습니다. 모든 지점에 적용됩니다.')).toBeVisible();
   expect(patches).toEqual([{ bookingCutoffHours: 8 }]);
@@ -1327,8 +1309,8 @@ test('branches tab: browser Back while editing the order asks first; leaving cle
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
   await page.goto('/settings?tab=slots');
-  await page.getByTestId('settings-tab-branches').click();
-  await expect(page).toHaveURL(/tab=branches/);
+  await clickNav(page, 'settings-tab-branches');
+  await expect(page).toHaveURL(/\/settings\/branches/);
   const rowOrder = () => page.getByTestId('branch-rows').locator('li').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   // Outside order editing a drag does not reorder the list.
   await page.getByTestId(`branch-row-${BRANCH_1}`).dragTo(page.getByTestId(`branch-row-${BRANCH_2}`));
@@ -1340,17 +1322,17 @@ test('branches tab: browser Back while editing the order asks first; leaving cle
 
   await page.goBack();
   await answerConfirm(page, false, '저장하지 않은 변경 사항');
-  await expect(page).toHaveURL(/tab=branches/);
+  await expect(page).toHaveURL(/\/settings\/branches/);
   await expect(page.getByTestId('branch-order-save')).toBeEnabled();
 
   await page.goBack();
   await answerConfirm(page, true);
-  await expect(page).toHaveURL(/tab=slots/);
+  await expect(page).toHaveURL(/\/settings\/slots/);
   await expect(page.getByTestId('settings-page')).not.toHaveAttribute('data-dirty', 'true');
   await expect(page.getByTestId('unsaved-banner')).toHaveCount(0);
   // No stale flag: the next tab switch does not ask.
-  await page.getByTestId('settings-tab-holidays').click();
-  await expect(page).toHaveURL(/tab=holidays/);
+  await clickNav(page, 'settings-tab-holidays');
+  await expect(page).toHaveURL(/\/settings\/holidays/);
   await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
 });
 
@@ -1521,4 +1503,91 @@ test('holidays tab (ADMIN): rename a manual holiday with Enter, Escape cancels; 
   await page.getByLabel('2026-12-31 공휴일 이름').press('Enter');
   await expect(page.getByText('공휴일 이름을 수정했습니다.')).toBeVisible();
   expect(patches).toEqual([{ name: '연말 휴무' }]);
+});
+
+test('booking policy layout: 2 per row in owner order, units beside the input, PayPal note under 예약 가능 기간', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.route('**/api/v1/admin/payment-providers', (r) =>
+    r.request().method() === 'GET'
+      ? r.fulfill({ json: { data: [{ code: 'paypal', configured: true, enabled: true, checkedAt: null }, { code: 'stripe', configured: true, enabled: false, checkedAt: null }] } })
+      : r.fallback(),
+  );
+  await page.route('**/api/v1/public/booking-policy', (r) =>
+    r.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21 } } }),
+  );
+  await page.goto('/settings/branches');
+  const form = page.getByTestId('booking-policy');
+  const labels = form.locator('fieldset label');
+  await expect(labels).toHaveText(['예약 요청 마감', '예약 가능 기간', '고객 변경 마감', '고객 취소 마감']);
+  await expect(form.getByLabel('예약 가능 기간').locator('..')).toHaveText(/^오늘부터\s*일 후까지$/);
+  await expect(form.getByLabel('예약 요청 마감').locator('..')).toHaveText(/^방문\s*시간 전$/);
+  const note = form.getByTestId('booking-policy-paypal-note');
+  await expect(form.getByLabel('예약 가능 기간')).toHaveAttribute('aria-describedby', 'booking-policy-paypal-note');
+  await expect(note).toContainText('예약 가능 기간을 최대 21일');
+  if ((page.viewportSize()?.width ?? 0) >= 640) {
+    const box = async (n: string) => (await form.getByLabel(n).boundingBox())!;
+    expect(Math.abs((await box('예약 요청 마감')).y - (await box('예약 가능 기간')).y)).toBeLessThan(4); // same row
+    expect((await box('고객 변경 마감')).y).toBeGreaterThan((await box('예약 요청 마감')).y + 20); // next row
+  }
+});
+
+test('서명 관리: submenu after 메일 템플릿, editor + live preview, variable chips, PUT on save; mail templates offer [[signature]]', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  let signature = { bodyHtml: '<p>Wangbijib</p><img src="/api/v1/assets/brand/signature-logo.png" alt="logo">', updatedAt: null as string | null };
+  const puts: unknown[] = [];
+  await page.route('**/api/v1/admin/mail-signature', async (r) => {
+    if (r.request().method() === 'PUT') {
+      const body = r.request().postDataJSON() as { bodyHtml: string };
+      puts.push(body);
+      signature = { ...signature, bodyHtml: body.bodyHtml, updatedAt: '2026-12-18T06:00:00.000Z' };
+    }
+    await r.fulfill({ json: { data: signature } });
+  });
+  await page.goto('/settings/mail');
+  const mailItem = page.getByTestId('settings-tab-mail');
+  expect(await mailItem.evaluate((el) => el.closest('li')?.nextElementSibling?.querySelector('a')?.getAttribute('data-testid'))).toBe(
+    'settings-tab-signature',
+  );
+  // Mail template editor: the [[signature]] chip shows its English key, Korean on hover, and inserts a badge.
+  await page.getByTestId('mail-template-new').click();
+  await subject(page).click(); // body-only: picked from the subject, it still goes to the body
+  await openVars(page);
+  await expect(page.getByTestId('mail-var-signature')).toHaveText('signature');
+  await expect(page.getByTestId('mail-var-signature')).toHaveAttribute('title', '서명');
+  await page.getByTestId('mail-var-signature').click();
+  await expect(editorBody(page).locator('span[data-var="signature"]')).toHaveText('signature');
+  await expect(subject(page).locator('span[data-var="signature"]')).toHaveCount(0);
+  await page.getByPlaceholder('템플릿 이름 (예: 대체 지점 안내)').fill(''); // keep the draft clean enough to leave
+  await page.goto('/settings/signature');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('시스템 설정 · 서명 관리');
+  const save = page.getByTestId('signature-save');
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveClass(/bg-\[#8B2635\]/); // the page's key action
+  await expect(page.frameLocator('[data-testid="signature-preview-frame"]').getByText('Wangbijib')).toBeVisible();
+  await expect(page.getByTestId('signature-var-branch_name_en')).toHaveAttribute('title', '지점명(영문)');
+  await expect(page.getByTestId('signature-var-signature')).toHaveCount(0);
+  await expect(page.getByTestId('signature-var-change_summary')).toHaveCount(0);
+  // API asset images display from the API host (the console is another origin; CSP img-src allows the API hosts).
+  await expect(page.frameLocator('[data-testid="signature-preview-frame"]').locator('img')).toHaveAttribute('src', /^https?:\/\/[^/]+\/api\/v1\/assets\/brand\/signature-logo\.png$/);
+  await editorBody(page).getByText('Wangbijib').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Seoul');
+  await expect(page.frameLocator('[data-testid="signature-preview-frame"]').getByText('Wangbijib Seoul')).toBeVisible();
+  await save.click();
+  await expect(page.getByText(/서명을 저장했습니다/)).toBeVisible();
+  const sent = (puts[0] as { bodyHtml: string }).bodyHtml;
+  expect(sent).toContain('Wangbijib Seoul');
+  expect(sent).toContain('src="/api/v1/assets/brand/signature-logo.png"'); // stored relative again
+  await expect(save).toBeDisabled();
+});
+
+test('서명 관리 is read-only for MANAGER and VIEWER (visible like 메일 템플릿)', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'VIEWER' });
+  await mockSettingsApi(page);
+  await page.route('**/api/v1/admin/mail-signature', (r) => r.fulfill({ json: { data: { bodyHtml: '<p>Sig</p>', updatedAt: null } } }));
+  await page.goto('/settings/signature');
+  await expect(page.getByTestId('signature-tab')).toContainText('읽기 전용');
+  await expect(page.getByTestId('signature-save')).toHaveCount(0);
 });
