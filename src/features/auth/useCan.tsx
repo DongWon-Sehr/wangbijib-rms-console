@@ -10,9 +10,7 @@ export type CanAction =
   | 'reservation.readMark'
   | 'deposit.void'
   | 'deposit.refund'
-  | 'deposit.retry'
   | 'email.sendTemplate'
-  | 'telegram.resend'
   | 'slot.edit'
   | 'branch.edit'
   | 'branch.create'
@@ -57,7 +55,7 @@ export function canDo(me: AdminMe | undefined, action: CanAction, ctx: CanContex
       (ctx.targetBranchId === undefined || (ctx.targetBranchId !== ctx.branchId && inBranch(ctx.targetBranchId)))
     );
   }
-  // Remaining writes (edit, deposit, mail, telegram, slot, branch) need the resource branch.
+  // Remaining writes (edit, deposit, mail, slot, branch) need the resource branch.
   return inBranch(ctx.branchId);
 }
 
