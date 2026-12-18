@@ -175,7 +175,8 @@ for (const size of [{ width: 360, height: 780 }, LANDSCAPE]) {
     );
 
     await page.goto('/settings?tab=users&status=PENDING');
-    await page.getByTestId(`approve-${PENDING}`).click();
+    await page.getByTestId(`user-actions-${PENDING}`).click();
+    await page.getByRole('menu').getByTestId(`approve-${PENDING}`).click();
     const access = page.getByTestId('user-access-dialog');
     await expectInViewport(page, access);
     if (short) await expectScrollsInternally(access);
@@ -208,7 +209,7 @@ test('toast and branch picker stay on screen at 360px', async ({ page }) => {
   await page.goto(`/reservations/${missing}`);
   await expectInViewport(page, page.getByTestId('toast'));
 
-  await page.goto('/analytics');
+  await page.goto('/stats/reservations');
   await page.getByTestId('branch-multiselect-trigger').click();
   const panel = page.getByTestId('branch-multiselect-panel');
   await panel.scrollIntoViewIfNeeded();
@@ -218,7 +219,7 @@ test('toast and branch picker stay on screen at 360px', async ({ page }) => {
 test('no page scrolls sideways at 360px (selects, date inputs, filters)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await mockConsoleApi(page, { authed: true });
-  for (const path of ['/reservations', '/calendar', '/analytics', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
+  for (const path of ['/reservations', '/calendar', '/stats/reservations', '/stats/overseas-cards', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     await expectNoHorizontalOverflow(page);

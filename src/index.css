@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Selection (active nav item) colours, same as the booking site: 5.9:1 text contrast on the sand. */
+:root {
+  --select-bg: #ecdfcc;
+  --select-fg: #6e4b2a;
+}
+
 /* SSE change highlight (rowHighlight.ts): 3s background flash; static outline when motion is reduced. */
 @keyframes row-flash-bg {
   from {

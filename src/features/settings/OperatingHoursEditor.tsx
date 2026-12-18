@@ -45,7 +45,7 @@ export function OperatingHoursEditor({ branchId, rows, canEdit, onChange }: Prop
                       disabled={!canEdit}
                       onChange={(e) => update(r.dayOfWeek, { isClosed: e.target.checked })}
                       aria-label={`${DAY_LABELS[r.dayOfWeek]}요일 휴무`}
-                      className="h-4 w-4 accent-[#8B2635]"
+                      className="h-4 w-4 accent-(--select-fg)"
                     />
                   </td>
                   <td className="py-1 pr-2">

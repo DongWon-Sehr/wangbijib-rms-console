@@ -44,7 +44,7 @@ export function SiteSettingsSwitch({ onResult }: { onResult: (msg: string | null
         target="_blank"
         rel="noopener noreferrer"
         data-testid="branch-map-link"
-        className="font-semibold text-[#8B2635] underline underline-offset-2 hover:text-[#731F2B]"
+        className="font-semibold text-stone-700 underline underline-offset-2 hover:text-stone-900"
       >
         구글맵 커스텀 지도 편집 (예약 사이트 지점 핀 번호) ↗
       </a>
@@ -54,7 +54,7 @@ export function SiteSettingsSwitch({ onResult }: { onResult: (msg: string | null
         disabled={busy || !q.data}
         onClick={() => void toggle()}
         className={`min-w-20 rounded-lg px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
-          on ? 'border border-stone-300 text-stone-700' : 'bg-[#8B2635] text-white'
+          'border border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
         }`}
       >
         {on ? '끄기' : '켜기'}

@@ -7,6 +7,12 @@ const MANAGER = '22222222-2222-4222-8222-222222222203';
 const REJECTED = '22222222-2222-4222-8222-222222222204';
 const DISABLED = '22222222-2222-4222-8222-222222222205';
 
+/** Row actions live in the ⋮ menu (`user-actions-<id>`); open it, then pick the item. */
+async function rowAction(page: Page, id: string, action: string) {
+  await page.getByTestId(`user-actions-${id}`).click();
+  await page.getByRole('menu').getByTestId(`${action}-${id}`).click();
+}
+
 async function mockUsersApi(page: Page) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   const users = [
@@ -47,7 +53,7 @@ test('approve dialog defaults to VIEWER, validates branches, sends role + branch
   await page.getByTestId('users-status-PENDING').click();
   await expect(page.getByTestId(`user-row-${PENDING}`)).toContainText('Kakao · 이메일 미제공');
 
-  await page.getByTestId(`approve-${PENDING}`).click();
+  await rowAction(page, PENDING, 'approve');
   const dlg = page.getByTestId('user-access-dialog');
   await expect(dlg.getByTestId('role-VIEWER')).toBeChecked();
 
@@ -73,9 +79,9 @@ test('telegram deep link ?status=PENDING opens the pending list; tab clicks keep
   await mockUsersApi(page);
   await page.goto('/settings?tab=users&status=PENDING');
   await expect(page.getByTestId(`user-row-${PENDING}`)).toBeVisible();
-  await expect(page.getByTestId('users-status-PENDING')).toHaveClass(/bg-stone-900/);
+  await expect(page.getByTestId('users-status-PENDING')).toHaveClass(/bg-\(--select-bg\)/);
   await page.getByTestId('users-status-ALL').click();
-  await expect(page).toHaveURL(/tab=users(?!.*status=)/);
+  await expect(page).toHaveURL(/\/settings\/users$/);
   await page.getByTestId('users-status-REJECTED').click();
   await expect(page).toHaveURL(/status=REJECTED/);
 });
@@ -83,18 +89,18 @@ test('telegram deep link ?status=PENDING opens the pending list; tab clicks keep
 test('approve with all branches and ADMIN role bodies; ESC closes dialog', async ({ page }) => {
   const calls = await mockUsersApi(page);
   await page.goto('/settings?tab=users');
-  await page.getByTestId(`approve-${PENDING}`).click();
+  await rowAction(page, PENDING, 'approve');
   const dlg = page.getByTestId('user-access-dialog');
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
 
-  await page.getByTestId(`approve-${PENDING}`).click();
+  await rowAction(page, PENDING, 'approve');
   await dlg.getByTestId('all-branches-checkbox').check();
   await dlg.getByTestId('user-access-confirm').click();
   await expect(dlg).toBeHidden();
   expect(calls.at(-1)!.body).toEqual({ role: 'VIEWER', allBranches: true });
 
-  await page.getByTestId(`approve-${PENDING}`).click();
+  await rowAction(page, PENDING, 'approve');
   await dlg.getByTestId('role-ADMIN').check();
   await expect(dlg.getByTestId('admin-all-branches-note')).toBeVisible();
   await expect(dlg.getByTestId('branch-multiselect-trigger')).toHaveCount(0);
@@ -108,7 +114,7 @@ test('edit role and branch access of an approved user; last ADMIN is guarded', a
   await page.goto('/settings?tab=users');
   await expect(page.getByTestId(`user-access-${MANAGER}`)).toContainText('왕비집 명동중앙점');
 
-  await page.getByTestId(`edit-${MANAGER}`).click();
+  await rowAction(page, MANAGER, 'edit');
   const dlg = page.getByTestId('user-access-dialog');
   await expect(dlg.getByTestId('role-MANAGER')).toBeChecked();
   await expect(dlg.getByTestId('selected-branch-chips')).toContainText('왕비집 명동중앙점');
@@ -131,6 +137,7 @@ test('edit role and branch access of an approved user; last ADMIN is guarded', a
 
   // Only active ADMIN: disable is blocked and role is locked
   await expect(page.getByTestId(`user-row-${ME}`)).toContainText('최소 1명의 활성 ADMIN');
+  await page.getByTestId(`user-actions-${ME}`).click();
   await expect(page.getByTestId(`disable-${ME}`)).toBeDisabled();
   await page.getByTestId(`edit-${ME}`).click();
   await expect(dlg.getByTestId('role-VIEWER')).toBeDisabled();
@@ -141,7 +148,7 @@ test('reject (reason >= 5), reopen, direct approve, disable and re-enable', asyn
   await page.goto('/settings?tab=users');
   const reason = page.getByTestId('user-reason-dialog');
 
-  await page.getByTestId(`reject-${PENDING}`).click();
+  await rowAction(page, PENDING, 'reject');
   await reason.getByTestId('user-reason-input').fill('짧음');
   await expect(reason.getByTestId('user-reason-confirm')).toBeDisabled();
   await reason.getByTestId('user-reason-input').fill('직원 명단에 없음');
@@ -151,12 +158,12 @@ test('reject (reason >= 5), reopen, direct approve, disable and re-enable', asyn
 
   await page.getByTestId('users-status-REJECTED').click();
   await expect(page.getByTestId(`user-row-${REJECTED}`)).toContainText('사내 인사 정보 없음');
-  await page.getByTestId(`reopen-${REJECTED}`).click();
+  await rowAction(page, REJECTED, 'reopen');
   await reason.getByTestId('user-reason-input').fill('본사 확인 완료');
   await reason.getByTestId('user-reason-confirm').click();
   expect(calls.at(-1)).toEqual({ method: 'POST', path: `/admin/users/${REJECTED}/reopen`, body: { reason: '본사 확인 완료' } });
 
-  await page.getByTestId(`approve-${REJECTED}`).click();
+  await rowAction(page, REJECTED, 'approve');
   const dlg = page.getByTestId('user-access-dialog');
   await dlg.getByTestId('all-branches-checkbox').check();
   await dlg.getByTestId('user-access-confirm').click();
@@ -167,16 +174,16 @@ test('reject (reason >= 5), reopen, direct approve, disable and re-enable', asyn
   expect(calls.at(-1)!.body).toEqual({ role: 'VIEWER', allBranches: true, reason: '재입사' });
 
   await page.getByTestId('users-status-APPROVED').click();
-  await page.getByTestId(`disable-${MANAGER}`).click();
+  await rowAction(page, MANAGER, 'disable');
   await expect(reason).toContainText('즉시 로그아웃');
   await page.keyboard.press('Escape');
   await expect(reason).toBeHidden();
-  await page.getByTestId(`disable-${MANAGER}`).click();
+  await rowAction(page, MANAGER, 'disable');
   await reason.getByTestId('user-reason-confirm').click();
   expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `/admin/users/${MANAGER}`, body: { approvalStatus: 'DISABLED' } });
 
   await page.getByTestId('users-status-DISABLED').click();
-  await page.getByTestId(`enable-${DISABLED}`).click();
+  await rowAction(page, DISABLED, 'enable');
   await reason.getByTestId('user-reason-input').fill('복직');
   await reason.getByTestId('user-reason-confirm').click();
   expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `/admin/users/${DISABLED}`, body: { approvalStatus: 'APPROVED', reason: '복직' } });
@@ -190,7 +197,7 @@ test('API error (last ADMIN) is shown in Korean inside the dialog', async ({ pag
       : route.fallback(),
   );
   await page.goto('/settings?tab=users');
-  await page.getByTestId(`disable-${MANAGER}`).click();
+  await rowAction(page, MANAGER, 'disable');
   await page.getByTestId('user-reason-confirm').click();
   await expect(page.getByTestId('user-reason-dialog')).toContainText('최소 1명의 활성 ADMIN 계정이 유지되어야 합니다.');
 });
@@ -260,12 +267,12 @@ test('pre-register 409 EMAIL_ALREADY_REGISTERED and unknown branch / account sta
   await expect.poll(() => gets).toBe(2);
   await page.keyboard.press('Escape');
 
-  await page.getByTestId(`edit-${MANAGER}`).click();
+  await rowAction(page, MANAGER, 'edit');
   await dlg.getByTestId('user-access-confirm').click();
   await expect(dlg.getByTestId('user-access-error')).toContainText('존재하지 않는 지점이 포함되어 있습니다');
   await page.keyboard.press('Escape');
 
-  await page.getByTestId(`reopen-${REJECTED}`).click();
+  await rowAction(page, REJECTED, 'reopen');
   await page.getByTestId('user-reason-input').fill('재검토');
   await page.getByTestId('user-reason-confirm').click();
   await expect(page.getByTestId('user-reason-dialog')).toContainText('현재 계정 상태에서는 처리할 수 없습니다');
@@ -276,7 +283,7 @@ test('super admin: SUPER ADMIN role choice sends role ADMIN + isSuperAdmin; plai
   await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
   const calls = await mockUsersApi(page);
   await page.goto('/settings?tab=users');
-  await page.getByTestId(`edit-${MANAGER}`).click();
+  await rowAction(page, MANAGER, 'edit');
   const dlg = page.getByTestId('user-access-dialog');
   await dlg.getByTestId('role-SUPER_ADMIN').check();
   await expect(dlg.getByTestId('admin-all-branches-note')).toBeVisible();
@@ -300,8 +307,43 @@ test('plain ADMIN: no SUPER ADMIN choice, super admin rows are locked', async ({
   );
   await page.goto('/settings?tab=users');
   await expect(page.getByTestId(`user-role-${MANAGER}`)).toContainText('슈퍼관리자');
+  await expect(page.getByTestId(`user-role-${MANAGER}`)).toHaveClass(/bg-slate-200/); // not sand, not wine
+  await page.getByTestId(`user-actions-${MANAGER}`).click();
   await expect(page.getByTestId(`edit-${MANAGER}`)).toBeDisabled();
   await expect(page.getByTestId(`disable-${MANAGER}`)).toBeDisabled();
-  await page.getByTestId(`edit-${ME}`).click();
+  await page.keyboard.press('Escape');
+  await rowAction(page, ME, 'edit');
   await expect(page.getByTestId('user-access-dialog').getByTestId('role-SUPER_ADMIN')).toHaveCount(0);
+});
+
+test('user list is a one-line table; ⋮ menu: aria, arrow keys, Esc back to the button, outside click, red destructive items', async ({ page }) => {
+  await mockUsersApi(page);
+  await page.goto('/settings/users');
+  const row = page.getByTestId(`user-row-${MANAGER}`);
+  await expect(row).toBeVisible();
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(48);
+  await expect(page.getByTestId('users-table').locator('th')).toHaveText(['이름', '이메일', '상태', '역할', '지점', '가입 신청', '작업']);
+  // Role badges: neither sand (selection) nor wine (actions)
+  await expect(page.getByTestId(`user-role-${MANAGER}`)).not.toHaveClass(/select-bg|8B2635/);
+
+  const kebab = page.getByTestId(`user-actions-${MANAGER}`);
+  await expect(kebab).toHaveAttribute('aria-label', '사용자 작업');
+  await expect(kebab).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(kebab).toHaveAttribute('aria-expanded', 'false');
+  await kebab.click();
+  await expect(kebab).toHaveAttribute('aria-expanded', 'true');
+  const menu = page.getByRole('menu', { name: '사용자 작업' });
+  await expect(menu.getByTestId(`edit-${MANAGER}`)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByTestId(`disable-${MANAGER}`)).toBeFocused();
+  await expect(menu.getByTestId(`disable-${MANAGER}`)).toHaveClass(/text-rose-700/);
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByTestId(`edit-${MANAGER}`)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(kebab).toBeFocused();
+
+  await kebab.click();
+  await page.getByTestId('users-tab').click({ position: { x: 5, y: 5 } });
+  await expect(menu).toHaveCount(0);
 });

@@ -30,7 +30,7 @@ test('시스템 알림 panel: category badge, name line and truncated detail lin
   await expect(rows.nth(2)).toContainText('Kim Minsu');
   await expect(rows.nth(2)).toContainText('WBJ-8K3P2M · 기한 12/21 23:59 · 미결제 시 자동 취소 · 명동중앙점');
   await rows.nth(3).click();
-  await expect(page).toHaveURL(/\/settings\?tab=users&status=PENDING/);
+  await expect(page).toHaveURL(/\/settings\/users\?status=PENDING$/);
 });
 
 test('시스템 알림: an unpaid deposit item opens the reservation drawer', async ({ page }) => {

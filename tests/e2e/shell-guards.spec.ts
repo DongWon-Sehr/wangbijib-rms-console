@@ -1,3 +1,4 @@
+import { clickMy } from './layout';
 import { expect, test } from '@playwright/test';
 import { answerConfirm } from './confirm';
 import { mockConsoleApi, RES_1 } from './mock-api';
@@ -53,7 +54,7 @@ test('ADMIN sees the Telegram-not-configured banner; MANAGER does not', async ({
   await expect(banner).toContainText('통합 예약알림 채널이 비어 있어');
   await page.screenshot({ path: test.info().outputPath('shell-banner.png') });
   await banner.getByRole('link', { name: '설정으로 이동' }).click();
-  await expect(page).toHaveURL(/\/settings\?tab=telegram$/);
+  await expect(page).toHaveURL(/\/settings\/telegram$/);
 });
 
 test('MANAGER: no Telegram channel request or banner', async ({ page }) => {
@@ -102,7 +103,7 @@ test('non-prod build (CI/e2e use .env.example = local): env banner on login and 
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
   await expect(page.getByTestId('env-banner')).toBeVisible();
-  await expect(page.getByTestId('logout-btn')).toBeVisible();
+  await expect(page.getByTestId('topbar')).toBeVisible();
 });
 
 test('session check 429 is not a logout: first load retries, a failed re-check keeps the console', async ({ page }) => {
@@ -117,7 +118,7 @@ test('session check 429 is not a logout: first load retries, a failed re-check k
       : route.fallback();
   });
   await page.goto('/reservations');
-  await expect(page.getByTestId('logout-btn')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('topbar')).toBeVisible({ timeout: 10_000 });
   expect(meCalls).toBe(2);
 
   // Stale session re-checked on focus hits 429 through every retry: the console stays.
@@ -126,7 +127,7 @@ test('session check 429 is not a logout: first load retries, a failed re-check k
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect.poll(() => meCalls, { timeout: 10_000 }).toBeGreaterThanOrEqual(5);
   await expect(page).toHaveURL(/\/reservations/);
-  await expect(page.getByTestId('logout-btn')).toBeVisible();
+  await expect(page.getByTestId('topbar')).toBeVisible();
   await expect(page.getByTestId('status-page')).toHaveCount(0);
 });
 
@@ -142,10 +143,10 @@ test('logout in one tab logs out the other tab (BroadcastChannel)', async ({ con
   }
   await a.goto('/reservations');
   await b.goto('/calendar');
-  await expect(a.getByTestId('logout-btn')).toBeVisible();
-  await expect(b.getByTestId('logout-btn')).toBeVisible();
+  await expect(a.getByTestId('topbar')).toBeVisible();
+  await expect(b.getByTestId('topbar')).toBeVisible();
   loggedOut = true;
-  await b.getByTestId('logout-btn').click();
+  await clickMy(b, 'logout-btn');
   await b.getByTestId('logout-confirm-btn').click();
   await expect(b).toHaveURL(/\/login$/);
   await expect(a).toHaveURL(/\/login$/);

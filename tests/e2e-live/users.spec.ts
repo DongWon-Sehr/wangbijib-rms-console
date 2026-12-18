@@ -1,5 +1,11 @@
 import { ADMIN, BR, CONSOLE, adminApi, apiContext, branchId, expect, loginContext, needDb, sql, test, uniq } from './live';
 
+/** Row actions live in the ⋮ menu (`user-actions-<id>`); open it, then pick the item. */
+async function rowAction(page: import('@playwright/test').Page, id: string, action: string) {
+  await page.getByTestId(`user-actions-${id}`).click();
+  await page.getByRole('menu').getByTestId(`${action}-${id}`).click();
+}
+
 test.beforeEach(async ({ context }) => loginContext(context, ADMIN));
 
 async function userIdByEmail(email: string) {
@@ -31,7 +37,7 @@ test('pre-register MANAGER with branch multi-select; edit role/branches revokes 
   expect((await staff.get('admin/auth/me')).status()).toBe(200);
 
   await page.getByTestId('users-status-APPROVED').click();
-  await page.getByTestId(`edit-${id}`).click();
+  await rowAction(page, id, 'edit');
   await expect(dlg.getByTestId('role-MANAGER')).toBeChecked();
   await dlg.getByTestId('role-VIEWER').check();
   await dlg.getByRole('button', { name: /왕비집 시청.* 제거/ }).click();
@@ -44,7 +50,7 @@ test('pre-register MANAGER with branch multi-select; edit role/branches revokes 
   expect((await staff.get('admin/auth/me')).status()).toBe(401);
 
   // Disable (no reason field) -> sign-in denied; re-enable (reason required)
-  await page.getByTestId(`disable-${id}`).click();
+  await rowAction(page, id, 'disable');
   await expect(page.getByTestId('user-reason-dialog')).toContainText('즉시 로그아웃');
   await page.getByTestId('user-reason-confirm').click();
   await expect(page.getByTestId('user-reason-dialog')).toBeHidden();
@@ -52,7 +58,7 @@ test('pre-register MANAGER with branch multi-select; edit role/branches revokes 
   const denied = await apiContext(CONSOLE);
   expect((await denied.post('admin/auth/dev-login', { data: { email, role: 'VIEWER' } })).status()).toBe(403);
   await page.getByTestId('users-status-DISABLED').click();
-  await page.getByTestId(`enable-${id}`).click();
+  await rowAction(page, id, 'enable');
   await page.getByTestId('user-reason-input').fill('복직 (라이브 QA)');
   await page.getByTestId('user-reason-confirm').click();
   await expect(page.getByTestId('user-reason-dialog')).toBeHidden();
@@ -67,11 +73,11 @@ test('PENDING sign-up: reject (reason >= 5), reopen, approve with role + branche
   await page.getByTestId('users-status-PENDING').click();
   await expect(page.getByTestId(`user-row-${id}`)).toContainText('Pending Live');
 
-  await page.getByTestId(`reject-${id}`).click();
+  await rowAction(page, id, 'reject');
   const reason = page.getByTestId('user-reason-dialog');
   await page.keyboard.press('Escape');
   await expect(reason).toBeHidden();
-  await page.getByTestId(`reject-${id}`).click();
+  await rowAction(page, id, 'reject');
   await reason.getByTestId('user-reason-input').fill('짧음');
   await expect(reason.getByTestId('user-reason-confirm')).toBeDisabled();
   await reason.getByTestId('user-reason-input').fill('직원 명단에 없음');
@@ -80,19 +86,19 @@ test('PENDING sign-up: reject (reason >= 5), reopen, approve with role + branche
   expect(sql(`select approval_status from admin_users where id = '${id}'`)).toBe('REJECTED');
 
   await page.getByTestId('users-status-REJECTED').click();
-  await page.getByTestId(`reopen-${id}`).click();
+  await rowAction(page, id, 'reopen');
   await reason.getByTestId('user-reason-input').fill('본사 확인 완료');
   await reason.getByTestId('user-reason-confirm').click();
   await expect(reason).toBeHidden();
   expect(sql(`select approval_status from admin_users where id = '${id}'`)).toBe('PENDING');
 
   await page.getByTestId('users-status-PENDING').click();
-  await page.getByTestId(`approve-${id}`).click();
+  await rowAction(page, id, 'approve');
   const dlg = page.getByTestId('user-access-dialog');
   await expect(dlg.getByTestId('role-VIEWER')).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(dlg).toBeHidden();
-  await page.getByTestId(`approve-${id}`).click();
+  await rowAction(page, id, 'approve');
   await dlg.getByTestId('role-MANAGER').check();
   await dlg.getByTestId('branch-multiselect-trigger').click();
   await dlg.getByTestId('branch-multiselect-search').fill('을지로');

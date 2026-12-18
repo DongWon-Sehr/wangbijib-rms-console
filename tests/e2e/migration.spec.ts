@@ -1,3 +1,4 @@
+import { clickNav } from './layout';
 import { expect, test, type Page } from '@playwright/test';
 import { mockConsoleApi } from './mock-api';
 
@@ -64,7 +65,8 @@ const pickCsv = (page: Page, text: string) =>
 test('migration tab is hidden for a non-super-admin ADMIN and the URL falls back', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await page.goto('/settings?tab=migration');
-  await expect(page.getByTestId('settings-tab-users')).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/slots$/);
+  await expect(page.getByTestId('settings-tab-users')).toHaveCount(1);
   await expect(page.getByTestId('settings-tab-migration')).toHaveCount(0);
   await expect(page.getByTestId('migration-tab')).toHaveCount(0);
 });
@@ -73,8 +75,8 @@ test('super admin: preview summary and tables, confirm apply, re-run shows exist
   await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
   const bodies = await mockMigration(page);
   await page.goto('/settings');
-  await page.getByTestId('settings-tab-migration').click();
-  await expect(page).toHaveURL(/tab=migration/);
+  await clickNav(page, 'settings-tab-migration');
+  await expect(page).toHaveURL(/\/settings\/migration/);
   await expect(page.getByTestId('migration-preview')).toBeDisabled();
   await expect(page.getByTestId('migration-apply')).toBeDisabled();
 

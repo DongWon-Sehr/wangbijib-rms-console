@@ -1346,6 +1346,8 @@ export interface paths {
                                     id: string;
                                     paymentId: string | null;
                                     /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
+                                    /** @enum {string} */
                                     jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
@@ -1570,6 +1572,8 @@ export interface paths {
                                     id: string;
                                     paymentId: string | null;
                                     /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
+                                    /** @enum {string} */
                                     jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
@@ -1738,6 +1742,8 @@ export interface paths {
                                 depositJobs: {
                                     id: string;
                                     paymentId: string | null;
+                                    /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
                                     /** @enum {string} */
                                     jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
@@ -1979,6 +1985,8 @@ export interface paths {
                                     id: string;
                                     paymentId: string | null;
                                     /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
+                                    /** @enum {string} */
                                     jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
@@ -2131,6 +2139,8 @@ export interface paths {
                                 depositJobs: {
                                     id: string;
                                     paymentId: string | null;
+                                    /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
                                     /** @enum {string} */
                                     jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
@@ -2676,7 +2686,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/reservations/{code}/paypal/authorize": {
+    "/api/v1/public/reservations/{code}/payment/authorize": {
         parameters: {
             query?: never;
             header?: never;
@@ -2685,7 +2695,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authorize PayPal deposit order and confirm 9+ guest reservation */
+        /** Authorize the deposit (PayPal order or Stripe intent) and confirm a 9+ guest reservation */
         post: {
             parameters: {
                 query?: never;
@@ -2732,7 +2742,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/manage/{token}/paypal/authorize-additional": {
+    "/api/v1/public/reservations/{code}/paypal/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated alias of POST /public/reservations/:code/payment/authorize (removed in release 2)
+         * @deprecated
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        orderId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                reservationCode: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED";
+                                /** @enum {string} */
+                                depositStatus: "AUTHORIZED" | "CARD_SAVED";
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
+                                manageToken: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/manage/{token}/payment/authorize-additional": {
         parameters: {
             query?: never;
             header?: never;
@@ -2742,6 +2811,65 @@ export interface paths {
         get?: never;
         put?: never;
         /** Authorize replacement deposit order for pax increase or date extension */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        orderId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                reservationCode: string;
+                                status: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                depositStatus: string;
+                                totalAuthorizedAmountUsd: number;
+                                depositExpiresAt: string | null;
+                                depositHoldAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/manage/{token}/paypal/authorize-additional": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deprecated alias of POST /public/manage/:token/payment/authorize-additional (removed in release 2)
+         * @deprecated
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4103,7 +4231,7 @@ export interface paths {
                         subject: string;
                         bodyHtml: string;
                         /** @enum {string} */
-                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "LEGACY_DEPOSIT_PENDING";
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED";
                     };
                 };
             };
@@ -4271,7 +4399,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "LEGACY_DEPOSIT_PENDING";
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED";
                 };
                 cookie?: never;
             };
@@ -4291,6 +4419,78 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/mail-signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the shared mail signature HTML */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                bodyHtml: string;
+                                updatedAt: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /** Save the shared mail signature HTML (ADMIN; it is sent in automatic mails too) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        bodyHtml: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                bodyHtml: string;
+                                updatedAt: string | null;
+                            };
+                        };
+                    };
                 };
             };
         };
