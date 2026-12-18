@@ -15,7 +15,7 @@ const authorizedPayment = {
   authorizedAmountUsd: 200,
   capturedAmountUsd: null,
   refundedAmountUsd: null,
-  paypalFeeUsd: null,
+  providerFeeUsd: null,
   netAmountUsd: null,
   penaltyRate: null,
   captureReason: null,
@@ -68,7 +68,7 @@ const CAPTURED = {
       status: 'CAPTURED',
       captureId: 'CAP-9',
       capturedAmountUsd: 200,
-      paypalFeeUsd: 7.48,
+      providerFeeUsd: 7.48,
       netAmountUsd: 192.52,
       penaltyRate: 100,
       captureReason: 'NO_SHOW',
@@ -119,10 +119,10 @@ function detail(extra: Record<string, unknown>) {
   };
 }
 
-const job = (status: string, attempts: number, lastError: string | null, jobType = 'PAYPAL_CAPTURE') => ({
+const job = (status: string, attempts: number, lastError: string | null, paymentJobType = 'PAYMENT_CAPTURE') => ({
   id: '66666666-6666-4666-8666-666666666601',
   paymentId: authorizedPayment.id,
-  jobType,
+  paymentJobType,
   status,
   attempts,
   nextAttemptAt: '2026-12-23T03:04:00.000Z',
@@ -189,7 +189,7 @@ test('void died on cancel: failure notice with clamped reason, no [재시도], [
   const longError = `PAYPAL 422 UNPROCESSABLE_ENTITY ${'x'.repeat(8000)}`;
   await mockConsoleApi(page, {
     authed: true,
-    reservationExtra: { ...AUTHORIZED, status: 'CANCELLED', depositJobs: [job('DEAD', 8, longError, 'PAYPAL_VOID')] },
+    reservationExtra: { ...AUTHORIZED, status: 'CANCELLED', depositJobs: [job('DEAD', 8, longError, 'PAYMENT_VOID')] },
   });
   const reqs: Request[] = [];
   await page.route('**/api/v1/admin/reservations/*/deposit/void', (route) => {
@@ -249,7 +249,7 @@ test('capture died on no-show: [노쇼 위약금 승인] on NO_SHOW calls captur
   await expect(page.getByTestId('drawer-notice')).toContainText('노쇼 위약금 승인 ($200.00) 처리가 완료');
 
   // The current job is the first one: an older DEAD behind a newer finished job is not a failure.
-  const done = { ...job('DONE', 1, null, 'PAYPAL_VOID'), id: '66666666-6666-4666-8666-666666666602' };
+  const done = { ...job('DONE', 1, null, 'PAYMENT_VOID'), id: '66666666-6666-4666-8666-666666666602' };
   await mockConsoleApi(page, {
     authed: true,
     reservationExtra: { ...CAPTURED, depositJobs: [done, job('DEAD', 1, 'old')] },
@@ -599,7 +599,7 @@ const LEGACY_CAPTURED = {
   status: 'CONFIRMED',
   privateNotes: '[이관] 레거시 예약',
   depositCapturedAmountUsd: 120,
-  payments: [{ ...CAPTURED.payments[0], provider: 'legacy_squarespace', capturedAmountUsd: 120, paypalFeeUsd: null, netAmountUsd: null }],
+  payments: [{ ...CAPTURED.payments[0], provider: 'legacy_squarespace', capturedAmountUsd: 120, providerFeeUsd: null, netAmountUsd: null }],
 };
 
 test('legacy (Squarespace) CAPTURED, ADMIN: 환불 필요 badge, no PayPal refund, transition box with confirm-gated mark-refunded', async ({ page }) => {
