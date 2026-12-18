@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.50
-**최근작성일:** 2026.12.18 14:04:20
+**버전:** Draft 0.51
+**최근작성일:** 2026.12.18 15:08:16
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [직원 역할별 권한 안내 (staff-role-guide.md)](staff-role-guide.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -113,7 +113,7 @@
 
 ## 2. 단체 예약금(PayPal) 금융 안전 SOP
 
-9인 이상 단체 예약은 노쇼 및 임박 취소를 방지하기 위해 PayPal **가승인(Authorize)** 으로 예약금 한도를 홀드한다. 예약당 활성 가승인은 항상 **최대 1건** 이며, 고객 인원 증가로 예약금 구간이 올라가면 새 전체 예약금으로 **증원 재가승인(교체, `INCREMENTAL`)** 을 받고 기존 가승인은 해제된다. 반대로 인원을 축소하더라도(9인+ 구간 내 축소 및 8인 이하 축소 모두) 원래 예약금 가승인은 감액·자동 `Void` 없이 그대로 유지된다. 가승인 상태에서는 실제 승인이 발생하지 않으며, 정상 방문(현장 즉시 수동 `Void` 또는 방문일 + 2일 `D+2` `00:00 KST` 이후 매시간 배치 노쇼 미처리 시 **자동 `Void`** ) 또는 D-3 이전 취소로 해제(`Void`)할 때 결제 수수료는 **$0** 이다. 반면 D-2 이후 늦은 취소 및 노쇼 시에는 **4단계 위약금 정책** 에 따라 항상 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건에 대해 `Partial Capture`(`final_capture: true`) 또는 `Full Capture`를 실행한다. 모든 승인(`Capture`) 금액은 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다(수수료 지점 부담).
+9인 이상 단체 예약은 노쇼 및 임박 취소를 방지하기 위해 PayPal **가승인(Authorize)** 으로 예약금 한도를 홀드한다. 예약당 활성 가승인은 항상 **최대 1건** 이며, 고객 인원 증가로 예약금 구간이 올라가면 새 전체 예약금으로 **증원 재가승인(교체, `INCREMENTAL`)** 을 받고 기존 가승인은 해제된다. 반대로 인원을 축소하더라도(9인+ 구간 내 축소 및 8인 이하 축소 모두) 원래 예약금 가승인은 감액·자동 `Void` 없이 그대로 유지된다. 가승인 상태에서는 실제 승인이 발생하지 않으며, 정상 방문(현장 즉시 수동 `Void` 또는 방문일 + 2일 `D+2` `00:00 KST` 이후 매시간 배치 노쇼 미처리 시 **자동 `Void`** ) 또는 D-3 이전 취소로 해제(`Void`)할 때 결제 수수료는 **$0** 이다. 반면 D-2 이후 늦은 취소 및 노쇼 시에는 **4단계 위약금 정책** 에 따라 항상 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건에 대해 `Partial Capture`(`final_capture: true`) 또는 `Full Capture`를 실행한다. 모든 승인(`Capture`) 금액은 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다(수수료 지점 부담).
 
 **카드 표시:** 예약금 패널에는 카드 브랜드와 끝 4자리(`VISA •••• 4206`)만 보인다. 고객이 "어느 카드에 잡혔느냐" 고 물으면 이 값으로 안내한다. 카드 번호 전체는 시스템 어디에도 없으며, PayPal 계정으로 결제한 건과 이전 결제 건은 카드 줄이 없다.
 
@@ -142,7 +142,7 @@
   - 예약금이 걸린 예약은 **D-2 이후(`daysUntilVisit <= 2`)** 위약금 회피 목적의 날짜 연기를 막기 위해 고객 예약 관리 페이지의 **고객 날짜 변경(연기)** 이 제한된다. *(인원 축소는 원래 예약금이 유지되므로 위약금 회피가 불가하여 D-2 이후 제한 대상이 아니다.)*
   - 고객이 D-2 이후 날짜 연기를 매장·본사로 문의하면, 담당자가 고객 사정(불가항력·단순 변경·매장 귀책 여부)을 확인한 뒤 콘솔에서 예외 조정(새 방문일 + 2일이 활성 가승인 만료일 `depositExpiresAt` 이내인 경우만, 넘으면 `REAUTHORIZATION_REQUIRED`) 또는 취소 처리한다.
 - **예약금 패널(`DepositPanel`) 확인 항목:**
-  - 담당자는 예약금 처리·정산 대조·분쟁 응대 시 상세 드로어(`ReservationDrawer`)의 `DepositPanel`에 표시되는 **가승인액(`totalAuthorizedAmountUsd`)**, **가승인 만료일(`depositExpiresAt`)**, 승인 완료·환불 건의 **실승인액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · PayPal 수수료(`paypalFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 상태 배지(`AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `TRANSFERRED`), 미해제 방문 완료 건의 **자동 해제 예정 안내**, 그리고 **결제 상세(`payments[]`: 구분 `최초 가승인`(`INITIAL`) / `추가 가승인(증원·날짜 연기)`(`INCREMENTAL`), 금액, 상태, 만료일, `captureReason`, `penaltyRate`; 교체된 이전 가승인은 이력으로만 표시 — PayPal 해제 완료 전에는 `VOID_PENDING`(화면 표기 `취소 대기`), 완료 후 `VOIDED`)** 를 반드시 교차 확인한다.
+  - 담당자는 예약금 처리·정산 대조·분쟁 응대 시 상세 드로어(`ReservationDrawer`)의 `DepositPanel`에 표시되는 **가승인액(`totalAuthorizedAmountUsd`)**, **가승인 만료일(`depositExpiresAt`)**, 승인 완료·환불 건의 **실승인액(`capturedAmountUsd`) · 환불액(`refundedAmountUsd`) · PayPal 수수료(`providerFeeUsd`) · 지점 정산액(`netAmountUsd`)**, 상태 배지(`AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED` / `TRANSFERRED`), 미해제 방문 완료 건의 **자동 해제 예정 안내**, 그리고 **결제 상세(`payments[]`: 구분 `최초 가승인`(`INITIAL`) / `추가 가승인(증원·날짜 연기)`(`INCREMENTAL`), 금액, 상태, 만료일, `captureReason`, `penaltyRate`; 교체된 이전 가승인은 이력으로만 표시 — PayPal 해제 완료 전에는 `VOID_PENDING`(화면 표기 `취소 대기`), 완료 후 `VOIDED`)** 를 반드시 교차 확인한다.
 
 ### 2.2 정상 방문 시 예약금 해제 (`Void`) 및 D+2 자동 릴리즈 (`Auto-Void`)
 
@@ -236,10 +236,10 @@
 ### 2.8 본사 PayPal 승인 및 지점 정산 정책 (수수료 지점 부담)
 
 - **본사 PayPal 계정 통합 입금:** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture`로 승인된 모든 예약금 위약금은 **본사 PayPal 계정으로 입금** 된다.
-- **PayPal 수수료 지점 부담 및 순수령액 정산:** 본사는 승인 완료 건별로 부과된 **PayPal 결제 수수료(`paypalFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 해당 지점에 정산** 한다(결제 수수료 지점 부담 원칙).
+- **PayPal 수수료 지점 부담 및 순수령액 정산:** 본사는 승인 완료 건별로 부과된 **PayPal 결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 해당 지점에 정산** 한다(결제 수수료 지점 부담 원칙).
 - **콘솔 정산 내역 확인:**
-  - 개별 예약의 `DepositPanel` 승인 완료·환불 건에는 **실승인액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **PayPal 결제 수수료(`paypalFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
-  - 기간·지점별 정산 집계는 `/analytics` 통계 대시보드의 **순승인액(`depositCapturedUsd`)** 과 **수수료 차감 순정산액(`depositNetSettlementUsd`)** 을 병기하여 확인한다(전액 환불 `REFUNDED` 및 부분 환불 `PARTIALLY_REFUNDED` 금액 모두 차감 반영).
+  - 개별 예약의 `DepositPanel` 승인 완료·환불 건에는 **실승인액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **PayPal 결제 수수료(`providerFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
+  - 기간·지점별 정산 집계는 `/stats/reservations` 통계 대시보드(통계 › 예약현황 통계)의 **순승인액(`depositCapturedUsd`)** 과 **수수료 차감 순정산액(`depositNetSettlementUsd`)** 을 병기하여 확인한다(전액 환불 `REFUNDED` 및 부분 환불 `PARTIALLY_REFUNDED` 금액 모두 차감 반영).
 - **정상 방문·면제 `Void` 수수료:** 정상 방문(현장 수동 `Void` 및 `D+2` 자동 `Void`)과 D-3 이전 취소·예외 면제 `Void`는 실제 승인이 발생하지 않으므로 결제 수수료가 `$0`이며 지점 부담 비용이 없다.
 
 ---
@@ -287,7 +287,7 @@
 
 ### 3.4 지점 운영 정책(`branches`) 및 요일별 영업시간(`branch_operating_hours`) 변경 절차
 
-- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 전 지점 공통 예약 정책(마감 정책 3종 `bookingCutoffHours`·`modifyCutoffMinutes`·`cancelCutoffMinutes`, `maxAdvanceDays` 사전 예약 가능 일수), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 지점 상세에서 고친다. `descriptionI18n`(지점 소개)은 쓰지 않아 콘솔 화면에서 숨겼다 — 스키마는 유지하고 저장해도 기존 값은 그대로 두며, 예약 사이트는 값이 있을 때만 보여 준다. 마감 정책 3종과 `maxAdvanceDays` 는 v0.26.0 부터 지점별 값이 아니라 전 지점 공통 1벌이며, 지점 목록 화면의 `예약 정책 (전 지점 공통)` 카드에서 `ADMIN` 만 고친다 — `MANAGER` 는 더 이상 고칠 수 없고 지점 상세에는 `최대 인원` 만 남는다. PayPal 을 쓰는 동안에는 `maxAdvanceDays` 를 21일 넘게 둘 수 없고(PayPal 가승인 유지기간 약 29일에 대한 안전 마진, 콘솔은 21 초과 입력 자체를 막음), 공통 값이 21일을 넘으면 PayPal 을 켤 수 없다. 예약 사이트의 지점 노출 순서는 지점 목록의 `[순서 편집]`(`ADMIN`, 끌어서 놓기·↑↓ 후 `[순서 저장]`)으로만 바꾸며, 새로 등록한 지점은 맨 뒤에 붙는다. 예약 사이트 전 지점 지도(구글맵 커스텀 지도)의 핀 번호는 자동으로 바뀌지 않으므로, 순서를 저장한 뒤 `전 지점 지도` 카드의 링크(또는 저장 후 안내의 링크)에서 핀 번호를 같은 순서로 직접 고친다(v0.27.0). 예약 사이트는 이 순서를 따르되 워크인 안내(`WALK_IN_ONLY`) 지점은 항상 예약 가능(`ONLINE`) 지점 뒤에 보여 주고, 숨김(`HIDDEN`) 지점은 보여 주지 않는다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
+- 통합 다국어 지점 정보(`nameI18n`, `descriptionI18n`, `promoTextI18n`), **3단계 예약 모드(`bookingMode`)**, `maxPax`(최대 인원), 전 지점 공통 예약 정책(마감 정책 3종 `bookingCutoffHours`·`modifyCutoffMinutes`·`cancelCutoffMinutes`, `maxAdvanceDays` 예약 가능 기간), 요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`) 변경은 저장 즉시 고객 예약 페이지(`wangbijib-rms-booking`)에 반영된다. *(콘솔 `지점 · 영업시간 관리` 탭에서 위 항목과 주소·구글맵 링크·신규 오픈 배지·`googleMapEmbedUrl`·`telegramChatId`(`ADMIN`)를 지점 상세에서 고친다. `descriptionI18n`(지점 소개)은 쓰지 않아 콘솔 화면에서 숨겼다 — 스키마는 유지하고 저장해도 기존 값은 그대로 두며, 예약 사이트는 값이 있을 때만 보여 준다. 마감 정책 3종과 `maxAdvanceDays` 는 v0.26.0 부터 지점별 값이 아니라 전 지점 공통 1벌이며, 지점 목록 화면의 `예약 정책 (전 지점 공통)` 카드에서 `ADMIN` 만 고친다(v1.2.0 화면: `예약 요청 마감` 방문 N 시간 전 · `예약 가능 기간` 오늘부터 N 일 후까지 / `고객 변경 마감` · `고객 취소 마감` 방문 N 분 전) — `MANAGER` 는 더 이상 고칠 수 없고 지점 상세에는 `최대 인원` 만 남는다. PayPal 을 쓰는 동안에는 `maxAdvanceDays` 를 21일 넘게 둘 수 없고(PayPal 가승인 유지기간 약 29일에 대한 안전 마진, 콘솔은 21 초과 입력 자체를 막음), 공통 값이 21일을 넘으면 PayPal 을 켤 수 없다. 예약 사이트의 지점 노출 순서는 지점 목록의 `[순서 편집]`(`ADMIN`, 끌어서 놓기·↑↓ 후 `[순서 저장]`)으로만 바꾸며, 새로 등록한 지점은 맨 뒤에 붙는다. 예약 사이트 전 지점 지도(구글맵 커스텀 지도)의 핀 번호는 자동으로 바뀌지 않으므로, 순서를 저장한 뒤 `전 지점 지도` 카드의 링크(또는 저장 후 안내의 링크)에서 핀 번호를 같은 순서로 직접 고친다(v0.27.0). 예약 사이트는 이 순서를 따르되 워크인 안내(`WALK_IN_ONLY`) 지점은 항상 예약 가능(`ONLINE`) 지점 뒤에 보여 주고, 숨김(`HIDDEN`) 지점은 보여 주지 않는다. 슬러그(`slug`, 예약 사이트 주소)는 등록할 때만 정하며 이후 바꿀 수 없다.)*
 - **신규 지점 등록 (`ADMIN` 전용):** `지점 · 영업시간 관리` 탭 `[지점 추가]` 에서 슬러그·지점명(한국어·영어 필수)·주소 등을 넣어 등록한다. 등록된 지점은 노출 상태 기본값이 `HIDDEN` 이고 매일 11:30~21:00 영업시간과 10분 단위 슬롯(정원 1)이 자동으로 만들어지므로, 실제 영업시간·슬롯·지점 텔레그램 채널을 맞춘 뒤 `ONLINE` 으로 바꾼다(마감 정책·사전예약 최대일은 지점별이 아니라 전 지점 공통이라 새 지점에도 그대로 적용되며, 바꿀 때는 지점 목록 화면의 `예약 정책 (전 지점 공통)` 카드에서 `ADMIN` 이 고친다). 기존 `MANAGER`·`VIEWER` 계정은 새 지점에 자동으로 권한이 생기지 않으므로 필요하면 `사용자 관리` 탭에서 지점 권한을 더한다.
 - **텔레그램 채널 ID (`ADMIN` 전용):** `통합 예약알림`(`HQ`)·`시스템알림`(`ALERT`) 채널은 DB `telegram_channels`, 지점 채널은 `branches.telegram_chat_id`에만 저장되며 환경변수로 관리하지 않는다. 초기값은 서버 운영자가 직접 작성한 시드 파일(`seed/telegram-channels.local.json`, Git 미추적)에서 비어 있는 값만 채워지므로, **오픈 전 `ADMIN`은 설정 `텔레그램 채널` 탭에서 `HQ`·`ALERT`, `지점 · 영업시간` 탭에서 각 지점 chat ID가 맞게 들어갔는지 확인** 하고, 이후 변경도 각각 그 화면에서 한다. `시스템알림` 이 비어 있으면 그 알림은 `통합 예약알림` 으로 보내지고, `통합 예약알림` 이 비어 있으면 통합 발송이 생략되며 `ADMIN` 화면에 "텔레그램 채널 미설정" 배너가 뜬다. 기술 알림은 서버 `<배포 경로>/.env` 의 `TELEGRAM_CHAT_ID_TEST`(DEV 채널)로 가며 콘솔에서 바꾸지 않는다. 호스트 스크립트 경보(백업·디스크)는 `TELEGRAM_CHAT_ID_TEST` 를 먼저 쓰고 비어 있을 때만 `TELEGRAM_CHAT_ID_ALERT` 를 쓰므로, 그 경우에만 `ALERT` 를 바꿀 때 운영자에게 `TELEGRAM_CHAT_ID_ALERT` 갱신을 요청한다. `MANAGER`/`VIEWER`에게는 조회·수정 모두 노출되지 않는다(API 응답 제외, 수정 시 `403 FORBIDDEN`).
 - **3단계 예약 모드 (`bookingMode`) 운영 기준:**
@@ -345,7 +345,7 @@
 - **알림 제목 형식 (2026.12.18):** `시스템알림`·DEV 채널 제목은 `[환경] [분류] 대상 - 상태`(환경 `[PROD]`/`[DEV]`/`[LOCAL]`, 분류 `[예약]`·`[어드민]`·`[서버]`·`[배치]`·`[배포]`, 예: `[PROD] ✅ [배포] 콘솔 - 성공`)다. 지점·통합 예약알림 제목은 그대로(`🟢 [지점] 신규 예약`)이며 `[지점]` 은 지점 약칭(`왕비집 명동…` 은 `왕비집 명동` 을, 그 밖은 `왕비집` 을 뗀 이름 — 예: `본점`·`2호점`·`육호점`·`한식 을지로점`)이다. 상세 규칙은 [notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절 참고.
 - **발송 상태 및 실패 가시성:** API가 `telegram_logs`에서 조회 시 산출하는 요약 상태(`telegramStatus`: `PENDING` / `SENT` / `PARTIAL_FAILED` / `FAILED` / `SKIPPED`), 최근 발송 시각(`telegramLastSentAt`), 그리고 채널별(`BRANCH` / `HQ`) 오류 메시지(원본 알림 로그 — 텔레그램 기록과 항목 상세 — 는 슈퍼 관리자 전용, 메일 발송 목록 요약은 모든 역할)는 본사 `ADMIN`뿐만 아니라 **할당 지점 `MANAGER`·`VIEWER`의 GNB 알림(Bell `failedTelegram`, SSE 실시간 갱신)에 노출** 된다. 예약 목록·상세 드로어에는 텔레그램 상태 배지를 표시하지 않으며 수동 재발송도 없다(2026.12.15). Bell `failedTelegram` 은 방문 예정 `CONFIRMED` 예약 기준이다.
 - **수동 재발송 없음 (2026.12.15):** 텔레그램은 자동 발송만 하고 콘솔에서 수동 재발송하지 않는다(2026.12.15, `[텔레그램 재발송]` 버튼·드로어 텔레그램 상태 배지·`최근 텔레그램 발송` 제거). 발송 결과는 슈퍼 관리자가 발송 로그 타임라인으로 확인한다. 장애 시에는 서버 대기열의 자동 재시도를 기다리고, 최종 실패 건은 지점에 직접 전파한다.
-- **콘솔 예약 알림 피드:** 콘솔 좌측 사이드바(모바일은 상단 바)의 `예약 알림 피드`에서 할당 지점의 예약 생성·변경·취소(고객 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드의 안 읽음 표시·배지는 직원별 **예약 읽음** 을 따른다 — 예약을 열거나 목록 `전체 읽음` 을 하면 그 예약의 알림이 읽음(흐리게)이 되어 배지가 줄고, 이미 본 예약이라도 이후 새로 바뀌면 그 알림은 다시 안 읽음으로 표시된다. 피드를 열어 보기만 해서는 배지가 사라지지 않으며, 20건을 넘으면 `20+` 로 보인다. 피드 각 항목에는 `신규`·`변경`·`취소` 배지와 수행 주체(`고객`·`관리자`·`시스템`), 한국 시간 기준 발생 시각(오늘이면 시:분, 아니면 월/일 시:분)이 표시된다. 스마트폰에서는 피드·Bell 팝오버가 화면 폭에 맞춘 패널로 열리고 목록만 스크롤된다. 두 팝오버 모두 항목별 `✕` 로 1건을 지우거나 `전체 비우기`(확인 후)로 모두 지울 수 있다. 지운 알림은 **본인 화면에서만** 사라지며(다른 직원·원본 기록은 그대로, 배지 수도 함께 감소), 이후 새로 생긴 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 승인 요청 자체는 남아 사용자 관리의 승인 대기 목록에서 처리해야 한다. 브라우저 탭 제목 앞에는 두 배지 수의 합이 `(N)` 으로 표시된다(0이면 표시 없음, 예약 알림 20건 초과 시 `(N+)`).
+- **콘솔 예약 알림 피드:** 콘솔 상단 바의 `예약 알림 피드`(종)에서 할당 지점의 예약 생성·변경·취소(고객 변경·결제 관련 취소 포함)를 최신순으로 확인할 수 있으며, 목록·캘린더에서는 방금 바뀐 예약이 2~3초간 색상(생성 초록 / 변경 주황 / 취소 빨강)으로 강조된다. 피드의 안 읽음 표시·배지는 직원별 **예약 읽음** 을 따른다 — 예약을 열거나 목록 `전체 읽음` 을 하면 그 예약의 알림이 읽음(흐리게)이 되어 배지가 줄고, 이미 본 예약이라도 이후 새로 바뀌면 그 알림은 다시 안 읽음으로 표시된다. 피드를 열어 보기만 해서는 배지가 사라지지 않으며, 20건을 넘으면 `20+` 로 보인다. 피드 각 항목에는 `신규`·`변경`·`취소` 배지와 수행 주체(`고객`·`관리자`·`시스템`), 한국 시간 기준 발생 시각(오늘이면 시:분, 아니면 월/일 시:분)이 표시된다. 스마트폰에서는 피드·Bell 팝오버가 화면 폭에 맞춘 패널로 열리고 목록만 스크롤된다. 두 팝오버 모두 항목별 `✕` 로 1건을 지우거나 `전체 비우기`(확인 후)로 모두 지울 수 있다. 지운 알림은 **본인 화면에서만** 사라지며(다른 직원·원본 기록은 그대로, 배지 수도 함께 감소), 이후 새로 생긴 알림은 다시 보인다. 가입 승인 대기 알림을 지워도 승인 요청 자체는 남아 사용자 관리의 승인 대기 목록에서 처리해야 한다. 브라우저 탭 제목 앞에는 두 배지 수의 합이 `(N)` 으로 표시된다(0이면 표시 없음, 예약 알림 20건 초과 시 `(N+)`).
 - **모바일 현장 즉시 확인:** 매장 직원은 텔레그램 알림을 모바일에서 확인한 즉시 모바일 반응형 콘솔에 접속해 카드 뷰 및 `ReservationDrawer`에서 예약 상세·메모·예약금 상태를 바로 점검·응대한다.
 - **대외비 준수:** 텔레그램 메시지에는 `notes`(고객 메모)와 `internalNotes`(매장 공유 메모)만 포함되며, **`privateNotes`는 절대 외부 전송되지 않는다.**
 
@@ -356,7 +356,7 @@
 ### 5.1 간편가입 승인 및 권한 부여 절차
 
 1. 신규 직원이 Google 또는 Kakao OAuth로 로그인하면 계정은 **`PENDING`(승인 대기)** 상태로 등록되며 콘솔 데이터에 접근할 수 없다.
-2. 본사 `ADMIN`은 헤더 `시스템 알림` 의 `승인 대기` 항목(`pendingApprovalUsers` — 가입을 승인할 수 있는 `ADMIN` 에게만 보임, 슈퍼 관리자 여부 무관) 또는 `/settings?tab=users`에서 신청자의 이름·이메일을 사내 인사 정보와 대조 확인한다.
+2. 본사 `ADMIN`은 헤더 `시스템 알림` 의 `승인 대기` 항목(`pendingApprovalUsers` — 가입을 승인할 수 있는 `ADMIN` 에게만 보임, 슈퍼 관리자 여부 무관) 또는 `시스템 설정 › 사용자 관리`(`/settings/users`)에서 신청자의 이름·이메일을 사내 인사 정보와 대조 확인한다.
 3. 확인 완료 시 최소 권한 원칙에 따라 역할과 허용 지점(`user_branch_permissions`)을 지정해 승인한다(`PENDING` → `APPROVED`):
    - `ADMIN`(`관리자`): 본사 총괄 관리자 (전 지점 접근, 시스템 설정·계정 승인·감사 로그 전담). 이 중 슈퍼 관리자(`슈퍼관리자`, 별도 역할이 아닌 `ADMIN` + 플래그)는 레거시 예약 업로드, 예약 상세 원본 알림 로그 열람(텔레그램 기록·항목 상세 — 메일 발송 목록 요약은 모든 역할이 봄), 슈퍼 관리자 부여·회수를 추가로 할 수 있고, 예약 상세 예약금 패널의 결제 식별자(`orderId` · `authorizationId` · `captureId` · `refundId`)도 슈퍼 관리자에게만 보인다(화면 표시만 제한, API 응답에는 포함). 서버 `BOOTSTRAP_ADMIN_EMAIL` 계정은 자동으로 슈퍼 관리자가 되고, 추가 지정은 기존 슈퍼 관리자가 사용자 탭에서 역할 `SUPER ADMIN · 슈퍼관리자` 를 골라 한다.
    - `MANAGER`: 지점 매니저·현장 실무자 (할당 지점 예약·예약금 `Void`/`Capture`/`Refund`(전체 100%·부분 50%)·슬롯·수동 메일 템플릿 자유 CRUD·수동 메일 발송, 최소 1개 지점 필수)
@@ -421,14 +421,14 @@
 
 ## 7. 통계 산출 기준 및 장애 비상 대응
 
-### 7.1 예약 통계(`/analytics`) KPI 산출 기준
+### 7.1 예약 통계(`/stats/reservations`) KPI 산출 기준
 
 | 지표 | 산출 공식 | 기준 및 주의사항 |
 |---|---|---|
 | **유효 예약 (`bookedTeams`)** | 유효 예약 팀 수(`CONFIRMED` + `NO_SHOW`) | `CANCELLED`, `EXPIRED`, `PENDING_PAYMENT`는 제외. 슬롯 예약율(정원 대비)은 과거 정원 이력을 보관하지 않아 제공하지 않는다(2026.12.06 제거) |
 | **노쇼율 (`noShowRate`)** | **과거 도래 예약** 중 `NO_SHOW` ÷ (`CONFIRMED` + `NO_SHOW`) × 100 (%) | 방문 예정 일시가 아직 도래하지 않은 미래 예약은 분모에서 제외. 별도 `VISITED` 마킹이 없으므로 과거 도래 `CONFIRMED`를 정상 방문으로 집계 |
 | **취소율 (`cancelRate`)** | `CANCELLED` ÷ (`CONFIRMED` + `NO_SHOW` + `CANCELLED`) × 100 (%) | 결제 미완료 자동 만료(`EXPIRED`) 및 진행 중(`PENDING_PAYMENT`)은 모수에서 제외. 지점 이동으로 취소된 원래 예약(`cancel_reason = 'BRANCH_TRANSFER'`)은 분자·분모 모두 제외(이동된 새 예약은 정상 집계) |
-| **예약금 순승인액 (`depositCapturedUsd`) / 수수료 차감 순정산액 (`depositNetSettlementUsd`)** | **순승인액:** `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))` — 기간 내 승인 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`) 기준 (USD)<br> **순정산액:** `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − paypalFeeUsd` (USD) | 노쇼 승인과 D-2(50%)·D-1/당일(100%) 늦은 취소 위약금 승인을 통합 집계하며 전체 환불(`REFUNDED`) 및 부분 환불(`PARTIALLY_REFUNDED`) 금액을 모두 차감. 전액 환불 건도 집계에 포함되어 순정산액에 `−paypalFeeUsd`(지점 부담 수수료 손실)로 반영되며, 승인 거절(`CAPTURE_DECLINED`) 건과 이관된 레거시 결제(`legacy_squarespace`) 건은 제외. 본사 PayPal 입금 후 **수수료 지점 부담** 원칙에 따른 지점 정산 기준액(`depositNetSettlementUsd`)을 순승인액과 병기 (필요 시 `captureReason`별 내역 병기) |
+| **예약금 순승인액 (`depositCapturedUsd`) / 수수료 차감 순정산액 (`depositNetSettlementUsd`)** | **순승인액:** `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))` — 기간 내 승인 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`) 기준 (USD)<br> **순정산액:** `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − providerFeeUsd` (USD) | 노쇼 승인과 D-2(50%)·D-1/당일(100%) 늦은 취소 위약금 승인을 통합 집계하며 전체 환불(`REFUNDED`) 및 부분 환불(`PARTIALLY_REFUNDED`) 금액을 모두 차감. 전액 환불 건도 집계에 포함되어 순정산액에 `−providerFeeUsd`(지점 부담 수수료 손실)로 반영되며, 승인 거절(`CAPTURE_DECLINED`) 건과 이관된 레거시 결제(`legacy_squarespace`) 건은 제외. 본사 PayPal 입금 후 **수수료 지점 부담** 원칙에 따른 지점 정산 기준액(`depositNetSettlementUsd`)을 순승인액과 병기 (필요 시 `captureReason`별 내역 병기) |
 | **국가별 예약 분포** | 고객 전화번호 국가코드(`guestCountryCode`, ISO 3166-1 alpha-2) 기준 집계 | 형식 파싱 불가 번호는 `미식별(UNKNOWN)`으로 별도 표기 |
 
 ### 7.2 외부 연동 및 시스템 장애 시 수기 Fallback SOP

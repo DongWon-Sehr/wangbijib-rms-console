@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.79
-**최근작성일:** 2026.12.18 14:04:20
+**버전:** Draft 0.80
+**최근작성일:** 2026.12.18 15:40:11
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -60,6 +60,10 @@
 - [x] CSP `img-src` 에서 예약 사이트 도메인 제거: 메일 로고는 발송·미리보기 모두 api 만 제공(api 0.5.2 에서 예약 사이트 사본 대체 로직 삭제) (2026.12.14)
 - [x] 환경변수 기본값 제거(2026.12.14): `.env` 만 읽고 필수 값이 없으면 실행·빌드·테스트 중단(`checkEnv`), `.env.example` 간소화, CI 는 `.env.example` 복사
 - [x] GNB 브랜드: 앱 로고 이미지, 로고·앱 이름 클릭 시 홈 이동 (`account-gnb.spec.ts`)
+- [ ] GNB 재배치·시스템 설정 2단계 메뉴·모바일 메뉴 드로어 (v1.2.0, 2026.12.18, 로컬 확인 대기) — Cloudflare 방식: 상단 바(브랜드·버전 / 예약 알림·시스템 알림·My) + 왼쪽 메뉴(예약 목록·캘린더·통계·로그·시스템 설정, 맨 아래 접기 토글). My 메뉴(`내 정보` 이름·이메일·역할·지점 수(앱 버전은 로고 옆에만), `계정 설정`, 빨간 글씨 `로그아웃`, 첫 항목 포커스·`↑`/`↓`·`Esc` 시 버튼으로 포커스·바깥 클릭·항목 선택으로 닫힘). 접힌 레일은 마우스 오버·키보드 포커스 시 본문 위로 겹쳐 펼침(150ms 지연), 토글로 펼치면 고정(`console-gnb-collapsed`). 설정 → `시스템 설정`(로그 바로 아래), 화면 안 탭 줄 삭제 → 하위 메뉴(역할별 노출은 예전 탭과 동일 — `tabs.ts` `visibleSettingsTabs`), 탭마다 주소 `/settings/<탭>`(`/settings`·이전 `/settings?tab=` 링크는 다른 쿼리를 유지한 채 넘김, 권한 없는 탭은 `slots`), 탭 전환 미저장 확인은 경로 이탈 확인으로 통일. 활성 메뉴는 1·2단계 모두 샌드(`--select-bg`/`--select-fg`, 예약 사이트와 동일). `md` 미만: 왼쪽 위 메뉴 버튼 + 왼쪽 드로어(뒤 어둡게, 로고·닫기 `X`, `Esc`·뒤 영역 탭·항목 선택으로 닫힘, 포커스 가두기·메뉴 버튼으로 복귀). 검수 수정: 모바일에서 `시스템 설정` 행 탭이 안 되던 문제(데스크톱 접힘 상태가 드로어에도 적용). Google 로그인 직후 다크 모드처럼 깨지던 문제(콜백 주소의 Google 쿼리에 Google 페이지용 다크 테마 확장이 반응 → 콜백에서 전체 페이지 이동). e2e `account-gnb.spec.ts`(상단 바·메뉴 순서·샌드 활성색·호버 펼침/접힘·고정 유지, My 메뉴, 모바일 행 어디든 탭, 하위 메뉴·역할·이전 링크), `console-flow.spec.ts`(콜백 확장 스타일 잔류 방지), 헬퍼 `clickNav`·`clickMy`
+- [ ] 결제사 공용 이름 전환 1단계 (v1.2.0, API 1.4.0 과 함께 배포, 로컬 확인 대기) — API 타입 재생성(`schema.d.ts`, 로컬 api `feat/provider-neutral-names` 의 `openapi.json`), `DepositPanel` 이 `paymentJobType`(`PAYMENT_*`)·`providerFeeUsd` 를 읽음(옛 `jobType`·`paypalFeeUsd` 는 API 2단계에서 삭제 예정), live e2e 결제 호출을 `POST /public/reservations/:code/payment/authorize` 로. PayPal 전용(사전예약 21일 제한 `PAYPAL_MAX_ADVANCE_DAYS`·`PAYPAL_MAX_ADVANCE_DAYS_EXCEEDED` 안내, 결제 연동 `paypal` 코드)은 그대로. CI `api:check` 는 API 1.4.0 이 dev 에 들어간 뒤 통과
+- [ ] 색 역할 정리·통계 2단계 메뉴·사용자 관리 표·예약 정책 2×2 (v1.2.0, 2026.12.18, 로컬 확인 대기) — 와인 = 핵심 액션만, 샌드 = 선택 상태만, 배지는 중립색(console-spec 3.1 색 역할 규칙). 통계 `/stats/reservations`(예약현황 통계)·`/stats/overseas-cards`(해외 카드 결제), 옛 `/analytics…` 리다이렉트, 화면 안 탭 줄 제거. 사용자 관리 한 줄 표 + `⋮` 행 작업 메뉴(`사용자 작업`, ↑↓·Esc·바깥 클릭), 슈퍼관리자 배지 slate. 예약 정책 `예약 요청 마감`·`예약 가능 기간` / `고객 변경 마감`·`고객 취소 마감`, 단위는 칸 옆, PayPal 21일 안내는 `예약 가능 기간` 아래. My 메뉴 앱 버전 줄 제거. 1단계 부모 메뉴는 접고 펴기만(이동은 하위 항목), 접기 버튼 왼쪽 고정, 🔔 예약 알림 `전체 읽음`(`POST /admin/reservations/read-all`, branchIds 없음)
+- [ ] 서명 관리 (v1.2.0, API 1.4.0 과 함께, 2026.12.18, 로컬 확인 대기) — `/settings/signature`(메일 템플릿 관리 다음, 전 역할 보기·`ADMIN` 저장), `GET`/`PUT /admin/mail-signature`, 메일 템플릿 변수 `signature`(툴팁 `서명`, 제목에서 고르면 본문에 삽입), 에셋 이미지는 편집·미리보기에서만 API 출처로 표시하고 상대 주소로 저장. 엑박 원인은 Gmail 서명 이미지가 콘솔 CSP `img-src` 에 막힌 것(CSP 변경 없음)
 - [x] 앱 버전 표기: 로고 옆 `v<package.json version>`(`app-version`), 자체 툴팁에 `UI`·`API` 버전 두 줄(`GET /health` `version`), ⓘ 아이콘 클릭 시 다른 곳을 클릭할 때까지 고정 — `AGENTS.md` "앱 버전" 규칙
 - [x] TanStack Query 캐시 규칙·권한 가드 `useCan` 골격 (5.3절)
 - [x] Cloudflare Pages 프로젝트 생성·GitHub Actions 배포 (`dev-admin.` CNAME 연결 완료, 응답 확인 2026.12.15)
@@ -98,7 +102,7 @@
 - [x] 예약금 해제·환불 버튼을 Danger Zone으로 이동(`DepositActions`, 예약금 패널 보기 전용), 환불 건 반환 수수료·최종 부담 수수료·환불 후 정산액 표시(api `refundedFeeUsd`), 취소 복구 확인에 [환불] 안내 — `feat/deposit-actions-danger-zone` `dev` 배포 (e2e `deposit.spec.ts`)
 - [x] 메일 템플릿 변수 버튼을 영문 변수 이름(`customer_name` 등, 레거시 배지와 동일)으로 표시, 한글 설명은 마우스 오버 — `dev` 배포
 - [x] 드로어 `Danger Zone · 상태 변경` — 예약금 없는 상태 변경(취소·노쇼·노쇼 복구·취소 복구) 확인 `ConfirmStatusDialog`(예약 요약·알림 영향·사유, 복구는 사유 필수), `[취소 복구 (ADMIN)]`(지점 이동 취소 건·비 `ADMIN` 숨김), 원본 알림 로그 타임라인 슈퍼 관리자 전용 + 그 외 `최근 메일 발송`·`최근 텔레그램 발송`(KST, `—`), 지점 채널 미설정 판정 `branchTelegramChannelUnset` (4.2절) — console #43, dev·prod 배포
-- [x] 좌측 사이드바 GNB(`md+` 240px·접기 64px, `console-gnb-collapsed`, 팝업은 사이드바 오른쪽) / `md` 미만 상단 바 + 가로 스크롤 메뉴, 로그 아이콘 `ScrollText`, 계정 설정 `/account`(이름 수정 `PATCH /admin/auth/me`·내 접속 정보), e2e `account-gnb` (3.1·3.2절) — console #43, dev·prod 배포
+- [x] 좌측 사이드바 GNB(`md+` 240px·접기 64px, `console-gnb-collapsed`, 팝업은 사이드바 오른쪽) / `md` 미만 상단 바 + 가로 스크롤 메뉴(v1.2.0 에서 메뉴 드로어로 교체), 로그 아이콘 `ScrollText`, 계정 설정 `/account`(이름 수정 `PATCH /admin/auth/me`·내 접속 정보), e2e `account-gnb` (3.1·3.2절) — console #43, dev·prod 배포
 - [x] 실서버 QA(로컬 실스택 Playwright) 발견 버그 수정 — ① 수정 폼 열린 동안 SSE·포커스 재조회가 입력값을 덮어쓰고 `PATCH`가 재조회된 최신 `version`을 보내 다른 직원 변경을 조용히 덮어쓰던 문제(편집 시작 시점 `version` 고정, 편집 중 재조회는 폼 유지, `[최신 데이터 불러오기]`는 폼을 최신 값으로 다시 채우고 새 `version` 고정), ② 발송 이력 타임라인 시각이 UTC 원문으로 표시되던 문제(KST 변환), ③ 설정 `apiJson`이 본문 없는 `DELETE`에도 `content-type: application/json`을 보내 Fastify `400`으로 공휴일·메일 템플릿 삭제가 실패하던 문제, ④ 활동 로그 필터 연속 변경 시 직전 필터(`search`)가 URL에서 사라지던 경합(함수형 `setSearchParams`). 회귀: `tests/e2e/drawer-gaps.spec.ts`·`tests/unit/live-qa-regressions.test.tsx` (4.2·4.4·4.5절)
 
 ## 3. 알림 · 실시간
@@ -153,7 +157,7 @@
 - [x] 메일 템플릿 편집 화면 개선(2026.12.06) — 목록·편집기(수정·`활성` 토글·`[되돌리기]`·삭제 확인 `Dialog`), 그룹별 변수 삽입 버튼(커서 위치), `POST /admin/mail-templates/preview` 실시간 미리보기(빈 `sandbox` iframe), `[[alt_` 사용 시 `requiresAltBranch` 자동 산출(체크박스 없음 — 2026.12.08 개편), 미저장 경고. 목록은 드롭다운, 변수 버튼은 `[변수 삽입]` 선택 창으로 바뀜. 회귀: `tests/e2e/settings-logs.spec.ts` (4.4절 탭 3)
 - [x] 자동 발송 메일 편집 + 리치 에디터(2026.12.07) — 메일 템플릿 탭을 `자동 발송 메일`(`GET/PUT /admin/system-mail-templates`, `ADMIN` 만 제목·본문 수정, `자동` 배지, 문구는 DB 한 곳(기본값 불러오기·수정됨 없음), 메일별 `variables` 로 변수 버튼 제한, 미리보기 `systemCode`)과 `수동 메일 템플릿` 두 구역으로 분리. 본문을 **Jodit** 기반 `RichHtmlEditor`(메일용 툴바, 업로드·외부 CDN 끔, 지연 로드, 메일 카드 모양 본문)로 교체. 변수는 영문 키 배지, 저장 값은 항상 `[[key]]`(속성 안 변수는 원문 유지). 툴바 `블록 ▾` 프리셋(`GET /admin/mail-template-presets`, 예약 상세 `<table>`·관리 버튼을 편집 가능한 HTML로 삽입, `data-if` 행 툴팁 표시 후 보존, 점선 표시는 없음, 표 셀 메뉴 `값 없으면 숨김` 행 토글(행의 변수 자동, 변수 없는 행 비활성) + 첫 칸 `숨김` 태그 — e2e `settings-logs.spec.ts`, unit `mail-tokens.test.ts`). 배치는 제목 → 본문, 변수는 편집기 상단 `[변수 삽입]` 선택 창(검색·그룹 접기, 영문 키, 한글은 툴팁 — 오른쪽 변수 패널은 2026.12.08 개편으로 제거), 계산 문단(`deposit_notice`, `reservation_list` 는 이후 삭제)은 해당 메일 `variables` 에만 노출·항상 본문 삽입, `reservation_details`·`manage_button` 은 선택 창에서 제외. 저장 시 편집기 값을 즉시 읽어 마지막 입력 누락 방지. 표 셀 팝업(행·열 추가/삭제·병합 — `select`·`select-cells` 플러그인 누락이 원인) 복구, 새 열은 옆 셀 스타일 상속·새 행은 `data-if` 제거. 메일 제목도 배지 표시 한 줄 입력(`TokenInput`, 평문 + `[[key]]`, Enter·서식 차단). 회귀: `tests/e2e/settings-logs.spec.ts`, `tests/unit/mail-tokens.test.ts` (4.4절 탭 3) — console #49 `dev` · #50 prod 배포(2026.12.07)
 - [x] 고객당 방문 예정 예약 1건(2026.12.07, console #49 `dev` · #50 prod 배포): 수동 생성·수정(전화번호)·취소 복구·이메일 교정에서 API `409 ACTIVE_RESERVATION_EXISTS` → "같은 이메일 또는 전화번호로 방문 예정인 예약(결제 대기 포함)이 이미 있습니다" 안내(`src/api/client.ts`). 메일 편집기 placeholder는 Jodit 오버레이(`showPlaceholder: false`) 대신 본문 CSS `data-empty`/`data-placeholder` 로 그려 테두리·불러온 내용과 겹치지 않음(e2e 확인). 링크 재발송 메일은 예약 1건 기준이라 계산 문단 `reservation_list` 제거
-- [x] 설정 — 요일별 영업시간·브레이크타임 편집(프리셋·검증), 슬롯 탭(기본 슬롯 편집, 단일·다중 날짜 지정 오버라이드), `?tab=` URL 동기화 (4.4절)
+- [x] 설정 — 요일별 영업시간·브레이크타임 편집(프리셋·검증), 슬롯 탭(기본 슬롯 편집, 단일·다중 날짜 지정 오버라이드), `?tab=` URL 동기화(v1.2.0 에서 `/settings/<탭>` 경로로 교체) (4.4절)
 - [x] 설정 — `VIEWER` 읽기 전용 접근(슬롯·지점·메일·공휴일 탭), 편집은 `MANAGER+` + 지점 권한 확인 (2.2·4.4절)
 - [x] 활동 로그 뷰 (`ADMIN`) — `actorType`·`action`·`page` URL 동기화, 행 상세 `Dialog`(전체 `details`·`changesJson` Diff·원본 JSON), 예약 대상 `/reservations/:id` 링크 (4.5절)
 - [x] 예약 드로어 이메일·텔레그램 발송 이력 — 최근 5건 + 전체 보기, 항목 상세 `Dialog`(잘림 없음) (4.2절)
