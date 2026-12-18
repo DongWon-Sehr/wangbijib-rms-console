@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.98
-**최근작성일:** 2026.12.18 10:34:32
+**버전:** Draft 0.99
+**최근작성일:** 2026.12.18 11:27:34
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -83,7 +83,7 @@
 | 설정 — 공휴일 수동 추가·이름 수정(`MANUAL`)·삭제·활성/비활성 전환·`[공휴일 API 동기화]` | O | X (조회만) | X (조회만) |
 | 설정 — 지점 텔레그램 채널 ID(`telegramChatId`) 조회·수정 | O | X (필드 숨김, API 응답 제외 · 수정 시 `403 FORBIDDEN`) | X (필드 숨김) |
 | 설정 — **결제 연동 관리** 탭: 결제사(PayPal·Stripe) 켜기·끄기 (`GET /admin/payment-providers`, `PATCH /admin/payment-providers/:code`) | O | X (탭 숨김) | X (탭 숨김) |
-| 설정 — **텔레그램** 탭: 본사 예약(`HQ`)·알림(`ALERT`) 채널 ID 조회·수정 (`GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code` — 지점별 채널 ID는 `지점 · 영업시간` 탭에서 수정) | O | X (탭 숨김) | X (탭 숨김) |
+| 설정 — **텔레그램** 탭: `통합 예약알림`(`HQ`)·`시스템알림`(`ALERT`) 채널 ID 조회·수정 (`GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code` — 지점별 채널 ID는 `지점 · 영업시간` 탭에서 수정) | O | X (탭 숨김) | X (탭 숨김) |
 | 설정 — 신규 지점 등록 (`지점 · 영업시간 관리` 탭 `[지점 추가]`, `POST /admin/branches`) | O | X (버튼 숨김) | X (버튼 숨김) |
 | 설정 — 지점 노출 순서 편집 (`[순서 편집]`, `PUT /admin/branches/order`) | O | X (버튼 숨김) | X (버튼 숨김) |
 | 설정 — 예약 정책 (전 지점 공통: 예약 마감·고객 변경 마감·고객 취소 마감·사전예약 최대일, `PATCH /admin/booking-policy`) | O | X (화면 숨김) | X (화면 숨김) |
@@ -144,7 +144,7 @@
        ```
        - 항목 클릭 시 `승인 대기` 는 `/settings?tab=users&status=PENDING`, 그 외는 해당 예약 상세 드로어(`/reservations/:id`)로 이동한다(예약 ID가 없으면 필터 없는 `/reservations`).
     - **헤더 팝오버 배치 (현재 구현, 시스템 알림·예약 알림 피드 공통):** 좁은 화면에서는 우측 버튼 묶음이 메뉴 아래 줄로 내려가 왼쪽에 놓이므로, 버튼 기준 `absolute right-0`(폭 320px) 배치는 화면 왼쪽 밖으로 잘리고, sticky 헤더 안 패널은 스크롤로 닿을 수 없어 짧은 가로 화면에서 아래가 잘렸다. 지금은 열 때 버튼 위치를 재서 `position: fixed`로 둔다 — 640px(`sm`) 미만은 좌우 8px 꽉 찬 패널, 그 이상은 버튼 오른쪽 끝에 맞춘 320px 패널(화면 안으로 보정, 데스크톱 모양 동일). 최대 높이는 `calc(100dvh - 패널 top - 8px)`이고 목록만 내부 스크롤(`sm+`는 기존 `max-h-72` 유지). 640px 미만에서 열려 있는 동안 뒤 페이지 스크롤을 잠근다. ESC·바깥 탭으로 닫히고, 화면 회전·크기 변경 시 닫힌다.
-  - **텔레그램 채널 미설정 배너 (`ADMIN` 전용):** `ADMIN` 로그인 시 `GET /admin/telegram-channels`를 조회해 `HQ.chatId === null`이면 헤더 아래에 `"텔레그램 채널 미설정 — 본사 예약 채널이 비어 있어 본사 텔레그램 알림이 발송되지 않습니다"` 경고 배너와 `[설정으로 이동]`(`/settings?tab=telegram`) 버튼을 표시한다. `MANAGER`/`VIEWER`에게는 렌더링하지 않는다.
+  - **텔레그램 채널 미설정 배너 (`ADMIN` 전용):** `ADMIN` 로그인 시 `GET /admin/telegram-channels`를 조회해 `HQ.chatId === null`이면 헤더 아래에 `"텔레그램 채널 미설정 — 통합 예약알림 채널이 비어 있어 통합 예약알림 텔레그램이 발송되지 않습니다"` 경고 배너와 `[설정으로 이동]`(`/settings?tab=telegram`) 버튼을 표시한다. `MANAGER`/`VIEWER`에게는 렌더링하지 않는다.
     4. **사용자 정보:** 사이드바 하단에 이름 + `역할 라벨 · N개 지점`(사이드바를 접거나 `md` 미만이면 숨김)과 `로그아웃` 버튼. 이메일·로그인 방식·접근 지점은 **계정 설정** (`/account`)에서 본다. 로그아웃 아이콘은 전원 모양(`Power`)이다 — 접힌 사이드바에서 `메뉴 펼치기`(오른쪽 화살표)와 구분되도록 화살표 모양을 쓰지 않는다(2026.12.14).
     5. **공통 스피너 (`Spinner`, 2026.12.14):** 시간이 걸리는 불러오기는 모두 같은 회전 아이콘 + 문구(`role="status"`)로 표시한다 — 앱 초기 진입(세션 확인), 로그인 인증 확인, 예약 목록·중복 의심·예약 상세, 캘린더, 통계(집계·해외 카드 결제 통계 화면 확인), 활동 로그, 시스템 알림, 슬롯 설정, 메일 편집기.
   - **모바일 (`< md`):** 위 상단 바 + 가로 스크롤 메뉴 행(햄버거 드로어 없음). 매장 직원이 텔레그램 알림 수신 후 스마트폰·태블릿에서 바로 조작할 수 있도록 최소 `44px` 터치 타깃과 반응형 간격을 적용한다.
@@ -312,7 +312,7 @@
        - **`[예약금 환불]`** (`depositStatus === 'AUTHORIZED'` & `MANAGER+`, 예약 상태 `CONFIRMED`·`CANCELLED`·`NO_SHOW`, **인원이 8인 이하로 축소된 예약도 동일 노출** ):
          - 정상 방문 고객 확인 시 현장에서 즉시 실행하는 단독 버튼 (`POST /admin/reservations/:id/deposit/void` — 활성 가승인 해제). `CANCELLED`·`NO_SHOW` 인데 가승인이 남은 건(취소·노쇼 때의 해제·승인 작업 실패)도 이 버튼으로 해제한다.
          - **예약 상태는 바꾸지 않으며** , 확인 `Dialog`에 가승인액(`totalAuthorizedAmountUsd`), `"실제 청구가 일어나지 않아 수수료는 $0입니다. 예약 상태는 바뀌지 않습니다. 카드사 실제 해제는 3~7영업일이 걸릴 수 있습니다."` 문구, 메모(선택) 입력, `[예약금 환불]` 표시.
-       - **`[노쇼 위약금 승인]`** (`status === 'NO_SHOW'` & `depositStatus === 'AUTHORIZED'` & `MANAGER+`): 노쇼 확정 때의 승인 작업이 실패해 가승인이 남은 건을 다시 승인하는 버튼(`POST /admin/reservations/:id/deposit/capture` — 100%, 예약 상태 유지). 확인 `Dialog` `노쇼 위약금 승인`(가승인액 100% 승인·되돌릴 수 없음·고객 승인 메일과 지점·본사 텔레그램 안내, 메모 선택).
+       - **`[노쇼 위약금 승인]`** (`status === 'NO_SHOW'` & `depositStatus === 'AUTHORIZED'` & `MANAGER+`): 노쇼 확정 때의 승인 작업이 실패해 가승인이 남은 건을 다시 승인하는 버튼(`POST /admin/reservations/:id/deposit/capture` — 100%, 예약 상태 유지). 확인 `Dialog` `노쇼 위약금 승인`(가승인액 100% 승인·되돌릴 수 없음·고객 승인 메일과 지점·통합 예약알림 텔레그램 안내, 메모 선택).
          - 직원이 현장에서 즉시 해제하지 않더라도 방문일 D+1까지 노쇼 처리가 없으면 방문예정일 + 2일(`D+2` `00:00 KST` 이후 매시간 배치)에 시스템이 정상 방문으로 판단해 자동 `Void`(수수료 `$0`) 처리하며, 그전까지는 미해제 방문 완료 건에 `"방문일+1 밤 12시에 해제 예정 (방문일+1 까지 노쇼 처리 가능)"` 안내 문구와 함께 수동 `[예약금 환불]` 버튼을 유지한다.
        - **`[예약 취소]` → 이중 확인 `Dialog` `예약 취소 + 예약금 처리`** (`depositStatus === 'AUTHORIZED'` & `MANAGER+`):
          - 기본은 4단계 위약금 정책 그대로 적용되어 현재 **KST D-Day (`daysUntilVisit`) 기준 정책 기본값** (`D-3+`: `VOID` 100% 해제, `D-2`: `CAPTURE_50` 50% 승인, `D-1/당일`: `CAPTURE_100` 100% 승인)을 자동 선택·제안하며, **항상 총 가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 각 옵션별 예상 승인액(`$0` / `totalAuthorizedAmountUsd × 50%` + `final_capture: true` 잔여 자동 해제 / `totalAuthorizedAmountUsd × 100%`)을 실시간 표시한다.
@@ -346,11 +346,15 @@
    - **발송·바운스 이력 타임라인:** 해당 예약의 `emailLogs` 목록(발송 시각, 유형/템플릿명, 수신자, 상태 배지 `SENT`/`DELIVERED`/`BOUNCED`/`FAILED`, 에러 사유) 표시.
 
 3. **텔레그램 직원 알림 (자동 발송 전용, `telegram_logs` 채널별 추적):**
-   - 신규 예약 확정·변경·취소·정상 예약금 해제·승인 시 백엔드가 해당 지점 채널(`BRANCH`, `branches.telegramChatId`) + 본사 예약 채널(`HQ`, `telegram_channels`) 2곳으로 동시 자동 발송한다. 조치가 필요한 건은 본사 알림 채널(`ALERT`, `telegram_channels`)로 발송된다 — 직원 조치가 필요한 **`[업무]`** (가입 승인 대기·7일 리마인더, 이메일 반송, 위약금 승인 거절 `CAPTURE_DECLINED`, 환불 실행, 지연 승인 자동 해제)와 개발·인프라 조치가 필요한 **`[시스템]`** (outbox `DEAD`, PG-DB 불일치, 백업 실패, 공휴일 동기화 실패, 헬스체크·디스크·컨테이너 경고, 배치 실패, 이상 상황 가승인 만료)([notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). (`privateNotes`는 페이로드에서 제외)
+   - **예약 알림 (지점 + `통합 예약알림`):** 신규 예약 확정·변경·취소·정상 예약금 해제·승인, 예약금 매입(위약금 승인) 거절 `CAPTURE_DECLINED`, 예약금 환불 완료, 저장카드 가승인 재시도 중단(예약금 가승인 실패) 시 백엔드가 해당 지점 채널(`BRANCH`, `branches.telegramChatId`) + `통합 예약알림` 채널(`HQ`, `telegram_channels`) 2곳으로 동시 자동 발송한다.
+   - **`시스템알림` (`ALERT`, `telegram_channels`, 관리자용 운영 알림, 2026.12.18):** 가입 승인 대기·7일 리마인더·가입 승인 완료·거절, 고객 메일 반송, 지연 승인 자동 해제, 가승인 미확정(결제사 오류). `ALERT` 가 비어 있으면 제목을 유지한 채 `통합 예약알림` 으로 폴백한다.
+   - **DEV 채널 (콘솔 비노출):** outbox `DEAD`(`[배치] 알림 발송 작업 - 최종 실패`), PG-DB 불일치(`[예약] 예약금 - PG·DB 불일치`), 백업·배치·공휴일 동기화 실패, 디스크·컨테이너 경고, PayPal 가승인 만료(`[예약] 예약금 - PayPal 가승인 만료`), API 서버 시작·종료 등 기술 알림은 슈퍼 관리자(개발자)만 보는 DEV 채널(서버 환경변수 `TELEGRAM_CHAT_ID_TEST`, 비어 있으면 `시스템알림` 으로 폴백)로 간다. 운영 서버 발송분은 앞에 `[PROD]` 가 붙는다(아래 제목 형식, [notification-and-template-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/notification-and-template-policy.md) 1.2절). (`privateNotes`는 페이로드에서 제외)
+   - **제목 형식 (2026.12.18):** `시스템알림`·DEV 채널 메시지 제목은 `[분류] 대상 - 상태` 이고, 환경 접두어 `[PROD]`/`[DEV]`/`[LOCAL]` 이 맨 앞에 붙는다(예: `[PROD] ✅ [배포] 콘솔 - 성공`). 분류는 **`[예약]`** (예약 알림방 밖으로 가는 예약금 관련 알림), **`[어드민]`** (가입 신청 승인대기·승인·거절), **`[서버]`**, **`[배치]`**, **`[배포]`** 다. 지점·통합 예약알림 메시지 제목은 그대로다(`🟢 [지점] 신규 예약`).
+   - **지점 약칭:** 예약 알림 제목의 `[지점]` 은 지점명에서 `왕비집 명동…` 이면 `왕비집 명동` 을, 그 밖에는 `왕비집` 을 뗀 이름이다(예: `본점`·`중앙점`·`2호점`, `육호점`·`종로점`·`시청무교점`·`한식 중앙점`·`한식 을지로점`·`한식 명동점`).
    - **요약 상태:** 드로어에는 텔레그램 상태 배지(`telegramStatus`)를 표시하지 않는다(2026.12.15 제거). 실패 건은 GNB 알림 `failedTelegram` 과 슈퍼 관리자 타임라인으로 확인한다.
    - **슈퍼 관리자 외 (2026.12.15, 현재 구현):** `최근 메일 발송`(`lastEmailSentAt`, 없으면 `—`) 아래에 메일 발송 목록(시각 · `[메일] {메일 유형}` · 상태)을 표시한다. API는 슈퍼 관리자가 아니면 `emailLogs` 를 요약 필드(`id`·`status`·템플릿/시스템 코드·기록/발송 시각)만으로 주고 `telegramLogs` 는 빈 배열로 준다 — 항목은 클릭할 수 없고(버튼 아님, 상세 `Dialog` 없음) 텔레그램 기록은 보이지 않는다. 콘솔은 상세 필드(수신자·제목·오류 등)를 선택 값으로 다뤄 두 응답 형태를 모두 표시한다.
    - **발송 이력 타임라인 (슈퍼 관리자, 현재 구현):** 이메일(`emailLogs[]`)·텔레그램(`telegramLogs[]`) 기록을 최신순 한 목록으로 최근 5건 표시하고 `[전체 보기 (N)]` 로 펼친다. 항목은 줄바꿈되며 오류 메시지를 함께 보여 주되 제공사 전체 응답(최대 8KB)은 3줄로 요약하고(마우스 오버 시 전문), 클릭 시 API가 준 모든 필드(상태·템플릿·수신자·제목·발송 업체·오류/응답·발송/반송/기록 시각 등)와 원본 JSON을 상세 `Dialog`로 연다(ESC는 상세 → 드로어 순으로 닫힘).
-   - **채널별 발송 이력 (`telegramLogs[]`):** `BRANCH`(지점 채널)·`HQ`(본사 예약 채널)·`ALERT`(본사 알림 채널, 해당 시) 각각의 발송 상태, 발송 시각, 실패 시 오류 메시지를 분리 표시하여 부분 실패(`PARTIAL_FAILED`) 시 어느 채널이 실패했는지 즉시 식별할 수 있다(원본 로그는 슈퍼 관리자에게만 반환되므로 슈퍼 관리자 전용).
+   - **채널별 발송 이력 (`telegramLogs[]`):** `BRANCH`(지점 채널)·`HQ`(`통합 예약알림` 채널)·`ALERT`(`시스템알림` 채널, 해당 시)·`DEV`(DEV 채널, 해당 시) 각각의 발송 상태, 발송 시각, 실패 시 오류 메시지를 분리 표시하여 부분 실패(`PARTIAL_FAILED`) 시 어느 채널이 실패했는지 즉시 식별할 수 있다(원본 로그는 슈퍼 관리자에게만 반환되므로 슈퍼 관리자 전용).
    - **수동 재발송 없음 (2026.12.15):** 텔레그램은 자동 발송만 하고 콘솔에서 수동 재발송하지 않는다(2026.12.15, `[텔레그램 재발송]` 버튼·드로어 텔레그램 상태 배지·`최근 텔레그램 발송` 제거). 발송 결과는 슈퍼 관리자가 발송 로그 타임라인으로 확인한다. 콘솔은 `POST /admin/reservations/:id/notify/telegram` 을 호출하지 않는다.
 
 ---
@@ -442,7 +446,7 @@
     - *(전 지점 공통으로 이동)* **고객 취소 마감(`cancelCutoffMinutes`, 기본 `1` = 기존 방문 예정 시각 1분 전)** *(예약금이 걸린 예약은 KST D-Day `totalAuthorizedAmountUsd` 단일 기준 4단계 위약금 정책 자동 적용)*
     - *(전 지점 공통으로 이동)* 최대 사전 예약 일수(`maxAdvanceDays`, 기본 21=3주)
     - 통합 다국어 프로모션 문구 **`promoTextI18n`** (`ko` / `en` / `ja` / `zh`, 예: `🧀 Free Grilling Cheese on BBQ meat orders`)
-    - 텔레그램 지점 채널 ID(`telegramChatId`, **`ADMIN`에게만 노출·편집 가능** — `MANAGER`/`VIEWER`에게는 필드를 렌더링하지 않으며 `GET /admin/branches` 응답에도 포함되지 않음. 예약 알림 시 본사 예약 채널과 2곳 동시 발송 · 미설정(`NULL`) 시 본사 예약 채널만 발송. 초기값은 서버 시드 파일에서 적재되며, 지점 채널 ID는 이 칸에서만 수정한다 — `텔레그램 채널` 탭은 `HQ`·`ALERT` 만 다룬다)
+    - 텔레그램 지점 채널 ID(`telegramChatId`, **`ADMIN`에게만 노출·편집 가능** — `MANAGER`/`VIEWER`에게는 필드를 렌더링하지 않으며 `GET /admin/branches` 응답에도 포함되지 않음. 예약 알림 시 `통합 예약알림` 채널과 2곳 동시 발송 · 미설정(`NULL`) 시 `통합 예약알림` 채널만 발송. 초기값은 서버 시드 파일에서 적재되며, 지점 채널 ID는 이 칸에서만 수정한다 — `텔레그램 채널` 탭은 `HQ`·`ALERT` 만 다룬다)
   - **요일별(일~토) 영업시간 & 브레이크타임 설정 UI (`branch_operating_hours` / `operatingHours`, `PUT /admin/branches/:id/operating-hours`):**
     - 지점별 **7개 요일 고정 행(`dayOfWeek`: `0=일` ~ `6=토`)** 으로 구성되며, 각 행마다 **정기 휴무 토글(`isClosed`)**, **영업 시작·종료 시간 피커(`openTime`, `closeTime`)**, **브레이크타임 시작·종료 시간 피커(`breakStartTime`, `breakEndTime`, 미운영 시 `null`)** 를 제공한다. (`isClosed = true`인 요일은 시간 피커를 비활성화하고 해당 요일 전체 슬롯을 미노출한다.)
     - **입력 방식:** 요일마다 직접 입력한다(v0.26.0 — 복사 개념이 직관적이지 않아 `[전요일 동일 적용]`·`[평일·주말 분리]` 프리셋 삭제). 저장은 지점 상세 상단 `[저장]` 하나로 지점 정보와 함께 한다.
@@ -499,7 +503,7 @@
   - `MANUAL` 행: `ADMIN`에게 `[이름 수정]`·`[삭제]`(확인 없이 즉시 `DELETE /admin/holidays/:date`)가 추가된다. `[이름 수정]` 은 그 행의 이름을 입력 칸(포커스, 100자, 필수)과 `[저장]`·`[취소]` 로 바꾸며, `Enter` 로 저장(`PATCH /admin/holidays/:date` `{ name }`), `Esc` 로 취소한다. 이름이 그대로거나 비어 있으면 요청 없이 닫는다(2026.12.15 v0.11.0).
   - `API` 행: 상태 버튼만 제공한다. 이름 수정·삭제 버튼은 렌더링하지 않는다(다음 동기화가 `API` 행을 다시 갱신하므로 바꾸려면 비활성화 후 `MANUAL`로 관리).
 - **수동 추가 (`POST /admin/holidays`, 상단 인라인 입력 + `[추가]`):** 날짜 + 이름 입력, `source = MANUAL`로 저장. 자동 동기화는 `MANUAL` 행을 덮어쓰거나 삭제하지 않는다.
-- **`[공휴일 API 동기화]` (`POST /admin/holidays/sync`, 본문 `{ year }`):** 선택 연도를 즉시 재동기화하고 결과(`{연도}년 공휴일 동기화 완료 — 추가·갱신 N건, 비활성화 M건`)를 표시한다. 실패(`502 HOLIDAY_SYNC_FAILED`) 시 다음 정기 실행에서 재시도됨을 안내한다(본사 알림 채널 `[시스템]` 실패 알림은 서버가 발송).
+- **`[공휴일 API 동기화]` (`POST /admin/holidays/sync`, 본문 `{ year }`):** 선택 연도를 즉시 재동기화하고 결과(`{연도}년 공휴일 동기화 완료 — 추가·갱신 N건, 비활성화 M건`)를 표시한다. 실패(`502 HOLIDAY_SYNC_FAILED`) 시 다음 정기 실행에서 재시도됨을 안내한다(DEV 채널 `[배치]` 실패 알림은 서버가 발송).
 - 모든 변경은 감사 로그(대상 `HOLIDAY`, 작업 `HOLIDAY_UPSERT` / `HOLIDAY_DELETE` / `HOLIDAY_SYNC`)에 기록되며 서버가 SSE `SLOT_CHANGED`를 발행해 캘린더·슬롯 화면이 갱신된다.
 
 #### 탭 6-1. 결제 연동 관리 (`tab=payments`, `PaymentProvidersTab` — `ADMIN` 전용, 2026.12.14)
@@ -516,10 +520,10 @@
 
 **연동 API:** `GET /admin/telegram-channels`, `PATCH /admin/telegram-channels/:code` (`{ chatId: string | null }`)
 
-- **본사 채널 (현재 구현):** `본사 예약 (HQ)`(전 지점 예약 이벤트)·`본사 알림 (ALERT)`(`[업무]`/`[시스템]` 경보) 두 줄, 각각 Chat ID 입력 칸 + `[저장]`(`PATCH /admin/telegram-channels/:code`). 빈 값으로 저장하면 `null`(미설정). 최종 수정 시각·안내 문구·저장 확인 `Dialog` 는 없다. *(동작: 알림 채널이 비어 있으면 경보는 본사 예약 채널로 보내지고, 예약 채널이 비어 있으면 본사 발송이 생략된다.)*
+- **공통 채널 (현재 구현, 이름 2026.12.18 변경):** `통합 예약알림`(`HQ`, 전 지점 예약 알림)·`시스템알림`(`ALERT`, 관리자용 운영 알림 — 3절 텔레그램 직원 알림 참고) 두 줄, 각각 Chat ID 입력 칸 + `[저장]`(`PATCH /admin/telegram-channels/:code`). 화면에는 `(HQ)`·`(ALERT)` 코드를 표시하지 않으며, 저장 토스트도 `통합 예약알림 텔레그램 채널을 저장했습니다.` 처럼 이름으로 표시한다. 빈 값으로 저장하면 `null`(미설정). 최종 수정 시각·안내 문구·저장 확인 `Dialog` 는 없다. 기술 알림용 DEV 채널은 서버 환경변수 `TELEGRAM_CHAT_ID_TEST` 로만 관리하며 이 탭에 없다. *(동작: `시스템알림` 이 비어 있으면 그 알림은 `통합 예약알림` 으로 보내지고, `통합 예약알림` 이 비어 있으면 통합 발송(및 그 폴백)이 생략된다.)*
 - **지점 채널:** 이 탭에는 지점 채널 테이블이 없다. 지점 채널 ID는 `지점 · 영업시간` 탭의 `지점 텔레그램 Chat ID` 칸에서만 수정한다.
 - **초기값 안내:** 최초 값은 서버 운영자가 작성한 시드 파일(`seed/telegram-channels.local.json`)에서 적재되며, 시드는 비어 있는 값만 채우므로 이 탭에서 수정한 값은 재시드로 덮어써지지 않는다.
-- **호스트 스크립트 사본 안내:** `ALERT`(또는 `HQ`) 값을 바꾸면 백업·디스크 경보용 서버 `<배포 경로>/.env`의 `TELEGRAM_CHAT_ID_ALERT`도 운영자가 맞춰야 한다(화면에 경고 문구·저장 확인 `Dialog` 는 없음 — 구현 예정).
+- **호스트 스크립트 사본 안내:** 백업·디스크·컨테이너 등 호스트 스크립트 경보(`[서버]`·`[배치]`)는 서버 `<배포 경로>/.env` 의 `TELEGRAM_CHAT_ID_TEST`(DEV 채널)를 먼저 쓰고, 비어 있을 때만 `TELEGRAM_CHAT_ID_ALERT`(DB `ALERT` 사본)를 쓴다. 그래서 `TELEGRAM_CHAT_ID_TEST` 가 비어 있는 서버에서 `ALERT` 를 바꾸면 운영자가 `TELEGRAM_CHAT_ID_ALERT` 도 맞춰야 한다(화면 경고 없음).
 - 변경은 감사 로그(대상 `TELEGRAM`, 작업 `TELEGRAM_CHANNEL_UPDATE`; 지점 채널은 `BRANCH_UPDATE`)에 기록된다.
 
 #### 탭 7. 마이그레이션 (`tab=migration`, `MigrationTab` — 슈퍼 관리자 전용)
@@ -691,7 +695,7 @@ export const queryKeys = {
 | 다중 날짜 지정 오버라이드 저장 | `['admin','ops','slot-overrides',지점]`, `['admin','slots']`, `['admin','calendar']` |
 | 지점 수정 / 영업시간(`operatingHours`) 저장 | `['admin','ops','branches']` |
 | 공휴일 수동 추가 / 활성 전환 / 삭제 / `[공휴일 API 동기화]` (`/admin/holidays*`) | `['admin','ops','holidays']` |
-| 본사 텔레그램 채널 수정 (`PATCH /admin/telegram-channels/:code`) | `['admin','ops','telegram-channels']` |
+| 공통 텔레그램 채널(`통합 예약알림`·`시스템알림`) 수정 (`PATCH /admin/telegram-channels/:code`) | `['admin','ops','telegram-channels']` |
 | 결제사 켜기·끄기 (`PATCH /admin/payment-providers/:code`) | `['admin','ops','payment-providers']` |
 | 메일 템플릿 저장·삭제 / 자동 발송 메일 저장 | `['admin','ops','templates']` / `['admin','ops','system-templates']` |
 | 예약 읽음·전체 읽음 (`POST /admin/reservations/:id/read`, `POST /admin/reservations/read-all`) | `['admin','reservations']`·예약 상세 + `['admin','notifications','activity']` (예약 알림 읽음 표시·배지, v0.20.0) |

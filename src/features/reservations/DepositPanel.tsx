@@ -520,7 +520,7 @@ function VoidDialog({
         있습니다.
       </p>
       <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-void-effect">
-        해제가 끝나면 고객에게 예약금 해제 메일, 지점·본사 텔레그램이 발송됩니다.
+        해제가 끝나면 고객에게 예약금 해제 메일, 지점·통합 예약알림 텔레그램이 발송됩니다.
       </p>
       <input
         type="text"
@@ -557,7 +557,7 @@ function CaptureDialog({
       </p>
       <p className="text-stone-600">고객 카드에 실제로 청구되며 되돌릴 수 없습니다. 예약 상태(노쇼)는 바뀌지 않습니다.</p>
       <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-capture-effect">
-        승인이 끝나면 고객에게 예약금 승인 메일, 지점·본사 텔레그램이 발송됩니다.
+        승인이 끝나면 고객에게 예약금 승인 메일, 지점·통합 예약알림 텔레그램이 발송됩니다.
       </p>
       <input
         type="text"
@@ -626,7 +626,7 @@ function RefundDialog({
             승인 때 낸 {providerWord} 수수료는 전부 돌아오지 않을 수 있습니다(고정 수수료 등). 실제 반환액은 환불 후 예약금 패널에 표시됩니다.
           </p>
           <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="deposit-refund-effect">
-            환불이 끝나면 고객에게 환불 완료 메일, 지점 텔레그램과 본사 알림 채널 [업무]가 발송됩니다.
+            환불이 끝나면 고객에게 환불 완료 메일, 지점·통합 예약알림 텔레그램이 발송됩니다.
           </p>
           <p className="text-stone-600">사유: {reason.trim()}</p>
           <DialogButtons

@@ -50,7 +50,7 @@ test('ADMIN sees the Telegram-not-configured banner; MANAGER does not', async ({
   );
   await page.goto('/reservations');
   const banner = page.getByTestId('telegram-missing-banner');
-  await expect(banner).toContainText('본사 예약 채널이 비어 있어');
+  await expect(banner).toContainText('통합 예약알림 채널이 비어 있어');
   await page.screenshot({ path: test.info().outputPath('shell-banner.png') });
   await banner.getByRole('link', { name: '설정으로 이동' }).click();
   await expect(page).toHaveURL(/\/settings\?tab=telegram$/);
