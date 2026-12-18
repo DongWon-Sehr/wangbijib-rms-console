@@ -29,9 +29,9 @@ type ImportResult = {
   pastVisitDepositConfirm?: number;
   /** Already-imported reservations that get the `[이관] 레거시 예약` first line in private_notes (API v0.13.0+). */
   privateNoteMarkers?: Array<{ id: string; reservationCode: string }>;
-  /** deposit_status pending, 9+ guests, before the deadline: 레거시 대기 + payment-link mail (API v0.16.0+). */
+  /** deposit_status pending, 9+ guests, before the deadline: 결제 대기 + payment-link mail (API v0.16.0+). */
   legacyDepositPending?: Array<{ id: string; reservationCode: string; branch: string; visitDate: string; amount: number; existing: boolean }>;
-  /** Same rows past the deadline or the visit, or with no email: 레거시 대기 without mail or auto-cancel, staff call. */
+  /** Same rows past the deadline or the visit, or with no email: 결제 대기 without mail or auto-cancel, staff call. */
   legacyDepositManual?: Array<{ id: string; reservationCode: string; branch: string; visitDate: string; reason: 'PAST_VISIT' | 'DEADLINE_PASSED' | 'NO_EMAIL' }>;
 };
 
@@ -165,7 +165,7 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
           <h2 className="text-sm font-bold text-stone-900">예약 데이터 CSV 업로드</h2>
           <p className="mt-1 text-stone-600">
             이전 시스템의 예약 데이터를 가져옵니다. 먼저 미리보기로 결과를 확인한 뒤 가져오기를 실행하세요. 이미 있는 예약은
-            건너뛰므로 같은 파일을 다시 올려도 중복되지 않습니다. 텔레그램은 발송되지 않고, 고객 메일은 예약금을 결제하지 않은 9인 이상 예약(레거시 대기)의 결제 요청만 예약당 1회 발송됩니다.
+            건너뛰므로 같은 파일을 다시 올려도 중복되지 않습니다. 텔레그램은 발송되지 않고, 고객 메일은 예약금을 결제하지 않은 9인 이상 예약(결제 대기)의 결제 요청만 예약당 1회 발송됩니다.
           </p>
         </div>
         <details className="rounded-xl bg-stone-50 px-3 py-2" data-testid="migration-help">
@@ -302,13 +302,13 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
           </p>
           {(preview.legacyDepositPending?.length ?? 0) > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-legacy-pending">
-              예약금을 결제하지 않은 9인 이상 예약 {preview.legacyDepositPending!.length}건을 <b>레거시 대기</b>로 바꾸고 고객에게 예약금 결제
+              예약금을 결제하지 않은 9인 이상 예약 {preview.legacyDepositPending!.length}건을 <b>결제 대기</b>로 바꾸고 고객에게 예약금 결제
               링크 메일을 보냅니다. 방문 3일 전 23:59까지 결제하지 않으면 자동 취소됩니다.
             </p>
           )}
           {(preview.legacyDepositManual?.length ?? 0) > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="migration-confirm-legacy-manual">
-              결제 기한·방문일이 지났거나 이메일이 없는 {preview.legacyDepositManual!.length}건은 메일 없이 <b>레거시 대기</b>로만 표시합니다(자동
+              결제 기한·방문일이 지났거나 이메일이 없는 {preview.legacyDepositManual!.length}건은 메일 없이 <b>결제 대기</b>로만 표시합니다(자동
               취소 없음). 고객에게 직접 연락해 주세요.
             </p>
           )}
@@ -418,7 +418,7 @@ function ResultView({ r }: { r: ImportResult }) {
       )}
       {(r.legacyDepositPending?.length ?? 0) > 0 && (
         <Table
-          title={`레거시 대기 — 결제 링크 메일 ${isPreview ? '발송 예정' : '발송'} (${r.legacyDepositPending!.length}건)`}
+          title={`결제 대기 — 결제 링크 메일 ${isPreview ? '발송 예정' : '발송'} (${r.legacyDepositPending!.length}건)`}
           testId="migration-legacy-pending"
           head={['지점', '예약', '방문일', '예약금', '구분']}
           rows={r.legacyDepositPending!.map((x) => [x.branch, x.reservationCode, x.visitDate, `$${x.amount.toFixed(2)}`, x.existing ? '기존 예약 보정' : '신규'])}
@@ -426,7 +426,7 @@ function ResultView({ r }: { r: ImportResult }) {
       )}
       {(r.legacyDepositManual?.length ?? 0) > 0 && (
         <Table
-          title={`레거시 대기 — 메일 없음, 직원 연락 필요 (${r.legacyDepositManual!.length}건)`}
+          title={`결제 대기 — 메일 없음, 직원 연락 필요 (${r.legacyDepositManual!.length}건)`}
           testId="migration-legacy-manual"
           head={['지점', '예약', '방문일', '사유']}
           rows={r.legacyDepositManual!.map((x) => [x.branch, x.reservationCode, x.visitDate, MANUAL_REASON_KO[x.reason] ?? x.reason])}

@@ -43,6 +43,14 @@ export function isNoShowWindowOpen(reservedDate: string, slotTime: string, now =
   return now.getTime() >= visitAt + 10 * 60_000 && getTodayKst(now) <= addDaysYmd(reservedDate, 1);
 }
 
+/** 9+ staff reservations get a 1-hour payment window, so the visit must start at least 2 hours later (owner decision 2026.12.18; server 422 DEPOSIT_REQUEST_TOO_LATE). */
+export function depositRequestTooLate(reservedDate: string, slotTime: string, now = new Date()): boolean {
+  if (!reservedDate || !slotTime) return false;
+  return new Date(`${reservedDate}T${slotTime}:00+09:00`).getTime() - now.getTime() < 2 * 3_600_000;
+}
+
+export const DEPOSIT_TOO_LATE_MESSAGE = '방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나 9인 이상으로 늘릴 수 없습니다.';
+
 /** `D-12`, `D-day`, `D+1` relative to today (KST) for an ISO timestamp. */
 export function dDayLabel(iso: string, now = new Date()): string {
   const days = daysUntilVisit(getTodayKst(new Date(iso)), now);
@@ -62,14 +70,14 @@ export const DEPOSIT_LABELS: Record<string, string> = {
   TRANSFERRED: '가승인 취소',
   CARD_SAVED: '카드 등록',
   AUTH_FAILED: '가승인 실패',
-  LEGACY_PENDING: '레거시 대기',
+  DEPOSIT_PENDING: '결제 대기',
 };
 
 // Stripe saved-card flow: no money is held in either state, so the panel explains what happens next.
 export const DEPOSIT_HELP: Record<string, string> = {
   CARD_SAVED: '아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다.',
   AUTH_FAILED: '저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다. 방문 3일 전 23:59까지 재결제가 없으면 예약이 자동 취소됩니다.',
-  LEGACY_PENDING: '이전 홈페이지에서 받은 예약으로 예약금이 아직 결제되지 않았습니다. 기한 전에 가져온 예약은 고객에게 결제 링크 메일(기한 전날 리마인더 포함)을 보냈고, 방문 3일 전 23:59까지 결제가 없으면 자동 취소됩니다. 기한이 지났거나 방문일이 지났거나 이메일이 없어 메일을 보내지 못한 예약은 자동 취소되지 않으니 고객에게 연락해 주세요.',
+  DEPOSIT_PENDING: '예약금이 아직 결제되지 않았습니다(직원이 만든 9인 이상 예약 또는 이전 홈페이지에서 가져온 예약). 고객에게 예약금 결제 요청 메일을 보냈고, 결제 기한까지 결제가 없으면 자동 취소됩니다. 직원이 만든 예약의 기한은 생성(또는 9인 이상으로 수정) 후 1시간입니다. 이메일이 없어 메일을 보내지 못했으면 고객에게 결제 링크를 직접 전달해 주세요.',
 };
 
 const PROVIDER_NAMES: Record<string, string> = { paypal: 'PayPal', stripe: 'Stripe', legacy_squarespace: 'Squarespace' };
@@ -94,7 +102,7 @@ export function depositLabel(status: string, depositUsd?: number, capturedUsd?: 
 // List filter: grouped states (API takes CSV); badges and the detail keep the detailed label.
 export const DEPOSIT_FILTER_OPTIONS: [string, string][] = [
   ['NA', 'N/A'],
-  ['LEGACY_PENDING,AUTH_FAILED', '대기'],
+  ['DEPOSIT_PENDING,AUTH_FAILED', '대기'],
   ['CARD_SAVED,AUTHORIZED', '가승인'],
   ['CAPTURE_DECLINED', '승인 거절'],
   ['VOIDED,EXPIRED,TRANSFERRED,REFUNDED', '환불'],
@@ -112,7 +120,7 @@ export const DEPOSIT_BADGE_CLASSES: Record<string, string> = {
   TRANSFERRED: 'bg-stone-100 text-stone-600 border-stone-200',
   CARD_SAVED: 'bg-stone-100 text-stone-600 border-stone-200',
   AUTH_FAILED: 'bg-red-50 text-red-800 border-red-200',
-  LEGACY_PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
+  DEPOSIT_PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
 };
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
