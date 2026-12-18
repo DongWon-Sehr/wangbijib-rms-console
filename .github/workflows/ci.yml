@@ -2,15 +2,38 @@ name: CI
 
 on:
   # Only PRs into dev: a release PR (dev -> main) carries code that already passed here.
+  # Always triggers (no paths-ignore): the dev ruleset requires these checks, and a workflow that never
+  # starts leaves them pending. Docs-only PRs skip the jobs below instead, and a skipped check counts as passed.
+  # Merging into dev deploys without re-running this, so the ruleset also requires an up-to-date branch.
   pull_request:
     branches: [dev]
-  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # code=true if any changed file is outside *.md / docs/ (same set deploy.yml's paths-ignore skips).
+        run: |
+          # Assigned first so a failing git diff fails the job (bash -e) instead of reading as "docs only".
+          files=$(git diff --name-only "$BASE...$HEAD")
+          if printf '%s\n' "$files" | grep -qvE '(\.md$|^docs/)'; then code=true; else code=false; fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +54,8 @@ jobs:
           OPENAPI_SPEC_URL: https://raw.githubusercontent.com/DongWon-Sehr/wangbijib-rms-api/dev/openapi.json
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

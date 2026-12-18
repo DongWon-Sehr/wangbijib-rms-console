@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.97
-**최근작성일:** 2026.12.18 10:32:21
+**버전:** Draft 0.98
+**최근작성일:** 2026.12.18 10:34:32
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -782,7 +782,8 @@ export const queryKeys = {
 - **환경별 설정 방법:**
   - **로컬 개발(`local`):** 루트의 [`.env.example`](../.env.example)을 `.env`(gitignored)로 복사하여 사용한다.
   - **코드에 기본값 없음 (2026.12.14):** 설정값은 `.env`(배포는 GitHub Actions 환경 변수)에서만 온다. `.env.example` 에 예시 값이 적힌 항목은 필수, 비어 있는 항목은 선택(기능 꺼짐)이며, 필수 값이 없으면 개발 서버·빌드·단위 테스트가 `Missing env: …` 로 바로 멈춘다(`vite.config.ts` 의 `checkEnv` — 필수 목록을 코드에 따로 두지 않고 `.env.example` 을 읽는다). CI 는 `.env.example` 을 `.env` 로 복사해 쓴다.
-  - **`dev` / `prod` 배포:** GitHub Actions(`.github/workflows/deploy.yml`)가 `dev`·`main` 브랜치 push 시 CI 통과 후 빌드해 Cloudflare Pages에 올린다(`wrangler pages deploy`). `VITE_*` 값과 `CF_PAGES_PROJECT` 는 **GitHub Actions Environments** (`dev` / `prod`)의 Variables에, `CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID` 는 Secrets에 등록한다.
+  - **`dev` / `prod` 배포:** GitHub Actions(`.github/workflows/deploy.yml`)가 `dev`·`main` 브랜치 push 시 빌드해 Cloudflare Pages에 올린다(`wrangler pages deploy`). `VITE_*` 값과 `CF_PAGES_PROJECT` 는 **GitHub Actions Environments** (`dev` / `prod`)의 Variables에, `CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID` 는 Secrets에 등록한다.
+  - **테스트는 PR 에서만, 문서 전용 변경은 생략 (2026.12.18):** `dev` 로 가는 PR 에서만 `ci.yml`(`check`·`e2e`)이 돌고, `dev` 머지 후에는 CI 를 다시 돌리지 않고 바로 빌드·배포한다(`main` 도 `dev` 에 있던 커밋만 받으므로 CI 없음). `dev` 룰셋이 이 필수 체크 통과와 **최신 브랜치(base 최신 반영)** 를 요구하므로, 머지되는 커밋이 곧 테스트를 통과한 커밋이다. `ci.yml` 은 PR 마다 항상 시작하고 `changes` 잡이 바뀐 파일을 보며, 모두 `.md`·`docs/` 이면 `check`·`e2e` 를 건너뛴다(skip 은 필수 체크 통과로 간주). `deploy.yml`(push)은 `paths-ignore: ['**/*.md', 'docs/**']` 로 문서만 머지되면 빌드·배포·텔레그램 알림을 하지 않는다(빌드·테스트가 읽는 `.md` 없음 확인). 필요하면 `workflow_dispatch` 로 수동 배포한다.
 - **보안 및 OAuth 시크릿 배제 원칙:**
   - `VITE_*` 접두사가 붙은 모든 값은 클라이언트 번들에 평문으로 포함되므로 **API 시크릿 키·비공개 토큰·자격증명을 절대 등록하지 않는다.**
   - Google / Kakao OAuth의 `Client ID`, `Client Secret`, `Redirect URI`는 백엔드(`wangbijib-rms-api`)의 `GET /api/v1/admin/auth/oauth/:provider/start`에서 전담 관리하므로, Console 프론트엔드에는 OAuth 관련 시크릿이나 클라이언트 키가 필요하지 않다.
