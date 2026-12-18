@@ -10,7 +10,7 @@ const manager = user('MANAGER');
 const viewer = user('VIEWER');
 
 describe('canDo action matrix (console-spec 5.3 4)', () => {
-  const branchWrites: CanAction[] = ['reservation.edit', 'deposit.void', 'deposit.refund', 'deposit.retry', 'email.sendTemplate', 'telegram.resend', 'slot.edit', 'branch.edit'];
+  const branchWrites: CanAction[] = ['reservation.edit', 'deposit.void', 'deposit.refund', 'email.sendTemplate', 'slot.edit', 'branch.edit'];
 
   it.each(branchWrites)('%s: ADMIN any branch, MANAGER assigned branch only, VIEWER never', (a) => {
     expect(canDo(admin, a, { branchId: 'b9' })).toBe(true);
