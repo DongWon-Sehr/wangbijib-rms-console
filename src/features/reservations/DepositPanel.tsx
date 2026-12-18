@@ -223,9 +223,14 @@ export function DepositPanel({
       {help && (
         <p
           data-testid="deposit-status-help"
-          className={`rounded-lg px-2.5 py-1.5 ${d.depositStatus === 'AUTH_FAILED' || d.depositStatus === 'LEGACY_PENDING' ? 'bg-red-50 text-red-800' : 'bg-stone-100 text-stone-700'}`}
+          className={`rounded-lg px-2.5 py-1.5 ${d.depositStatus === 'AUTH_FAILED' || d.depositStatus === 'DEPOSIT_PENDING' ? 'bg-red-50 text-red-800' : 'bg-stone-100 text-stone-700'}`}
         >
           {help}
+        </p>
+      )}
+      {d.depositStatus === 'DEPOSIT_PENDING' && d.depositDueAt && (
+        <p data-testid="deposit-due-at" className="font-semibold text-red-800">
+          결제 기한: {toKstDateTime(d.depositDueAt).slice(5, 16).replace('-', '/')} (KST)
         </p>
       )}
       {d.depositStatus === 'EXPIRED' && (
