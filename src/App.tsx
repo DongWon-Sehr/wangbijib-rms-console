@@ -15,8 +15,8 @@ import { ConfirmDialogHost } from './components/ui/ConfirmDialog';
 import { UnsavedChangesBlocker } from './components/ui/useUnsavedChangesGuard';
 import { ReservationRouteDrawer } from './features/reservations/ReservationRouteDrawer';
 import { ReservationsPage } from './features/reservations/ReservationsPage';
-import { AnalyticsTabs } from './features/analytics/AnalyticsTabs';
-import { SettingsPage } from './features/settings/SettingsPage';
+import { AnalyticsTabs, LegacyAnalyticsRedirect } from './features/analytics/AnalyticsTabs';
+import { SettingsRoute } from './features/settings/SettingsPage';
 import { Spinner } from './components/ui/Spinner';
 
 
@@ -50,8 +50,9 @@ function ProtectedConsole() {
       <Routes location={background ?? location}>
         <Route path="/reservations/:id?" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
-        <Route path="/analytics/*" element={<AnalyticsTabs me={me} />} />
-        <Route path="/settings" element={<SettingsPage me={me} />} />
+        <Route path="/stats/*" element={<AnalyticsTabs me={me} />} />
+        <Route path="/analytics/*" element={<LegacyAnalyticsRedirect />} />
+        <Route path="/settings/:tab?" element={<SettingsRoute me={me} />} />
         <Route path="/account" element={<AccountPage me={me} />} />
         <Route
           path="/activity-logs"

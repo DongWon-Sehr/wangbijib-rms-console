@@ -2,11 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   Bell,
+  CircleUser,
   CalendarDays,
+  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
   Info,
+  Menu,
   Power,
   ScrollText,
   Settings,
@@ -21,6 +24,7 @@ import { version as consoleVersion } from '../../../package.json';
 import {
   useActivityFeed,
   useClearNotifications,
+  useMarkAllReservationsRead,
   useDismissNotification,
   useLogout,
   useNotificationCounts,
@@ -32,6 +36,8 @@ import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSy
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
+import { STATS_TABS } from '../../features/analytics/statsTabs';
+import { visibleSettingsTabs } from '../../features/settings/tabs';
 import { formatKstFeedTime } from '../../utils/kst';
 import { ModalFrame } from '../ui/ModalFrame';
 import { useDialogLayer } from '../ui/useDialogLayer';
@@ -46,21 +52,17 @@ const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
 
 // Popups use fixed coordinates so they never clip inside the sticky top bar / sidebar, and must fit the viewport height.
 const MENU_W = 320;
+const MY_W = 240;
 const NARROW = 640; // Tailwind `sm`
 const SIDEBAR = 768; // Tailwind `md`: left sidebar GNB from here, top bar below
-function menuPosition(anchor: HTMLElement): CSSProperties {
+function menuPosition(anchor: HTMLElement, w = MENU_W): CSSProperties {
   const r = anchor.getBoundingClientRect();
   const vw = document.documentElement.clientWidth;
-  // Sidebar: open just outside the sidebar's right edge, level with the button.
-  if (vw >= SIDEBAR) {
-    const edge = anchor.closest('aside')?.getBoundingClientRect().right ?? r.right;
-    return { top: r.top, left: edge + 8, width: MENU_W, maxHeight: `calc(100dvh - ${r.top + 8}px)` };
-  }
   const top = r.bottom + 8;
   const maxHeight = `calc(100dvh - ${top + 8}px)`;
   // Narrow: full-width panel 8px from each edge. Otherwise right-aligned to the button, clamped into view.
-  if (vw < NARROW) return { top, left: 8, right: 8, maxHeight };
-  return { top, left: Math.min(Math.max(8, r.right - MENU_W), vw - 8 - MENU_W), width: MENU_W, maxHeight };
+  if (vw < NARROW && w === MENU_W) return { top, left: 8, right: 8, maxHeight };
+  return { top, left: Math.min(Math.max(8, r.right - w), vw - 8 - w), width: w, maxHeight };
 }
 
 const COLLAPSE_KEY = 'console-gnb-collapsed';
@@ -100,7 +102,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const navigate = useNavigate();
   // The mail template editor lays out list | editor | variables | preview side by side, so it gets the full width.
   const { pathname, search } = useLocation();
-  const wide = pathname === '/settings' && new URLSearchParams(search).get('tab') === 'mail';
+  const wide = pathname === '/settings/mail';
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
   const reservationLink = (id: string | null) => ({
     pathname: id ? `/reservations/${id}` : '/reservations',
@@ -153,27 +155,106 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   function toggleCollapsed() {
     setOpenMenu(null);
+    setHoverOpen(false);
     setCollapsed((c) => {
       localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
       return !c;
     });
   }
 
-  const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | null>(null);
+  // Below md the GNB is a left drawer opened from the top bar's menu button (console-spec 3.1).
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useDialogLayer(drawerOpen, () => setDrawerOpen(false));
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onResize = () => document.documentElement.clientWidth >= SIDEBAR && setDrawerOpen(false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [drawerOpen]);
+
+  // A collapsed rail opens over the content while hovered or focused; a short delay stops flicker on pass-overs.
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function setHover(open: boolean, delay = 150) {
+    clearTimeout(hoverTimer.current);
+    if (!collapsed) return;
+    hoverTimer.current = setTimeout(() => setHoverOpen(open), delay);
+  }
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  // Icon-only rail (md+ only: every `rail` style is md-prefixed, the mobile drawer is always full).
+  const rail = collapsed && !hoverOpen;
+
+  // 시스템 설정 submenu: opens on entering /settings/*, toggled by the 시스템 설정 row.
+  // Left-nav groups with a submenu (통계, 시스템 설정): open on entering their pages; the row toggles them.
+  const groups = [
+    {
+      id: 'stats',
+      base: '/stats',
+      label: '통계',
+      icon: BarChart3,
+      testId: 'nav-analytics',
+      items: STATS_TABS.map((t) => ({ to: `/stats/${t.id}`, label: t.label, testId: `stats-tab-${t.id}` })),
+    },
+    {
+      id: 'settings',
+      base: '/settings',
+      label: '시스템 설정',
+      icon: Settings,
+      testId: 'nav-settings',
+      items: visibleSettingsTabs(me).map((t) => ({ to: `/settings/${t.id}`, label: t.label, testId: `settings-tab-${t.id}` })),
+    },
+  ] as const;
+  const inGroup = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(groups.map((g) => [g.id, inGroup(g.base)])),
+  );
+  const activeGroup = groups.find((g) => inGroup(g.base))?.id;
+  useEffect(() => {
+    if (activeGroup) setOpenGroups((o) => (o[activeGroup] ? o : { ...o, [activeGroup]: true }));
+  }, [activeGroup]);
+  function onGroupClick(id: string) {
+    // A parent row never navigates (owner, 2026-12-18): only its submenu items do.
+    // On the collapsed desktop rail a click widens the rail at once (as hover would) and shows the submenu.
+    // Not gated on `collapsed` otherwise: that desktop state also applied in the mobile drawer and blocked the toggle there.
+    if (rail && window.matchMedia(`(min-width: ${SIDEBAR}px)`).matches) {
+      setHover(true, 0);
+      setOpenGroups((o) => ({ ...o, [id]: true }));
+    } else setOpenGroups((o) => ({ ...o, [id]: !o[id] }));
+  }
+
+
+  const [openMenu, setOpenMenu] = useState<'bell' | 'activity' | 'my' | null>(null);
+  const myBtnRef = useRef<HTMLButtonElement>(null);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const menuRef = useRef<HTMLDivElement>(null);
-  useDialogLayer(openMenu !== null, () => setOpenMenu(null), {
+  useDialogLayer(openMenu !== null, () => {
+    // Esc on the My menu hands focus back to its button.
+    if (openMenu === 'my') myBtnRef.current?.focus();
+    setOpenMenu(null);
+  }, {
     trap: false,
     // The narrow panel covers the page, so the page behind must not scroll.
     lockScroll: openMenu !== null && document.documentElement.clientWidth < NARROW,
   });
 
-  function toggleMenu(menu: 'bell' | 'activity', anchor: HTMLElement) {
+  // My menu: focus the first item on open; ↑/↓ move between items.
+  useEffect(() => {
+    if (openMenu === 'my') document.querySelector<HTMLElement>('#my-menu [role="menuitem"]')?.focus();
+  }, [openMenu]);
+  function onMyMenuKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  }
+
+  function toggleMenu(menu: 'bell' | 'activity' | 'my', anchor: HTMLElement) {
     if (openMenu === menu) {
       setOpenMenu(null);
       return;
     }
-    setMenuStyle(menuPosition(anchor));
+    setMenuStyle(menuPosition(anchor, menu === 'my' ? MY_W : MENU_W));
     setOpenMenu(menu);
   }
 
@@ -183,6 +264,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const dismiss = useDismissNotification();
   const clearAll = useClearNotifications();
   const [clearConfirm, setClearConfirm] = useState<'items' | 'activity' | null>(null);
+  // 🔔 전체 읽음 = the reservation list's read-all (no branchIds: own scope); it clears 예약 알림 unread and list dots alike.
+  const markAllRead = useMarkAllReservationsRead();
+  const [readAllConfirm, setReadAllConfirm] = useState(false);
   const dismissFailed = dismiss.isError || clearAll.isError;
 
   useEffect(() => {
@@ -209,12 +293,18 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     navigate('/login', { replace: true });
   }
 
-  // One nav tree for both layouts: a horizontal scroller in the mobile top bar, a vertical list in the md+ sidebar.
-  const navClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-3.5 sm:text-sm md:w-full ${
-      collapsed ? 'md:justify-center md:px-0' : ''
-    } ${isActive ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'}`;
-  const label = (text: string) => <span className={collapsed ? 'md:sr-only' : ''}>{text}</span>;
+  // One nav tree for both layouts: the md+ rail, and the drawer below md.
+  const navClass = ({ isActive, section = false }: { isActive: boolean; section?: boolean }) =>
+    `flex w-full items-center gap-2 rounded-xl px-3.5 py-2 text-sm whitespace-nowrap transition ${
+      rail ? 'md:justify-center md:px-0' : ''
+    } ${
+      isActive
+        ? 'bg-(--select-bg) font-semibold text-(--select-fg)'
+        : section
+          ? 'font-bold text-stone-900 hover:bg-stone-100'
+          : 'font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+    }`;
+  const label = (text: string) => <span className={rail ? 'md:sr-only' : ''}>{text}</span>;
   const iconBtn =
     'relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50';
 
@@ -234,12 +324,13 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   }, [alertTotal, alertLabel]);
   useEffect(() => () => void (document.title = document.title.replace(TITLE_COUNT, '')), []);
 
-  const panelHeader = (title: string, feed: 'items' | 'activity', hasItems: boolean, note?: ReactNode) => (
+  const panelHeader = (title: string, feed: 'items' | 'activity', hasItems: boolean, note?: ReactNode, extra?: ReactNode) => (
     <div className="mb-2 border-b border-stone-100 pb-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-bold text-stone-900">{title}</span>
         <span className="flex items-center gap-2 text-xs text-stone-500">
           {note}
+          {extra}
           {hasItems && (
             <button
               type="button"
@@ -273,22 +364,78 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     </button>
   );
 
+  const navGroup = (g: (typeof groups)[number]) => {
+    const open = !!openGroups[g.id];
+    const Icon = g.icon;
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => onGroupClick(g.id)}
+          // Sand only on the visible selected item: the child when the submenu shows, else the parent
+          // (rail or closed submenu). With the child visible the parent just reads bold and dark.
+          className={navClass({ isActive: inGroup(g.base) && (rail || !open), section: inGroup(g.base) && !rail && open })}
+          data-testid={g.testId}
+          title={g.label}
+          aria-expanded={open}
+          aria-controls={`gnb-${g.id}-menu`}
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {label(g.label)}
+          <ChevronDown
+            className={`ml-auto h-4 w-4 shrink-0 text-stone-400 transition-transform ${open ? 'rotate-180' : ''} ${rail ? 'md:hidden' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+        {open && (
+          // Active items (both levels) use the sand selection tokens; the theme colour is for action buttons only.
+          <ul id={`gnb-${g.id}-menu`} className={`space-y-0.5 ${rail ? 'md:hidden' : ''}`}>
+            {g.items.map((t) => (
+              <li key={t.to}>
+                <NavLink
+                  to={t.to}
+                  data-testid={t.testId}
+                  className={({ isActive }) =>
+                    `block rounded-lg py-1.5 pr-2 pl-10 text-[13px] whitespace-nowrap transition ${
+                      isActive ? 'bg-(--select-bg) font-semibold text-(--select-fg)' : 'font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900'
+                    }`
+                  }
+                >
+                  {t.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  };
+
   return (
     <div className="min-h-screen overflow-x-clip bg-[#F8F7F4]">
-      {/* No backdrop-filter at md+: it would make the sidebar the containing block of the fixed popups and clip them. */}
-      <aside
-        data-testid="gnb"
-        data-collapsed={collapsed}
-        className={`sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#E7E2DA] bg-white/95 px-4 py-3 backdrop-blur md:fixed md:bg-white md:backdrop-blur-none md:inset-y-0 md:left-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-y-3 md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4 ${
-          collapsed ? 'md:w-16 md:px-2' : 'md:w-60'
-        }`}
+      {/* Top bar (desktop and mobile, Cloudflare-style): brand left; alerts and My right. No backdrop-filter: it would
+          become the containing block of the fixed popups. */}
+      <header
+        data-testid="topbar"
+        className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-[#E7E2DA] bg-white px-3 sm:px-4"
       >
-        <div className={`order-1 flex min-w-0 flex-1 items-center gap-2 md:order-none md:flex-none ${collapsed ? 'md:justify-center' : ''}`}>
-          <Link to="/" data-testid="gnb-home-logo" aria-label="홈으로" className="min-w-0 shrink-0 md:shrink">
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          data-testid="gnb-drawer-btn"
+          aria-label="메뉴 열기"
+          aria-expanded={drawerOpen}
+          aria-controls="gnb-drawer"
+          className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-stone-700 hover:bg-stone-100 md:hidden"
+        >
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Link to="/" data-testid="gnb-home-logo" aria-label="홈으로" className="shrink-0">
             <img src="/brand/wangbijib-logo.png" alt="" className="h-7 w-auto max-w-full object-contain" />
           </Link>
-          <div className={`leading-tight ${collapsed ? 'md:hidden' : ''}`}>
-            <Link to="/" data-testid="gnb-home-title" className="block text-sm font-bold text-stone-900 hover:text-[#8B2635] sm:text-base">
+          <div className="hidden leading-tight min-[400px]:block">
+            <Link to="/" data-testid="gnb-home-title" className="block text-sm font-bold text-stone-900 hover:text-stone-700 sm:text-base">
               왕비집 RMS
             </Link>
             <div className="text-[11px] text-stone-500">
@@ -326,7 +473,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           </div>
         </div>
 
-        <div className={`order-2 flex items-center gap-2 md:order-none ${collapsed ? 'md:flex-col' : ''}`} ref={menuRef}>
+        <div className="flex items-center gap-2" ref={menuRef}>
             {/* Screens update by push (SSE); only a broken connection is surfaced. */}
             {sseStatus !== 'connected' && (
               <span
@@ -364,7 +511,21 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   style={menuStyle}
                   className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
-                  {panelHeader('예약 알림', 'activity', !!activityQuery.data?.items.length, '최근 20건')}
+                  {panelHeader(
+                    '예약 알림',
+                    'activity',
+                    !!activityQuery.data?.items.length,
+                    '최근 20건',
+                    <button
+                      type="button"
+                      data-testid="activity-read-all-btn"
+                      disabled={activityUnread === 0}
+                      onClick={() => setReadAllConfirm(true)}
+                      className="font-semibold text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline disabled:cursor-not-allowed disabled:text-stone-300 disabled:no-underline"
+                    >
+                      전체 읽음
+                    </button>,
+                  )}
                   <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {!activityQuery.data?.items.length ? (
                       <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
@@ -429,7 +590,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               >
                 <TriangleAlert className="h-4 w-4" />
                 {bellBadge > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#8B2635] px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
                     {bellBadge > 99 ? '99+' : bellBadge}
                   </span>
                 )}
@@ -462,7 +623,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                               setOpenMenu(null);
                               navigate(
                                 item.category === 'pendingApprovalUsers'
-                                  ? '/settings?tab=users&status=PENDING'
+                                  ? '/settings/users?status=PENDING'
                                   : reservationLink(item.reservationId),
                               );
                             }}
@@ -489,11 +650,116 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               )}
             </div>
 
-          </div>
 
+            {/* My: 내 정보 · 계정 설정 · 로그아웃 */}
+            <div className="relative">
+              <button
+                type="button"
+                ref={myBtnRef}
+                onClick={(e) => toggleMenu('my', e.currentTarget)}
+                aria-label="내 계정"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'my'}
+                aria-controls="my-menu"
+                data-testid="my-menu-btn"
+                className={iconBtn}
+              >
+                <CircleUser className="h-5 w-5" aria-hidden="true" />
+              </button>
+              {openMenu === 'my' && (
+                <div
+                  id="my-menu"
+                  role="menu"
+                  aria-label="내 계정"
+                  data-testid="my-menu"
+                  style={menuStyle}
+                  onKeyDown={onMyMenuKey}
+                  className="fixed z-50 overflow-y-auto rounded-2xl border border-[#E7E2DA] bg-white py-2 shadow-xl"
+                >
+                  <div className="border-b border-stone-100 px-4 pt-1 pb-3" data-testid="my-info">
+                    <div className="text-[11px] font-semibold text-stone-400">내 정보</div>
+                    <div className="mt-1 truncate text-sm font-bold text-stone-900" data-testid="admin-user-name">
+                      {me.name}
+                    </div>
+                    <div className="truncate text-xs text-stone-500">{me.email}</div>
+                    <div className="mt-1 text-xs text-stone-500">
+                      {roleLabel(me.role, me.isSuperAdmin)} · {me.branchIds.length}개 지점
+                    </div>
+                  </div>
+                  <div className="pt-1">
+                    <Link
+                      to="/account"
+                      role="menuitem"
+                      data-testid="nav-account"
+                      onClick={() => setOpenMenu(null)}
+                      className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                    >
+                      <UserRound className="h-4 w-4" aria-hidden="true" />
+                      계정 설정
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="logout-btn"
+                      disabled={logout.isPending}
+                      onClick={() => {
+                        setOpenMenu(null);
+                        setLogoutConfirm(true);
+                      }}
+                      className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
+                    >
+                      <Power className="h-4 w-4" aria-hidden="true" />
+                      로그아웃
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+        </div>
+      </header>
+
+      {drawerOpen && (
+        <div data-testid="gnb-drawer-backdrop" className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />
+      )}
+      {/* Left GNB: a drawer below md (hidden until opened); at md+ a rail under the top bar — pinned open (240px) or
+          collapsed (64px), and a collapsed rail opens over the content while hovered or focused. */}
+      <aside
+        id="gnb-drawer"
+        ref={drawerRef}
+        data-testid="gnb"
+        data-open={drawerOpen}
+        data-collapsed={collapsed}
+        data-expanded={!rail}
+        role={drawerOpen ? 'dialog' : undefined}
+        aria-modal={drawerOpen || undefined}
+        aria-label={drawerOpen ? '메뉴' : undefined}
+        tabIndex={-1}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        onFocus={() => setHover(true, 0)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false, 0)}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto bg-white px-3 pt-3 pb-4 shadow-xl duration-200 motion-reduce:transition-none md:visible md:top-14 md:z-30 md:max-w-none md:translate-x-0 md:border-r md:border-[#E7E2DA] md:py-4 md:transition-[width] ${
+          // Visible at once on open (so focus can move in), hidden only after the slide-out.
+          drawerOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[translate,visibility]'
+        } ${rail ? 'md:w-16 md:px-2' : 'md:w-60'} ${collapsed && !rail ? 'md:shadow-xl' : 'md:shadow-none'}`}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-1 pb-3 md:hidden">
+          <img src="/brand/wangbijib-logo.png" alt="왕비집 RMS" className="h-7 w-auto" />
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            data-testid="gnb-drawer-close"
+            aria-label="메뉴 닫기"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
         <nav
-          className="order-4 -mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 md:order-none md:mx-0 md:flex-1 md:flex-col md:items-stretch md:overflow-visible md:px-0"
+          className="flex flex-1 flex-col items-stretch gap-1"
           aria-label="주 메뉴"
+          // Choosing a menu item closes the drawer.
+          onClick={(e) => (e.target as Element).closest('a') && setDrawerOpen(false)}
         >
           <NavLink to="/reservations" className={navClass} data-testid="nav-reservations" title="예약 목록">
             <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -503,66 +769,29 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             {label('캘린더')}
           </NavLink>
-          <NavLink to="/analytics" className={navClass} data-testid="nav-analytics" title="통계">
-            <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {label('통계')}
-          </NavLink>
+          {navGroup(groups[0])}
           {me.role === 'ADMIN' && (
             <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs" title="로그">
               <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
               {label('로그')}
             </NavLink>
           )}
-          {/* Settings and account sit at the bottom of the sidebar. */}
-          <div className="hidden md:block md:flex-1" aria-hidden="true" />
-          <NavLink to="/settings" className={navClass} data-testid="nav-settings" title="설정">
-            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {label('설정')}
-          </NavLink>
-          <NavLink to="/account" className={navClass} data-testid="nav-account" title="계정 설정">
-            <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {label('계정 설정')}
-          </NavLink>
+          {navGroup(groups[1])}
         </nav>
 
-        <div className="order-3 md:order-none md:border-t md:border-stone-100 md:pt-3">
-          {!collapsed && (
-            <div className="mb-2 hidden px-1 md:block">
-              <div className="truncate text-xs font-bold text-stone-900" data-testid="admin-user-name">
-                {me.name}
-              </div>
-              <div className="text-[11px] text-stone-500">
-                {roleLabel(me.role, me.isSuperAdmin)} · {me.branchIds.length}개 지점
-              </div>
-            </div>
-          )}
-          <div className={`flex gap-1.5 ${collapsed ? 'flex-col items-center' : 'items-center'}`}>
-            <button
-              type="button"
-              onClick={() => setLogoutConfirm(true)}
-              disabled={logout.isPending}
-              data-testid="logout-btn"
-              title="로그아웃"
-              aria-label="로그아웃"
-              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 md:min-h-9 ${
-                collapsed ? 'md:w-10 md:px-0' : 'md:flex-1'
-              }`}
-            >
-              <Power className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className={`hidden sm:inline ${collapsed ? 'md:hidden' : ''}`}>로그아웃</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              data-testid="gnb-collapse-btn"
-              aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-              aria-expanded={!collapsed}
-              title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-              className="hidden h-9 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50 md:inline-flex"
-            >
-              {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
-            </button>
-          </div>
+        {/* Left-aligned at the same x in every state (rail px-2 + pl-1 = expanded px-3), so the cursor never moves between clicks. */}
+        <div className={`hidden border-t border-stone-100 pt-3 md:flex md:justify-start ${rail ? 'md:pl-1' : ''}`}>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            data-testid="gnb-collapse-btn"
+            aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+            aria-expanded={!collapsed}
+            title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+            className="inline-flex h-9 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+          >
+            {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+          </button>
         </div>
       </aside>
 
@@ -618,12 +847,44 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </ModalFrame>
       )}
 
+      {readAllConfirm && (
+        <ModalFrame title="전체 읽음" onClose={() => setReadAllConfirm(false)} busy={markAllRead.isPending} testId="activity-read-all-dialog">
+          <p className="text-stone-700">
+            볼 수 있는 모든 지점의 예약 알림과 읽지 않은 예약을 모두 읽음 처리하시겠습니까? 내 계정에서만 읽음으로 바뀌며, 예약 목록의 안 읽음 표시도 함께 사라집니다.
+          </p>
+          {markAllRead.isError && (
+            <p role="alert" className="text-xs text-rose-700">
+              읽음 처리하지 못했습니다. 다시 시도하세요.
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={markAllRead.isPending}
+              onClick={() => setReadAllConfirm(false)}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={markAllRead.isPending}
+              data-testid="activity-read-all-confirm-btn"
+              onClick={() => markAllRead.mutate(undefined, { onSuccess: () => setReadAllConfirm(false) })}
+              className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
+            >
+              {markAllRead.isPending ? '처리 중...' : '전체 읽음'}
+            </button>
+          </div>
+        </ModalFrame>
+      )}
+
       <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
       {hqChannelMissing && (
         <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-900">
             <span>텔레그램 채널 미설정 — 통합 예약알림 채널이 비어 있어 통합 예약알림 텔레그램이 발송되지 않습니다</span>
-            <Link to="/settings?tab=telegram" className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold">
+            <Link to="/settings/telegram" className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold">
               설정으로 이동
             </Link>
           </div>
