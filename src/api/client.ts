@@ -116,7 +116,7 @@ export const apiClient = createClient<paths>({
 export function unwrap<T>(res: { data?: T; error?: unknown; response: Response }): T {
   if (res.data !== undefined && res.response.ok) return res.data;
   const errObj = (res.error as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | undefined)?.error;
-  // 429 carries Retry-After (e.g. telegram resend 60s cooldown); expose it as details.retryAfterSec.
+  // 429 carries Retry-After (rate limits); expose it as details.retryAfterSec for the query retry delay.
   const retryAfter = Number(res.response.headers.get('Retry-After'));
   throw new ApiError(
     res.response.status,

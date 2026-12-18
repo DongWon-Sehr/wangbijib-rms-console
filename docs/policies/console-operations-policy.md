@@ -2,9 +2,9 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**버전:** Draft 0.46
-**최근작성일:** 2026.12.17 17:11:42
-**관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
+**버전:** Draft 0.47
+**최근작성일:** 2026.12.18 09:25:44
+**관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [직원 역할별 권한 안내 (staff-role-guide.md)](staff-role-guide.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
 
@@ -254,7 +254,7 @@
   2. 정부가 임시공휴일을 발표했는데 목록에 아직 없으면 `[공휴일 API 동기화]`를 실행하고, 그래도 없으면 공휴일 탭 상단에 날짜·이름을 입력하고 `[추가]`로 `MANUAL` 공휴일을 등록한다.
   3. 자동 공휴일을 쓰지 않으려면 삭제 대신 행의 `활성` 버튼을 눌러 `비활성` 으로 바꾼다(자동 공휴일은 삭제할 수 없으며, 삭제는 `MANUAL`만 가능).
   4. 모든 변경은 감사 로그(대상 `HOLIDAY`, `HOLIDAY_UPSERT` / `HOLIDAY_DELETE` / `HOLIDAY_SYNC`)에 남는다. `MANAGER`·`VIEWER`는 목록 조회만 가능하다.
-- **전 지점 일요일 영업시간 (2026.12.16 결정, v0.24.0 · API 0.21.0):** 활성 공휴일에는 모든 지점에 일요일(`dayOfWeek = 0`) 영업시간·브레이크타임이 적용된다. 지점별 on/off 옵션(구 `공휴일 일요일 영업시간 적용`, `holidayUsesSundayHours`)은 없앴다. 공휴일을 다르게 운영하는 지점은 아래 날짜 지정 오버라이드로 설정한다. 고객 날짜 선택기에는 공휴일 표시(`Public holiday`)가 안내용으로 노출된다.
+- **전 지점 일요일 영업시간 (2026.12.16 결정, v0.24.0 · API 0.21.0):** 활성 공휴일에는 모든 지점에 일요일(`dayOfWeek = 0`) 영업시간·브레이크타임이 적용된다. 지점별 on/off 옵션(구 `공휴일 일요일 영업시간 적용`, `holidayUsesSundayHours`)은 없앴다. 공휴일을 다르게 운영하는 지점은 아래 날짜 지정 오버라이드로 설정한다(콘솔 화면 표시는 정원 1 이상 `임시 지정` / 정원 0 `임시 마감`, v0.27.0). 고객 날짜 선택기에는 공휴일 표시(`Public holiday`)가 안내용으로 노출된다.
 - **명절·연휴·대관·임시 단축 영업** 등 일요일 영업시간으로 표현되지 않는 운영은 지점별 운영 방침이 다르므로, 각 지점이 **`설정 > 슬롯 관리`** 에서 **다중 날짜 지정 오버라이드(`PATCH /admin/slots/overrides`, `dates: string[]`)** 로 개별 설정한다. 오버라이드는 공휴일 적용 뒤에 평가되므로 공휴일에도 그대로 우선한다.
 - 본사가 연휴·공휴일 운영 방침을 공지하면 각 지점 `MANAGER`(또는 본사 `ADMIN`)는 **최소 D-7 이전** 에 지점 공휴일 설정과 필요한 날짜 지정 오버라이드를 등록하고 캘린더(`/calendar`)에서 반영 결과를 확인한다.
 

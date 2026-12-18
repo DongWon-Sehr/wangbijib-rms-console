@@ -3,22 +3,18 @@ name: Deploy
 on:
   push:
     branches: [dev, main]
+    # A docs-only push changes nothing in dist/, so no rebuild or redeploy. workflow_dispatch still deploys.
+    paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
 
 concurrency:
   group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
+# No CI here: tests run on the PR into dev, and the dev ruleset requires them to pass on an up-to-date branch,
+# so the merged commit is the one that was tested. main only receives what is already on dev.
 jobs:
-  ci:
-    # main only receives what already passed CI on dev, so it is not run again there.
-    if: github.ref_name != 'main'
-    uses: ./.github/workflows/ci.yml
-
   deploy:
-    needs: ci
-    # After CI passed (dev) or was skipped (main); never after a failed or cancelled CI.
-    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     permissions:
@@ -57,7 +53,7 @@ jobs:
           command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT }} --branch=main --commit-dirty=true
 
   notify:
-    needs: [ci, deploy]
+    needs: deploy
     if: always()
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
@@ -71,14 +67,12 @@ jobs:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_DEPLOY_CHAT_ID }}
           ENV_NAME: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
-          CI_RESULT: ${{ needs.ci.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then echo "telegram secrets not set: skip"; exit 0; fi
           if [ "$DEPLOY_RESULT" = success ]; then icon="✅"; summary="배포 성공"
-          elif [ "$CI_RESULT" = failure ] || [ "$CI_RESULT" = cancelled ]; then icon="❌"; summary="테스트 실패 (배포 안 함)"
           else icon="❌"; summary="배포 실패"; fi
           # Title line: PR title + "(#N)" with only "#N" linked of the pushed (squash-merged) commit.
           # No PR (workflow_dispatch / direct push): commit subject, linked only if it ends with "(#N)".
