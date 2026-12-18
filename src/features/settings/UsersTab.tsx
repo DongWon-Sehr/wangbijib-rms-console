@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { EllipsisVertical, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, formatApiError } from '../../api/client';
 import type { AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { ModalFrame } from '../../components/ui/ModalFrame';
+import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { ROLE_LABEL, SUPER_ADMIN_LABEL, roleLabel } from '../auth/roles';
 import { apiJson } from './api';
 import {
@@ -50,7 +51,7 @@ interface Props {
 
 export function UsersTab({ me, branches, onResult }: Props) {
   const qc = useQueryClient();
-  // Status filter lives in the URL so the telegram signup alert can deep-link to ?tab=users&status=PENDING.
+  // Status filter lives in the URL so the telegram signup alert can deep-link to /settings/users?status=PENDING.
   const [params, setParams] = useSearchParams();
   const status: ApprovalStatus | 'ALL' = STATUS_TABS.find((t) => t.id === params.get('status'))?.id ?? 'ALL';
   const setStatus = (next: ApprovalStatus | 'ALL') =>
@@ -103,7 +104,7 @@ export function UsersTab({ me, branches, onResult }: Props) {
             onClick={() => setStatus(t.id)}
             data-testid={`users-status-${t.id}`}
             className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold ${
-              status === t.id ? 'bg-stone-900 text-white' : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50'
+              status === t.id ? 'bg-(--select-bg) text-(--select-fg)' : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50'
             }`}
           >
             {t.label}
@@ -131,94 +132,112 @@ export function UsersTab({ me, branches, onResult }: Props) {
         <p className="rounded-2xl border border-[#E7E2DA] bg-white py-8 text-center text-xs text-stone-400">해당 상태의 사용자가 없습니다.</p>
       )}
 
-      {shown.map((u) => {
-        const lastAdmin = isLastActiveAdmin(users, u.id);
-        const superLocked = !!u.isSuperAdmin && !me.isSuperAdmin;
-        return (
-          <div
-            key={u.id}
-            data-testid={`user-row-${u.id}`}
-            className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs"
-          >
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-bold text-stone-900">{u.name}</span>
-                <span className="text-stone-500">{u.email ?? 'Kakao · 이메일 미제공'}</span>
-                <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE[u.approvalStatus]}`}>{u.approvalStatus}</span>
-                {u.approvalStatus !== 'PENDING' && (
-                  <span
-                    data-testid={`user-role-${u.id}`}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${u.isSuperAdmin ? 'bg-[#8B2635] text-white' : 'bg-stone-100 text-stone-700'}`}
-                  >
-                    {u.isSuperAdmin ? 'SUPER ADMIN' : u.role} · {roleLabel(u.role, u.isSuperAdmin)}
-                  </span>
-                )}
-                {u.id === me.id && <span className="text-[10px] text-stone-400">(나)</span>}
-              </div>
-              {u.approvalStatus !== 'PENDING' && (
-                <div className="break-words text-[11px] text-stone-500" data-testid={`user-access-${u.id}`}>
-                  지점: {accessLabel(u)}
-                </div>
-              )}
-              {u.createdAt && <div className="text-[11px] text-stone-400">가입 신청 {u.createdAt.slice(0, 10)}</div>}
-              {u.approvalStatus === 'REJECTED' && (
-                <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11px] text-stone-600">
-                  거절 사유(내부): {u.rejectedReason ?? '-'} · {u.rejectedAt?.slice(0, 10) ?? ''} · 거절 후 90일 경과 시 자동 삭제
-                </div>
-              )}
-              {lastAdmin && <div className="text-[11px] font-semibold text-amber-700">{LAST_ADMIN_MESSAGE}</div>}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {u.approvalStatus === 'PENDING' && (
-                <>
-                  <ActionButton tone="primary" testId={`approve-${u.id}`} onClick={() => setDialog({ kind: 'approve', user: u })}>
-                    승인
-                  </ActionButton>
-                  <ActionButton tone="danger" testId={`reject-${u.id}`} onClick={() => setDialog({ kind: 'reject', user: u })}>
-                    거절
-                  </ActionButton>
-                </>
-              )}
-              {u.approvalStatus === 'APPROVED' && (
-                <>
-                  <ActionButton
-                    testId={`edit-${u.id}`}
-                    disabled={superLocked}
-                    title={superLocked ? SUPER_ADMIN_ONLY_MESSAGE : undefined}
-                    onClick={() => setDialog({ kind: 'edit', user: u })}
-                  >
-                    역할·지점 수정
-                  </ActionButton>
-                  <ActionButton
-                    tone="danger"
-                    testId={`disable-${u.id}`}
-                    disabled={lastAdmin || superLocked}
-                    title={superLocked ? SUPER_ADMIN_ONLY_MESSAGE : lastAdmin ? LAST_ADMIN_MESSAGE : undefined}
-                    onClick={() => setDialog({ kind: 'disable', user: u })}
-                  >
-                    비활성화
-                  </ActionButton>
-                </>
-              )}
-              {u.approvalStatus === 'DISABLED' && (
-                <ActionButton tone="primary" testId={`enable-${u.id}`} onClick={() => setDialog({ kind: 'enable', user: u })}>
-                  재활성화
-                </ActionButton>
-              )}
-              {u.approvalStatus === 'REJECTED' && (
-                <>
-                  <ActionButton testId={`reopen-${u.id}`} onClick={() => setDialog({ kind: 'reopen', user: u })}>
-                    재심사
-                  </ActionButton>
-                  <ActionButton tone="primary" testId={`approve-${u.id}`} onClick={() => setDialog({ kind: 'approve', user: u })}>
-                    직접 승인
-                  </ActionButton>
-                </>
-              )}
-            </div>
-          </div>
-        );
-      })}
+      {shown.length > 0 && (
+        // Compact table, one line per user (long values truncate, full text on hover); phones scroll sideways.
+        <div className="relative overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white">
+          <table className="w-full min-w-[760px] table-fixed text-xs" data-testid="users-table">
+            <thead className="border-b border-stone-100 text-left text-[11px] font-semibold text-stone-500">
+              <tr>
+                <th className="w-[16%] px-3 py-2">이름</th>
+                <th className="w-[22%] px-3 py-2">이메일</th>
+                <th className="w-[10%] px-3 py-2">상태</th>
+                <th className="w-[14%] px-3 py-2">역할</th>
+                <th className="px-3 py-2">지점</th>
+                <th className="w-[11%] px-3 py-2">가입 신청</th>
+                <th className="sticky right-0 w-11 bg-white px-2 py-2">
+                  <span className="sr-only">작업</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {shown.map((u) => {
+                const lastAdmin = isLastActiveAdmin(users, u.id);
+                const superLocked = !!u.isSuperAdmin && !me.isSuperAdmin;
+                const email = u.email ?? 'Kakao · 이메일 미제공';
+                const access =
+                  u.approvalStatus === 'REJECTED'
+                    ? `거절 사유(내부): ${u.rejectedReason ?? '-'} · ${u.rejectedAt?.slice(0, 10) ?? ''} · 거절 후 90일 경과 시 자동 삭제`
+                    : u.approvalStatus === 'PENDING'
+                      ? ''
+                      : accessLabel(u);
+                const items: RowMenuItem[] =
+                  u.approvalStatus === 'PENDING'
+                    ? [
+                        { testId: `approve-${u.id}`, label: '승인', onSelect: () => setDialog({ kind: 'approve', user: u }) },
+                        { testId: `reject-${u.id}`, label: '거절', danger: true, onSelect: () => setDialog({ kind: 'reject', user: u }) },
+                      ]
+                    : u.approvalStatus === 'APPROVED'
+                      ? [
+                          {
+                            testId: `edit-${u.id}`,
+                            label: '역할·지점 수정',
+                            disabled: superLocked,
+                            title: superLocked ? SUPER_ADMIN_ONLY_MESSAGE : undefined,
+                            onSelect: () => setDialog({ kind: 'edit', user: u }),
+                          },
+                          {
+                            testId: `disable-${u.id}`,
+                            label: '비활성화',
+                            danger: true,
+                            disabled: lastAdmin || superLocked,
+                            title: superLocked ? SUPER_ADMIN_ONLY_MESSAGE : lastAdmin ? LAST_ADMIN_MESSAGE : undefined,
+                            onSelect: () => setDialog({ kind: 'disable', user: u }),
+                          },
+                        ]
+                      : u.approvalStatus === 'DISABLED'
+                        ? [{ testId: `enable-${u.id}`, label: '재활성화', onSelect: () => setDialog({ kind: 'enable', user: u }) }]
+                        : [
+                            { testId: `reopen-${u.id}`, label: '재심사', onSelect: () => setDialog({ kind: 'reopen', user: u }) },
+                            { testId: `approve-${u.id}`, label: '직접 승인', onSelect: () => setDialog({ kind: 'approve', user: u }) },
+                          ];
+                return (
+                  <tr key={u.id} data-testid={`user-row-${u.id}`} className="h-11 hover:bg-stone-50/60">
+                    <td className="truncate px-3 font-bold text-stone-900" title={u.name}>
+                      {u.name}
+                      {u.id === me.id && <span className="ml-1 text-[10px] font-normal text-stone-400">(나)</span>}
+                    </td>
+                    <td className="truncate px-3 text-stone-500" title={email}>
+                      {email}
+                    </td>
+                    <td className="px-3">
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE[u.approvalStatus]}`}>{u.approvalStatus}</span>
+                    </td>
+                    <td className="truncate px-3">
+                      {u.approvalStatus !== 'PENDING' && (
+                        <span
+                          data-testid={`user-role-${u.id}`}
+                          title={`${u.isSuperAdmin ? 'SUPER ADMIN' : u.role} · ${roleLabel(u.role, u.isSuperAdmin)}`}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${roleBadgeClass(u)}`}
+                        >
+                          {roleLabel(u.role, u.isSuperAdmin)}
+                          <span className="sr-only"> ({u.isSuperAdmin ? 'SUPER ADMIN' : u.role})</span>
+                        </span>
+                      )}
+                      {lastAdmin && (
+                        <span className="ml-1 text-[10px] font-semibold text-amber-700" title={LAST_ADMIN_MESSAGE}>
+                          마지막 ADMIN<span className="sr-only"> — {LAST_ADMIN_MESSAGE}</span>
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={`truncate px-3 ${u.approvalStatus === 'REJECTED' ? 'text-stone-600' : 'text-stone-500'}`}
+                      title={access || undefined}
+                      data-testid={u.approvalStatus === 'APPROVED' || u.approvalStatus === 'DISABLED' ? `user-access-${u.id}` : undefined}
+                    >
+                      {access || <span className="text-stone-300">-</span>}
+                    </td>
+                    <td className="px-3 whitespace-nowrap text-stone-400">{u.createdAt?.slice(0, 10) ?? '-'}</td>
+                    {/* ⋮ stays in view while the table scrolls sideways on phones */}
+                    <td className="sticky right-0 bg-white px-2 text-right">
+                      <RowMenu testId={`user-actions-${u.id}`} items={items} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {dialog?.kind === 'approve' && (
         <AccessDialog
@@ -301,38 +320,112 @@ const REASON_DIALOGS = {
   },
 } as const;
 
-function ActionButton({
-  children,
-  onClick,
-  testId,
-  tone = 'default',
-  disabled,
-  title,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  testId: string;
-  tone?: 'default' | 'primary' | 'danger';
-  disabled?: boolean;
-  title?: string;
-}) {
-  const cls =
-    tone === 'primary'
-      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-      : tone === 'danger'
-        ? 'border border-rose-200 text-rose-700 hover:bg-rose-50'
-        : 'border border-stone-300 text-stone-700 hover:bg-stone-50';
+/**
+ * Role badges: neutral and distinct from each other, never sand (selected states only) or wine (key actions only).
+ * 슈퍼관리자 slate, ADMIN stone, MANAGER/VIEWER plain outline.
+ */
+function roleBadgeClass(u: AdminUser) {
+  if (u.isSuperAdmin) return 'bg-slate-200 text-slate-700';
+  if (u.role === 'ADMIN') return 'bg-stone-100 text-stone-700';
+  return 'border border-stone-300 bg-white text-stone-600';
+}
+
+type RowMenuItem = { testId: string; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; title?: string };
+
+/** ⋮ row actions: opens under the button (fixed, so the scrolling table never clips it); ↑/↓, Esc, outside click. */
+function RowMenu({ testId, items }: { testId: string; items: RowMenuItem[] }) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const close = (refocus = false) => {
+    setPos(null);
+    if (refocus) btnRef.current?.focus();
+  };
+  const menuRef = useDialogLayer(pos !== null, () => close(true), { trap: false });
+  const open = pos !== null;
+  useEffect(() => {
+    if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+  }, [open, menuRef]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !btnRef.current?.contains(t)) close();
+    };
+    // Fixed menu: follow the button when the page or the table scrolls; a resize closes it.
+    const follow = () => {
+      const r = btnRef.current?.getBoundingClientRect();
+      if (r) setPos({ top: r.bottom + 4, right: Math.max(8, document.documentElement.clientWidth - r.right) });
+    };
+    const onResize = () => close();
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', follow, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', follow, true);
+    };
+  }, [open, menuRef]);
+  function onKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const list = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')];
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
+  }
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      data-testid={testId}
-      className={`rounded-lg px-2.5 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${cls}`}
-    >
-      {children}
-    </button>
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        data-testid={testId}
+        aria-label="사용자 작업"
+        title="사용자 작업"
+        aria-haspopup="menu"
+        aria-expanded={pos !== null}
+        aria-controls={pos ? menuId : undefined}
+        onClick={(e) => {
+          if (pos) return close();
+          const r = e.currentTarget.getBoundingClientRect();
+          setPos({ top: r.bottom + 4, right: Math.max(8, document.documentElement.clientWidth - r.right) });
+        }}
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+      >
+        <EllipsisVertical className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {pos && (
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="menu"
+          aria-label="사용자 작업"
+          onKeyDown={onKey}
+          style={{ top: pos.top, right: pos.right }}
+          className="fixed z-50 min-w-36 rounded-xl border border-[#E7E2DA] bg-white py-1 text-left shadow-xl"
+        >
+          {items.map((it) => (
+            <button
+              key={it.testId}
+              type="button"
+              role="menuitem"
+              data-testid={it.testId}
+              disabled={it.disabled}
+              title={it.title}
+              onClick={() => {
+                close();
+                it.onSelect();
+              }}
+              className={`block w-full px-3 py-2 text-left text-xs font-semibold whitespace-nowrap focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
+                it.danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-stone-700 hover:bg-stone-50 focus:bg-stone-50'
+              }`}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -482,7 +575,7 @@ function AccessDialog({
               <label
                 key={r}
                 className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 ${
-                  current === r ? 'border-[#8B2635] bg-[#8B2635]/5' : 'border-stone-200'
+                  current === r ? 'border-(--select-fg)/40 bg-(--select-bg)' : 'border-stone-200'
                 } ${locked ? 'cursor-not-allowed opacity-40' : ''}`}
               >
                 <input
@@ -499,7 +592,7 @@ function AccessDialog({
                     )
                   }
                   data-testid={`role-${r}`}
-                  className="accent-[#8B2635]"
+                  className="accent-(--select-fg)"
                 />
                 <span className="font-semibold">{r === 'SUPER_ADMIN' ? 'SUPER ADMIN' : r}</span>
                 <span className="text-stone-500">{r === 'SUPER_ADMIN' ? SUPER_ADMIN_LABEL : ROLE_LABEL[r]}</span>
@@ -524,7 +617,7 @@ function AccessDialog({
                 checked={access.allBranches}
                 onChange={(e) => set({ allBranches: e.target.checked })}
                 data-testid="all-branches-checkbox"
-                className="h-4 w-4 accent-[#8B2635]"
+                className="h-4 w-4 accent-(--select-fg)"
               />
               <span className="font-semibold">전체 지점</span>
               <span className="text-[11px] text-stone-400">(현재 등록된 모든 지점 — 이후 신설 지점은 자동 포함되지 않음)</span>
