@@ -89,6 +89,58 @@ test('edit form: slot dropdown with remaining seats, full slot only with overboo
   expect(patchBody).toMatchObject({ slotTime: '17:00', guestName: 'Jane Smith', allowOverbooking: true, reason: '단골 요청' });
 });
 
+test('edit form: raising 8 or fewer guests to 9+ explains the automatic payment request mail', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T03:00:00.000Z'));
+  await mockConsoleApi(page, { authed: true });
+  await page.goto(`/reservations/${RES_1}`);
+  await page.getByTestId('open-edit-btn').click();
+  const note = page.getByTestId('edit-deposit-request-note');
+  await expect(note).toHaveCount(0);
+  await page.getByTestId('edit-pax').fill('9');
+  await expect(note).toContainText('1시간 안에 결제하지 않으면 예약이 자동 취소됩니다');
+  await expect(note).toContainText('직원 연락 필요');
+  await expect(page.getByTestId('edit-deposit-too-late')).toHaveCount(0);
+  await expect(page.getByTestId('save-edit-btn')).toBeEnabled();
+  await page.getByTestId('edit-pax').fill('8');
+  await expect(note).toHaveCount(0);
+});
+
+// Mock visit 2026-12-24 18:00 KST (09:00Z); now is 1.5 hours before.
+const LESS_THAN_2H = new Date('2026-12-24T07:30:00.000Z');
+
+test('9+ within 2 hours of the visit: create and edit-to-9+ blocked with a reason; 8 guests allowed', async ({ page }) => {
+  await page.clock.setFixedTime(LESS_THAN_2H);
+  await mockConsoleApi(page, { authed: true });
+  await mockSlots(page);
+  await page.goto(`/reservations/${RES_1}`);
+  await page.getByTestId('open-edit-btn').click();
+  const save = page.getByTestId('save-edit-btn');
+  await page.getByTestId('edit-pax').fill('9');
+  await expect(page.getByTestId('edit-deposit-too-late')).toContainText('방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나 9인 이상으로 늘릴 수 없습니다.');
+  await expect(page.getByTestId('edit-deposit-request-note')).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await page.getByTestId('edit-pax').fill('8');
+  await expect(page.getByTestId('edit-deposit-too-late')).toHaveCount(0);
+  await expect(save).toBeEnabled();
+
+  await page.goto('/reservations');
+  await page.getByTestId('open-create-btn').click();
+  const submit = page.getByTestId('submit-create-btn');
+  await chooseOption(page.getByTestId('create-branch-select'), BRANCH_1);
+  await page.getByTestId('create-date').fill('2026-12-24');
+  await chooseOption(page.getByTestId('create-slot-select'), '18:00');
+  await page.getByTestId('create-guest-name').fill('Jane Smith');
+  await page.getByTestId('create-guest-email').fill('jane@gmail.com');
+  await chooseOption(page.getByTestId('create-phone-country'), 'KR');
+  await page.getByTestId('create-guest-phone').fill('010-1234-5678');
+  await page.getByTestId('create-pax').fill('9');
+  await expect(page.getByTestId('create-deposit-too-late')).toContainText('방문 2시간 전부터는');
+  await expect(submit).toBeDisabled();
+  await page.getByTestId('create-pax').fill('8');
+  await expect(page.getByTestId('create-deposit-too-late')).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+});
+
 test('manual template mail: system resend or active template, alt branch required', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await page.route('**/api/v1/admin/mail-templates', (route) =>
@@ -233,6 +285,7 @@ test('create modal: no defaults, gated submit, slot dropdown, booking-style emai
   await page.getByTestId('open-create-btn').click();
   const modal = page.getByTestId('create-reservation-modal');
   await expect(modal).toContainText('예약금이 적용되지 않습니다');
+  await expect(modal).toContainText('9인 이상은 예약금 결제 대기 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다');
   const submit = page.getByTestId('submit-create-btn');
   // No defaults: branch "선택 없음", empty date/pax/phone, time waits for branch + date.
   await expect(page.getByTestId('create-branch-select')).toHaveText('선택 없음');

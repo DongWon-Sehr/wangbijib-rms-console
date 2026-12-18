@@ -22,7 +22,13 @@ import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
-import { isNoShowWindowOpen, requiresReauthorization, type DepositAction } from './deposit';
+import {
+  DEPOSIT_TOO_LATE_MESSAGE,
+  depositRequestTooLate,
+  isNoShowWindowOpen,
+  requiresReauthorization,
+  type DepositAction,
+} from './deposit';
 import {
   DANGER_BTN,
   DangerGroupHeading,
@@ -225,6 +231,9 @@ export function ReservationDrawer({
   const transferNeedsReauth =
     !!d && depositHeld && transferDate !== d.reservedDate && requiresReauthorization(transferDate, d.depositExpiresAt);
   const noShowOpen = d ? isNoShowWindowOpen(d.reservedDate, d.slotTime) : false;
+  // Raising 8 or fewer to 9+ starts the deposit request (owner decision 2026.12.18).
+  const editStartsDeposit = !!d && pax >= 9 && d.pax <= 8;
+  const editDepositTooLate = editStartsDeposit && depositRequestTooLate(reservedDate, slotTime);
   const hasStatusActions =
     !!d &&
     (d.status === 'CONFIRMED' ||
@@ -549,6 +558,7 @@ export function ReservationDrawer({
                         max={100}
                         value={pax}
                         onChange={(e) => setPax(Number(e.target.value))}
+                        data-testid="edit-pax"
                         className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
                         required
                       />
@@ -564,6 +574,17 @@ export function ReservationDrawer({
                       />
                     </label>
                   </div>
+                  {editDepositTooLate ? (
+                    <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="edit-deposit-too-late">
+                      {DEPOSIT_TOO_LATE_MESSAGE}
+                    </p>
+                  ) : (
+                    editStartsDeposit && (
+                      <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="edit-deposit-request-note">
+                        9인 이상으로 저장하면 예약금 결제 대기로 바뀌며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요(예: [카톡 전송]).
+                      </p>
+                    )
+                  )}
                   <label className="block space-y-1">
                     <span className="font-semibold text-stone-700">고객명</span>
                     <input
@@ -628,7 +649,7 @@ export function ReservationDrawer({
                     </button>
                     <button
                       type="submit"
-                      disabled={updateMut.isPending || editNeedsReauth || Boolean(nameError)}
+                      disabled={updateMut.isPending || editNeedsReauth || Boolean(nameError) || editDepositTooLate}
                       data-testid="save-edit-btn"
                       className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
                     >

@@ -48,7 +48,8 @@ const ERROR_MESSAGES_KO: Record<string, string> = {
   // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제
   LEGACY_REFUND_NOT_ALLOWED: '환불이 필요한(승인) 상태의 이전 사이트 예약금이 아니어서 환불 완료로 처리할 수 없습니다. 최신 상태를 확인하세요.',
   LEGACY_REFUND_MANUAL: '이전 사이트(Squarespace) 예약금은 결제사로 환불할 수 없습니다. Squarespace에서 환불한 뒤 [환불 완료 처리]로 기록하세요.',
-  LEGACY_PAID_NOT_ALLOWED: '예약금 결제 대기(레거시 대기) 중인 확정 예약이 아니어서 Squarespace 결제로 기록할 수 없습니다. 최신 상태를 확인하세요.',
+  DEPOSIT_REQUEST_TOO_LATE: '방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나 9인 이상으로 늘릴 수 없습니다.',
+  LEGACY_PAID_NOT_ALLOWED: '예약금 결제 대기 중인 이관 확정 예약이 아니어서 Squarespace 결제로 기록할 수 없습니다. 최신 상태를 확인하세요.',
   LEGACY_PAID_CHECKOUT_ACTIVE: '고객이 새 사이트에서 결제를 진행 중이거나 카드가 등록되어 있습니다. 결제 진행 상태를 먼저 확인하세요.',
 };
 
