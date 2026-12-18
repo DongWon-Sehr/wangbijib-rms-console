@@ -57,7 +57,7 @@ export function StatusPage({
         <img src="/brand/wangbijib-logo.png" alt="왕비집" className="mx-auto h-16 w-auto" />
         <div className="mt-6 flex items-center justify-center gap-3">
           <span className={`inline-flex h-12 w-12 items-center justify-center rounded-full ${v.ring}`}>{v.icon}</span>
-          {v.code && <span className="font-mono text-4xl font-bold tracking-tight text-[#8B2635]/25">{v.code}</span>}
+          {v.code && <span className="font-mono text-4xl font-bold tracking-tight text-stone-300">{v.code}</span>}
         </div>
         <h1 className="mt-5 text-lg font-bold text-stone-900">{title ?? text.title}</h1>
         <p className="mt-2 text-sm leading-relaxed text-stone-600">{body ?? text.body}</p>

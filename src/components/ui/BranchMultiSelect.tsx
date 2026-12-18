@@ -115,7 +115,7 @@ export function MultiSelect({
         }}
         aria-expanded={open}
         data-testid={`${testId}-trigger`}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 text-left text-xs font-medium text-stone-800 outline-none transition hover:border-stone-300 focus:border-[#8B2635]"
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 text-left text-xs font-medium text-stone-800 outline-none transition hover:border-stone-300 focus:border-stone-500"
       >
         <span className="inline-flex min-w-0 items-center gap-1.5">
           {icon}
@@ -155,7 +155,7 @@ export function MultiSelect({
                 placeholder={searchPlaceholder}
                 data-testid={`${testId}-search`}
                 autoFocus
-                className="h-8 w-full rounded-lg border border-stone-200 pr-2.5 pl-8 text-xs outline-none focus:border-[#8B2635]"
+                className="h-8 w-full rounded-lg border border-stone-200 pr-2.5 pl-8 text-xs outline-none focus:border-stone-500"
               />
             </div>
           )}
@@ -165,7 +165,7 @@ export function MultiSelect({
             <button
               type="button"
               onClick={() => onChange(allSelected ? [] : options.map((o) => o.value))}
-              className="font-semibold text-[#8B2635] hover:underline"
+              className="font-semibold text-stone-700 hover:underline"
             >
               {allSelected ? '전체 선택 해제' : '전체 선택'}
             </button>
@@ -183,7 +183,7 @@ export function MultiSelect({
                       checked={selectedSet.has(o.value)}
                       onChange={() => toggle(o.value)}
                       data-testid={o.testId}
-                      className="h-3.5 w-3.5 accent-[#8B2635]"
+                      className="h-3.5 w-3.5 accent-(--select-fg)"
                     />
                     <span className="truncate font-medium text-stone-800">{renderOption ? renderOption(o) : o.label}</span>
                   </label>

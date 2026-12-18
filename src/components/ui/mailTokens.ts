@@ -2,7 +2,7 @@
 
 const TOKEN = /\[\[([A-Za-z0-9_]+)\]\]/g;
 const BADGE_CLASS =
-  'mx-0.5 inline-block rounded bg-[#8B2635]/10 px-1.5 py-px align-baseline font-mono text-[11px] font-semibold text-[#8B2635]';
+  'mx-0.5 inline-block rounded bg-slate-100 text-slate-700 px-1.5 py-px align-baseline font-mono text-[11px] font-semibold';
 // Marks a title we added to a conditional row so it is stripped again on the way out.
 const HINT = 'data-if-hint';
 

@@ -182,7 +182,7 @@ export function Select({
             openList();
           }
         }}
-        className={`flex items-center justify-between gap-2 border text-left text-xs font-medium text-stone-800 outline-none transition hover:border-stone-300 focus:border-[#8B2635] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`flex items-center justify-between gap-2 border text-left text-xs font-medium text-stone-800 outline-none transition hover:border-stone-300 focus:border-stone-500 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       >
         <span className={`min-w-0 truncate ${selected ? '' : 'text-stone-400'}`}>
           {selected ? (renderOption?.(selected) ?? selected.label) : (placeholder ?? '')}
@@ -236,7 +236,7 @@ export function Select({
                 className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 ${
                   o.disabled
                     ? 'cursor-not-allowed text-stone-400'
-                    : `cursor-pointer ${isSelected ? 'font-semibold text-[#8B2635]' : 'text-stone-800'}`
+                    : `cursor-pointer ${isSelected ? 'font-semibold bg-(--select-bg) text-(--select-fg)' : 'text-stone-800'}`
                 } ${i === active ? 'bg-stone-100' : ''}`}
               >
                 <span className="min-w-0 truncate">{renderOption?.(o) ?? o.label}</span>

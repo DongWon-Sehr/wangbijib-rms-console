@@ -72,7 +72,7 @@ const viewPresetsFor = (today: string) =>
 type ViewPreset = keyof ReturnType<typeof viewPresetsFor>;
 
 const presetButtonClass = (active: boolean) =>
-  `rounded-md px-1.5 py-1 text-[11px] font-semibold ${active ? 'bg-[#8B2635] text-white' : 'text-stone-600 hover:bg-stone-100'}`;
+  `rounded-md px-1.5 py-1 text-[11px] font-semibold ${active ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600 hover:bg-stone-100'}`;
 
 export function ReservationsPage({ me }: { me: AdminMe }) {
   const can = useCan(me);
@@ -239,7 +239,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="고객명, 이메일, 메모, 예약ID 검색..."
             data-testid="search-input"
-            className="h-10 w-full rounded-xl border border-stone-200 pr-3 pl-9 text-xs outline-none focus:border-[#8B2635]"
+            className="h-10 w-full rounded-xl border border-stone-200 pr-3 pl-9 text-xs outline-none focus:border-stone-500"
           />
         </div>
 
@@ -401,7 +401,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         <label
           className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
             unreadOnly
-              ? 'border-[#8B2635] bg-[#8B2635]/10 text-[#8B2635]'
+              ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)'
               : 'border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100'
           }`}
         >
@@ -410,7 +410,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             checked={unreadOnly}
             onChange={(e) => setParams({ unreadOnly: e.target.checked })}
             data-testid="unread-only-checkbox"
-            className="h-3.5 w-3.5 accent-[#8B2635]"
+            className="h-3.5 w-3.5 accent-(--select-fg)"
           />
           안 읽음
         </label>
@@ -428,7 +428,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             </button>
           )}
           <span className="text-xs font-bold text-stone-700" data-testid="list-total">
-            총 <span className="text-[#8B2635]">{meta?.total ?? 0}</span> 건
+            총 <span className="text-stone-900">{meta?.total ?? 0}</span> 건
           </span>
           <Select
             value={String(pageSize)}
