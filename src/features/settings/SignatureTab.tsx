@@ -6,7 +6,6 @@ import type { AdminMe } from '../../api/queries';
 import type { RichHtmlEditorHandle } from '../../components/ui/RichHtmlEditor';
 import { Spinner } from '../../components/ui/Spinner';
 import { apiJson } from './api';
-import { TEMPLATE_VARIABLES } from './MailTemplatesTab';
 
 const RichHtmlEditor = lazy(() => import('../../components/ui/RichHtmlEditor').then((m) => ({ default: m.RichHtmlEditor })));
 
@@ -16,9 +15,6 @@ export interface MailSignature {
   updatedAt: string | null;
 }
 const KEY = ['admin', 'ops', 'mail-signature'];
-// The API inlines the signature before variables render, so any per-mail variable works in it
-// (not the server-computed paragraphs, and not [[signature]] itself).
-const SIGNATURE_VARS = TEMPLATE_VARIABLES.filter((g) => g.group !== '계산 문단' && g.group !== '서명').flatMap((g) => g.vars);
 
 // The API stores its own asset images as relative `/api/v1/assets/...` (it makes them absolute per environment when
 // sending). The console runs on another origin, so show them from the API host and store them relative again.
@@ -77,24 +73,6 @@ export function SignatureTab({ me, onDirtyChange, onResult }: Props) {
             씁니다.{!canEdit && ' (읽기 전용 — ADMIN 만 수정)'}
           </p>
         </div>
-        {canEdit && (
-          <div className="flex flex-wrap gap-1" aria-label="서명 변수">
-            {SIGNATURE_VARS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                title={label}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => editorRef.current?.insertVariable(key)}
-                data-testid={`signature-var-${key}`}
-                className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[11px] text-stone-700 hover:bg-white"
-              >
-                {/* English key; Korean only on hover (mail template convention). */}
-                {key}
-              </button>
-            ))}
-          </div>
-        )}
         <Suspense fallback={<Spinner label="편집기를 불러오는 중..." className="rounded-lg border border-stone-200 py-10" />}>
           <RichHtmlEditor ref={editorRef} readOnly={!canEdit} value={value} onChange={setDraft} placeholder="서명을 입력하세요." />
         </Suspense>

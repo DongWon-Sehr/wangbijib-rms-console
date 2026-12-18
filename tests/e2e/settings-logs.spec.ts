@@ -1532,7 +1532,7 @@ test('booking policy layout: 2 per row in owner order, units beside the input, P
   }
 });
 
-test('서명 관리: submenu after 메일 템플릿, editor + live preview, variable chips, PUT on save; mail templates offer [[signature]]', async ({ page }) => {
+test('서명 관리: submenu after 메일 템플릿, editor + live preview, no variable chips, PUT on save; mail templates offer [[signature]]', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
   let signature = { bodyHtml: '<p>Wangbijib</p><img src="/api/v1/assets/brand/signature-logo.png" alt="logo">', updatedAt: null as string | null };
@@ -1566,9 +1566,7 @@ test('서명 관리: submenu after 메일 템플릿, editor + live preview, vari
   await expect(save).toBeDisabled();
   await expect(save).toHaveClass(/bg-\[#8B2635\]/); // the page's key action
   await expect(page.frameLocator('[data-testid="signature-preview-frame"]').getByText('Wangbijib')).toBeVisible();
-  await expect(page.getByTestId('signature-var-branch_name_en')).toHaveAttribute('title', '지점명(영문)');
-  await expect(page.getByTestId('signature-var-signature')).toHaveCount(0);
-  await expect(page.getByTestId('signature-var-change_summary')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="signature-var-"]')).toHaveCount(0); // no variable insertion in the signature (1.2.1)
   // API asset images display from the API host (the console is another origin; CSP img-src allows the API hosts).
   await expect(page.frameLocator('[data-testid="signature-preview-frame"]').locator('img')).toHaveAttribute('src', /^https?:\/\/[^/]+\/api\/v1\/assets\/brand\/signature-logo\.png$/);
   await editorBody(page).getByText('Wangbijib').click();

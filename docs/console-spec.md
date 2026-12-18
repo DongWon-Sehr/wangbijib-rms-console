@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.102
-**최근작성일:** 2026.12.18 15:40:11
+**버전:** Draft 0.103
+**최근작성일:** 2026.12.18 16:12:00
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -484,8 +484,8 @@
 #### 탭 3-1. 서명 관리 (`/settings/signature`, `SignatureTab`, v1.2.0 · API 1.4.0)
 
 - **목적 (2026.12.18 사장님 결정):** 메일 맨 아래 서명을 템플릿마다 복사해 두지 않고 한 곳에서 관리한다. 모든 메일 템플릿(수동·자동)은 본문에 `[[signature]]` 변수를 넣으면 발송·미리보기 때 이 서명으로 바뀐다(본문 전용 — 제목에서는 빈 값).
-- **보기·권한:** `시스템 설정` 하위 메뉴 `메일 템플릿 관리` 바로 다음. 메뉴는 모든 역할에 보이고(자동 발송 메일 템플릿과 같은 방식), 수정은 `ADMIN` 만 한다(서명은 자동 발송 메일에도 들어가므로 API `PUT` 이 `ADMIN` 전용). `MANAGER`·`VIEWER` 에게는 `(읽기 전용 — ADMIN 만 수정)` 안내와 함께 편집기를 잠그고 `[저장]`·변수 칩을 숨긴다.
-- **화면:** 왼쪽 편집 카드(메일 템플릿과 같은 `RichHtmlEditor`, 서버가 저장 시 템플릿과 같은 허용 목록으로 정리) + 오른쪽 실시간 미리보기(편집 중인 HTML 을 빈 `sandbox` `iframe` 에 그대로 표시). 편집기 위에는 서명에 넣을 수 있는 변수 칩(영문 키, 한국어는 툴팁 — 메일 템플릿 규칙과 같음; 서명은 변수 치환 전에 본문에 끼워지므로 템플릿의 메일별 변수를 모두 쓸 수 있고, 계산 문단·`signature` 자신은 제외). `[저장]`(와인, 이 화면의 핵심 액션)은 바뀐 것이 있을 때만 켜지고 `되돌리기` 가 함께 보인다. 미저장 변경은 `signature` 키로 미저장 배너·이탈 확인에 잡힌다.
+- **보기·권한:** `시스템 설정` 하위 메뉴 `메일 템플릿 관리` 바로 다음. 메뉴는 모든 역할에 보이고(자동 발송 메일 템플릿과 같은 방식), 수정은 `ADMIN` 만 한다(서명은 자동 발송 메일에도 들어가므로 API `PUT` 이 `ADMIN` 전용). `MANAGER`·`VIEWER` 에게는 `(읽기 전용 — ADMIN 만 수정)` 안내와 함께 편집기를 잠그고 `[저장]` 을 숨긴다.
+- **화면:** 왼쪽 편집 카드(메일 템플릿과 같은 `RichHtmlEditor`, 서버가 저장 시 템플릿과 같은 허용 목록으로 정리) + 오른쪽 실시간 미리보기(편집 중인 HTML 을 빈 `sandbox` `iframe` 에 그대로 표시). 변수 삽입 칩은 두지 않는다(v1.2.1, 2026.12.18 사장님 결정 — 서명에는 변수를 쓰지 않음, 기본 서명에도 `[[…]]` 변수가 없음). `[저장]`(와인, 이 화면의 핵심 액션)은 바뀐 것이 있을 때만 켜지고 `되돌리기` 가 함께 보인다. 미저장 변경은 `signature` 키로 미저장 배너·이탈 확인에 잡힌다.
 - **연동 API:** `GET /admin/mail-signature`(`VIEWER+`, `{ bodyHtml, updatedAt }`, 없으면 `bodyHtml: ""`), `PUT /admin/mail-signature`(`ADMIN`, `{ bodyHtml }` 0~100,000자, 정리된 HTML 을 같은 모양으로 반환).
 - **로고 이미지 주소:** 저장된 서명의 API 에셋 이미지는 상대 주소(`src="/api/v1/assets/brand/wangbijib-signature-logo.jpg"`)다. 콘솔은 API 와 다른 출처라 그대로 두면 콘솔 주소로 풀려 깨지므로, 편집기·미리보기에서만 API 출처(`VITE_API_BASE_URL` 의 origin)를 붙여 보여 주고 저장할 때 다시 상대 주소로 되돌린다(API 가 발송 시 환경별 절대 주소로 바꾼다).
 - **엑박 원인 (2026.12.18 확인):** 예전 `지점 변경 문의` 템플릿 서명 로고는 Gmail 서명 이미지 주소(`ci3.googleusercontent.com/mail-sig/…`)였고, 콘솔 CSP `img-src` 가 API 호스트만 허용해 미리보기(같은 CSP 를 따르는 `srcDoc` `iframe`)와 편집기에서 막혔다. 실제 메일 클라이언트에는 CSP 가 없어 보였다. 로고를 API 에셋으로 옮겨 해결했으며 CSP 는 바꾸지 않았다(`img-src` 에 `api`·`dev-api` 호스트가 이미 있음, 로컬 vite 서버는 CSP 헤더가 없어 `localhost:3000` 도 보임).
