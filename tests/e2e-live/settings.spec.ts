@@ -123,10 +123,10 @@ test('telegram channels: saving HQ hides the ADMIN banner; restore to empty', as
   const before = await json<Array<{ code: string; chatId: string | null }>>(await req.get('admin/telegram-channels'));
   try {
     await page.goto('/settings?tab=telegram');
-    const hq = page.locator('form').filter({ hasText: '본사 예약 (HQ)' });
+    const hq = page.locator('form').filter({ hasText: '통합 예약알림' });
     await hq.locator('input[name="chatId"]').fill('-1009999999999');
     await hq.getByRole('button', { name: '저장' }).click();
-    await expect(page.getByText('HQ 텔레그램 채널을 저장했습니다.')).toBeVisible();
+    await expect(page.getByText('통합 예약알림 텔레그램 채널을 저장했습니다.')).toBeVisible();
     await page.goto('/reservations');
     await expect(page.getByTestId('telegram-missing-banner')).toBeHidden();
   } finally {

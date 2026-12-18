@@ -622,7 +622,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       {hqChannelMissing && (
         <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-900">
-            <span>텔레그램 채널 미설정 — 본사 예약 채널이 비어 있어 본사 텔레그램 알림이 발송되지 않습니다</span>
+            <span>텔레그램 채널 미설정 — 통합 예약알림 채널이 비어 있어 통합 예약알림 텔레그램이 발송되지 않습니다</span>
             <Link to="/settings?tab=telegram" className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold">
               설정으로 이동
             </Link>

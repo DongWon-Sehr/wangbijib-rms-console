@@ -66,14 +66,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_DEPLOY_CHAT_ID }}
-          ENV_NAME: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+          ENV_NAME: ${{ github.ref_name == 'main' && 'PROD' || 'DEV' }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then echo "telegram secrets not set: skip"; exit 0; fi
-          if [ "$DEPLOY_RESULT" = success ]; then icon="✅"; summary="배포 성공"
-          else icon="❌"; summary="배포 실패"; fi
+          if [ "$DEPLOY_RESULT" = success ]; then icon="✅"; summary="성공"
+          else icon="❌"; summary="실패"; fi
           # Title line: PR title + "(#N)" with only "#N" linked of the pushed (squash-merged) commit.
           # No PR (workflow_dispatch / direct push): commit subject, linked only if it ends with "(#N)".
           # Untrusted text stays in variables (never in shell code) and is HTML-escaped below.
@@ -88,7 +88,7 @@ jobs:
           title=$(printf '%s' "$title" | sed 's/ *(#[0-9][0-9]*) *$//; s/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
           link=""
           if [ -n "$pr" ]; then link=" (<a href=\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$pr\">#$pr</a>)"; fi
-          text=$(printf '[Github] %s Console %s %s\n%s%s\n실행자: %s · <code>%s</code>\n<a href="%s">실행 로그 보기</a>' \
-            "$icon" "$ENV_NAME" "$summary" "$title" "$link" "$GITHUB_ACTOR" "${GITHUB_SHA::7}" "$RUN_URL")
+          text=$(printf '[%s] %s [배포] 콘솔 - %s\n%s%s\n실행자: %s · <code>%s</code>\n<a href="%s">실행 로그 보기</a>' \
+            "$ENV_NAME" "$icon" "$summary" "$title" "$link" "$GITHUB_ACTOR" "${GITHUB_SHA::7}" "$RUN_URL")
           curl -fsS -o /dev/null "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${text}" --data "parse_mode=HTML" --data "disable_web_page_preview=true"
