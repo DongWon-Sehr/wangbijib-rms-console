@@ -1348,8 +1348,6 @@ export interface paths {
                                     /** @enum {string} */
                                     paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
                                     /** @enum {string} */
-                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
-                                    /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
                                     attempts: number;
                                     nextAttemptAt: string;
@@ -1574,8 +1572,6 @@ export interface paths {
                                     /** @enum {string} */
                                     paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
                                     /** @enum {string} */
-                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
-                                    /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
                                     attempts: number;
                                     nextAttemptAt: string;
@@ -1744,8 +1740,6 @@ export interface paths {
                                     paymentId: string | null;
                                     /** @enum {string} */
                                     paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
-                                    /** @enum {string} */
-                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
                                     attempts: number;
@@ -1987,8 +1981,6 @@ export interface paths {
                                     /** @enum {string} */
                                     paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
                                     /** @enum {string} */
-                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
-                                    /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
                                     attempts: number;
                                     nextAttemptAt: string;
@@ -2141,8 +2133,6 @@ export interface paths {
                                     paymentId: string | null;
                                     /** @enum {string} */
                                     paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
-                                    /** @enum {string} */
-                                    jobType: "PAYPAL_VOID" | "PAYPAL_CAPTURE" | "PAYPAL_REFUND";
                                     /** @enum {string} */
                                     status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
                                     attempts: number;
@@ -2742,65 +2732,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/reservations/{code}/paypal/authorize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Deprecated alias of POST /public/reservations/:code/payment/authorize (removed in release 2)
-         * @deprecated
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    code: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        orderId: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                reservationCode: string;
-                                /** @enum {string} */
-                                status: "CONFIRMED";
-                                /** @enum {string} */
-                                depositStatus: "AUTHORIZED" | "CARD_SAVED";
-                                totalAuthorizedAmountUsd: number;
-                                depositExpiresAt: string | null;
-                                depositHoldAt: string | null;
-                                manageToken: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public/manage/{token}/payment/authorize-additional": {
         parameters: {
             query?: never;
@@ -2811,65 +2742,6 @@ export interface paths {
         get?: never;
         put?: never;
         /** Authorize replacement deposit order for pax increase or date extension */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    token: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        orderId: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: {
-                                reservationCode: string;
-                                status: string;
-                                reservedDate: string;
-                                slotTime: string;
-                                pax: number;
-                                depositStatus: string;
-                                totalAuthorizedAmountUsd: number;
-                                depositExpiresAt: string | null;
-                                depositHoldAt: string | null;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/manage/{token}/paypal/authorize-additional": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Deprecated alias of POST /public/manage/:token/payment/authorize-additional (removed in release 2)
-         * @deprecated
-         */
         post: {
             parameters: {
                 query?: never;
