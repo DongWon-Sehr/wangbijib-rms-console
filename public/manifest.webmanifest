@@ -1,6 +1,6 @@
 {
   "name": "왕비집 예약관리 콘솔",
-  "short_name": "왕비집 RMS",
+  "short_name": "왕비집 예약관리 콘솔",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
