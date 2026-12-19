@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { clickMy, clickNav } from './layout';
 import pkg from '../../package.json' with { type: 'json' };
-import { mockConsoleApi } from './mock-api';
+import { BRANCH_1, mockConsoleApi } from './mock-api';
 
 test('top bar + left GNB: alerts and My up top, 시스템 설정 right after 로그, sand active item, hover-expand on a collapsed rail, pinned state persists (desktop)', async ({ page, isMobile }) => {
   test.skip(isMobile, 'desktop rail only');
@@ -133,6 +133,8 @@ test('My menu: 내 정보, 계정 설정, red 로그아웃; closes on Esc (focus
   await expect(info).not.toContainText('UI v'); // the version sits by the logo only
   await expect(page.getByTestId('nav-account')).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('test-mode-btn')).toBeFocused(); // super admin only
+  await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('logout-btn')).toBeFocused();
   await expect(page.getByTestId('logout-btn')).toHaveClass(/text-rose-700/);
   await page.screenshot({ path: test.info().outputPath('my-menu.png') });
@@ -153,6 +155,44 @@ test('My menu: 내 정보, 계정 설정, red 로그아웃; closes on Esc (focus
   await page.getByTestId('logout-btn').click();
   await expect(menu).toHaveCount(0);
   await expect(page.getByTestId('logout-confirm-dialog')).toBeVisible();
+});
+
+test('test mode: only a real super admin sees it; the banner shows on every page until 해제', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
+  await page.goto('/reservations');
+  await expect(page.getByTestId('test-mode-banner')).toHaveCount(0);
+  await page.getByTestId('my-menu-btn').click();
+  await page.getByTestId('test-mode-btn').click();
+  const dialog = page.getByTestId('test-mode-dialog');
+  await dialog.getByTestId('test-role-MANAGER').check();
+  await dialog.getByTestId('test-branch-myeongdong-central').check();
+  const put = page.waitForRequest((r) => r.url().includes('/auth/test-mode') && r.method() === 'PUT');
+  await dialog.getByTestId('test-mode-apply-btn').click();
+  expect((await put).postDataJSON()).toEqual({ role: 'MANAGER', branchIds: [BRANCH_1] });
+
+  // Reloaded as a branch manager: banner on every page, My menu still offers test mode.
+  const banner = page.getByTestId('test-mode-banner');
+  await expect(banner).toContainText('테스트 모드: 지점관리자 권한으로 보는 중 (1개 지점)');
+  await expect(banner).not.toHaveCSS('background-color', 'rgb(139, 38, 53)'); // theme colour is for the button only
+  await page.goto('/calendar');
+  await expect(banner).toBeVisible();
+  await page.getByTestId('my-menu-btn').click();
+  await expect(page.getByTestId('my-info')).toContainText('지점관리자 · 1개 지점');
+  await expect(page.getByTestId('test-mode-btn')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('test-mode-off-btn').click();
+  await expect(banner).toHaveCount(0);
+  await page.getByTestId('my-menu-btn').click();
+  await expect(page.getByTestId('my-info')).toContainText('슈퍼관리자 · 2개 지점');
+});
+
+test('test mode: hidden for a plain ADMIN', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  await page.getByTestId('my-menu-btn').click();
+  await expect(page.getByTestId('nav-account')).toBeVisible();
+  await expect(page.getByTestId('test-mode-btn')).toHaveCount(0);
 });
 
 test('mobile: tapping anywhere on the 시스템 설정 row toggles its submenu, even with the desktop rail collapsed', async ({ page, isMobile }) => {
