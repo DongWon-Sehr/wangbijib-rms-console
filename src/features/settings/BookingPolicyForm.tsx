@@ -110,14 +110,7 @@ export function BookingPolicyForm({
                 defaultValue={q.data![f.name]}
                 aria-label={`${f.label}: ${f.prefix} N ${f.suffix}`}
                 aria-describedby={f.name === 'maxAdvanceDays' && paypalOn ? 'booking-policy-paypal-note' : undefined}
-                // Clamp while typing so a value over the PayPal limit can never be entered.
-                onInput={
-                  f.name === 'maxAdvanceDays'
-                    ? (e) => {
-                        if (Number(e.currentTarget.value) > maxDays) e.currentTarget.value = String(maxDays);
-                      }
-                    : undefined
-                }
+                // A value over the limit (PayPal: 21) can be typed; saving is blocked by `max` and the form shakes (motion.ts).
                 className="w-[7ch] rounded-lg border border-stone-200 px-2 py-1.5 text-right"
               />
               <span aria-hidden="true">{f.suffix}</span>
