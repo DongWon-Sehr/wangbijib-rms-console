@@ -19,6 +19,11 @@ export function exitMotion(el: HTMLElement | null) {
     if (motionOff()) return;
     const ghost = el.cloneNode(true) as HTMLElement;
     // cloneNode copies attributes, not what was typed or ticked.
+    // An absolutely placed panel would land elsewhere under <body>: pin the copy where the original is now.
+    const box = getComputedStyle(el).position === 'fixed' ? null : el.getBoundingClientRect();
+    // A menu inside a dialog stacks in the dialog's layer; under <body> its copy needs that layer's z-index to stay on top.
+    let z = 0;
+    for (let n: HTMLElement | null = el; n; n = n.parentElement) z = Math.max(z, Number(getComputedStyle(n).zIndex) || 0);
     const from = el.querySelectorAll<HTMLInputElement>('input, textarea, select');
     ghost.querySelectorAll<HTMLInputElement>('input, textarea, select').forEach((g, i) => {
       g.value = from[i]!.value;
@@ -31,6 +36,18 @@ export function exitMotion(el: HTMLElement | null) {
         n.removeAttribute('id');
         n.removeAttribute('data-testid');
       }
+      if (box) {
+        Object.assign(ghost.style, {
+          position: 'fixed',
+          inset: 'auto',
+          top: `${box.top}px`,
+          left: `${box.left}px`,
+          width: `${box.width}px`,
+          minWidth: `${box.width}px`, // a min-width in % would now resolve against the viewport
+          margin: '0',
+        });
+      }
+      if (z) ghost.style.zIndex = String(z);
       ghost.inert = true;
       ghost.setAttribute('aria-hidden', 'true');
       ghost.classList.add('motion-exit');
@@ -39,6 +56,30 @@ export function exitMotion(el: HTMLElement | null) {
       setTimeout(() => ghost.remove(), 600); // in case animationend never fires
     });
   };
+}
+
+/**
+ * Ref callback for a menu or popover opened from a button (`.motion-menu`): it grows out of the trigger (scale from the
+ * trigger's centre + fade) and, through exitMotion, shrinks back into it on close. The trigger is the element with
+ * `aria-expanded="true"` next to the panel. Measured in the next frame (still before the first paint) so callers that
+ * place the panel in a layout effect are already placed. Stable function: pass it as is, like exitMotion.
+ */
+export function menuMotion(el: HTMLElement | null) {
+  if (!el) return;
+  requestAnimationFrame(() => {
+    if (!el.isConnected) return;
+    const trigger = [...(el.parentElement?.querySelectorAll('[aria-expanded="true"]') ?? [])].find((t) => !el.contains(t));
+    const p = el.getBoundingClientRect();
+    const t = trigger?.getBoundingClientRect();
+    // The copy exitMotion leaves keeps this inline origin, so the close shrinks toward the same point.
+    el.style.transformOrigin = t ? `${t.left + t.width / 2 - p.left}px ${t.top + t.height / 2 - p.top}px` : 'top center';
+    if (motionOff()) return;
+    el.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], {
+      duration: 200,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)', // --ease-out
+    });
+  });
+  return exitMotion(el);
 }
 
 /**

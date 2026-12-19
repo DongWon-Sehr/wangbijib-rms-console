@@ -38,7 +38,8 @@
   }
 }
 
-/* Overlays in: dimmer fades, dialogs/menus pop, the reservation drawer slides from the right. */
+/* Overlays in: dimmer fades, dialogs pop, the reservation drawer slides from the right.
+   Menus/popovers (.motion-menu) grow out of their trigger instead (menuMotion in motion.ts). */
 .motion-backdrop {
   animation: m-fade-in var(--motion-base) var(--ease-out);
 }
@@ -57,16 +58,35 @@
 .motion-exit .motion-pop {
   animation: m-pop-out var(--motion-fast) var(--ease-in) forwards;
 }
+.motion-exit.motion-menu {
+  animation: m-menu-out var(--motion-fast) var(--ease-in) forwards;
+}
 .motion-exit .motion-drawer {
   animation: m-slide-out-right var(--motion-base) var(--ease-in) forwards;
 }
-/* Content that appears: page content, list rows, empty states. --i staggers rows. */
+/* Content that appears: empty states, tooltips. Lists appear whole, never row by row. */
 .motion-fade {
   animation: m-fade-in var(--motion-base) var(--ease-out) backwards;
 }
-.motion-rise {
+/* Toasts rise a little; their copy fades on removal (exitMotion). */
+.motion-toast {
   animation: m-rise-in var(--motion-base) var(--ease-out) backwards;
-  animation-delay: calc(min(var(--i, 0), 10) * 30ms);
+}
+/* Count badges pop when they appear or their number changes (keyed on the number). */
+.motion-badge {
+  animation: m-badge var(--motion-base) var(--ease-out);
+}
+/* Previous results kept while new ones load (keepPreviousData): dimmed only if the wait passes 150ms, back at once. */
+[data-stale] {
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+[data-stale='true'] {
+  opacity: 0.6;
+  transition-delay: 150ms;
+}
+/* Spinners wait 200ms before fading in, so a fast answer never flashes one. */
+[data-testid='spinner'] {
+  animation: m-fade-in var(--motion-fast) var(--ease-out) 200ms backwards;
 }
 /* Notification rows leaving: slide left + fade, then the gap closes (grid row 1fr → 0fr). --i = domino order. */
 /* The child must have no padding or border (0fr cannot shrink them, so the rows below would stop short and jump when
@@ -117,6 +137,12 @@
 }
 @keyframes m-pop-out {
   to { opacity: 0; transform: translateY(4px) scale(0.97); }
+}
+@keyframes m-menu-out {
+  to { opacity: 0; transform: scale(0.9); }
+}
+@keyframes m-badge {
+  from { opacity: 0; transform: scale(0.5); }
 }
 @keyframes m-slide-in-right {
   from { transform: translateX(100%); }

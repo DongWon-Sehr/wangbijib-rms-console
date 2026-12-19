@@ -502,7 +502,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody data-stale={listQuery.isPlaceholderData} className="divide-y divide-stone-100">
             {listQuery.isLoading ? (
               <tr>
                 <td colSpan={12}>

@@ -116,13 +116,57 @@ test('header popovers: dismiss one and clear all, badges and tab title follow', 
 test.describe('with motion on', () => {
   test.beforeEach(({ page }) => page.addInitScript(() => localStorage.removeItem('console-motion')));
 
+  for (const [btnId, panelId] of [
+    ['notification-bell-btn', 'notification-panel'],
+    ['activity-feed-btn', 'activity-panel'],
+    ['my-menu-btn', 'my-menu'],
+  ] as const) {
+    test(`${panelId} grows out of its button, opens already filled, and shrinks back into it`, async ({ page }) => {
+      await mockConsoleApi(page, { authed: true });
+      await mockNotifications(page);
+      await page.goto('/reservations');
+      // Loaded before the click (badge > 0), so the rows are there in the first open frame.
+      if (panelId !== 'my-menu') await expect(page.getByTestId(btnId).locator('span')).toHaveCount(1);
+      await page.waitForTimeout(400);
+      await page.getByTestId(btnId).click();
+      const panel = page.getByTestId(panelId);
+      // In the opening frames: the panel scales up, the rows inside do not move on their own (no row-by-row stagger).
+      await expect.poll(() => panel.evaluate((p) => p.getAnimations().length)).toBe(1);
+      const first = await panel.evaluate((p) => ({
+        rows: p.querySelectorAll('.motion-row').length,
+        own: p.getAnimations().length,
+        inner: p.getAnimations({ subtree: true }).filter((a) => (a.effect as KeyframeEffect).target !== p).length,
+      }));
+      expect(first.own).toBe(1);
+      expect(first.inner).toBe(0);
+      if (panelId !== 'my-menu') expect(first.rows).toBe(2);
+      await page.waitForTimeout(300);
+      // transform-origin = the button's centre in the panel's own coordinates.
+      const o = await panel.evaluate((p, id) => {
+        const b = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+        const r = p.getBoundingClientRect();
+        const [x, y] = getComputedStyle(p).transformOrigin.split(' ').map(parseFloat);
+        return { dx: x! - (b.left + b.width / 2 - r.left), dy: y! - (b.top + b.height / 2 - r.top), y: y! };
+      }, btnId);
+      expect(Math.abs(o.dx)).toBeLessThan(1);
+      expect(Math.abs(o.dy)).toBeLessThan(1);
+      expect(o.y).toBeLessThan(0); // the button sits above the panel
+      // Close: the copy left behind shrinks toward the same point, then removes itself.
+      const origin = await panel.evaluate((p) => p.style.transformOrigin);
+      await page.getByTestId(btnId).click();
+      const ghost = page.locator('body > .motion-exit.motion-menu');
+      expect(await ghost.evaluate((g) => g.style.transformOrigin)).toBe(origin);
+      await expect(ghost).toHaveCount(0);
+    });
+  }
+
   test('dismiss: the row slides out first, then the DELETE is sent and the row is gone', async ({ page }) => {
     await mockConsoleApi(page, { authed: true });
     const calls = await mockNotifications(page);
     await page.goto('/reservations');
     await page.getByTestId('notification-bell-btn').click();
     const bell = page.getByTestId('notification-panel');
-    await expect(bell).toHaveClass(/motion-pop/);
+    await expect(bell).toHaveClass(/motion-menu/);
     await bell.getByRole('button', { name: 'Jane 알림 지우기' }).click();
     // Leaving: the row wrapper animates (slide + fade, then collapse) before the API call.
     await expect(bell.locator('.motion-row.is-leaving')).toHaveCount(1);
@@ -144,7 +188,7 @@ test.describe('with motion on', () => {
     await page.getByTestId('notification-bell-btn').click();
     const bell = page.getByTestId('notification-panel');
     await expect(bell.getByTestId('issue-item')).toHaveCount(2);
-    await page.waitForTimeout(600); // entry stagger done
+    await page.waitForTimeout(300); // panel open motion done
     // Every frame: the next row's top and how many rows are still in the list.
     await page.evaluate(() => {
       const w = window as unknown as { samples: [number, number][] };

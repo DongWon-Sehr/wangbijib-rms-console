@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BarChart3 } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -125,6 +125,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
   const q = useQuery({
     queryKey: ['admin', 'analytics', 'overview', dateFrom, dateTo, groupBy, branchParam],
     enabled: !invalid && !noneSelected,
+    placeholderData: keepPreviousData,
     queryFn: () => {
       const qs = new URLSearchParams({ dateFrom, dateTo, groupBy });
       // Empty = every branch the user may see; the API scopes MANAGER/VIEWER itself.
@@ -219,7 +220,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
           <Spinner label="통계를 집계하고 있습니다..." />
         </div>
       ) : d && s && !invalid ? (
-        <>
+        <div data-stale={q.isPlaceholderData} className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="analytics-kpis">
             {[
               ['유효 예약', `${num(s.bookedTeams)}팀`, `전체 ${num(s.totalReservations)}건 · ${num(s.totalPax)}명`],
@@ -409,7 +410,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
               </button>
             )}
           </div>
-        </>
+        </div>
       ) : null}
     </section>
   );
