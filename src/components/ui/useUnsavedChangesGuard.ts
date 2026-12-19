@@ -19,6 +19,9 @@ export async function confirmDiscard(dirty: boolean): Promise<boolean> {
 // forms register here and a single <UnsavedChangesBlocker /> (App) consults the registry.
 const dirtySources = new Set<string>();
 
+/** Any form with unsaved edits open right now. */
+export const hasUnsavedChanges = () => dirtySources.size > 0;
+
 /** Registers `dirty` for route-change/reload confirmation; returns `release()` to drop it right before an intended leave. */
 export function useUnsavedChangesGuard(dirty: boolean): () => void {
   const key = useId();
