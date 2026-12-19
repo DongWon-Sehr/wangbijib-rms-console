@@ -51,7 +51,7 @@ test.describe('iPhone Safari', () => {
     await clickMy(page, 'install-app-btn');
     const dialog = page.getByTestId('install-dialog-ios-safari');
     await expect(dialog).toContainText('홈 화면에 추가');
-    await expect(dialog).toContainText('왕비집 예약관리 콘솔');
+    await expect(dialog).toContainText('웹 앱으로 열기');
     await expect(dialog.getByTestId('install-push-note')).toContainText('푸시 알림 켜기');
     await expect(dialog.locator('svg')).not.toHaveCount(0);
     await dialog.getByRole('button', { name: '닫기' }).click();

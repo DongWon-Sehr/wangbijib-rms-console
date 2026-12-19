@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import type { InstallPlatform } from './installApp';
 
-const APP_NAME = '왕비집 예약관리 콘솔';
 const icon = 'mx-0.5 inline h-4 w-4 align-[-3px] text-stone-700';
 
 function Steps({ items }: { items: ReactNode[] }) {
@@ -27,7 +26,7 @@ const iosSteps = [
     <SquarePlus className={icon} aria-label="홈 화면에 추가 아이콘" />를 누릅니다. 없으면 맨 아래 <b>작업 편집</b>에서 추가합니다.
   </>,
   <>
-    <b>웹 앱으로 열기</b>가 켜져 있고 이름이 <b>{APP_NAME}</b>인지 확인한 뒤 <b>추가</b>를 누릅니다.
+    <b>웹 앱으로 열기</b>가 켜져 있는지, 이름을 확인한 뒤 <b>추가</b>를 누릅니다.
   </>,
   <>홈 화면의 아이콘으로 열고 로그인합니다.</>,
 ];
@@ -88,7 +87,7 @@ export function InstallAppDialog({ platform, onClose }: { platform: InstallPlatf
               </>,
             ]}
           />
-          <p className="text-stone-600">이미 설치했다면 홈 화면이나 앱 목록의 <b>{APP_NAME}</b> 아이콘으로 여세요.</p>
+          <p className="text-stone-600">이미 설치했다면 홈 화면이나 앱 목록의 왕비집 아이콘으로 여세요.</p>
         </>
       )}
       {platform === 'desktop' && (
@@ -103,7 +102,7 @@ export function InstallAppDialog({ platform, onClose }: { platform: InstallPlatf
               </>,
             ]}
           />
-          <p className="text-stone-600">이미 설치했다면 바탕화면·Dock의 <b>{APP_NAME}</b> 아이콘으로 여세요.</p>
+          <p className="text-stone-600">이미 설치했다면 바탕화면·Dock의 왕비집 아이콘으로 여세요.</p>
         </>
       )}
     </ModalFrame>
