@@ -38,7 +38,7 @@ import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 import { Spinner } from '../../components/ui/Spinner';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 
-/** Per-admin unread marker, styled like the legacy admin's `N` badge (solid red, pulse only without reduced motion). */
+/** Per-admin unread marker, styled like the legacy admin's `N` badge (solid red, pulsing). */
 function NewBadge() {
   return (
     <span
@@ -46,7 +46,7 @@ function NewBadge() {
       aria-label="읽지 않은 예약"
       title="읽지 않은 예약"
       data-testid="new-badge"
-      className="shrink-0 rounded bg-red-500 px-1.5 py-0.5 font-sans text-[10px] leading-none font-bold text-white motion-safe:animate-pulse"
+      className="shrink-0 rounded bg-red-500 px-1.5 py-0.5 font-sans text-[10px] leading-none font-bold text-white animate-pulse"
     >
       NEW
     </span>

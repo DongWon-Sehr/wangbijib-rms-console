@@ -1,11 +1,12 @@
 // Shared motion helpers; the animations themselves are CSS classes in index.css (console-spec 3.1 "모션").
-// With prefers-reduced-motion: reduce nothing moves and nothing waits: state changes stay instant.
+// Motion plays on every device, whatever the OS reduce-motion setting (owner's decision). Only the e2e suite
+// turns it off, via <html data-motion="off"> (main.tsx): then nothing moves and nothing waits.
 
-// No matchMedia (jsdom in unit tests) counts as reduced: nothing to animate there.
-export const reducedMotion = () => !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// No matchMedia (jsdom in unit tests) counts as off: nothing to animate there.
+export const motionOff = () => !window.matchMedia || document.documentElement.dataset.motion === 'off';
 
-/** Time `count` staggered `.motion-row.is-leaving` rows need to slide out and collapse (index.css); 0 when motion is reduced. */
-export const leaveMs = (count = 1) => (reducedMotion() ? 0 : 220 + 160 + (count - 1) * 50);
+/** Time `count` staggered `.motion-row.is-leaving` rows need to slide out and collapse (index.css); 0 when motion is off. */
+export const leaveMs = (count = 1) => (motionOff() ? 0 : 220 + 160 + (count - 1) * 50);
 
 /**
  * Ref callback for an overlay root (dimmer or popover). When React removes it, an inert copy plays
@@ -15,7 +16,7 @@ export const leaveMs = (count = 1) => (reducedMotion() ? 0 : 220 + 160 + (count 
 export function exitMotion(el: HTMLElement | null) {
   if (!el) return;
   return () => {
-    if (reducedMotion()) return;
+    if (motionOff()) return;
     const ghost = el.cloneNode(true) as HTMLElement;
     // cloneNode copies attributes, not what was typed or ticked.
     const from = el.querySelectorAll<HTMLInputElement>('input, textarea, select');
@@ -47,7 +48,7 @@ export function exitMotion(el: HTMLElement | null) {
 export function rejectSave(from: Element | null | undefined, fields: Array<Element | null | undefined> = []) {
   for (const f of fields) f?.setAttribute('data-invalid', '');
   const box = from?.closest('form, .motion-pop, .motion-drawer') ?? from;
-  if (!(box instanceof HTMLElement) || reducedMotion()) return;
+  if (!(box instanceof HTMLElement) || motionOff()) return;
   // Web Animations on `translate`, so the panel's own CSS animation (pop-in) is not replayed afterwards.
   box.classList.add('motion-shake');
   const x = (px: number) => ({ translate: `${px}px 0` });

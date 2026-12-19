@@ -1211,7 +1211,7 @@ test('booking policy: a stored window over 21 with PayPal on can be kept (PATCH 
 });
 
 test('booking policy with motion on: saving 30 days while PayPal is on shakes the form, the field turns red, no PATCH', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => localStorage.removeItem('console-motion'));
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
   await page.route('**/api/v1/admin/payment-providers', (r) =>

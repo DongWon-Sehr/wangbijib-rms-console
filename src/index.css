@@ -20,83 +20,85 @@
   box-shadow: 0 0 0 1px var(--error);
 }
 
-/* Movement only when the user has not asked for reduced motion; without it every state change is instant. */
-@media (prefers-reduced-motion: no-preference) {
-  @layer base {
-    button {
-      transition-property: color, background-color, border-color, box-shadow, opacity, scale;
-      transition-duration: var(--motion-fast);
-      transition-timing-function: var(--ease-out);
-    }
-    button:not(:disabled):active {
-      scale: 0.97;
-    }
+/* Movement on every device, whatever the OS reduce-motion setting (console-spec 3.1 "모션"). */
+@layer base {
+  button {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
   }
-  /* Hover: a short pop, then back to size. Wide rows and menu entries would jump, so they only change colour. */
-  @media (hover: hover) {
-    button:not(:disabled, .w-full, .block, [role='menuitem'], [role='option']):hover {
-      animation: m-pop 260ms var(--ease-out);
-    }
-  }
-
-  /* Overlays in: dimmer fades, dialogs/menus pop, the reservation drawer slides from the right. */
-  .motion-backdrop {
-    animation: m-fade-in var(--motion-base) var(--ease-out);
-  }
-  .motion-pop {
-    animation: m-pop-in var(--motion-base) var(--ease-out);
-  }
-  .motion-drawer {
-    animation: m-slide-in-right 260ms var(--ease-out);
-  }
-  /* Overlays out: an inert copy left by exitMotion() (motion.ts). */
-  .motion-exit {
-    animation: m-fade-out var(--motion-fast) var(--ease-in) forwards;
-    pointer-events: none;
-  }
-  .motion-exit.motion-pop,
-  .motion-exit .motion-pop {
-    animation: m-pop-out var(--motion-fast) var(--ease-in) forwards;
-  }
-  .motion-exit .motion-drawer {
-    animation: m-slide-out-right var(--motion-base) var(--ease-in) forwards;
-  }
-  /* Content that appears: page content, list rows, empty states. --i staggers rows. */
-  .motion-fade {
-    animation: m-fade-in var(--motion-base) var(--ease-out) backwards;
-  }
-  .motion-rise {
-    animation: m-rise-in var(--motion-base) var(--ease-out) backwards;
-    animation-delay: calc(min(var(--i, 0), 10) * 30ms);
-  }
-  /* Notification rows leaving: slide left + fade, then the gap closes (grid row 1fr → 0fr). --i = domino order. */
-  .motion-row {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows var(--motion-base) var(--ease-out);
-  }
-  .motion-row > * {
-    min-height: 0;
-    transition:
-      translate var(--motion-base) var(--ease-in),
-      opacity var(--motion-base) var(--ease-in);
-  }
-  .motion-row.is-leaving {
-    grid-template-rows: 0fr;
-    transition-delay: calc(var(--i, 0) * 50ms + 160ms);
-  }
-  .motion-row.is-leaving > * {
-    overflow: hidden;
-    translate: -105% 0;
-    opacity: 0;
-    transition-delay: calc(var(--i, 0) * 50ms);
+  button:not(:disabled):active {
+    scale: 0.97;
   }
 }
-/* Reduced motion: leaving rows just disappear. */
-@media (prefers-reduced-motion: reduce) {
-  .motion-row.is-leaving {
-    display: none;
+/* Hover: a short pop, then back to size. Wide rows and menu entries would jump, so they only change colour. */
+@media (hover: hover) {
+  button:not(:disabled, .w-full, .block, [role='menuitem'], [role='option']):hover {
+    animation: m-pop 260ms var(--ease-out);
   }
+}
+
+/* Overlays in: dimmer fades, dialogs/menus pop, the reservation drawer slides from the right. */
+.motion-backdrop {
+  animation: m-fade-in var(--motion-base) var(--ease-out);
+}
+.motion-pop {
+  animation: m-pop-in var(--motion-base) var(--ease-out);
+}
+.motion-drawer {
+  animation: m-slide-in-right 260ms var(--ease-out);
+}
+/* Overlays out: an inert copy left by exitMotion() (motion.ts). */
+.motion-exit {
+  animation: m-fade-out var(--motion-fast) var(--ease-in) forwards;
+  pointer-events: none;
+}
+.motion-exit.motion-pop,
+.motion-exit .motion-pop {
+  animation: m-pop-out var(--motion-fast) var(--ease-in) forwards;
+}
+.motion-exit .motion-drawer {
+  animation: m-slide-out-right var(--motion-base) var(--ease-in) forwards;
+}
+/* Content that appears: page content, list rows, empty states. --i staggers rows. */
+.motion-fade {
+  animation: m-fade-in var(--motion-base) var(--ease-out) backwards;
+}
+.motion-rise {
+  animation: m-rise-in var(--motion-base) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 30ms);
+}
+/* Notification rows leaving: slide left + fade, then the gap closes (grid row 1fr → 0fr). --i = domino order. */
+.motion-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--motion-base) var(--ease-out);
+}
+.motion-row > * {
+  min-height: 0;
+  transition:
+    translate var(--motion-base) var(--ease-in),
+    opacity var(--motion-base) var(--ease-in);
+}
+.motion-row.is-leaving {
+  grid-template-rows: 0fr;
+  transition-delay: calc(var(--i, 0) * 50ms + 160ms);
+}
+.motion-row.is-leaving > * {
+  overflow: hidden;
+  translate: -105% 0;
+  opacity: 0;
+  transition-delay: calc(var(--i, 0) * 50ms);
+}
+/* Test-only switch (main.tsx): with motion off every state change is instant and leaving rows just disappear. */
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+[data-motion='off'] .motion-row.is-leaving {
+  display: none;
 }
 
 @keyframes m-pop {
@@ -124,7 +126,7 @@
   from { opacity: 0; transform: translateY(6px); }
 }
 
-/* SSE change highlight (rowHighlight.ts): 3s background flash; static outline when motion is reduced. */
+/* SSE change highlight (rowHighlight.ts): 3s background flash. */
 @keyframes row-flash-bg {
   from {
     background-color: var(--flash);
@@ -145,14 +147,6 @@
 .row-flash-cancelled {
   --flash: rgb(254 202 202);
 }
-@media (prefers-reduced-motion: reduce) {
-  .row-flash {
-    animation: none;
-    outline: 2px solid var(--flash);
-    outline-offset: -2px;
-  }
-}
-
 /* Dialogs lock page scroll (useDialogLayer); keep the scrollbar gutter so the page does not shift. */
 html {
   scrollbar-gutter: stable;
