@@ -572,14 +572,14 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                     ) : (
                       activityQuery.data.items.map((item, index) => (
                         <div key={item.id} {...rowProps(item.id, index)}>
-                        <div className="motion-rise relative pb-1.5" data-testid="activity-item" data-read={item.isRead}>
+                        <div className="motion-rise relative" data-testid="activity-item" data-read={item.isRead}>
                         <button
                           type="button"
                           onClick={() => {
                             setOpenMenu(null);
                             navigate(reservationLink(item.reservationId));
                           }}
-                          className={`block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50 ${
+                          className={`mb-1.5 block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50 ${
                             item.isRead ? 'opacity-60' : ''
                           }`}
                         >
@@ -658,7 +658,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
                         return (
                           <div key={item.id} {...rowProps(item.id, index)}>
-                          <div className="motion-rise relative pb-1.5">
+                          <div className="motion-rise relative">
                           <button
                             type="button"
                             title={item.summary}
@@ -671,7 +671,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                                   : reservationLink(item.reservationId),
                               );
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
+                            className="mb-1.5 flex w-full items-center gap-2.5 rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
                           >
                             <span
                               data-testid="issue-badge"
