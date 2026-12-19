@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
+  Download,
   FlaskConical,
   Info,
   Menu,
@@ -42,6 +43,8 @@ import { exitMotion, leaveMs, motionOff } from '../ui/motion';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
+import { InstallAppDialog } from '../../features/install/InstallAppDialog';
+import { useInstallApp } from '../../features/install/installApp';
 import { STATS_TABS } from '../../features/analytics/statsTabs';
 import { visibleSettingsTabs } from '../../features/settings/tabs';
 import { formatKstFeedTime } from '../../utils/kst';
@@ -318,6 +321,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
 
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   const [testModeOpen, setTestModeOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const install = useInstallApp();
   async function handleLogout() {
     await logout.mutateAsync();
     broadcastLogout();
@@ -743,6 +748,22 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       <UserRound className="h-4 w-4" aria-hidden="true" />
                       계정 설정
                     </Link>
+                    {!install.hidden && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="install-app-btn"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          if (install.canPrompt) void install.prompt();
+                          else setInstallOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        앱 설치
+                      </button>
+                    )}
                     {push.available && (
                       <button
                         type="button"
@@ -963,6 +984,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       )}
 
       {testModeOpen && <TestModeDialog me={me} onClose={() => setTestModeOpen(false)} />}
+      {installOpen && <InstallAppDialog platform={install.platform} onClose={() => setInstallOpen(false)} />}
 
       <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
       <TestModeBanner me={me} />

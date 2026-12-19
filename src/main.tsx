@@ -8,6 +8,7 @@ import { ErrorPage } from './components/ui/ErrorPage';
 import { installInvalidFeedback } from './components/ui/motion';
 import { hasUnsavedChanges } from './components/ui/useUnsavedChangesGuard';
 import { broadcastLogout } from './features/auth/logoutSync';
+import { captureInstallPrompt } from './features/install/installApp';
 import { APP_ENV } from './config/env';
 import { installNewBuildReload } from './utils/newBuild';
 import './index.css';
@@ -61,6 +62,7 @@ if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js'
 // Test-only switch: the e2e suite stores this so timing never makes a check flaky (playwright.config.ts).
 if (localStorage.getItem('console-motion') === 'off') document.documentElement.dataset.motion = 'off';
 installInvalidFeedback();
+captureInstallPrompt();
 installNewBuildReload(hasUnsavedChanges);
 
 createRoot(document.getElementById('root')!).render(

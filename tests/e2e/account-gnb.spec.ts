@@ -117,7 +117,7 @@ test('top bar + left GNB: alerts and My up top, 시스템 설정 right after 로
   expect(await mainX()).toBe(x0);
 });
 
-test('My menu: 내 정보, 계정 설정, red 로그아웃; closes on Esc (focus back), outside click and item select', async ({ page }) => {
+test('My menu: 내 정보, 계정 설정, 앱 설치, red 로그아웃; closes on Esc (focus back), outside click and item select', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
   await page.goto('/reservations');
   const btn = page.getByTestId('my-menu-btn');
@@ -132,6 +132,8 @@ test('My menu: 내 정보, 계정 설정, red 로그아웃; closes on Esc (focus
   await expect(info).toContainText('슈퍼관리자 · 2개 지점');
   await expect(info).not.toContainText('UI v'); // the version sits by the logo only
   await expect(page.getByTestId('nav-account')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('install-app-btn')).toBeFocused(); // not the installed app
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('test-mode-btn')).toBeFocused(); // super admin only
   await page.keyboard.press('ArrowDown');
