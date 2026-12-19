@@ -132,6 +132,21 @@ test.describe('with motion on', () => {
     expect(calls).toEqual(['DELETE /api/v1/admin/notifications/items/bounce:aaaaaaaa-0000-4000-8000-000000000001']);
   });
 
+  test('touch tap on a phone: the row really slides left while fading, before it is removed', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone (touch) projects only');
+    await mockConsoleApi(page, { authed: true });
+    await mockNotifications(page);
+    await page.goto('/reservations');
+    await page.getByTestId('notification-bell-btn').tap();
+    const bell = page.getByTestId('notification-panel');
+    await bell.getByRole('button', { name: 'Jane 알림 지우기' }).tap();
+    const row = bell.locator('.motion-row.is-leaving > *');
+    // Mid-exit: moved left of its resting place and partly transparent, still in the list.
+    await expect.poll(() => row.evaluate((el) => parseFloat(getComputedStyle(el).translate))).toBeLessThan(-10);
+    await expect.poll(() => row.evaluate((el) => +getComputedStyle(el).opacity)).toBeLessThan(1);
+    await expect(bell.getByTestId('issue-item')).toHaveCount(1);
+  });
+
   test('clear all: rows leave one after another (domino), then the empty state', async ({ page }) => {
     await mockConsoleApi(page, { authed: true });
     const calls = await mockNotifications(page);

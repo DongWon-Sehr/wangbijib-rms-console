@@ -6,8 +6,10 @@ import { ApiError } from './api/client';
 import { App } from './App';
 import { ErrorPage } from './components/ui/ErrorPage';
 import { installInvalidFeedback } from './components/ui/motion';
+import { hasUnsavedChanges } from './components/ui/useUnsavedChangesGuard';
 import { broadcastLogout } from './features/auth/logoutSync';
 import { APP_ENV } from './config/env';
+import { installNewBuildReload } from './utils/newBuild';
 import './index.css';
 
 // dev/local look exactly like prod otherwise. AppShell puts the alert count in front: `(3) [DEV] …`.
@@ -57,6 +59,7 @@ window.addEventListener('vite:preloadError', (e) => {
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
 
 installInvalidFeedback();
+installNewBuildReload(hasUnsavedChanges);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
