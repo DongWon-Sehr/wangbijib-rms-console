@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**버전:** Draft 0.107
-**최근작성일:** 2026.12.19 13:18:34
+**버전:** Draft 0.108
+**최근작성일:** 2026.12.19 13:41:07
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -759,7 +759,7 @@ export const queryKeys = {
 - **탭 간 SSE 스트림 공유:** api는 세션당 SSE 5개를 넘으면 `429`로 거절하므로, 같은 브라우저의 콘솔 탭들은 스트림 1개를 공유한다. Web Locks(`navigator.locks`, 잠금 `wbj-console-sse-leader`)를 잡은 탭이 리더가 되어 스트림을 열고 받은 이벤트와 연결 상태를 `BroadcastChannel('wbj-console-sse')`로 다른 탭에 전달한다. 다른 탭은 스트림을 열지 않고 전달받은 이벤트로 같은 캐시 무효화·하이라이트를 수행하며, 새로 연 탭은 `hello` 메시지로 현재 연결 상태를 받는다. 리더 탭을 닫거나 로그아웃하면 잠금이 풀려 대기 중인 다음 탭이 리더가 된다. 연결 제한(`limited`) 상태를 받은 탭도 세션을 재확인한다. Web Locks 또는 `BroadcastChannel`이 없는 브라우저는 탭마다 스트림을 연다.
 - **웹 푸시·앱 아이콘 배지 (v1.4.0, API 1.5.0 — API reservation-api.md 6.14절):** 콘솔을 휴대폰 홈 화면에 추가해 앱처럼 쓸 때 헤더 알림이 새로 생기면 기기 알림을 받는다.
   - **구성:** `public/manifest.webmanifest`(`display: standalone`, 아이콘 192·512px — iOS 웹 푸시는 매니페스트가 있는 홈 화면 앱에서만 됨), `public/sw.js`(캐시·`fetch` 처리 없음, `push` → `showNotification`(제목·요약) + `setAppBadge(count)`, 알림 탭 → 열린 콘솔 창으로 이동·포커스 또는 새 창으로 `url`(예약 상세 `/reservations/<id>`)), `main.tsx` 에서 서비스 워커 등록.
-  - **켜기 (`usePush`):** My 메뉴 `푸시 알림 켜기` 를 누르면(iOS 는 사용자 탭 안에서만 권한 요청 가능) 알림 권한 요청 → `pushManager.subscribe`(서버 `GET /admin/push/config` 의 VAPID 공개키) → `PUT /admin/push/subscription`. `끄기` 는 `DELETE` 후 브라우저 구독 해제. 권한 거부·실패는 메뉴 안에 안내. 서버는 구독을 로그인 세션에 묶으므로 로그아웃하면 푸시가 멈추고, 다시 로그인해 앱을 열면 기존 구독을 자동으로 다시 저장한다.
+  - **켜기 (`usePush`):** My 메뉴 `푸시 알림 켜기` 를 누르면(iOS 는 사용자 탭 안에서만 권한 요청 가능) 알림 권한 요청 → `pushManager.subscribe`(서버 `GET /admin/push/config` 의 VAPID 공개키) → `PUT /admin/push/subscription`. `끄기` 는 `DELETE` 후 브라우저 구독 해제. 권한 거부·실패는 메뉴 안에 안내. 서버는 구독을 로그인 세션에 묶으므로 로그아웃하면 푸시가 멈추고, 다시 로그인해 앱을 열면 기존 구독을 자동으로 다시 저장한다. 기기에 남은 구독이 서버의 지금 VAPID 공개키와 다른 키로 만들어졌으면(서버 키를 바꾼 경우 — 푸시 서비스가 그 구독으로 오는 푸시를 모두 `403` 으로 거절) 앱을 열 때와 `켜기` 때 그 구독을 해제하고 지금 키로 다시 구독해 저장한다(v1.6.1, 권한이 이미 허용된 기기만. iOS 가 탭 없이 다시 구독을 막으면 메뉴가 `켜기` 로 돌아오니 한 번 누르면 됨).
   - **지원:** iOS·iPadOS 16.4 이상 홈 화면 앱(Safari 탭에서는 메뉴 숨김), Android Chrome(탭·설치 앱 모두 푸시, 아이콘 배지는 설치 앱에서 런처가 지원할 때 — 대개 점), 데스크톱 Chrome·Edge·Safari. 서버에 VAPID 키가 없으면 메뉴 숨김.
 - **`BroadcastChannel('wbj-console-sync')` 로그아웃 전파 (`logoutSync.ts`):** 한 탭에서 로그아웃하거나, 로그인 상태(`['admin','me']` 캐시 존재)에서 조회·변경이 `401 UNAUTHORIZED`를 받으면 즉시 전 탭에 브로드캐스트하여 SSE 연결을 닫고 캐시를 비운 뒤 `/login`으로 이동한다. 데이터 캐시는 탭 간에 브로드캐스트하지 않으며, 각 탭이 공유 SSE 스트림(위)의 이벤트로 자체 캐시를 갱신한다.
 
