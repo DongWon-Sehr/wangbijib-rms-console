@@ -349,7 +349,7 @@ test('user list is a one-line table; ⋮ menu: aria, arrow keys, Esc back to the
 });
 
 test('pre-register with motion on: a blocked save shakes the dialog and marks the field at fault red', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => localStorage.removeItem('console-motion'));
   const calls = await mockUsersApi(page);
   await page.goto('/settings?tab=users');
   await page.getByTestId('create-user-btn').click();

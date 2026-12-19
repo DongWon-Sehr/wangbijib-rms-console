@@ -38,7 +38,7 @@ import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { setAppBadge, usePush } from '../../features/notifications/usePush';
-import { exitMotion, leaveMs, reducedMotion } from '../ui/motion';
+import { exitMotion, leaveMs, motionOff } from '../ui/motion';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
@@ -112,7 +112,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const mainRef = useRef<HTMLElement>(null);
   const section = pathname.split('/')[1];
   useEffect(() => {
-    if (!reducedMotion()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   }, [section]);
   const wide = pathname === '/settings/mail';
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
@@ -817,7 +817,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         onMouseLeave={() => setHover(false)}
         onFocus={() => setHover(true, 0)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false, 0)}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto bg-white px-3 pt-3 pb-4 shadow-xl duration-200 motion-reduce:transition-none md:visible md:top-14 md:z-30 md:max-w-none md:translate-x-0 md:border-r md:border-[#E7E2DA] md:py-4 md:transition-[width] ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto bg-white px-3 pt-3 pb-4 shadow-xl duration-200 md:visible md:top-14 md:z-30 md:max-w-none md:translate-x-0 md:border-r md:border-[#E7E2DA] md:py-4 md:transition-[width] ${
           // Visible at once on open (so focus can move in), hidden only after the slide-out.
           drawerOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[translate,visibility]'
         } ${rail ? 'md:w-16 md:px-2' : 'md:w-60'} ${collapsed && !rail ? 'md:shadow-xl' : 'md:shadow-none'}`}

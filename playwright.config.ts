@@ -10,8 +10,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4175',
     trace: 'on-first-retry',
-    // Motion off so timing never makes a check flaky; tests/e2e/motion.spec.ts turns it back on.
-    contextOptions: { reducedMotion: 'reduce' },
+    // Motion off (the app's test-only switch, main.tsx) so timing never makes a check flaky; motion tests remove it.
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4175', localStorage: [{ name: 'console-motion', value: 'off' }] }] },
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },
   projects: [

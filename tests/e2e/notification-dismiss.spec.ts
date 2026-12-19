@@ -114,7 +114,7 @@ test('header popovers: dismiss one and clear all, badges and tab title follow', 
 });
 
 test.describe('with motion on', () => {
-  test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.removeItem('console-motion')));
 
   test('dismiss: the row slides out first, then the DELETE is sent and the row is gone', async ({ page }) => {
     await mockConsoleApi(page, { authed: true });
@@ -144,6 +144,19 @@ test.describe('with motion on', () => {
     // Mid-exit: moved left of its resting place and partly transparent, still in the list.
     await expect.poll(() => row.evaluate((el) => parseFloat(getComputedStyle(el).translate))).toBeLessThan(-10);
     await expect.poll(() => row.evaluate((el) => +getComputedStyle(el).opacity)).toBeLessThan(1);
+    await expect(bell.getByTestId('issue-item')).toHaveCount(1);
+  });
+
+  test('the OS reduce-motion setting (iOS 동작 줄이기) does not turn motion off', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockConsoleApi(page, { authed: true });
+    await mockNotifications(page);
+    await page.goto('/reservations');
+    await page.getByTestId('notification-bell-btn').click();
+    const bell = page.getByTestId('notification-panel');
+    await bell.getByRole('button', { name: 'Jane 알림 지우기' }).click();
+    const row = bell.locator('.motion-row.is-leaving > *');
+    await expect.poll(() => row.evaluate((el) => parseFloat(getComputedStyle(el).translate))).toBeLessThan(-10);
     await expect(bell.getByTestId('issue-item')).toHaveCount(1);
   });
 

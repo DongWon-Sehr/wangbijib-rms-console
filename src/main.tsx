@@ -58,6 +58,8 @@ window.addEventListener('vite:preloadError', (e) => {
 // Service worker only for Web Push and the app icon badge (no caching): public/sw.js.
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
 
+// Test-only switch: the e2e suite stores this so timing never makes a check flaky (playwright.config.ts).
+if (localStorage.getItem('console-motion') === 'off') document.documentElement.dataset.motion = 'off';
 installInvalidFeedback();
 installNewBuildReload(hasUnsavedChanges);
 
