@@ -52,6 +52,9 @@ window.addEventListener('vite:preloadError', (e) => {
   window.location.reload();
 });
 
+// Service worker only for Web Push and the app icon badge (no caching): public/sw.js.
+if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

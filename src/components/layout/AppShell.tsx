@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   Bell,
+  BellOff,
+  BellRing,
   CircleUser,
   CalendarDays,
   ChevronDown,
@@ -34,6 +36,7 @@ import {
 import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
+import { setAppBadge, usePush } from '../../features/notifications/usePush';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { STATS_TABS } from '../../features/analytics/statsTabs';
@@ -321,8 +324,16 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   useEffect(() => {
     const base = document.title.replace(TITLE_COUNT, '');
     document.title = alertTotal > 0 ? `(${alertLabel}) ${base}` : base;
+    setAppBadge(alertTotal);
   }, [alertTotal, alertLabel]);
-  useEffect(() => () => void (document.title = document.title.replace(TITLE_COUNT, '')), []);
+  useEffect(
+    () => () => {
+      document.title = document.title.replace(TITLE_COUNT, '');
+      setAppBadge(0);
+    },
+    [],
+  );
+  const push = usePush();
 
   const panelHeader = (title: string, feed: 'items' | 'activity', hasItems: boolean, note?: ReactNode, extra?: ReactNode) => (
     <div className="mb-2 border-b border-stone-100 pb-2">
@@ -697,6 +708,24 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       <UserRound className="h-4 w-4" aria-hidden="true" />
                       계정 설정
                     </Link>
+                    {push.available && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="push-toggle-btn"
+                        disabled={push.busy}
+                        onClick={() => void push.toggle()}
+                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                      >
+                        {push.on ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <BellRing className="h-4 w-4" aria-hidden="true" />}
+                        {push.on ? '푸시 알림 끄기' : '푸시 알림 켜기'}
+                      </button>
+                    )}
+                    {push.error && (
+                      <p role="alert" data-testid="push-error" className="px-4 pb-1 text-xs text-rose-700">
+                        {push.error}
+                      </p>
+                    )}
                     <button
                       type="button"
                       role="menuitem"

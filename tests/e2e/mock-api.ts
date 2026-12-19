@@ -180,6 +180,9 @@ export async function mockConsoleApi(
     route.fulfill({ json: { data: { unreadCount: 0, items: [] } } }),
   );
 
+  // Push off unless a test overrides it (no VAPID key on the server).
+  await page.route('**/api/v1/admin/push/config', (route) => route.fulfill({ json: { data: { publicKey: null } } }));
+
   await page.route('**/api/v1/admin/events', (route) =>
     route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': ok\n\n' }),
   );

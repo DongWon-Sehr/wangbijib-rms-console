@@ -326,3 +326,22 @@ test('collapsed rail: clicking a parent icon widens the rail and shows its subme
   await page.getByTestId('stats-tab-overseas-cards').click();
   await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
 });
+
+test('My menu: 푸시 알림 켜기 only when the server has a VAPID key; the sw and manifest are served', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  await page.getByTestId('my-menu-btn').click();
+  await expect(page.getByTestId('nav-account')).toBeVisible();
+  await expect(page.getByTestId('push-toggle-btn')).toHaveCount(0);
+
+  await page.route('**/api/v1/admin/push/config', (route) =>
+    route.fulfill({ json: { data: { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } } }),
+  );
+  await page.reload();
+  await page.getByTestId('my-menu-btn').click();
+  await expect(page.getByTestId('push-toggle-btn')).toHaveText('푸시 알림 켜기');
+
+  const sw = await page.request.get('/sw.js');
+  expect(await sw.text()).toContain("addEventListener('push'");
+  expect((await (await page.request.get('/manifest.webmanifest')).json()).display).toBe('standalone');
+});
