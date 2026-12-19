@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EllipsisVertical, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, formatApiError } from '../../api/client';
 import type { AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { ModalFrame } from '../../components/ui/ModalFrame';
+import { rejectSave } from '../../components/ui/motion';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { ROLE_LABEL, SUPER_ADMIN_LABEL, roleLabel } from '../auth/roles';
 import { apiJson } from './api';
@@ -402,7 +403,7 @@ function RowMenu({ testId, items }: { testId: string; items: RowMenuItem[] }) {
           aria-label="사용자 작업"
           onKeyDown={onKey}
           style={{ top: pos.top, right: pos.right }}
-          className="fixed z-50 min-w-36 rounded-xl border border-[#E7E2DA] bg-white py-1 text-left shadow-xl"
+          className="motion-pop fixed z-50 min-w-36 origin-top rounded-xl border border-[#E7E2DA] bg-white py-1 text-left shadow-xl"
         >
           {items.map((it) => (
             <button
@@ -523,7 +524,8 @@ function AccessDialog({
   title: string;
   user?: AdminUser;
   children?: ReactNode;
-  validate?: () => string | null;
+  /** Extra checks before save: the message, and the data-testid of the field to mark. */
+  validate?: () => { error: string; field: string } | null;
   branches: Branch[];
   initial: Access;
   lockRole?: boolean;
@@ -540,15 +542,23 @@ function AccessDialog({
   const { busy, error, setError, submit } = useSubmit(onSubmit);
   const set = (patch: Partial<Access>) => {
     setError(null);
+    // The branch picker's checkboxes live outside its trigger, so the typing listener cannot clear its mark.
+    document.querySelector('[data-testid="branch-multiselect-trigger"][data-invalid]')?.removeAttribute('data-invalid');
     setAccess((a) => ({ ...a, ...patch }));
   };
 
-  function confirm() {
+  function confirm(e: ReactMouseEvent<HTMLButtonElement>) {
+    const panel = e.currentTarget.closest('.motion-pop');
+    // Blocked: the message shows in the dialog, the field gets a red border and the dialog shakes.
+    const reject = (message: string, field: string) => {
+      rejectSave(panel, [panel?.querySelector(`[data-testid="${field}"]`)]);
+      setError(message);
+    };
     const invalid = validate?.();
-    if (invalid) return setError(invalid);
+    if (invalid) return reject(invalid.error, invalid.field);
     const r = accessBody(access);
-    if ('error' in r) return setError(r.error);
-    if (requireReason && !reason.trim()) return setError('거절된 계정을 직접 승인하려면 사유를 입력해 주세요.');
+    if ('error' in r) return reject(r.error, 'branch-multiselect-trigger');
+    if (requireReason && !reason.trim()) return reject('거절된 계정을 직접 승인하려면 사유를 입력해 주세요.', 'approve-reason-input');
     void submit(r.body, reason.trim());
   }
 
@@ -705,7 +715,11 @@ function CreateUserDialog({
       confirmLabel="등록"
       notice="등록 즉시 승인(APPROVED) 상태가 되며, 해당 이메일로 Google·Kakao 첫 로그인 시 이 계정에 연결됩니다."
       validate={() =>
-        !EMAIL_RE.test(identity.email) ? '올바른 이메일 주소를 입력해 주세요.' : !identity.name ? '이름을 입력해 주세요.' : null
+        !EMAIL_RE.test(identity.email)
+          ? { error: '올바른 이메일 주소를 입력해 주세요.', field: 'create-user-email' }
+          : !identity.name
+            ? { error: '이름을 입력해 주세요.', field: 'create-user-name' }
+            : null
       }
       onClose={onClose}
       onSubmit={(body) => onSubmit(identity, body)}

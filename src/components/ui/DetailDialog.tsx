@@ -1,6 +1,7 @@
 import { Check, Copy, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useDialogLayer } from './useDialogLayer';
+import { exitMotion } from './motion';
 
 export interface DetailRow {
   label: string;
@@ -26,7 +27,7 @@ export function DetailDialog({
   const json = JSON.stringify(raw, null, 2);
 
   return (
-    <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/45 p-4">
+    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-[55] flex items-center justify-center bg-black/45 p-4">
       <div
         ref={ref}
         tabIndex={-1}
@@ -34,7 +35,7 @@ export function DetailDialog({
         aria-modal="true"
         aria-labelledby={`${testId}-title`}
         data-testid={testId}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="motion-pop flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id={`${testId}-title`} className="text-sm font-bold text-stone-900">

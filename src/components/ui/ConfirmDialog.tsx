@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useDialogLayer } from './useDialogLayer';
+import { exitMotion } from './motion';
 
 export interface ConfirmOptions {
   title?: string;
@@ -73,7 +74,7 @@ function ConfirmDialogView({ req }: { req: Request }) {
   // After the layer has recorded the trigger for focus restore. Destructive asks start on cancel (WAI-ARIA alertdialog).
   useEffect(() => (danger ? cancelRef : okRef).current?.focus(), [danger]);
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-4 sm:items-center">
+    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-4 sm:items-center">
       <div
         ref={ref}
         tabIndex={-1}
@@ -89,7 +90,7 @@ function ConfirmDialogView({ req }: { req: Request }) {
             finish(true);
           }
         }}
-        className="w-full max-w-sm rounded-2xl bg-white p-5 text-sm shadow-xl outline-none"
+        className="motion-pop w-full max-w-sm rounded-2xl bg-white p-5 text-sm shadow-xl outline-none"
       >
         <h2 id="confirm-dialog-title" className="font-bold text-stone-900">
           {req.title ?? '확인'}

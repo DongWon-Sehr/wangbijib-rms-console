@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.87
-**최근작성일:** 2026.12.19 13:08:00
+**버전:** Draft 0.88
+**최근작성일:** 2026.12.19 13:21:22
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -81,6 +81,7 @@
 - [x] 목록 `텔레그램 실패 (N)` 칩 — `telegramStatus=FAILED,PARTIAL_FAILED` URL 파라미터(api #50), 건수는 헤더 Bell `failedTelegram`, 이메일 오류 칩과 같이 날짜 무시·`지난 건 포함` (4.1절) — *2026.12.06 칩 제거(아래 UI 피드백 항목), 현재 코드에 없음*
 - [x] 캘린더 일간 뷰 지점별 가로축 표(`/admin/slots/effective` 점유/정원·영업 외·오버라이드 점), 월간 셀 예약금 건수·`날짜 지정` 배지 (4.3절) *(v0.27.0 에서 제거 — `임시 마감`/`임시 지정`)*
 - [x] 직원 화면 노출 범위 (api #64 연동, console #39) — 확정된 적 있는 예약만 표시: 목록 상태 필터 3종(`CONFIRMED`/`NO_SHOW`/`CANCELLED`, `결제 대기`·`만료` 옵션 제거), 상태 라벨·배지와 예약금 `PENDING` 라벨 제거, 캘린더 기본 `CONFIRMED,NO_SHOW`·`취소 표시` 토글(만료 없음), 월간 `점유`·주간 슬롯 헤더는 확정 예약만, 일간 셀·슬롯 탭 피벗·임시 마감 확인은 `GET /admin/slots/effective` 기준 범례 `점유(확정 + 결제 진행 중 임시 점유)/적용 정원`, `텔레그램 실패 (N)` 칩 건수 `CONFIRMED`만, 텔레그램 배지 `TG` 접두어 제거(툴팁·스크린 리더 `텔레그램 알림:`), e2e(`list-calendar`·`settings-logs`) 갱신 — dev·prod 배포 (4.1·4.3·4.4절)
+- [x] 앱 전체 모션 (v1.6.0, 2026.12.19) — 버튼 hover 살짝 커졌다 돌아옴·누르면 작아짐, 창·드로어·팝오버·메뉴 열림/닫힘, 알림 1건 지우기 = 왼쪽으로 밀려 사라지고 빈자리 접힘, 전체 비우기 = 도미노, 화면 전환·토스트·목록 항목 등장, 저장이 막히면 폼 흔들림 + 빨간 테두리(PayPal 사용 중 예약 가능 기간 21일 초과 등 — 입력 즉시 21로 바꾸던 방식 대체). `prefers-reduced-motion` 이면 모션 없음(e2e 기본값). console-spec 3.1 `모션`, `notification-dismiss`·`users`·`settings-logs` e2e
 - [x] 헤더 알림 지우기·전체 비우기 + 탭 제목 알림 수(v0.15.0, api 0.13.0 연동, dev·운영 반영 2026.12.16): 두 팝오버 항목별 `✕`·`전체 비우기`(확인 `Dialog`), `['admin','notifications']` 무효화, 탭 제목 `(N) ` — `tests/e2e/notification-dismiss.spec.ts`
 - [x] 마이그레이션 미리보기 이관 표시 건수(v0.15.0, api 0.13.0 `privateNoteMarkers`, dev·운영 반영 2026.12.16) — 결과 화면·확인 `Dialog`, `tests/e2e/migration.spec.ts`. 운영 CSV 재업로드(2026.12.16)에 사용
 - [x] 레거시 대기·예약금 필터 6묶음(v0.18.0, api 0.16.0 연동, dev·운영 반영 2026.12.16): `LEGACY_PENDING` 배지 `레거시 대기`·안내 문구, 필터 `N/A`·`대기`·`가승인`·`승인 거절`·`환불`·`매입`, 마이그레이션 `legacyDepositPending`·`legacyDepositManual` 표·확인 문구 — `deposit.spec.ts`·`list-calendar.spec.ts`·`migration.spec.ts`·`tests/unit/deposit.test.ts`

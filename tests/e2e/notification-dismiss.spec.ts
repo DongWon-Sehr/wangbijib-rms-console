@@ -88,11 +88,12 @@ test('header popovers: dismiss one and clear all, badges and tab title follow', 
   await dialog.getByRole('button', { name: '취소' }).click();
   await expect(dialog).toHaveCount(0);
   expect(calls).toHaveLength(1);
-  await page.getByTestId('notification-bell-btn').click();
+  // The panel stays open behind its confirm dialog (the rows animate out in it).
+  await expect(bell.getByTestId('issue-item')).toHaveCount(1);
   await page.getByTestId('notification-panel').getByTestId('items-clear-btn').click();
   await page.getByTestId('notification-clear-confirm-btn').click();
   await expect(page.getByTestId('notification-clear-dialog')).toHaveCount(0);
-  expect(calls).toContain('POST /api/v1/admin/notifications/items/clear');
+  await expect.poll(() => calls).toContain('POST /api/v1/admin/notifications/items/clear');
   await expect(page.getByTestId('notification-bell-btn').locator('span')).toHaveCount(0); // no badge
   await expect(page).toHaveTitle(/^\(2\) /);
 
@@ -101,14 +102,65 @@ test('header popovers: dismiss one and clear all, badges and tab title follow', 
   const activity = page.getByTestId('activity-panel');
   await activity.getByRole('button', { name: 'Kim · 12/25 19:00 · 4명 알림 지우기' }).click();
   await expect(activity.getByTestId('activity-change-badge')).toHaveCount(1);
-  expect(calls).toContain('DELETE /api/v1/admin/notifications/activity/bbbbbbbb-0000-4000-8000-000000000001');
+  await expect.poll(() => calls).toContain('DELETE /api/v1/admin/notifications/activity/bbbbbbbb-0000-4000-8000-000000000001');
   await activity.getByTestId('activity-clear-btn').click();
   await expect(page.getByTestId('notification-clear-dialog')).toContainText('예약 알림을 모두 비우시겠습니까?');
   await page.getByTestId('notification-clear-confirm-btn').click();
-  expect(calls).toContain('POST /api/v1/admin/notifications/activity/clear');
-  await page.getByTestId('activity-feed-btn').click();
+  await expect.poll(() => calls).toContain('POST /api/v1/admin/notifications/activity/clear');
   await expect(page.getByTestId('activity-panel')).toContainText('최근 예약 변동이 없습니다.');
   await expect(page.getByTestId('activity-clear-btn')).toHaveCount(0);
   // All zero: plain title.
   await expect(page).toHaveTitle('[DEV] Wangbijib RMS — 관리자 콘솔');
+});
+
+test.describe('with motion on', () => {
+  test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
+
+  test('dismiss: the row slides out first, then the DELETE is sent and the row is gone', async ({ page }) => {
+    await mockConsoleApi(page, { authed: true });
+    const calls = await mockNotifications(page);
+    await page.goto('/reservations');
+    await page.getByTestId('notification-bell-btn').click();
+    const bell = page.getByTestId('notification-panel');
+    await expect(bell).toHaveClass(/motion-pop/);
+    await bell.getByRole('button', { name: 'Jane 알림 지우기' }).click();
+    // Leaving: the row wrapper animates (slide + fade, then collapse) before the API call.
+    await expect(bell.locator('.motion-row.is-leaving')).toHaveCount(1);
+    expect(calls).toHaveLength(0);
+    await expect(bell.getByTestId('issue-item')).toHaveCount(1);
+    await expect(bell.locator('.motion-row')).toHaveCount(1);
+    expect(calls).toEqual(['DELETE /api/v1/admin/notifications/items/bounce:aaaaaaaa-0000-4000-8000-000000000001']);
+  });
+
+  test('clear all: rows leave one after another (domino), then the empty state', async ({ page }) => {
+    await mockConsoleApi(page, { authed: true });
+    const calls = await mockNotifications(page);
+    await page.goto('/reservations');
+    await page.getByTestId('activity-feed-btn').click();
+    const panel = page.getByTestId('activity-panel');
+    await expect(panel.getByTestId('activity-item')).toHaveCount(2);
+    await panel.getByTestId('activity-clear-btn').click();
+    await page.getByTestId('notification-clear-confirm-btn').click();
+    const leaving = panel.locator('.motion-row.is-leaving');
+    await expect(leaving).toHaveCount(2);
+    // Each row waits its turn: --i is its place in the domino.
+    expect(await leaving.evaluateAll((rows) => rows.map((r) => (r as HTMLElement).style.getPropertyValue('--i')))).toEqual(['0', '1']);
+    await expect(panel).toContainText('최근 예약 변동이 없습니다.');
+    expect(calls).toEqual(['POST /api/v1/admin/notifications/activity/clear']);
+  });
+
+  test('a failed dismiss brings the row back', async ({ page }) => {
+    await mockConsoleApi(page, { authed: true });
+    await mockNotifications(page);
+    await page.route('**/api/v1/admin/notifications/items/*', (r) =>
+      r.request().method() === 'DELETE' ? r.fulfill({ status: 500, json: { error: { code: 'X', message: 'x' } } }) : r.fallback(),
+    );
+    await page.goto('/reservations');
+    await page.getByTestId('notification-bell-btn').click();
+    const bell = page.getByTestId('notification-panel');
+    await bell.getByRole('button', { name: 'Jane 알림 지우기' }).click();
+    await expect(bell.getByRole('alert')).toContainText('알림을 지우지 못했습니다');
+    await expect(bell.locator('.motion-row.is-leaving')).toHaveCount(0);
+    await expect(bell.getByTestId('issue-item')).toHaveCount(2);
+  });
 });

@@ -23,6 +23,7 @@ import {
   type SlotPreset,
 } from './slots';
 import { Spinner } from '../../components/ui/Spinner';
+import { exitMotion, rejectSave } from '../../components/ui/motion';
 
 interface Props {
   me: AdminMe;
@@ -525,8 +526,13 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
 
   /** Saves every checked slot with its own capacity. */
   async function submit() {
-    if (!dates) return setError(`날짜 범위를 확인해 주세요 (최대 ${MAX_OVERRIDE_DATES}일).`);
-    if (selected.length === 0) return setError('시간대를 1개 이상 선택해 주세요.');
+    // Blocked: message in the dialog, red border on the fields at fault, and the dialog shakes.
+    const reject = (message: string, selectors: string[] = []) => {
+      rejectSave(panelRef.current, selectors.map((q) => panelRef.current?.querySelector(q)));
+      setError(message);
+    };
+    if (!dates) return reject(`날짜 범위를 확인해 주세요 (최대 ${MAX_OVERRIDE_DATES}일).`, ['[aria-label="시작 날짜"]', '[aria-label="종료 날짜"]']);
+    if (selected.length === 0) return reject('시간대를 1개 이상 선택해 주세요.');
     // One PATCH per distinct capacity: the API takes a single capacity per call.
     const groups = new Map<number | null, string[]>();
     for (const t of selected) {
@@ -535,8 +541,12 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
       const c = !caps[t] ? NaN : caps[t] === defaultCaps[t] ? null : Number(caps[t]);
       groups.set(c, [...(groups.get(c) ?? []), t]);
     }
-    if ([...groups.keys()].some((c) => c !== null && !(Number.isInteger(c) && c >= 0 && c <= 50))) {
-      return setError('정원은 0~50 사이 정수여야 합니다. 체크한 시간대의 빈 칸을 확인해 주세요.');
+    const badCap = (c: number | null) => c !== null && !(Number.isInteger(c) && c >= 0 && c <= 50);
+    if ([...groups.keys()].some(badCap)) {
+      return reject(
+        '정원은 0~50 사이 정수여야 합니다. 체크한 시간대의 빈 칸을 확인해 주세요.',
+        [...groups].filter(([c]) => badCap(c)).flatMap(([, ts]) => ts.map((t) => `[data-testid="slot-cap-${t}"]`)),
+      );
     }
     const closing = groups.get(0) ?? [];
     setSaving(true);
@@ -610,7 +620,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -618,7 +628,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
         aria-modal="true"
         aria-labelledby="override-dialog-title"
         data-testid="override-dialog"
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="motion-pop max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white text-xs shadow-xl outline-none"
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id="override-dialog-title" className="text-sm font-bold text-stone-900">

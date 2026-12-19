@@ -1112,7 +1112,7 @@ test('booking policy (ADMIN): global cutoffs and window; [저장] only when chan
   await expect(form.getByLabel('고객 취소 마감')).toHaveValue('60');
 });
 
-test('booking policy: while PayPal is on the window cannot go over 21 (clamped); with Stripe it goes to 30; a 400 shows the PayPal message', async ({ page }) => {
+test('booking policy: while PayPal is on a window over 21 cannot be saved (red border, no PATCH); with Stripe it goes to 30; a 400 shows the PayPal message', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
   let paypal = true;
@@ -1128,12 +1128,14 @@ test('booking policy: while PayPal is on the window cannot go over 21 (clamped);
       },
     });
   });
-  await page.route('**/api/v1/admin/booking-policy', (r) =>
-    r.fulfill({
+  let patches = 0;
+  await page.route('**/api/v1/admin/booking-policy', (r) => {
+    patches++;
+    return r.fulfill({
       status: 400,
       json: { error: { code: 'VALIDATION_ERROR', message: 'x', details: { reason: 'PAYPAL_MAX_ADVANCE_DAYS_EXCEEDED', maxAdvanceDays: 21 } } },
-    }),
-  );
+    });
+  });
   await page.goto('/settings?tab=branches');
   const form = page.getByTestId('booking-policy');
   const days = form.getByLabel('예약 가능 기간');
@@ -1142,10 +1144,13 @@ test('booking policy: while PayPal is on the window cannot go over 21 (clamped);
   await expect(form.getByTestId('booking-policy-paypal-note')).toHaveText(
     'PayPal 사용 중에는 가승인 유지기간(약 29일) 때문에 예약 가능 기간을 최대 21일까지만 설정할 수 있습니다.',
   );
+  // Over the limit: the save is blocked by the field's max, the field turns red, nothing is sent.
   await days.fill('25');
-  await expect(days).toHaveValue('21');
+  await form.getByTestId('booking-policy-save').click();
+  await expect(days).toHaveAttribute('data-invalid', '');
+  expect(patches).toBe(0);
   await days.fill('20');
-  await expect(days).toHaveValue('20');
+  await expect(days).not.toHaveAttribute('data-invalid');
   // The API is the final guard (e.g. PayPal was switched on in another tab).
   const fetchesBefore = providerFetches;
   await form.getByTestId('booking-policy-save').click();
@@ -1160,7 +1165,8 @@ test('booking policy: while PayPal is on the window cannot go over 21 (clamped);
   await days.fill('28');
   await expect(days).toHaveValue('28');
   await days.fill('45');
-  await expect(days).toHaveValue('30');
+  await form.getByTestId('booking-policy-save').click();
+  await expect(days).toHaveAttribute('data-invalid', '');
 });
 
 test('booking policy: a stored window over 21 with PayPal on can be kept (PATCH sends only the edited field) or lowered, never raised', async ({ page }) => {
@@ -1197,9 +1203,37 @@ test('booking policy: a stored window over 21 with PayPal on can be kept (PATCH 
   expect(patches).toEqual([{ bookingCutoffHours: 8 }]);
   await expect(days).toHaveValue('25');
   await days.fill('26');
-  await expect(days).toHaveValue('25');
+  await form.getByTestId('booking-policy-save').click();
+  await expect(days).toHaveAttribute('data-invalid', '');
+  expect(patches).toHaveLength(1);
   await days.fill('21');
-  await expect(days).toHaveValue('21');
+  await expect(days).not.toHaveAttribute('data-invalid');
+});
+
+test('booking policy with motion on: saving 30 days while PayPal is on shakes the form, the field turns red, no PATCH', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  await page.route('**/api/v1/admin/payment-providers', (r) =>
+    r.fulfill({ json: { data: [{ code: 'paypal', configured: true, enabled: true, checkedAt: null }] } }),
+  );
+  let patches = 0;
+  await page.route('**/api/v1/admin/booking-policy', (r) => (patches++, r.fulfill({ json: { data: {} } })));
+  await page.goto('/settings?tab=branches');
+  const form = page.getByTestId('booking-policy');
+  const days = form.getByLabel('예약 가능 기간');
+  await days.fill('30');
+  await form.getByTestId('booking-policy-save').click();
+  await expect(form).toHaveClass(/motion-shake/);
+  await expect(days).toHaveAttribute('data-invalid', '');
+  expect(await days.evaluate((el) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--error)';
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(el).borderTopColor === red;
+  })).toBe(true); // the error red
+  expect(patches).toBe(0);
 });
 
 test('booking policy is ADMIN-only: a MANAGER sees the branch list without it', async ({ page }) => {
