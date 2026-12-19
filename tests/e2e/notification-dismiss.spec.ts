@@ -132,6 +132,45 @@ test.describe('with motion on', () => {
     expect(calls).toEqual(['DELETE /api/v1/admin/notifications/items/bounce:aaaaaaaa-0000-4000-8000-000000000001']);
   });
 
+  test('dismiss: the row below moves up in one go and does not jump when the row is removed', async ({ page }) => {
+    await mockConsoleApi(page, { authed: true });
+    await mockNotifications(page);
+    // A slow DELETE, so the row is removed well after its exit animation ended.
+    await page.route('**/api/v1/admin/notifications/items/*', async (r) => {
+      if (r.request().method() === 'DELETE') await new Promise((s) => setTimeout(s, 300));
+      return r.fallback();
+    });
+    await page.goto('/reservations');
+    await page.getByTestId('notification-bell-btn').click();
+    const bell = page.getByTestId('notification-panel');
+    await expect(bell.getByTestId('issue-item')).toHaveCount(2);
+    await page.waitForTimeout(600); // entry stagger done
+    // Every frame: the next row's top and how many rows are still in the list.
+    await page.evaluate(() => {
+      const w = window as unknown as { samples: [number, number][] };
+      w.samples = [];
+      const t0 = performance.now();
+      const tick = () => {
+        const rows = document.querySelectorAll('[data-testid="issue-item"]');
+        w.samples.push([rows[rows.length - 1]!.getBoundingClientRect().top, rows.length]);
+        if (performance.now() - t0 < 1500) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await bell.getByRole('button', { name: 'Jane 알림 지우기' }).click();
+    await expect(bell.getByTestId('issue-item')).toHaveCount(1);
+    await page.waitForTimeout(1600);
+    const samples = await page.evaluate(() => (window as unknown as { samples: [number, number][] }).samples);
+    const tops = samples.map(([top]) => top);
+    const final = tops.at(-1)!;
+    expect(tops[0]! - final).toBeGreaterThan(20); // it did move up by a row
+    // Only ever up, never past the final place, and already there in the last frame before the row was removed.
+    tops.slice(1).forEach((t, i) => expect(t).toBeLessThanOrEqual(tops[i]! + 0.5));
+    expect(Math.min(...tops)).toBeGreaterThanOrEqual(final - 0.5);
+    const lastBeforeRemoval = samples.filter(([, n]) => n === 2).at(-1)![0];
+    expect(Math.abs(lastBeforeRemoval - final)).toBeLessThanOrEqual(0.5);
+  });
+
   test('touch tap on a phone: the row really slides left while fading, before it is removed', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone (touch) projects only');
     await mockConsoleApi(page, { authed: true });
