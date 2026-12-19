@@ -68,6 +68,7 @@ const viewPresetsFor = (today: string) =>
   ({
     new: { label: '신규 예약', title: '어제·오늘 들어온 예약', dateType: 'created', dateFrom: addDaysYmd(today, -1), dateTo: today, sortBy: 'createdAt', sortOrder: 'desc' },
     visitToday: { label: '오늘 방문', title: '오늘 방문 예정 예약', dateType: 'reserved', dateFrom: today, dateTo: today, sortBy: 'reservedAt', sortOrder: 'asc' },
+    visitTomorrow: { label: '내일 방문', title: '내일 방문 예정 예약', dateType: 'reserved', dateFrom: addDaysYmd(today, 1), dateTo: addDaysYmd(today, 1), sortBy: 'reservedAt', sortOrder: 'asc' },
   }) as const;
 type ViewPreset = keyof ReturnType<typeof viewPresetsFor>;
 
