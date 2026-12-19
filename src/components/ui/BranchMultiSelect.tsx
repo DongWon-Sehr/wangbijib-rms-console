@@ -143,7 +143,7 @@ export function MultiSelect({
       {open && (
         <div
           data-testid={`${testId}-panel`}
-          className={`absolute z-40 mt-1.5 rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] border border-stone-200 bg-white p-2 shadow-lg`}
+          className={`motion-pop absolute z-40 mt-1.5 origin-top rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] border border-stone-200 bg-white p-2 shadow-lg`}
         >
           {searchable && (
             <div className="relative mb-2">
