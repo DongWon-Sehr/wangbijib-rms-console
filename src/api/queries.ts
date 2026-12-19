@@ -75,6 +75,20 @@ export function useUpdateMyName() {
   });
 }
 
+// Test mode (real super admin only): the session is authorized as `role`. A full reload afterwards resets every
+// cached query and the SSE stream, which the API scoped to the role at connect time.
+export function useTestMode() {
+  return useMutation({
+    mutationFn: async (next: { role: 'VIEWER' | 'MANAGER' | 'ADMIN' | 'SUPER_ADMIN'; branchIds: string[] } | null) => {
+      const res = next
+        ? await apiClient.PUT('/api/v1/admin/auth/test-mode', { body: next })
+        : await apiClient.DELETE('/api/v1/admin/auth/test-mode');
+      return unwrap(res).data;
+    },
+    onSuccess: () => window.location.reload(),
+  });
+}
+
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({

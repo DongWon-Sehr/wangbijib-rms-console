@@ -14,6 +14,9 @@ describe('Console RBAC & KST utilities', () => {
       providers: ['google'],
       branchIds: ['b1', 'b2'],
       isSuperAdmin: false,
+      testRole: null,
+      realRole: 'ADMIN',
+      realIsSuperAdmin: false,
     });
     expect(admin.canCreateReservation).toBe(true);
     expect(admin.canRestoreNoShow).toBe(true);
@@ -29,6 +32,9 @@ describe('Console RBAC & KST utilities', () => {
       providers: ['kakao'],
       branchIds: ['b1'],
       isSuperAdmin: false,
+      testRole: null,
+      realRole: 'VIEWER',
+      realIsSuperAdmin: false,
     });
     expect(viewer.canCreateReservation).toBe(false);
     expect(viewer.canEditReservation('b1')).toBe(false);
