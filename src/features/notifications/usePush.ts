@@ -14,6 +14,15 @@ const toKey = (b64url: string) => {
 const save = (sub: PushSubscription) =>
   apiJson<void>('/admin/push/subscription', { method: 'PUT', body: JSON.stringify(sub.toJSON()) });
 
+// A subscription made with another VAPID key (the server's keys changed) gets 403 on every push: replace it.
+export async function currentSubscription(reg: ServiceWorkerRegistration, publicKey: string) {
+  const sub = await reg.pushManager.getSubscription();
+  const key = sub?.options.applicationServerKey;
+  if (!sub || !key || new Uint8Array(key).join() === toKey(publicKey).join()) return sub;
+  await sub.unsubscribe();
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) });
+}
+
 // Push on this device: hidden (`available` false) when the browser cannot or the server has no VAPID key.
 export function usePush() {
   const config = useQuery({
@@ -29,14 +38,14 @@ export function usePush() {
 
   // A subscription from an earlier login is saved again: the server binds it to this session.
   useEffect(() => {
-    if (!publicKey) return;
+    if (!publicKey || Notification.permission !== 'granted') return;
     void navigator.serviceWorker.ready
-      .then((reg) => reg.pushManager.getSubscription())
+      .then((reg) => currentSubscription(reg, publicKey))
       .then((sub) => {
-        setOn(!!sub && Notification.permission === 'granted');
-        if (sub && Notification.permission === 'granted') return save(sub);
+        setOn(!!sub);
+        if (sub) return save(sub);
       })
-      .catch(() => undefined);
+      .catch(() => setOn(false));
   }, [publicKey]);
 
   // Called from a tap: iOS asks for permission only inside a user gesture.
@@ -57,7 +66,9 @@ export function usePush() {
         setError('알림 권한이 꺼져 있습니다. 기기 설정에서 알림을 허용해 주세요.');
         return;
       }
-      const sub = existing ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) }));
+      const sub =
+        (await currentSubscription(reg, publicKey)) ??
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) }));
       await save(sub);
       setOn(true);
     } catch {
