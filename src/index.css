@@ -69,6 +69,8 @@
   animation-delay: calc(min(var(--i, 0), 10) * 30ms);
 }
 /* Notification rows leaving: slide left + fade, then the gap closes (grid row 1fr → 0fr). --i = domino order. */
+/* The child must have no padding or border (0fr cannot shrink them, so the rows below would stop short and jump when
+   the row is finally removed): space rows with a margin inside it. */
 .motion-row {
   display: grid;
   grid-template-rows: 1fr;
