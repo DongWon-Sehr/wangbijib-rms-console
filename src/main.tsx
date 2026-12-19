@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { ApiError } from './api/client';
 import { App } from './App';
 import { ErrorPage } from './components/ui/ErrorPage';
+import { installInvalidFeedback } from './components/ui/motion';
 import { broadcastLogout } from './features/auth/logoutSync';
 import { APP_ENV } from './config/env';
 import './index.css';
@@ -54,6 +55,8 @@ window.addEventListener('vite:preloadError', (e) => {
 
 // Service worker only for Web Push and the app icon badge (no caching): public/sw.js.
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+
+installInvalidFeedback();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

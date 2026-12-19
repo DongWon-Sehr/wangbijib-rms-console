@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useDialogLayer } from './useDialogLayer';
+import { exitMotion } from './motion';
 
 /** Centered modal shell on the shared ESC/focus layer. ESC/X are ignored while `busy`. */
 export function ModalFrame({
@@ -20,7 +21,7 @@ export function ModalFrame({
     if (!busy) onClose();
   });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
       <div
         ref={ref}
         tabIndex={-1}
@@ -28,7 +29,7 @@ export function ModalFrame({
         aria-modal="true"
         aria-labelledby={`${testId}-title`}
         data-testid={testId}
-        className="flex max-h-full w-full max-w-md flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="motion-pop flex max-h-full w-full max-w-md flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id={`${testId}-title`} className="text-sm font-bold text-stone-900">

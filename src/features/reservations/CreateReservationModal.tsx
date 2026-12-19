@@ -10,6 +10,7 @@ import { isCreateFormComplete, normalizeEmail } from './createReservationForm';
 import { DEPOSIT_TOO_LATE_MESSAGE, depositRequestTooLate } from './deposit';
 import { guestNameError, normalizeGuestName } from './guestName';
 import { SlotSelect } from './SlotSelect';
+import { exitMotion } from '../../components/ui/motion';
 
 const CUSTOM_DOMAIN = '__custom__';
 const DOMAIN_OPTIONS = [
@@ -124,13 +125,14 @@ export function CreateReservationModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      ref={exitMotion}
+      className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-reservation-title"
       data-testid="create-reservation-modal"
     >
-      <div ref={panelRef} tabIndex={-1} className="flex max-h-full w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl outline-none">
+      <div ref={panelRef} tabIndex={-1} className="motion-pop flex max-h-full w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id="create-reservation-title" className="text-base font-bold text-stone-900">수동 예약 등록</h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">

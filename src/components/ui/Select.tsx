@@ -219,7 +219,7 @@ export function Select({
           onClick={(e) => e.preventDefault()}
           data-testid={testId ? `${testId}-list` : undefined}
           style={style}
-          className="fixed z-40 overflow-y-auto overscroll-contain rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-lg outline-none"
+          className="motion-pop fixed z-40 origin-top overflow-y-auto overscroll-contain rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-lg outline-none"
         >
           {options.map((o, i) => {
             const isSelected = i === selectedIndex;

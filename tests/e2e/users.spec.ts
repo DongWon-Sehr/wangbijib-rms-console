@@ -154,14 +154,14 @@ test('reject (reason >= 5), reopen, direct approve, disable and re-enable', asyn
   await reason.getByTestId('user-reason-input').fill('직원 명단에 없음');
   await reason.getByTestId('user-reason-confirm').click();
   await expect(reason).toBeHidden();
-  expect(calls.at(-1)).toEqual({ method: 'POST', path: `/admin/users/${PENDING}/reject`, body: { reason: '직원 명단에 없음' } });
+  await expect.poll(() => calls.at(-1)).toEqual({ method: 'POST', path: `/admin/users/${PENDING}/reject`, body: { reason: '직원 명단에 없음' } });
 
   await page.getByTestId('users-status-REJECTED').click();
   await expect(page.getByTestId(`user-row-${REJECTED}`)).toContainText('사내 인사 정보 없음');
   await rowAction(page, REJECTED, 'reopen');
   await reason.getByTestId('user-reason-input').fill('본사 확인 완료');
   await reason.getByTestId('user-reason-confirm').click();
-  expect(calls.at(-1)).toEqual({ method: 'POST', path: `/admin/users/${REJECTED}/reopen`, body: { reason: '본사 확인 완료' } });
+  await expect.poll(() => calls.at(-1)).toEqual({ method: 'POST', path: `/admin/users/${REJECTED}/reopen`, body: { reason: '본사 확인 완료' } });
 
   await rowAction(page, REJECTED, 'approve');
   const dlg = page.getByTestId('user-access-dialog');
@@ -171,7 +171,7 @@ test('reject (reason >= 5), reopen, direct approve, disable and re-enable', asyn
   await dlg.getByTestId('approve-reason-input').fill('재입사');
   await dlg.getByTestId('user-access-confirm').click();
   await expect(dlg).toBeHidden();
-  expect(calls.at(-1)!.body).toEqual({ role: 'VIEWER', allBranches: true, reason: '재입사' });
+  await expect.poll(() => calls.at(-1)?.body).toEqual({ role: 'VIEWER', allBranches: true, reason: '재입사' });
 
   await page.getByTestId('users-status-APPROVED').click();
   await rowAction(page, MANAGER, 'disable');
@@ -180,13 +180,13 @@ test('reject (reason >= 5), reopen, direct approve, disable and re-enable', asyn
   await expect(reason).toBeHidden();
   await rowAction(page, MANAGER, 'disable');
   await reason.getByTestId('user-reason-confirm').click();
-  expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `/admin/users/${MANAGER}`, body: { approvalStatus: 'DISABLED' } });
+  await expect.poll(() => calls.at(-1)).toEqual({ method: 'PATCH', path: `/admin/users/${MANAGER}`, body: { approvalStatus: 'DISABLED' } });
 
   await page.getByTestId('users-status-DISABLED').click();
   await rowAction(page, DISABLED, 'enable');
   await reason.getByTestId('user-reason-input').fill('복직');
   await reason.getByTestId('user-reason-confirm').click();
-  expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `/admin/users/${DISABLED}`, body: { approvalStatus: 'APPROVED', reason: '복직' } });
+  await expect.poll(() => calls.at(-1)).toEqual({ method: 'PATCH', path: `/admin/users/${DISABLED}`, body: { approvalStatus: 'APPROVED', reason: '복직' } });
 });
 
 test('API error (last ADMIN) is shown in Korean inside the dialog', async ({ page }) => {
@@ -346,4 +346,31 @@ test('user list is a one-line table; ⋮ menu: aria, arrow keys, Esc back to the
   await kebab.click();
   await page.getByTestId('users-tab').click({ position: { x: 5, y: 5 } });
   await expect(menu).toHaveCount(0);
+});
+
+test('pre-register with motion on: a blocked save shakes the dialog and marks the field at fault red', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const calls = await mockUsersApi(page);
+  await page.goto('/settings?tab=users');
+  await page.getByTestId('create-user-btn').click();
+  const dlg = page.getByTestId('user-access-dialog');
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg).toHaveClass(/motion-shake/);
+  const email = dlg.getByTestId('create-user-email');
+  await expect(email).toHaveAttribute('data-invalid', '');
+  expect(await email.evaluate((el) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--error)';
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(el).borderTopColor === red;
+  })).toBe(true); // the error red
+  await expect(dlg).not.toHaveClass(/motion-shake/); // ends after the shake
+  await email.fill('a@b.com');
+  await expect(email).not.toHaveAttribute('data-invalid');
+  await dlg.getByTestId('create-user-name').fill('n');
+  await dlg.getByTestId('role-MANAGER').check();
+  await dlg.getByTestId('user-access-confirm').click();
+  await expect(dlg.getByTestId('branch-multiselect-trigger')).toHaveAttribute('data-invalid', '');
+  expect(calls).toHaveLength(0);
 });

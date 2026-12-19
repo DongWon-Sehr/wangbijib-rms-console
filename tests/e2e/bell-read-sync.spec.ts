@@ -89,7 +89,7 @@ test('🔔 panel 전체 읽음: confirm, POST read-all without branchIds, badge 
   await expect(dlg).toHaveCount(0);
   expect(new URL(url).search).toBe(''); // own scope: no branchIds
   await expect(page.getByTestId('activity-badge')).toHaveCount(0);
-  await page.getByTestId('activity-feed-btn').click();
+  // The panel stayed open behind its confirm dialog.
   await expect(page.getByTestId('activity-panel').getByTestId('activity-unread-dot')).toHaveCount(0);
   await expect(page.getByTestId('activity-panel').getByTestId('activity-read-all-btn')).toBeDisabled();
 });

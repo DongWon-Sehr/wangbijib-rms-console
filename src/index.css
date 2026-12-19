@@ -4,6 +4,124 @@
 :root {
   --select-bg: #ecdfcc;
   --select-fg: #6e4b2a;
+  /* Error red (same family as the rose error texts) for invalid field borders. */
+  --error: var(--color-rose-600, #e11d48);
+  /* Motion: one set of durations and curves for the whole console (console-spec §motion). */
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Invalid fields: native constraint validation and blocked saves (motion.ts) mark them; React forms use aria-invalid. */
+[data-invalid],
+[aria-invalid='true'] {
+  border-color: var(--error) !important;
+  box-shadow: 0 0 0 1px var(--error);
+}
+
+/* Movement only when the user has not asked for reduced motion; without it every state change is instant. */
+@media (prefers-reduced-motion: no-preference) {
+  @layer base {
+    button {
+      transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+      transition-duration: var(--motion-fast);
+      transition-timing-function: var(--ease-out);
+    }
+    button:not(:disabled):active {
+      scale: 0.97;
+    }
+  }
+  /* Hover: a short pop, then back to size. Wide rows and menu entries would jump, so they only change colour. */
+  @media (hover: hover) {
+    button:not(:disabled, .w-full, .block, [role='menuitem'], [role='option']):hover {
+      animation: m-pop 260ms var(--ease-out);
+    }
+  }
+
+  /* Overlays in: dimmer fades, dialogs/menus pop, the reservation drawer slides from the right. */
+  .motion-backdrop {
+    animation: m-fade-in var(--motion-base) var(--ease-out);
+  }
+  .motion-pop {
+    animation: m-pop-in var(--motion-base) var(--ease-out);
+  }
+  .motion-drawer {
+    animation: m-slide-in-right 260ms var(--ease-out);
+  }
+  /* Overlays out: an inert copy left by exitMotion() (motion.ts). */
+  .motion-exit {
+    animation: m-fade-out var(--motion-fast) var(--ease-in) forwards;
+    pointer-events: none;
+  }
+  .motion-exit.motion-pop,
+  .motion-exit .motion-pop {
+    animation: m-pop-out var(--motion-fast) var(--ease-in) forwards;
+  }
+  .motion-exit .motion-drawer {
+    animation: m-slide-out-right var(--motion-base) var(--ease-in) forwards;
+  }
+  /* Content that appears: page content, list rows, empty states. --i staggers rows. */
+  .motion-fade {
+    animation: m-fade-in var(--motion-base) var(--ease-out) backwards;
+  }
+  .motion-rise {
+    animation: m-rise-in var(--motion-base) var(--ease-out) backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 30ms);
+  }
+  /* Notification rows leaving: slide left + fade, then the gap closes (grid row 1fr → 0fr). --i = domino order. */
+  .motion-row {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--motion-base) var(--ease-out);
+  }
+  .motion-row > * {
+    min-height: 0;
+    transition:
+      translate var(--motion-base) var(--ease-in),
+      opacity var(--motion-base) var(--ease-in);
+  }
+  .motion-row.is-leaving {
+    grid-template-rows: 0fr;
+    transition-delay: calc(var(--i, 0) * 50ms + 160ms);
+  }
+  .motion-row.is-leaving > * {
+    overflow: hidden;
+    translate: -105% 0;
+    opacity: 0;
+    transition-delay: calc(var(--i, 0) * 50ms);
+  }
+}
+/* Reduced motion: leaving rows just disappear. */
+@media (prefers-reduced-motion: reduce) {
+  .motion-row.is-leaving {
+    display: none;
+  }
+}
+
+@keyframes m-pop {
+  45% { transform: scale(1.045); }
+}
+@keyframes m-fade-in {
+  from { opacity: 0; }
+}
+@keyframes m-fade-out {
+  to { opacity: 0; }
+}
+@keyframes m-pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+@keyframes m-pop-out {
+  to { opacity: 0; transform: translateY(4px) scale(0.97); }
+}
+@keyframes m-slide-in-right {
+  from { transform: translateX(100%); }
+}
+@keyframes m-slide-out-right {
+  to { transform: translateX(100%); }
+}
+@keyframes m-rise-in {
+  from { opacity: 0; transform: translateY(6px); }
 }
 
 /* SSE change highlight (rowHighlight.ts): 3s background flash; static outline when motion is reduced. */
@@ -77,7 +195,8 @@ html {
   animation: toast-fade 2s forwards;
 }
 @keyframes toast-fade {
-  0%, 75% { opacity: 1; }
+  0% { opacity: 0; transform: translateY(6px); }
+  8%, 75% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
 /* Rows hidden in the mail when their values are empty (data-if): a small tag after the first cell's text, tooltip on the row. */

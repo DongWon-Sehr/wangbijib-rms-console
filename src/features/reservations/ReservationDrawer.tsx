@@ -49,6 +49,7 @@ import { NotificationLogTimeline } from './NotificationLogTimeline';
 import { LegacyTransitionBox } from './LegacyTransitionBox';
 import { DeleteReservationAction } from './DeleteReservationDialog';
 import { Spinner } from '../../components/ui/Spinner';
+import { exitMotion } from '../../components/ui/motion';
 
 
 interface ReservationDrawerProps {
@@ -360,13 +361,14 @@ export function ReservationDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      ref={exitMotion}
+      className="motion-backdrop fixed inset-0 z-50 flex justify-end bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reservation-drawer-title"
       data-testid="reservation-drawer"
     >
-      <div ref={panelRef} tabIndex={-1} className="flex h-full w-full max-w-xl flex-col bg-white shadow-xl outline-none">
+      <div ref={panelRef} tabIndex={-1} className="motion-drawer flex h-full w-full max-w-xl flex-col bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div>
             <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-stone-500">

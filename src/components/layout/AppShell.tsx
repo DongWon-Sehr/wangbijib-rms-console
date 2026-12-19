@@ -38,6 +38,7 @@ import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { setAppBadge, usePush } from '../../features/notifications/usePush';
+import { exitMotion, leaveMs, reducedMotion } from '../ui/motion';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
@@ -107,6 +108,12 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const navigate = useNavigate();
   // The mail template editor lays out list | editor | variables | preview side by side, so it gets the full width.
   const { pathname, search } = useLocation();
+  // Page content fades in when the section changes (opacity only: a transform would re-anchor fixed overlays inside).
+  const mainRef = useRef<HTMLElement>(null);
+  const section = pathname.split('/')[1];
+  useEffect(() => {
+    if (!reducedMotion()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }, [section]);
   const wide = pathname === '/settings/mail';
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
   const reservationLink = (id: string | null) => ({
@@ -273,11 +280,29 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const markAllRead = useMarkAllReservationsRead();
   const [readAllConfirm, setReadAllConfirm] = useState(false);
   const dismissFailed = dismiss.isError || clearAll.isError;
+  // Rows playing their exit (id → domino index). The API call starts once they are gone; when it settles the refetched
+  // list no longer has them, or (on failure) they come back.
+  const [leaving, setLeaving] = useState<Record<string, number>>({});
+  function leaveThen(ids: string[], call: (restore: () => void) => void) {
+    setLeaving((l) => ({ ...l, ...Object.fromEntries(ids.map((id, i) => [id, i])) }));
+    const restore = () =>
+      setLeaving((l) => Object.fromEntries(Object.entries(l).filter(([id]) => !ids.includes(id))));
+    setTimeout(() => call(restore), leaveMs(ids.length));
+  }
+  const feedIds = (feed: 'items' | 'activity') =>
+    (feed === 'items' ? itemsQuery.data : activityQuery.data?.items)?.map((i) => i.id) ?? [];
+  // A row's wrapper: `motion-row` collapses it on leave; --i staggers both the entry and the domino exit.
+  const rowProps = (id: string, index: number) => ({
+    className: `motion-row ${id in leaving ? 'is-leaving' : ''}`,
+    style: { '--i': id in leaving ? leaving[id] : index } as CSSProperties,
+  });
 
   useEffect(() => {
     if (!openMenu) return;
     const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      // Clicks in a dialog (e.g. 전체 비우기 confirm) keep the panel open so its rows can animate out behind it.
+      const inDialog = (e.target as Element).closest?.('[aria-modal="true"]');
+      if (menuRef.current && !menuRef.current.contains(e.target as Node) && !inDialog) {
         setOpenMenu(null);
       }
     };
@@ -371,7 +396,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       title="지우기"
       data-testid={`${feed}-dismiss-btn`}
       disabled={dismiss.isPending}
-      onClick={() => dismiss.mutate({ feed, id })}
+      onClick={() => leaveThen([id], (restore) => dismiss.mutate({ feed, id }, { onSettled: restore }))}
       className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-stone-400 hover:bg-stone-100 hover:text-stone-700"
     >
       <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -522,8 +547,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               {openMenu === 'activity' && (
                 <div
                   data-testid="activity-panel"
+                  ref={exitMotion}
                   style={menuStyle}
-                  className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                  className="motion-pop fixed z-50 origin-top-right flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
                   {panelHeader(
                     '예약 알림',
@@ -540,12 +566,13 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       전체 읽음
                     </button>,
                   )}
-                  <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
+                  <div className="min-h-0 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {!activityQuery.data?.items.length ? (
-                      <p className="py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
+                      <p className="motion-fade py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
                     ) : (
-                      activityQuery.data.items.map((item) => (
-                        <div key={item.id} className="relative" data-testid="activity-item" data-read={item.isRead}>
+                      activityQuery.data.items.map((item, index) => (
+                        <div key={item.id} {...rowProps(item.id, index)}>
+                        <div className="motion-rise relative pb-1.5" data-testid="activity-item" data-read={item.isRead}>
                         <button
                           type="button"
                           onClick={() => {
@@ -586,6 +613,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         </button>
                         {dismissBtn('activity', item.id, item.summary)}
                         </div>
+                        </div>
                       ))
                     )}
                   </div>
@@ -613,22 +641,24 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               {openMenu === 'bell' && (
                 <div
                   data-testid="notification-panel"
+                  ref={exitMotion}
                   style={menuStyle}
-                  className="fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                  className="motion-pop fixed z-50 origin-top-right flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
                   {panelHeader('시스템 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
-                  <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
+                  <div className="min-h-0 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
                       <Spinner className="py-6" />
                     ) : !itemsQuery.data?.length ? (
-                      <p className="py-6 text-center text-stone-400">확인할 시스템 알림이 없습니다.</p>
+                      <p className="motion-fade py-6 text-center text-stone-400">확인할 시스템 알림이 없습니다.</p>
                     ) : (
-                      itemsQuery.data.map((item) => {
+                      itemsQuery.data.map((item, index) => {
                         const badge = ISSUE_BADGE[item.category] ?? { text: '알림', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
                         const [title, detail] = issueLines(item.category, item.summary);
                         const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
                         return (
-                          <div key={item.id} className="relative">
+                          <div key={item.id} {...rowProps(item.id, index)}>
+                          <div className="motion-rise relative pb-1.5">
                           <button
                             type="button"
                             title={item.summary}
@@ -655,6 +685,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                             </span>
                           </button>
                           {dismissBtn('items', item.id, title)}
+                          </div>
                           </div>
                         );
                       })
@@ -686,9 +717,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   role="menu"
                   aria-label="내 계정"
                   data-testid="my-menu"
+                  ref={exitMotion}
                   style={menuStyle}
                   onKeyDown={onMyMenuKey}
-                  className="fixed z-50 overflow-y-auto rounded-2xl border border-[#E7E2DA] bg-white py-2 shadow-xl"
+                  className="motion-pop fixed z-50 origin-top-right overflow-y-auto rounded-2xl border border-[#E7E2DA] bg-white py-2 shadow-xl"
                 >
                   <div className="border-b border-stone-100 px-4 pt-1 pb-3" data-testid="my-info">
                     <div className="text-[11px] font-semibold text-stone-400">내 정보</div>
@@ -885,7 +917,11 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               type="button"
               disabled={clearAll.isPending}
               data-testid="notification-clear-confirm-btn"
-              onClick={() => clearAll.mutate(clearConfirm, { onSuccess: () => setClearConfirm(null) })}
+              onClick={() => {
+                const feed = clearConfirm;
+                setClearConfirm(null);
+                leaveThen(feedIds(feed), (restore) => clearAll.mutate(feed, { onSettled: restore }));
+              }}
               className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030] disabled:opacity-50"
             >
               {clearAll.isPending ? '비우는 중...' : '비우기'}
@@ -950,7 +986,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </div>
       )}
 
-      <main className={`mx-auto px-4 py-6 ${wide ? 'max-w-[1920px]' : 'max-w-7xl'}`}>{children}</main>
+      <main ref={mainRef} className={`mx-auto px-4 py-6 ${wide ? 'max-w-[1920px]' : 'max-w-7xl'}`}>{children}</main>
       </div>
     </div>
   );

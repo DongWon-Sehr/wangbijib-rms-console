@@ -10,6 +10,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4175',
     trace: 'on-first-retry',
+    // Motion off so timing never makes a check flaky; tests/e2e/motion.spec.ts turns it back on.
+    contextOptions: { reducedMotion: 'reduce' },
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },
   projects: [
