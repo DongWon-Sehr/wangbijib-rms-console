@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.83
-**최근작성일:** 2026.12.18 17:23:26
+**버전:** Draft 0.84
+**최근작성일:** 2026.12.19 12:17:34
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -185,7 +185,7 @@
 - [x] 공통 오류 화면 `ErrorPage`(라우터 `errorElement`, 원문·모듈명 비노출) + 배포 후 청크 로드 실패 시 1회 자동 새로고침(`vite:preloadError`, 10초 루프 방지), e2e `error-page` — dev 통계 진입 `Failed to fetch dynamically imported module` 대응
 - [x] 통계 정리(2026.12.06, console #43 배포): 예약율 KPI·선·열 제거(슬롯 정원 변동), 시간대별은 유효 예약 팀 수, 국가별 상위 5개국 도넛·막대·범례 색상 통일(많은 순, `기타` 마지막)·표 상위 5개국 + `더보기`, 천 단위 쉼표(`formatUsd` 포함), e2e
 - [x] 이슈 알림 패널 정리(2026.12.06, console #43 배포): `방문 임박` 카테고리 제거(api `upcomingVisits` 삭제, 텔레그램 자동화로 불필요), 종류 배지 + 이름/세부 2줄 말줄임(줄바꿈 제거), 헤더 총 건수, `승인 대기` → 사용자 대기 탭, e2e `issue-panel`
-- [x] 예약 목록 업무 프리셋 `신규 예약`(예약요청일 어제~오늘 KST, 요청일 최신순)·`오늘 방문`(방문일 오늘, 하루 전체 시간순) — 누른 시점 KST로 URL 필터·정렬 설정, 일치 시 선택 표시, 모바일 한 줄, e2e `list-calendar` (4.1절)
+- [x] 예약 목록 업무 프리셋 `신규 예약`(예약요청일 어제~오늘 KST, 요청일 최신순)·`오늘 방문`(방문일 오늘, 하루 전체 시간순)·`내일 방문`(방문일 내일, 시간순, v1.3.0) — 누른 시점 KST로 URL 필터·정렬 설정, 일치 시 선택 표시, 모바일 한 줄, e2e `list-calendar` (4.1절)
 
 ## 6. 전환
 
