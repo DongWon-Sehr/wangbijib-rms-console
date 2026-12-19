@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiClient, isLoggedOutError, unwrap } from './client';
 import { apiJson } from '../features/settings/api';
 import type { paths } from './schema';
@@ -117,6 +117,8 @@ export function useAdminReservations(query: ListReservationsQuery, enabled = tru
   return useQuery({
     queryKey: queryKeys.reservations(query),
     enabled,
+    // A filter/page change keeps the current rows (dimmed, data-stale) until the new ones land: no spinner, no jump.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await apiClient.GET('/api/v1/admin/reservations', {
         params: { query },
@@ -162,6 +164,8 @@ export function useAdminCalendar(query: CalendarQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.calendar(query),
     enabled,
+    // Previous period stays (dimmed) while the next loads — same view only: month and week rows differ in shape.
+    placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[2] as CalendarQuery | undefined)?.view === query.view ? prev : undefined),
     queryFn: async () => {
       const res = await apiClient.GET('/api/v1/admin/calendar', {
         params: { query },

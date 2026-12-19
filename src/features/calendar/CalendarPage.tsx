@@ -268,6 +268,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
         </div>
       )}
 
+      <div data-stale={calQuery.isPlaceholderData}>
       {calQuery.isLoading ? (
         <Spinner label="캘린더 불러오는 중..." />
       ) : view === 'month' ? (
@@ -407,6 +408,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           ))}
         </div>
       )}
+      </div>
 
     </section>
   );

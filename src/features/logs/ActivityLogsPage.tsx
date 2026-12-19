@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -77,6 +77,7 @@ export function ActivityLogsPage() {
 
   const q = useQuery({
     queryKey: ['admin', 'activity-logs', filters, page],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const qs = new URLSearchParams({ page: String(page), pageSize: '50' });
       for (const [k, v] of Object.entries(filters)) if (v) qs.set(k, v);
@@ -218,7 +219,7 @@ export function ActivityLogsPage() {
               <th className="px-3 py-3">결과</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody data-stale={q.isPlaceholderData} className="divide-y divide-stone-100">
             {q.isLoading ? (
               <tr>
                 <td colSpan={6}>
