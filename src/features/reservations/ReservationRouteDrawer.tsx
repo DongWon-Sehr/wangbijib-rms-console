@@ -4,6 +4,7 @@ import { ApiError, formatApiError } from '../../api/client';
 import { useAdminReservationDetail, useBranches, type AdminMe } from '../../api/queries';
 import { useCan } from '../auth/useCan';
 import { ReservationDrawer } from './ReservationDrawer';
+import { exitMotion } from '../../components/ui/motion';
 
 /** Drawer bound to `/reservations/:id` (Telegram, bell, activity feed, list, calendar). */
 export function ReservationRouteDrawer({ me }: { me: AdminMe }) {
@@ -57,7 +58,8 @@ export function ReservationRouteDrawer({ me }: { me: AdminMe }) {
         <div
           role="status"
           data-testid="toast"
-          className="fixed bottom-4 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+          ref={exitMotion}
+          className="motion-toast fixed bottom-4 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg"
         >
           {toast}
         </div>

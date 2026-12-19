@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EllipsisVertical, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, formatApiError } from '../../api/client';
 import type { AdminMe } from '../../api/queries';
 import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { ModalFrame } from '../../components/ui/ModalFrame';
-import { rejectSave } from '../../components/ui/motion';
+import { menuMotion, rejectSave } from '../../components/ui/motion';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { ROLE_LABEL, SUPER_ADMIN_LABEL, roleLabel } from '../auth/roles';
 import { apiJson } from './api';
@@ -344,6 +344,17 @@ function RowMenu({ testId, items }: { testId: string; items: RowMenuItem[] }) {
   };
   const menuRef = useDialogLayer(pos !== null, () => close(true), { trap: false });
   const open = pos !== null;
+  const menuRefMotion = useCallback(
+    (el: HTMLDivElement | null) => {
+      menuRef.current = el;
+      const done = menuMotion(el);
+      return () => {
+        menuRef.current = null;
+        done?.();
+      };
+    },
+    [menuRef],
+  );
   useEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
   }, [open, menuRef]);
@@ -397,13 +408,13 @@ function RowMenu({ testId, items }: { testId: string; items: RowMenuItem[] }) {
       </button>
       {pos && (
         <div
-          ref={menuRef}
+          ref={menuRefMotion}
           id={menuId}
           role="menu"
           aria-label="사용자 작업"
           onKeyDown={onKey}
           style={{ top: pos.top, right: pos.right }}
-          className="motion-pop fixed z-50 min-w-36 origin-top rounded-xl border border-[#E7E2DA] bg-white py-1 text-left shadow-xl"
+          className="motion-menu fixed z-50 min-w-36 rounded-xl border border-[#E7E2DA] bg-white py-1 text-left shadow-xl"
         >
           {items.map((it) => (
             <button

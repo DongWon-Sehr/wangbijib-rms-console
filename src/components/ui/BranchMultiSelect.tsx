@@ -1,5 +1,6 @@
 import { ChevronDown, Search, Store, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { menuMotion } from './motion';
 import { useDialogLayer } from './useDialogLayer';
 
 export interface MultiSelectOption {
@@ -143,7 +144,8 @@ export function MultiSelect({
       {open && (
         <div
           data-testid={`${testId}-panel`}
-          className={`motion-pop absolute z-40 mt-1.5 origin-top rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] border border-stone-200 bg-white p-2 shadow-lg`}
+          ref={menuMotion}
+          className={`motion-menu absolute z-40 mt-1.5 rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] border border-stone-200 bg-white p-2 shadow-lg`}
         >
           {searchable && (
             <div className="relative mb-2">

@@ -212,7 +212,7 @@ test('mobile: tapping anywhere on the 시스템 설정 row toggles its submenu, 
     await row.click({ position: { x, y: b.height / 2 } });
     await expect(row).toHaveAttribute('aria-expanded', before === 'true' ? 'false' : 'true');
   }
-  await expect(page.getByTestId('settings-tab-slots')).toHaveCount(0);
+  await expect(page.getByTestId('settings-tab-slots')).toBeHidden(); // folded: still mounted (it animates), invisible and inert
   await row.click();
   await expect(page.getByTestId('settings-tab-slots')).toBeVisible();
   await expect(page.getByTestId('settings-tab-slots')).toHaveCSS('background-color', 'rgb(236, 223, 204)');
@@ -275,19 +275,19 @@ test('시스템 설정 submenu collapses and expands (desktop)', async ({ page, 
   test.skip(isMobile, 'sidebar only');
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
-  await expect(page.getByTestId('settings-tab-slots')).toHaveCount(0);
+  await expect(page.getByTestId('settings-tab-slots')).toBeHidden();
   await page.getByTestId('nav-settings').click();
   await expect(page).toHaveURL(/\/reservations(\?|$)/); // parent never navigates
   await expect(page.getByTestId('settings-tab-users')).toBeVisible();
   await page.getByTestId('nav-settings').click();
-  await expect(page.getByTestId('settings-tab-users')).toHaveCount(0);
+  await expect(page.getByTestId('settings-tab-users')).toBeHidden();
   await page.getByTestId('nav-settings').click();
   await page.getByTestId('settings-tab-slots').click();
   await expect(page).toHaveURL(/\/settings\/slots$/);
   // Closing the submenu on its own page moves the sand fill to the parent (the only visible marker).
   await page.getByTestId('nav-settings').click();
   await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('settings-tab-slots')).toHaveCount(0);
+  await expect(page.getByTestId('settings-tab-slots')).toBeHidden();
   await expect(page).toHaveURL(/\/settings\/slots$/);
 });
 
@@ -351,7 +351,7 @@ test('통계 submenu: 예약현황 통계 · 해외 카드 결제 for every role
   await expect(page.getByTestId('stats-tab-reservations')).toHaveAttribute('aria-current', 'page');
   await page.getByTestId('nav-analytics').click();
   await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('stats-tab-reservations')).toHaveCount(0);
+  await expect(page.getByTestId('stats-tab-reservations')).toBeHidden();
 });
 
 test('collapsed rail: clicking a parent icon widens the rail and shows its submenu, without navigating', async ({ page, isMobile }) => {

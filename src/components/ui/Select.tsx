@@ -1,5 +1,6 @@
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { menuMotion } from './motion';
 import { useDialogLayer } from './useDialogLayer';
 
 export interface SelectOption {
@@ -59,6 +60,14 @@ export function Select({
   const [style, setStyle] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const listMotion = useCallback((el: HTMLUListElement | null) => {
+    listRef.current = el;
+    const done = menuMotion(el);
+    return () => {
+      listRef.current = null;
+      done?.();
+    };
+  }, []);
   const typed = useRef({ text: '', at: 0 });
   const baseId = useId();
   const listId = `${baseId}-list`;
@@ -208,7 +217,7 @@ export function Select({
       )}
       {open && (
         <ul
-          ref={listRef}
+          ref={listMotion}
           id={listId}
           role="listbox"
           tabIndex={-1}
@@ -219,7 +228,7 @@ export function Select({
           onClick={(e) => e.preventDefault()}
           data-testid={testId ? `${testId}-list` : undefined}
           style={style}
-          className="motion-pop fixed z-40 origin-top overflow-y-auto overscroll-contain rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-lg outline-none"
+          className="motion-menu fixed z-40 overflow-y-auto overscroll-contain rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-lg outline-none"
         >
           {options.map((o, i) => {
             const isSelected = i === selectedIndex;

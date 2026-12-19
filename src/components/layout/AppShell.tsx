@@ -21,7 +21,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 // AGENTS.md "앱 버전": package.json is the single source of the console version.
 import { version as consoleVersion } from '../../../package.json';
@@ -39,7 +39,7 @@ import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { setAppBadge, usePush } from '../../features/notifications/usePush';
-import { exitMotion, leaveMs, motionOff } from '../ui/motion';
+import { exitMotion, leaveMs, menuMotion, motionOff } from '../ui/motion';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
@@ -111,11 +111,14 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const navigate = useNavigate();
   // The mail template editor lays out list | editor | variables | preview side by side, so it gets the full width.
   const { pathname, search } = useLocation();
-  // Page content fades in when the section changes (opacity only: a transform would re-anchor fixed overlays inside).
+  // Page content fades in when the section or a settings/stats tab changes (opacity only: a transform would re-anchor
+  // fixed overlays inside). Not on /reservations/:id: the list stays put behind the drawer.
   const mainRef = useRef<HTMLElement>(null);
-  const section = pathname.split('/')[1];
-  useEffect(() => {
-    if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  const [, top, sub] = pathname.split('/');
+  const section = top === 'settings' || top === 'stats' ? `${top}/${sub}` : top;
+  // Layout effect: starts before the first paint, so new content never shows for a frame and then blinks out.
+  useLayoutEffect(() => {
+    if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }, [section]);
   const wide = pathname === '/settings/mail';
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
@@ -274,7 +277,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   }
 
   const countsQuery = useNotificationCounts(true);
-  const itemsQuery = useNotificationItems(undefined, openMenu === 'bell');
+  const bellCount = countsQuery.data?.totalBadgeCount ?? 0;
+  // Loaded ahead while there is something to show, so the panel opens with its list instead of a spinner.
+  const itemsQuery = useNotificationItems(undefined, openMenu === 'bell' || bellCount > 0);
   const activityQuery = useActivityFeed(true);
   const dismiss = useDismissNotification();
   const clearAll = useClearNotifications();
@@ -294,10 +299,11 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   }
   const feedIds = (feed: 'items' | 'activity') =>
     (feed === 'items' ? itemsQuery.data : activityQuery.data?.items)?.map((i) => i.id) ?? [];
-  // A row's wrapper: `motion-row` collapses it on leave; --i staggers both the entry and the domino exit.
-  const rowProps = (id: string, index: number) => ({
+  // A row's wrapper: `motion-row` collapses it on leave; --i is its place in the domino exit. Rows have no entry
+  // motion: the panel opens with its list already filled (owner, 2026-12-19).
+  const rowProps = (id: string) => ({
     className: `motion-row ${id in leaving ? 'is-leaving' : ''}`,
-    style: { '--i': id in leaving ? leaving[id] : index } as CSSProperties,
+    style: { '--i': leaving[id] ?? 0 } as CSSProperties,
   });
 
   useEffect(() => {
@@ -344,7 +350,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const iconBtn =
     'relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50';
 
-  const bellBadge = countsQuery.data?.totalBadgeCount ?? 0;
+  const bellBadge = bellCount;
   // Unread 예약 알림 (not opened since the event). The API stops counting at 21, shown as `20+`.
   const activityUnread = activityQuery.data?.unreadCount ?? 0;
   const activityOver = activityUnread > ACTIVITY_SHOWN;
@@ -431,9 +437,15 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             aria-hidden="true"
           />
         </button>
-        {open && (
-          // Active items (both levels) use the sand selection tokens; the theme colour is for action buttons only.
-          <ul id={`gnb-${g.id}-menu`} className={`space-y-0.5 ${rail ? 'md:hidden' : ''}`}>
+        {/* Always mounted so it can fold open/closed (grid row 0fr ↔ 1fr); closed it is invisible and inert. */}
+        <div
+          inert={!open}
+          className={`grid transition-[grid-template-rows,visibility] duration-(--motion-base) ease-(--ease-out) ${
+            open ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'
+          } ${rail ? 'md:hidden' : ''}`}
+        >
+          {/* Active items (both levels) use the sand selection tokens; the theme colour is for action buttons only. */}
+          <ul id={`gnb-${g.id}-menu`} className="min-h-0 space-y-0.5 overflow-hidden">
             {g.items.map((t) => (
               <li key={t.to}>
                 <NavLink
@@ -450,7 +462,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               </li>
             ))}
           </ul>
-        )}
+        </div>
       </>
     );
   };
@@ -505,7 +517,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   role="tooltip"
                   data-testid="app-version-tip"
                   className={`absolute left-0 top-full z-40 mt-1 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-white shadow-lg ${
-                    versionPinned ? 'block' : 'hidden group-focus-within:block group-hover:block'
+                    // motion-fade replays each time display turns block.
+                    versionPinned ? 'motion-fade block' : 'motion-fade hidden group-focus-within:block group-hover:block'
                   }`}
                 >
                   UI v{consoleVersion}
@@ -535,14 +548,16 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 type="button"
                 onClick={(e) => toggleMenu('activity', e.currentTarget)}
                 aria-label="예약 알림 피드"
+                aria-expanded={openMenu === 'activity'}
                 data-testid="activity-feed-btn"
                 className={iconBtn}
               >
                 <Bell className="h-4 w-4" />
                 {activityUnread > 0 && (
                   <span
+                    key={activityBadge}
                     data-testid="activity-badge"
-                    className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                    className="motion-badge absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
                   >
                     {activityBadge}
                   </span>
@@ -552,9 +567,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               {openMenu === 'activity' && (
                 <div
                   data-testid="activity-panel"
-                  ref={exitMotion}
+                  ref={menuMotion}
                   style={menuStyle}
-                  className="motion-pop fixed z-50 origin-top-right flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                  className="motion-menu fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
                   {panelHeader(
                     '예약 알림',
@@ -575,9 +590,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                     {!activityQuery.data?.items.length ? (
                       <p className="motion-fade py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
                     ) : (
-                      activityQuery.data.items.map((item, index) => (
-                        <div key={item.id} {...rowProps(item.id, index)}>
-                        <div className="motion-rise relative" data-testid="activity-item" data-read={item.isRead}>
+                      activityQuery.data.items.map((item) => (
+                        <div key={item.id} {...rowProps(item.id)}>
+                        <div className="relative" data-testid="activity-item" data-read={item.isRead}>
                         <button
                           type="button"
                           onClick={() => {
@@ -632,12 +647,15 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 type="button"
                 onClick={(e) => toggleMenu('bell', e.currentTarget)}
                 aria-label="시스템 알림"
+                aria-expanded={openMenu === 'bell'}
                 data-testid="notification-bell-btn"
                 className={iconBtn}
               >
                 <TriangleAlert className="h-4 w-4" />
                 {bellBadge > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  <span
+                    key={bellBadge}
+                    className="motion-badge absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
                     {bellBadge > 99 ? '99+' : bellBadge}
                   </span>
                 )}
@@ -646,9 +664,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               {openMenu === 'bell' && (
                 <div
                   data-testid="notification-panel"
-                  ref={exitMotion}
+                  ref={menuMotion}
                   style={menuStyle}
-                  className="motion-pop fixed z-50 origin-top-right flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                  className="motion-menu fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
                 >
                   {panelHeader('시스템 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
                   <div className="min-h-0 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
@@ -657,13 +675,13 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                     ) : !itemsQuery.data?.length ? (
                       <p className="motion-fade py-6 text-center text-stone-400">확인할 시스템 알림이 없습니다.</p>
                     ) : (
-                      itemsQuery.data.map((item, index) => {
+                      itemsQuery.data.map((item) => {
                         const badge = ISSUE_BADGE[item.category] ?? { text: '알림', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
                         const [title, detail] = issueLines(item.category, item.summary);
                         const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
                         return (
-                          <div key={item.id} {...rowProps(item.id, index)}>
-                          <div className="motion-rise relative">
+                          <div key={item.id} {...rowProps(item.id)}>
+                          <div className="relative">
                           <button
                             type="button"
                             title={item.summary}
@@ -722,10 +740,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   role="menu"
                   aria-label="내 계정"
                   data-testid="my-menu"
-                  ref={exitMotion}
+                  ref={menuMotion}
                   style={menuStyle}
                   onKeyDown={onMyMenuKey}
-                  className="motion-pop fixed z-50 origin-top-right overflow-y-auto rounded-2xl border border-[#E7E2DA] bg-white py-2 shadow-xl"
+                  className="motion-menu fixed z-50 overflow-y-auto rounded-2xl border border-[#E7E2DA] bg-white py-2 shadow-xl"
                 >
                   <div className="border-b border-stone-100 px-4 pt-1 pb-3" data-testid="my-info">
                     <div className="text-[11px] font-semibold text-stone-400">내 정보</div>
@@ -819,7 +837,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       </header>
 
       {drawerOpen && (
-        <div data-testid="gnb-drawer-backdrop" className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />
+        <div
+          data-testid="gnb-drawer-backdrop"
+          ref={exitMotion}
+          className="motion-backdrop fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />
       )}
       {/* Left GNB: a drawer below md (hidden until opened); at md+ a rail under the top bar — pinned open (240px) or
           collapsed (64px), and a collapsed rail opens over the content while hovered or focused. */}
@@ -838,7 +859,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         onMouseLeave={() => setHover(false)}
         onFocus={() => setHover(true, 0)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false, 0)}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto bg-white px-3 pt-3 pb-4 shadow-xl duration-200 md:visible md:top-14 md:z-30 md:max-w-none md:translate-x-0 md:border-r md:border-[#E7E2DA] md:py-4 md:transition-[width] ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto bg-white px-3 pt-3 pb-4 shadow-xl duration-(--motion-base) ease-(--ease-out) md:visible md:top-14 md:z-30 md:max-w-none md:translate-x-0 md:border-r md:border-[#E7E2DA] md:py-4 md:transition-[width] ${
           // Visible at once on open (so focus can move in), hidden only after the slide-out.
           drawerOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[translate,visibility]'
         } ${rail ? 'md:w-16 md:px-2' : 'md:w-60'} ${collapsed && !rail ? 'md:shadow-xl' : 'md:shadow-none'}`}

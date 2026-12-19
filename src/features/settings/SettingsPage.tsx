@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
+import { exitMotion } from '../../components/ui/motion';
 import { confirmDiscard, useUnsavedChangesGuard } from '../../components/ui/useUnsavedChangesGuard';
 import { useCan } from '../auth/useCan';
 import { queryKeys } from '../../api/queries';
@@ -193,8 +194,10 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
         <div
           role={err ? 'alert' : 'status'}
           data-testid="settings-toast"
+          // Errors rise in and fade out when closed; success runs its own 2s fade (toast-fade).
+          ref={err ? exitMotion : undefined}
           className={`fixed bottom-20 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg sm:bottom-6 ${
-            err ? 'bg-rose-700 text-white' : 'toast-fade border border-emerald-200 bg-emerald-50 text-emerald-800'
+            err ? 'motion-toast bg-rose-700 text-white' : 'toast-fade border border-emerald-200 bg-emerald-50 text-emerald-800'
           }`}
         >
           {err ?? msg}
