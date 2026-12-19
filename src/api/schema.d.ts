@@ -897,6 +897,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -956,6 +960,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -1004,6 +1012,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -1050,6 +1062,10 @@ export interface paths {
                                 providers: ("google" | "kakao")[];
                                 branchIds: string[];
                                 isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
                             };
                         };
                     };
@@ -1094,6 +1110,107 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/test-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Super admin: view the console as another role (this session only) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        role: "VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN";
+                        /** @default [] */
+                        branchIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                                isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Super admin: turn test mode off (back to the real role) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                name: string;
+                                /** @enum {string} */
+                                role: "ADMIN" | "MANAGER" | "VIEWER";
+                                /** @enum {string} */
+                                approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "DISABLED";
+                                providers: ("google" | "kakao")[];
+                                branchIds: string[];
+                                isSuperAdmin: boolean;
+                                testRole: ("VIEWER" | "MANAGER" | "ADMIN" | "SUPER_ADMIN") | null;
+                                /** @enum {string} */
+                                realRole: "ADMIN" | "MANAGER" | "VIEWER";
+                                realIsSuperAdmin: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;

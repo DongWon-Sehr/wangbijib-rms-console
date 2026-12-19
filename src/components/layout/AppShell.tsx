@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
+  FlaskConical,
   Info,
   Menu,
   Power,
@@ -39,6 +40,7 @@ import { useAdminEvents, type SseStatus } from '../../features/notifications/use
 import { setAppBadge, usePush } from '../../features/notifications/usePush';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
+import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
 import { STATS_TABS } from '../../features/analytics/statsTabs';
 import { visibleSettingsTabs } from '../../features/settings/tabs';
 import { formatKstFeedTime } from '../../utils/kst';
@@ -290,6 +292,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   }, [openMenu]);
 
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  const [testModeOpen, setTestModeOpen] = useState(false);
   async function handleLogout() {
     await logout.mutateAsync();
     broadcastLogout();
@@ -721,6 +724,21 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         {push.on ? '푸시 알림 끄기' : '푸시 알림 켜기'}
                       </button>
                     )}
+                    {me.realIsSuperAdmin && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="test-mode-btn"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setTestModeOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                      >
+                        <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                        테스트 모드
+                      </button>
+                    )}
                     {push.error && (
                       <p role="alert" data-testid="push-error" className="px-4 pb-1 text-xs text-rose-700">
                         {push.error}
@@ -908,7 +926,10 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </ModalFrame>
       )}
 
+      {testModeOpen && <TestModeDialog me={me} onClose={() => setTestModeOpen(false)} />}
+
       <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
+      <TestModeBanner me={me} />
       {hqChannelMissing && (
         <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-amber-900">

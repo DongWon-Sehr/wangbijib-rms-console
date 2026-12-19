@@ -38,6 +38,21 @@ export async function mockConsoleApi(
   { authed: startAuthed = false, role = 'ADMIN' as 'ADMIN' | 'MANAGER' | 'VIEWER', branchIds = [BRANCH_1, BRANCH_2], reservationExtra = {} as Record<string, unknown>, isSuperAdmin = false } = {},
 ) {
   let authed = startAuthed;
+  // Test mode (PUT/DELETE /admin/auth/test-mode): effective role/branches change, real* stay the account's.
+  let test: { role: 'VIEWER' | 'MANAGER' | 'ADMIN' | 'SUPER_ADMIN'; branchIds: string[] } | null = null;
+  const me = () => ({
+    id: '22222222-2222-4222-8222-222222222201',
+    email: 'owner@wangbijib.com',
+    name: '왕비집 관리자',
+    role: test ? (test.role === 'SUPER_ADMIN' ? 'ADMIN' : test.role) : role,
+    approvalStatus: 'APPROVED',
+    providers: ['google'],
+    branchIds: test && (test.role === 'VIEWER' || test.role === 'MANAGER') ? test.branchIds : branchIds,
+    isSuperAdmin: test ? test.role === 'SUPER_ADMIN' : isSuperAdmin,
+    testRole: test?.role ?? null,
+    realRole: role,
+    realIsSuperAdmin: isSuperAdmin,
+  });
   let version = 1;
   let status: 'CONFIRMED' | 'NO_SHOW' | 'CANCELLED' = 'CONFIRMED';
   let isRead = false;
@@ -128,16 +143,7 @@ export async function mockConsoleApi(
     }
     return route.fulfill({
       json: {
-        data: {
-          id: '22222222-2222-4222-8222-222222222201',
-          email: 'owner@wangbijib.com',
-          name: '왕비집 관리자',
-          role,
-          approvalStatus: 'APPROVED',
-          providers: ['google'],
-          branchIds,
-          isSuperAdmin,
-        },
+        data: me(),
       },
     });
   });
@@ -146,22 +152,20 @@ export async function mockConsoleApi(
     authed = true;
     return route.fulfill({
       json: {
-        data: {
-          id: '22222222-2222-4222-8222-222222222201',
-          email: 'owner@wangbijib.com',
-          name: '왕비집 관리자',
-          role,
-          approvalStatus: 'APPROVED',
-          providers: ['google'],
-          branchIds,
-          isSuperAdmin,
-        },
+        data: me(),
       },
     });
   });
 
+  await page.route('**/api/v1/admin/auth/test-mode', (route) => {
+    if (!isSuperAdmin) return route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN_SUPER_ADMIN_ONLY', message: 'Super admin only.' } } });
+    test = route.request().method() === 'PUT' ? route.request().postDataJSON() : null;
+    return route.fulfill({ json: { data: me() } });
+  });
+
   await page.route('**/api/v1/admin/auth/logout', (route) => {
     authed = false;
+    test = null;
     return route.fulfill({ json: { data: { loggedOut: true } } });
   });
 
