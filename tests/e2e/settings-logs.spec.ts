@@ -1236,13 +1236,26 @@ test('booking policy with motion on: saving 30 days while PayPal is on shakes th
   expect(patches).toBe(0);
 });
 
-test('booking policy is ADMIN-only: a MANAGER sees the branch list without it', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true, role: 'MANAGER' });
-  await mockSettingsApi(page);
-  await page.goto('/settings?tab=branches');
-  await expect(page.getByTestId('branch-list')).toBeVisible();
-  await expect(page.getByTestId('booking-policy')).toHaveCount(0);
-});
+for (const role of ['MANAGER', 'VIEWER'] as const) {
+  test(`booking policy is read-only for a ${role}: values shown, inputs locked, no save button`, async ({ page }) => {
+    await mockConsoleApi(page, { authed: true, role });
+    await mockSettingsApi(page);
+    let providerCalls = 0;
+    await page.route('**/api/v1/admin/payment-providers', (r) => {
+      providerCalls++;
+      return r.fulfill({ status: 403, json: {} });
+    });
+    await page.goto('/settings?tab=branches');
+    await expect(page.getByTestId('branch-list')).toBeVisible();
+    const form = page.getByTestId('booking-policy');
+    await expect(form).toBeVisible();
+    await expect(form).toContainText('읽기 전용 — ADMIN 만 수정');
+    await expect(form.locator('input').first()).toBeDisabled();
+    await expect(form.locator('input').first()).not.toHaveValue('');
+    await expect(page.getByTestId('booking-policy-save')).toHaveCount(0);
+    expect(providerCalls).toBe(0);
+  });
+}
 
 test('branches tab (ADMIN): the all-branches map switch turns the booking-site map on and off', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });

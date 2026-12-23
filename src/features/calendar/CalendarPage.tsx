@@ -25,6 +25,7 @@ import {
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights, type ChangeType } from '../notifications/rowHighlight';
 import { Spinner } from '../../components/ui/Spinner';
+import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
 
 interface MonthDayRow {
   date: string;
@@ -58,6 +59,7 @@ interface WeekDayRow {
       pax: number;
       status: string;
       displayStatus?: string; // absent from an API older than 0.12.0
+      transferRequestedAt?: string | null; // "변경 문의중" marker, absent before API 1.7.0
     }>;
   }>;
 }
@@ -397,6 +399,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                           } ${hl.className}`}
                         >
                           {r.guestName} ({r.pax}명) · {r.branchNameKo}
+                          <TransferRequestBadge requestedAt={r.transferRequestedAt} className="ml-1.5 px-1.5 text-[10px]" />
                         </button>
                         );
                       })}
@@ -512,6 +515,7 @@ function DayBranchGrid({
                             } ${hl.className}`}
                           >
                             {r.guestName} ({r.pax}명)
+                            <TransferRequestBadge requestedAt={r.transferRequestedAt} className="ml-1 px-1.5 text-[10px]" />
                           </button>
                         );
                       })}
