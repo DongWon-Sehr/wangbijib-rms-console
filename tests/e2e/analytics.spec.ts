@@ -32,7 +32,12 @@ test('overview: default 30 days by day, KPIs, null rates, tables', async ({ page
   await expect(page.getByTestId('analytics-by-branch')).toContainText('310팀');
   await expect(page.getByTestId('analytics-by-slot')).toContainText('245팀');
   await expect(page.getByTestId('analytics-by-country')).toContainText('미국');
-  await expect(page.getByTestId('analytics-by-country')).toContainText('미식별 (UNKNOWN)');
+  await expect(page.getByTestId('analytics-by-country')).toContainText('미식별');
+  // Per-country cancel / visited (방문 완료) rates next to the share.
+  await expect(page.getByTestId('analytics-by-country').locator('thead')).toContainText('국가예약유효 예약인원점유율취소율유효 예약율');
+  const us = page.getByTestId('analytics-by-country').locator('tbody tr').first().locator('td');
+  await expect(us).toHaveText([/미국/, '380', '300', '1,420', '26.8%', '10.0%', '78.9%']);
+  await expect(page.getByTestId('analytics-country-note')).toContainText('유효 예약율 = 방문 완료 / 이 나라 예약');
   // Recharts panels (lazy analytics chunk) render SVG bars above the tables.
   for (const id of ['analytics-trend-chart', 'analytics-branch-chart', 'analytics-slot-chart', 'analytics-country-chart']) {
     await expect(page.getByTestId(id).locator('.recharts-bar-rectangle').first()).toBeVisible();
@@ -115,7 +120,18 @@ test('country panel: top 5 in donut, legend and bars (same colors, most first, �
   await mockConsoleApi(page, { authed: true });
   const counts: Array<[string, number]> = [['US', 40], ['CA', 30], ['KR', 20], ['JP', 10], ['AU', 8], ['GB', 5], ['FR', 3], ['UNKNOWN', 2]];
   const total = counts.reduce((s, [, n]) => s + n, 0);
-  const byCountry = counts.map(([countryCode, n]) => ({ countryCode, reservations: n, pax: n * 2, share: n / total }));
+  const visited: Record<string, number> = { US: 10, CA: 25, KR: 5, JP: 8, AU: 2, FR: 3 };
+  const byCountry = counts.map(([countryCode, n]) => ({
+    countryCode,
+    reservations: n,
+    pax: n * 2,
+    share: n / total,
+    cancelledCount: 0,
+    // 유효 예약 (방문 완료) ranks differently: CA 25 > US 10 > JP 8 > KR 5 > FR 3 > AU 2; GB/UNKNOWN 0 (total 53).
+    visitedCount: visited[countryCode] ?? 0,
+    cancelRate: 0,
+    visitedRate: (visited[countryCode] ?? 0) / n,
+  }));
   await page.route('**/api/v1/admin/analytics/overview**', (r) => r.fulfill({ json: { data: { ...ANALYTICS_OVERVIEW, byCountry } } }));
   await page.goto('/stats/reservations');
 
@@ -134,6 +150,24 @@ test('country panel: top 5 in donut, legend and bars (same colors, most first, �
   await page.getByTestId('analytics-country-more').click();
   await expect(rows).toHaveCount(8);
   await expect(page.getByTestId('analytics-country-more')).toHaveText('접기');
+
+  // Basis 유효 예약 건수: donut, bars, shares and table order all switch to visitedCount; choice lives in the URL.
+  const firstCells = rows.locator('td:first-child');
+  await expect(page.getByTestId('analytics-country-basis-reservations')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows.first().locator('td').nth(4)).toHaveText(`${((40 / total) * 100).toFixed(1)}%`);
+  await page.getByTestId('analytics-country-basis-visited').click();
+  await expect(page).toHaveURL(/countryBasis=visited/);
+  await expect(page.getByTestId('analytics-country-legend').locator('li')).toHaveText(['캐나다', '미국', '일본', '대한민국', '프랑스', '기타']);
+  await expect(page.getByTestId('analytics-country-chart')).toHaveAttribute('aria-label', '국가별 유효 예약 건수 (상위 5개국)');
+  await expect(page.getByTestId('analytics-country-donut')).toHaveAttribute('aria-label', '국가별 유효 예약 점유율 (상위 5개국 + 기타)');
+  await expect(rows.first().locator('td')).toHaveText([/캐나다/, '30', '25', '60', '47.2%', '0.0%', '83.3%']);
+  await expect(firstCells.last()).toContainText('미식별'); // 0 visits, fewer reservations than GB
+  await page.reload();
+  await expect(page.getByTestId('analytics-country-basis-visited')).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstCells.first()).toContainText('캐나다');
+  await page.getByTestId('analytics-country-basis-reservations').click();
+  await expect(page).not.toHaveURL(/countryBasis/);
+  await expect(firstCells.first()).toContainText('미국');
 });
 
 const REPORT_URL = 'https://script.google.com/macros/s/test/exec';
