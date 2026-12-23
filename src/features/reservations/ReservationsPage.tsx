@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  ArrowRightLeft,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,7 @@ import {
 } from '../../components/ui/BranchMultiSelect';
 import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
 import { addDaysYmd, getTodayKst, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
@@ -93,6 +95,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   // Duplicates open as groups (legacy view); dupView=list keeps the flat table.
   const groupView = duplicatesOnly && params.get('dupView') !== 'list';
   const bouncedOnly = params.get('emailBounceStatus') === 'BOUNCED';
+  const transferRequested = params.get('transferRequested') === 'true';
   const issueOnly = bouncedOnly;
   const includePast = params.get('includePast') === 'true';
   const sortBy = (params.get('sortBy') as 'reservedAt' | 'createdAt' | null) ?? 'createdAt';
@@ -169,6 +172,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     ...(unreadOnly ? { unreadOnly: 'true' as const } : {}),
     ...(duplicatesOnly ? { duplicatesOnly: 'true' as const } : {}),
     ...(bouncedOnly ? { emailBounceStatus: 'BOUNCED' as const } : {}),
+    ...(transferRequested ? { transferRequested: 'true' as const } : {}),
     sortBy,
     sortOrder,
     page,
@@ -398,6 +402,22 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           </label>
         )}
 
+        {/* "변경 문의중" filter chip: confirmed reservations waiting on a 지점 변경 요청 answer */}
+        <button
+          type="button"
+          aria-pressed={transferRequested}
+          onClick={() => setParams({ transferRequested: !transferRequested })}
+          data-testid="transfer-requested-btn"
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+            transferRequested
+              ? 'border-stone-500 bg-stone-200 text-stone-900'
+              : 'border-dashed border-stone-300 bg-stone-50 text-stone-600 hover:bg-stone-100'
+          }`}
+        >
+          <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          변경 문의중
+        </button>
+
         {/* Unread filter chip */}
         <label
           className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
@@ -572,7 +592,10 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   </td>
                   <td className="px-3 py-3.5 text-center font-bold text-stone-900">{r.pax}</td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
-                    <StatusBadge status={r.displayStatus ?? r.status} />
+                    <span className="inline-flex flex-col items-center gap-1">
+                      <StatusBadge status={r.displayStatus ?? r.status} />
+                      <TransferRequestBadge requestedAt={r.transferRequestedAt} />
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
                     <span className="inline-block rounded-lg border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
@@ -620,7 +643,10 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                 <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>
                 {!r.isRead && <NewBadge />}
               </span>
-              <StatusBadge status={r.displayStatus ?? r.status} />
+              <span className="flex items-center gap-1">
+                <TransferRequestBadge requestedAt={r.transferRequestedAt} />
+                <StatusBadge status={r.displayStatus ?? r.status} />
+              </span>
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <span>

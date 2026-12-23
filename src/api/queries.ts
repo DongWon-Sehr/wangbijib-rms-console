@@ -7,16 +7,20 @@ export type AdminMe =
   paths['/api/v1/admin/auth/me']['get']['responses']['200']['content']['application/json']['data'];
 export type PublicBranch =
   paths['/api/v1/public/branches']['get']['responses']['200']['content']['application/json']['data'][number];
+// transferRequestedAt: "변경 문의중" marker (API 1.7.0); optional until the openapi spec carries it (then `pnpm api:gen`).
+type TransferRequestMarker = { transferRequestedAt?: string | null };
 export type AdminReservationSummary =
-  paths['/api/v1/admin/reservations']['get']['responses']['200']['content']['application/json']['data'][number];
+  paths['/api/v1/admin/reservations']['get']['responses']['200']['content']['application/json']['data'][number] &
+    TransferRequestMarker;
 export type AdminReservationDetail =
-  paths['/api/v1/admin/reservations/{id}']['get']['responses']['200']['content']['application/json']['data'];
+  paths['/api/v1/admin/reservations/{id}']['get']['responses']['200']['content']['application/json']['data'] &
+    TransferRequestMarker;
 export type AdminCalendarData =
   paths['/api/v1/admin/calendar']['get']['responses']['200']['content']['application/json']['data'];
 
 export type ListReservationsQuery = NonNullable<
   paths['/api/v1/admin/reservations']['get']['parameters']['query']
->;
+> & { transferRequested?: 'true' | 'false' };
 export type CalendarQuery = NonNullable<
   paths['/api/v1/admin/calendar']['get']['parameters']['query']
 >;
@@ -123,7 +127,8 @@ export function useAdminReservations(query: ListReservationsQuery, enabled = tru
       const res = await apiClient.GET('/api/v1/admin/reservations', {
         params: { query },
       });
-      return unwrap(res);
+      const body = unwrap(res);
+      return { ...body, data: body.data as AdminReservationSummary[] };
     },
   });
 }
@@ -155,7 +160,7 @@ export function useAdminReservationDetail(id: string | null) {
       const res = await apiClient.GET('/api/v1/admin/reservations/{id}', {
         params: { path: { id: id! } },
       });
-      return unwrap(res).data;
+      return unwrap(res).data as AdminReservationDetail;
     },
   });
 }
@@ -295,6 +300,19 @@ export function useTransferReservation() {
       return unwrap(res).data;
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
+    },
+  });
+}
+
+// Clears the "변경 문의중" marker by hand (guest declined the move and stays). 204 or the row: both refetch.
+export function useClearTransferRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiJson<unknown>(`/admin/reservations/${id}/transfer-request`, { method: 'DELETE' }),
+    onSuccess: (_, id) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.reservation(id) });
       void qc.invalidateQueries({ queryKey: ['admin', 'reservations'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'calendar'] });
     },
