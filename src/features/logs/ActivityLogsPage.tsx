@@ -97,12 +97,12 @@ export function ActivityLogsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--separator) bg-white p-4">
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-5 w-5 text-stone-500" />
           <h1 className="text-base font-bold text-stone-900">시스템 감사 로그</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
           <Select
             value={actorType}
             onChange={(v) => setFilter({ actorType: v })}
@@ -138,7 +138,7 @@ export function ActivityLogsPage() {
               onChange={(e) => setFilter({ dateFrom: e.target.value, dateTo, period: '' })}
               aria-label="시작 날짜"
               data-testid="logs-date-from"
-              className="bg-transparent outline-none"
+              className="h-8 bg-transparent outline-none"
             />
             ~
             <input
@@ -147,13 +147,13 @@ export function ActivityLogsPage() {
               onChange={(e) => setFilter({ dateFrom, dateTo: e.target.value, period: '' })}
               aria-label="종료 날짜"
               data-testid="logs-date-to"
-              className="bg-transparent outline-none"
+              className="h-8 bg-transparent outline-none"
             />
             <button
               type="button"
               onClick={() => setFilter({ dateFrom: '', dateTo: '', period: allPeriod ? '' : 'all' })}
               data-testid="logs-period-toggle"
-              className="ml-1 font-semibold text-stone-700 hover:underline"
+              className="relative after:absolute after:-inset-x-1 after:-inset-y-3 ml-1 font-semibold whitespace-nowrap text-stone-700 hover:underline"
             >
               {allPeriod ? '최근 7일' : '전체 기간'}
             </button>
@@ -163,7 +163,7 @@ export function ActivityLogsPage() {
               e.preventDefault();
               setFilter({ action: actionInput.trim().toUpperCase(), search: searchInput.trim() });
             }}
-            className="flex items-center gap-2"
+            className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
           >
             <input
               type="search"
@@ -172,9 +172,9 @@ export function ActivityLogsPage() {
               placeholder="담당자·대상·상세 검색 + Enter"
               aria-label="검색어"
               data-testid="logs-search-filter"
-              className="h-9 w-52 rounded-lg border border-stone-200 px-2.5"
+              className="h-9 w-52 rounded-lg border border-stone-200 px-2.5 max-sm:w-full"
             />
-            <span className="relative">
+            <span className="relative max-sm:w-full">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
             <input
               type="search"
@@ -183,7 +183,7 @@ export function ActivityLogsPage() {
               placeholder="작업 코드 (예: RESERVATION_UPDATE) + Enter"
               aria-label="작업 코드"
               data-testid="logs-action-filter"
-              className="h-9 w-64 rounded-lg border border-stone-200 pr-2 pl-8 font-mono"
+              className="h-9 w-64 rounded-lg border border-stone-200 pr-2 pl-8 font-mono max-sm:w-full"
             />
             </span>
             <button type="submit" className="sr-only">
@@ -207,7 +207,7 @@ export function ActivityLogsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-(--separator) bg-white">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50/70 text-[11px] font-semibold text-stone-500">
             <tr>

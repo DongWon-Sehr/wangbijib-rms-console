@@ -228,7 +228,7 @@ export function Select({
           onClick={(e) => e.preventDefault()}
           data-testid={testId ? `${testId}-list` : undefined}
           style={style}
-          className="motion-menu fixed z-40 overflow-y-auto overscroll-contain rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-lg outline-none"
+          className="motion-menu glass-popover fixed z-40 overflow-y-auto overscroll-contain rounded-xl p-1 text-xs outline-none"
         >
           {options.map((o, i) => {
             const isSelected = i === selectedIndex;
@@ -246,7 +246,7 @@ export function Select({
                   o.disabled
                     ? 'cursor-not-allowed text-stone-400'
                     : `cursor-pointer ${isSelected ? 'font-semibold bg-(--select-bg) text-(--select-fg)' : 'text-stone-800'}`
-                } ${i === active ? 'bg-stone-100' : ''}`}
+                } ${i === active ? 'bg-black/5' : ''}`}
               >
                 <span className="min-w-0 truncate">{renderOption?.(o) ?? o.label}</span>
                 {isSelected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}

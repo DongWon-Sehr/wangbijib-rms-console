@@ -61,6 +61,8 @@ if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js'
 
 // Test-only switch: the e2e suite stores this so timing never makes a check flaky (playwright.config.ts).
 if (localStorage.getItem('console-motion') === 'off') document.documentElement.dataset.motion = 'off';
+// Liquid Glass lensing needs an SVG filter in backdrop-filter, which only Chromium renders (index.css html.lg-refract).
+if (/Chrome\//.test(navigator.userAgent)) document.documentElement.classList.add('lg-refract');
 installInvalidFeedback();
 captureInstallPrompt();
 installNewBuildReload(hasUnsavedChanges);

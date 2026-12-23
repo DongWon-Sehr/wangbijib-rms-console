@@ -74,7 +74,9 @@ function ConfirmDialogView({ req }: { req: Request }) {
   // After the layer has recorded the trigger for focus restore. Destructive asks start on cancel (WAI-ARIA alertdialog).
   useEffect(() => (danger ? cancelRef : okRef).current?.focus(), [danger]);
   return (
-    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-4 sm:items-center">
+    // Apple alert (HIG Alerts): centred on every size, title + message centred, two side-by-side capsule buttons;
+    // a destructive action is red text on the neutral fill, the default action the prominent (wine) fill.
+    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-[80] flex items-center justify-center p-6">
       <div
         ref={ref}
         tabIndex={-1}
@@ -90,21 +92,21 @@ function ConfirmDialogView({ req }: { req: Request }) {
             finish(true);
           }
         }}
-        className="motion-pop w-full max-w-sm rounded-2xl bg-white p-5 text-sm shadow-xl outline-none"
+        className="motion-pop glass-popover w-full max-w-[300px] rounded-[28px] p-5 text-center outline-none"
       >
-        <h2 id="confirm-dialog-title" className="font-bold text-stone-900">
+        <h2 id="confirm-dialog-title" className="text-[17px] leading-[22px] font-semibold text-black">
           {req.title ?? '확인'}
         </h2>
-        <p id="confirm-dialog-message" className="mt-2 whitespace-pre-line text-xs leading-relaxed text-stone-700">
+        <p id="confirm-dialog-message" className="mt-1.5 text-[13px] leading-[18px] whitespace-pre-line text-stone-800">
           {req.message}
         </p>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex gap-2">
           <button
             ref={cancelRef}
             type="button"
             onClick={() => finish(false)}
             data-testid="confirm-dialog-cancel"
-            className="min-h-10 flex-1 rounded-xl border border-stone-300 px-4 text-xs font-semibold text-stone-700 hover:bg-stone-50 sm:flex-none"
+            className="min-h-11 flex-1 rounded-full bg-(--fill-3) px-4 text-[15px] font-semibold text-black hover:bg-(--fill-2)"
           >
             {req.cancelLabel ?? '취소'}
           </button>
@@ -113,8 +115,8 @@ function ConfirmDialogView({ req }: { req: Request }) {
             type="button"
             onClick={() => finish(true)}
             data-testid="confirm-dialog-ok"
-            className={`min-h-10 flex-1 rounded-xl px-4 text-xs font-semibold text-white sm:flex-none ${
-              danger ? 'bg-rose-700 hover:bg-rose-800' : 'bg-[#8B2635] hover:bg-[#731F2B]'
+            className={`min-h-11 flex-1 rounded-full px-4 text-[15px] font-semibold ${
+              danger ? 'bg-(--fill-3) text-[#e9152d] hover:bg-(--fill-2)' : 'bg-[#8B2635] text-white hover:bg-[#731F2B]'
             }`}
           >
             {req.confirmLabel ?? '확인'}

@@ -130,12 +130,12 @@ export function UsersTab({ me, branches, onResult }: Props) {
         </div>
       )}
       {!usersQ.isLoading && shown.length === 0 && (
-        <p className="rounded-2xl border border-[#E7E2DA] bg-white py-8 text-center text-xs text-stone-400">해당 상태의 사용자가 없습니다.</p>
+        <p className="rounded-2xl border border-(--separator) bg-white py-8 text-center text-xs text-stone-400">해당 상태의 사용자가 없습니다.</p>
       )}
 
       {shown.length > 0 && (
         // Compact table, one line per user (long values truncate, full text on hover); phones scroll sideways.
-        <div className="relative overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white">
+        <div className="relative overflow-x-auto rounded-2xl border border-(--separator) bg-white">
           <table className="w-full min-w-[760px] table-fixed text-xs" data-testid="users-table">
             <thead className="border-b border-stone-100 text-left text-[11px] font-semibold text-stone-500">
               <tr>
@@ -414,7 +414,7 @@ function RowMenu({ testId, items }: { testId: string; items: RowMenuItem[] }) {
           aria-label="사용자 작업"
           onKeyDown={onKey}
           style={{ top: pos.top, right: pos.right }}
-          className="motion-menu fixed z-50 min-w-36 rounded-xl border border-[#E7E2DA] bg-white py-1 text-left shadow-xl"
+          className="motion-menu glass-popover fixed z-50 min-w-36 rounded-xl py-1 text-left"
         >
           {items.map((it) => (
             <button

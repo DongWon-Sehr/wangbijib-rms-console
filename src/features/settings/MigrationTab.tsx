@@ -160,7 +160,7 @@ export function MigrationTab({ onResult }: { onResult: (msg: string | null, err:
 
   return (
     <div className="space-y-3" data-testid="migration-tab">
-      <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
+      <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs">
         <div>
           <h2 className="text-sm font-bold text-stone-900">예약 데이터 CSV 업로드</h2>
           <p className="mt-1 text-stone-600">
@@ -372,7 +372,7 @@ function ResultView({ r }: { r: ImportResult }) {
   ];
   const byStatus = Object.entries(r.byStatus);
   return (
-    <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs" data-testid={`migration-result-${r.mode}`}>
+    <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs" data-testid={`migration-result-${r.mode}`}>
       <h2 className="text-sm font-bold text-stone-900">{isPreview ? '미리보기 결과 (저장 안 됨)' : '가져오기 결과'}</h2>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([label, n, id]) => (

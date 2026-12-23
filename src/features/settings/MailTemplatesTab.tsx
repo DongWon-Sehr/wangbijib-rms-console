@@ -298,7 +298,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
 
   return (
     <div className="space-y-3 text-xs">
-      <p className="rounded-xl border border-[#E7E2DA] bg-white px-4 py-2.5 text-stone-600">
+      <p className="rounded-xl border border-(--separator) bg-white px-4 py-2.5 text-stone-600">
         <span className="font-semibold text-stone-800">자동 발송 메일</span> 은 예약 확정·변경·취소·리마인더·예약금 등 시스템이
         자동으로 보내는 메일입니다. 삭제할 수 없고 제목·본문만 수정할 수 있습니다(관리자). <span className="font-semibold text-stone-800">수동 메일 템플릿</span> 은
         직원이 예약 상세에서 골라 직접 보내는 메일입니다.
@@ -375,7 +375,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
               void save();
             }}
             data-testid="mail-template-editor"
-            className="@container space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4"
+            className="@container space-y-3 rounded-2xl border border-(--separator) bg-white p-4"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="font-bold text-stone-900">
@@ -568,7 +568,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
             )}
           </form>
 
-          <div className="space-y-2 rounded-2xl border border-[#E7E2DA] bg-white p-4" data-testid="mail-template-preview">
+          <div className="space-y-2 rounded-2xl border border-(--separator) bg-white p-4" data-testid="mail-template-preview">
             <p className="font-bold text-stone-900">미리보기</p>
             <p className="text-stone-500">
               샘플 고객(Jane Doe, 4명, 7일 뒤 18:30)과 실제 지점 정보(첫 번째 지점, 대체 지점은 두 번째 지점)로 렌더링합니다.

@@ -31,7 +31,7 @@ export function PaymentProvidersTab({ onResult }: { onResult: (msg: string | nul
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs" data-testid="payment-providers">
+    <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs" data-testid="payment-providers">
       <p className="text-stone-600">
         9인 이상 예약의 카드 예약금을 받을 결제사를 한 곳 고릅니다. 한 번에 한 곳만 쓸 수 있고, 다른 곳으로 바꾸면 쓰던 곳은 자동으로
         꺼집니다. API 키는 서버 환경변수로 관리하며, 바꿀 때 키가 실제로 동작하는지 확인합니다. 이미 받은 예약금은 설정과 관계없이 결제한
@@ -49,7 +49,7 @@ export function PaymentProvidersTab({ onResult }: { onResult: (msg: string | nul
           >
             {p.enabled ? '사용 중' : '꺼짐'}
           </span>
-          <span className="flex-1 text-stone-500">
+          <span className="min-w-48 flex-1 text-stone-500">
             {!p.configured
               ? '서버에 API 키가 없습니다. 키를 설정하고 서버를 다시 시작한 뒤 켤 수 있습니다.'
               : p.checkedAt

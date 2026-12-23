@@ -59,7 +59,7 @@ export function ReservationRouteDrawer({ me }: { me: AdminMe }) {
           role="status"
           data-testid="toast"
           ref={exitMotion}
-          className="motion-toast fixed bottom-4 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+          className="motion-toast toast-banner glass-popover text-stone-900"
         >
           {toast}
         </div>

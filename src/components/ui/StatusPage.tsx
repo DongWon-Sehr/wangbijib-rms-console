@@ -51,9 +51,9 @@ export function StatusPage({
     <div
       data-testid="status-page"
       data-kind={kind}
-      className={`flex items-center justify-center px-4 ${fullScreen ? 'min-h-screen bg-[#FAF8F5]' : 'py-16'}`}
+      className={`flex items-center justify-center px-4 ${fullScreen ? 'min-h-screen' : 'py-16'}`}
     >
-      <div className="w-full max-w-md rounded-3xl border border-[#E7E2DA] bg-white px-8 py-10 text-center shadow-sm">
+      <div className="w-full max-w-md rounded-3xl border border-(--separator) bg-white px-8 py-10 text-center shadow-sm">
         <img src="/brand/wangbijib-logo.png" alt="왕비집" className="mx-auto h-16 w-auto" />
         <div className="mt-6 flex items-center justify-center gap-3">
           <span className={`inline-flex h-12 w-12 items-center justify-center rounded-full ${v.ring}`}>{v.icon}</span>
