@@ -622,10 +622,19 @@ test(`reservation drawer: non-super ${role} sees the mail list (summary rows, no
       lastEmailSentAt: '2026-12-05T03:04:00.000Z',
       lastTelegramSentAt: null,
       // Non-super shape: summary fields only, no Telegram logs.
-      emailLogs: [{ id: 'm1', status: 'DELIVERED', systemTemplateCode: 'BOOKING_CONFIRMED', templateId: null, sentAt: '2026-12-05T03:04:00.000Z', createdAt: '2026-12-05T03:04:00.000Z' }],
+      emailLogs: [
+        { id: 'm1', status: 'DELIVERED', systemTemplateCode: 'BOOKING_CONFIRMED', templateId: null, sentAt: '2026-12-05T03:04:00.000Z', createdAt: '2026-12-05T03:04:00.000Z' },
+        { id: 'm0', status: 'SENT', systemTemplateCode: null, templateId: 'tpl-move', sentAt: '2026-12-05T02:00:00.000Z', createdAt: '2026-12-05T02:00:00.000Z' },
+        { id: 'mx', status: 'SENT', systemTemplateCode: null, templateId: null, sentAt: '2026-12-05T01:00:00.000Z', createdAt: '2026-12-05T01:00:00.000Z' },
+      ],
       telegramLogs: [],
     },
   });
+  // Names come from the template lists, matched by system code / template id.
+  await page.route('**/api/v1/admin/mail-templates', (r) => r.fulfill({ json: { data: [{ id: 'tpl-move', name: '지점 변경 문의' }] } }));
+  await page.route('**/api/v1/admin/system-mail-templates', (r) =>
+    r.fulfill({ json: { data: [{ id: 'sys-1', code: 'BOOKING_CONFIRMED', name: '예약 확정' }] } }),
+  );
   await page.goto(`/reservations/${RES_1}`);
   const drawer = page.getByTestId('reservation-drawer');
   await expect(drawer.getByTestId('last-email-sent-at')).toHaveText('2026-12-05 12:04:00');
@@ -633,9 +642,12 @@ test(`reservation drawer: non-super ${role} sees the mail list (summary rows, no
   await expect(drawer.getByTestId('last-sent-summary')).not.toContainText('텔레그램');
   await expect(drawer.getByTestId('tg-resend-btn')).toHaveCount(0);
   await expect(drawer.getByTestId('drawer-tg-status')).toHaveCount(0);
-  const item = drawer.getByTestId('notification-log-item');
-  await expect(item).toHaveCount(1);
-  await expect(item).toContainText('[메일] BOOKING_CONFIRMED');
+  await expect(drawer.getByTestId('notification-log-item')).toHaveCount(3);
+  await expect(drawer.getByTestId('notification-log-item').nth(1)).toContainText('[메일] 지점 변경 문의');
+  // A log whose custom template was deleted (templateId nulled) reads as 수동 메일.
+  await expect(drawer.getByTestId('notification-log-item').last()).toContainText('[메일] 수동 메일');
+  const item = drawer.getByTestId('notification-log-item').first();
+  await expect(item).toContainText('[메일] 예약 확정');
   await expect(item).toContainText('DELIVERED');
   await expect(item).not.toContainText('→');
   await expect(drawer.getByTestId('notification-log-timeline').getByRole('button')).toHaveCount(0);
