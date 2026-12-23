@@ -604,17 +604,6 @@ const LEGACY_CAPTURED = {
 
 test('legacy (Squarespace) CAPTURED, ADMIN: 환불 필요 badge, no PayPal refund, transition box with confirm-gated mark-refunded', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, reservationExtra: LEGACY_CAPTURED });
-  await page.route('**/kakao_js_sdk/**', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: 'window.Kakao={isInitialized:()=>false,init:()=>{},Share:{sendDefault:(a)=>{window.__kakaoArgs=a}}};',
-    }),
-  );
-  await page.addInitScript(() => {
-    (navigator as unknown as { share: (d: unknown) => Promise<void> }).share = async (d) => {
-      (window as unknown as { __shared: unknown }).__shared = d;
-    };
-  });
   const calls: Request[] = [];
   await page.route('**/api/v1/admin/reservations/*/deposit/legacy-refunded', (route) => {
     calls.push(route.request());
@@ -636,25 +625,9 @@ test('legacy (Squarespace) CAPTURED, ADMIN: 환불 필요 badge, no PayPal refun
     await expect(link).toHaveAttribute('href', /^intent:#Intent;/);
   }
 
-  // KakaoTalk share. CI builds from .env.example (empty key) -> clear error, no SDK load; a local .env with a key
-  // -> narrow screens use the OS share sheet, desktop loads the (stubbed) SDK. Both outcomes are checked.
-  const sdkReqs: string[] = [];
-  page.on('request', (r) => r.url().includes('kakao_js_sdk') && sdkReqs.push(r.url()));
   await expect(box.getByTestId('legacy-refunded-btn')).toBeVisible();
-  await box.getByTestId('kakao-share-btn').click();
-  const alert = page.getByTestId('reservation-drawer').getByRole('alert').first();
-  const sent = () => page.evaluate(() => {
-    const w = window as unknown as { __kakaoArgs?: { text: string }; __shared?: { text: string } };
-    return (w.__kakaoArgs ?? w.__shared)?.text ?? null;
-  });
-  await expect.poll(async () => (await alert.count()) > 0 || (await sent()) !== null).toBe(true);
-  const kakaoText = `🟡 [변경] 명동중앙점 예약알림\n\n- 방문일: 12/24 18:00\n- 이름: Jane Doe\n- 인원: 22\n- 고객메모:\nWindow seat\n- 관리자메모:\nVIP\n- 이메일: jane@example.com\n\n- 예약번호: WBJ-8K3P2M`;
-  if ((await alert.count()) > 0) {
-    await expect(alert).toContainText('VITE_KAKAO_JS_KEY');
-    expect(sdkReqs).toHaveLength(0);
-  } else {
-    expect(await sent()).toBe(kakaoText);
-  }
+  // KakaoTalk share was removed (2026.12.24).
+  await expect(page.getByTestId('kakao-share-btn')).toHaveCount(0);
 
   await page.getByTestId('legacy-refunded-btn').click();
   const dialog = page.getByTestId('legacy-refunded-dialog');
@@ -669,7 +642,7 @@ test('legacy (Squarespace) CAPTURED, ADMIN: 환불 필요 badge, no PayPal refun
   await expect(page.getByTestId('drawer-notice')).toContainText('예약금 환불 완료로 처리했습니다');
 });
 
-test('transition box: hidden for MANAGER/VIEWER; ADMIN non-legacy shows only Kakao share; REFUNDED legacy has no mark button', async ({ page }) => {
+test('transition box: hidden for MANAGER/VIEWER; ADMIN non-legacy has no box (KakaoTalk share removed); REFUNDED legacy has no mark button', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: LEGACY_CAPTURED });
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
   await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0);
@@ -680,14 +653,12 @@ test('transition box: hidden for MANAGER/VIEWER; ADMIN non-legacy shows only Kak
   await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0);
   await expect(page.getByTestId('kakao-share-btn')).toHaveCount(0);
 
-  // The box is on every reservation for ADMIN; a non-legacy one holds only KakaoTalk share.
+  // ADMIN, non-legacy reservation: nothing transitional to do, so no box (KakaoTalk share was its only item).
   await mockConsoleApi(page, { authed: true, reservationExtra: CAPTURED });
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
   await expect(page.getByTestId('deposit-refund-btn')).toBeVisible();
-  const box = page.getByTestId('legacy-transition-box');
-  await expect(box.getByTestId('kakao-share-btn')).toBeVisible();
-  await expect(box.getByTestId('legacy-squarespace-link')).toHaveCount(0);
-  await expect(box.getByTestId('legacy-refunded-btn')).toHaveCount(0);
+  await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0);
+  await expect(page.getByTestId('kakao-share-btn')).toHaveCount(0);
 
   const refunded = { ...LEGACY_CAPTURED, depositStatus: 'REFUNDED', payments: [{ ...LEGACY_CAPTURED.payments[0], status: 'REFUNDED' }] };
   await mockConsoleApi(page, { authed: true, reservationExtra: refunded });
@@ -734,13 +705,13 @@ test('imported DEPOSIT_PENDING, ADMIN: Squarespace 결제 확인 sends the amoun
   // Staff-created DEPOSIT_PENDING (no import marker) pays on the new site: no button.
   await mockConsoleApi(page, { authed: true, reservationExtra: { ...IMPORTED_DEPOSIT_PENDING, privateNotes: null } });
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
-  await expect(page.getByTestId('legacy-transition-box')).toBeVisible();
+  await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0); // nothing transitional left -> no box
   await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
 
   // Not DEPOSIT_PENDING: no button.
   await mockConsoleApi(page, { authed: true, reservationExtra: AUTHORIZED });
   await openDrawer(page, new Date('2026-12-26T03:00:00.000Z'));
-  await expect(page.getByTestId('legacy-transition-box')).toBeVisible();
+  await expect(page.getByTestId('legacy-transition-box')).toHaveCount(0); // nothing transitional left -> no box
   await expect(page.getByTestId('legacy-paid-btn')).toHaveCount(0);
 
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1], reservationExtra: IMPORTED_DEPOSIT_PENDING });
