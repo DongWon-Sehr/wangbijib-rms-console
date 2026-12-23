@@ -1292,6 +1292,7 @@ export interface paths {
                     duplicatesOnly?: "true" | "false";
                     emailBounceStatus?: "BOUNCED" | "CORRECTED" | "NONE";
                     telegramStatus?: string;
+                    transferRequested?: "true" | "false";
                     sortBy?: "reservedAt" | "createdAt" | "pax";
                     sortOrder?: "asc" | "desc";
                     page?: number;
@@ -1342,6 +1343,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1432,6 +1434,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1576,6 +1579,7 @@ export interface paths {
                                     /** @enum {string} */
                                     telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                     telegramLastSentAt: string | null;
+                                    transferRequestedAt: string | null;
                                     version: number;
                                     notes: string | null;
                                     promoText: string | null;
@@ -1656,6 +1660,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1825,6 +1830,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2065,6 +2071,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2218,6 +2225,7 @@ export interface paths {
                                 /** @enum {string} */
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2294,6 +2302,148 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservations/{id}/transfer-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Clear the branch-change request marker (transferRequestedAt) when the guest keeps the branch (MANAGER+). Idempotent */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                reservationCode: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                reservedDate: string;
+                                slotTime: string;
+                                pax: number;
+                                guestName: string;
+                                guestEmail: string;
+                                guestPhone: string;
+                                guestCountryCode: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                displayStatus: "CONFIRMED" | "VISITED" | "NO_SHOW" | "CANCELLED";
+                                /** @enum {string} */
+                                depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
+                                totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
+                                depositDueAt: string | null;
+                                depositCapturedAmountUsd: number | null;
+                                depositExpiresAt: string | null;
+                                isRead: boolean;
+                                isDuplicateSuspect: boolean;
+                                /** @enum {string} */
+                                emailBounceStatus: "NONE" | "BOUNCED" | "CORRECTED";
+                                /** @enum {string} */
+                                telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
+                                telegramLastSentAt: string | null;
+                                transferRequestedAt: string | null;
+                                version: number;
+                                notes: string | null;
+                                promoText: string | null;
+                                internalNotes: string | null;
+                                privateNotes: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                suggestedEmail: string | null;
+                                transferredFrom: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                transferredTo: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reservationCode: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                } | null;
+                                payments: {
+                                    [key: string]: unknown;
+                                }[];
+                                depositJobs: {
+                                    id: string;
+                                    paymentId: string | null;
+                                    /** @enum {string} */
+                                    paymentJobType: "PAYMENT_VOID" | "PAYMENT_CAPTURE" | "PAYMENT_REFUND";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "RUNNING" | "DONE" | "DEAD";
+                                    attempts: number;
+                                    nextAttemptAt: string;
+                                    lastError: string | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                }[];
+                                lastEmailSentAt: string | null;
+                                lastTelegramSentAt: string | null;
+                                branchTelegramChannelUnset: boolean;
+                                emailLogs: {
+                                    id: string;
+                                    templateId: string | null;
+                                    systemTemplateCode: string | null;
+                                    recipientEmail?: string;
+                                    subject?: string;
+                                    provider?: string | null;
+                                    providerMessageId?: string | null;
+                                    /** @enum {string} */
+                                    status: "QUEUED" | "SENT" | "DELIVERED" | "BOUNCED" | "FAILED";
+                                    errorMessage?: string | null;
+                                    sentAt: string | null;
+                                    bouncedAt: string | null;
+                                    createdAt: string;
+                                }[];
+                                telegramLogs: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    targetType: "BRANCH" | "HQ" | "ALERT" | "DEV";
+                                    eventType: string;
+                                    /** @enum {string} */
+                                    status: "SENT" | "FAILED" | "SKIPPED";
+                                    errorMessage: string | null;
+                                    sentAt: string | null;
+                                    createdAt: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
