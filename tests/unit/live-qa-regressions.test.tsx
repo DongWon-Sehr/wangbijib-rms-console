@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NotificationLogTimeline } from '../../src/features/reservations/NotificationLogTimeline';
 import { apiJson } from '../../src/features/settings/api';
@@ -27,10 +28,18 @@ describe('NotificationLogTimeline', () => {
     const el = document.createElement('div');
     document.body.appendChild(el);
     const root = createRoot(el);
+    // Seeded template lists (staleTime Infinity → no fetch): names come from the lists, not the log.
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    qc.setQueryData(['admin', 'ops', 'templates'], []);
+    qc.setQueryData(['admin', 'ops', 'system-templates'], [{ id: 's1', code: 'BOOKING_CONFIRMED', name: '예약 확정 안내' }]);
     const log = { id: 'l1', systemTemplateCode: 'BOOKING_CONFIRMED', recipientEmail: 'a@example.com', status: 'SENT', createdAt: '2026-12-05T08:22:00.000Z' };
-    act(() => root.render(<NotificationLogTimeline emailLogs={[log]} telegramLogs={[]} />));
+    const deleted = { id: 'l2', templateId: 'gone', status: 'SENT', createdAt: '2026-12-04T08:22:00.000Z' };
+    act(() => root.render(<QueryClientProvider client={qc}><NotificationLogTimeline emailLogs={[log, deleted]} telegramLogs={[]} /></QueryClientProvider>));
     expect(el.textContent).toContain('2026-12-05 17:22');
     expect(el.textContent).not.toContain('08:22');
+    expect(el.textContent).toContain('[메일] 예약 확정 안내');
+    expect(el.textContent).not.toContain('BOOKING_CONFIRMED');
+    expect(el.textContent).toContain('[메일] 수동 메일');
     act(() => root.unmount());
   });
 });
