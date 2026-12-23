@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**버전:** Draft 0.96
-**최근작성일:** 2026.12.23 13:50:38
+**버전:** Draft 0.97
+**최근작성일:** 2026.12.23 13:57:58
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -156,6 +156,7 @@
 - [x] 지점 신규 등록·지점 정보 편집, 공휴일 이름 수정(2026.12.15, v0.11.0) — `지점 · 영업시간 관리` 탭 `[지점 추가]`(`ADMIN`, `POST /admin/branches`: 슬러그·지점명 4개 언어·주소·구글맵 링크·노출 상태(기본 `HIDDEN`)·노출 순서·최대 인원(공휴일 일요일 영업시간 체크박스는 v0.24.0 에서 삭제), `409 SLUG_ALREADY_EXISTS` 안내), 인라인 폼에 지점명·소개·프로모션 4개 언어, 주소, 구글맵 링크, 노출 순서, 신규 오픈 배지, 고객 변경·취소 마감(분) 추가, 슬러그는 읽기 전용 표시(api `PATCH` 가 `slug` 를 받지 않음). 공휴일 `MANUAL` 행 `[이름 수정]`(`Enter` 저장·`Esc` 취소, `PATCH /admin/holidays/:date` `{ name }`). 원 설계의 목록 테이블·등록/수정 `Dialog` 는 드롭다운 + 인라인 폼으로 대체(v0.26.0 에서 목록 → 상세, 노출 순서는 목록 `[순서 편집]` 으로 바뀜. v0.26.0 지점 폼은 지점명 한국어·영어만, 노출 순서·소개·마감 칸 없음 — 마감은 전 지점 공통 예약 정책). e2e `settings-logs.spec.ts`, unit `settings-utils.test.ts` (4.4절 탭 2·5)
 - [x] `변경 문의중` 표시(v1.8.0, 2026.12.23 — 대기 상태 대신, API `transferRequestedAt` 필요) — 목록·모바일 카드·캘린더 칩·상세 배지(툴팁 발송 시각, 필드 없으면 숨김), 목록 필터 칩(`transferRequested=true`), 상세 박스 `[해제]`(확인 후 `DELETE /admin/reservations/:id/transfer-request`). 회귀: `tests/e2e/transfer-request.spec.ts`
 - [x] 커스텀 슬롯 설정 창 정리(v1.8.0, 사장님 메모) — 프리셋과 `체크한 시간대에 적용` 을 격자 위 한 박스(`① 시간대` → `② 정원`)로, 시간 단위 선택을 `11시` 버튼 + 한 줄 안내로(동작 같음, testid 유지). 회귀: `tests/e2e/settings-logs.spec.ts`
+- [x] `예약 정책 (전 지점 공통)` 카드 `MANAGER`·`VIEWER` 읽기 전용 표시(v1.8.0, 2026.12.23 오너 결정) — 잠긴 칸, `[저장]` 없음, `(읽기 전용 — ADMIN 만 수정)`, 결제사 목록 미호출. 회귀: `tests/e2e/settings-logs.spec.ts`
 - [x] 중복 의심 그룹 보기(2026.12.06) — `중복 의심` 칩 기본 그룹 카드(`GET /admin/reservations/duplicate-groups`, 겹치는 이메일·연락처 표시·강조, 클릭 시 상세), `그룹 보기 / 목록 보기`(`dupView=list`) 전환. 회귀: `tests/e2e/duplicate-groups.spec.ts` (3.2절 6항)
 - [x] 메일 템플릿 편집 화면 개선(2026.12.06) — 목록·편집기(수정·`활성` 토글·`[되돌리기]`·삭제 확인 `Dialog`), 그룹별 변수 삽입 버튼(커서 위치), `POST /admin/mail-templates/preview` 실시간 미리보기(빈 `sandbox` iframe), `[[alt_` 사용 시 `requiresAltBranch` 자동 산출(체크박스 없음 — 2026.12.08 개편), 미저장 경고. 목록은 드롭다운, 변수 버튼은 `[변수 삽입]` 선택 창으로 바뀜. 회귀: `tests/e2e/settings-logs.spec.ts` (4.4절 탭 3)
 - [x] 자동 발송 메일 편집 + 리치 에디터(2026.12.07) — 메일 템플릿 탭을 `자동 발송 메일`(`GET/PUT /admin/system-mail-templates`, `ADMIN` 만 제목·본문 수정, `자동` 배지, 문구는 DB 한 곳(기본값 불러오기·수정됨 없음), 메일별 `variables` 로 변수 버튼 제한, 미리보기 `systemCode`)과 `수동 메일 템플릿` 두 구역으로 분리. 본문을 **Jodit** 기반 `RichHtmlEditor`(메일용 툴바, 업로드·외부 CDN 끔, 지연 로드, 메일 카드 모양 본문)로 교체. 변수는 영문 키 배지, 저장 값은 항상 `[[key]]`(속성 안 변수는 원문 유지). 툴바 `블록 ▾` 프리셋(`GET /admin/mail-template-presets`, 예약 상세 `<table>`·관리 버튼을 편집 가능한 HTML로 삽입, `data-if` 행 툴팁 표시 후 보존, 점선 표시는 없음, 표 셀 메뉴 `값 없으면 숨김` 행 토글(행의 변수 자동, 변수 없는 행 비활성) + 첫 칸 `숨김` 태그 — e2e `settings-logs.spec.ts`, unit `mail-tokens.test.ts`). 배치는 제목 → 본문, 변수는 편집기 상단 `[변수 삽입]` 선택 창(검색·그룹 접기, 영문 키, 한글은 툴팁 — 오른쪽 변수 패널은 2026.12.08 개편으로 제거), 계산 문단(`deposit_notice`, `reservation_list` 는 이후 삭제)은 해당 메일 `variables` 에만 노출·항상 본문 삽입, `reservation_details`·`manage_button` 은 선택 창에서 제외. 저장 시 편집기 값을 즉시 읽어 마지막 입력 누락 방지. 표 셀 팝업(행·열 추가/삭제·병합 — `select`·`select-cells` 플러그인 누락이 원인) 복구, 새 열은 옆 셀 스타일 상속·새 행은 `data-if` 제거. 메일 제목도 배지 표시 한 줄 입력(`TokenInput`, 평문 + `[[key]]`, Enter·서식 차단). 회귀: `tests/e2e/settings-logs.spec.ts`, `tests/unit/mail-tokens.test.ts` (4.4절 탭 3) — console #49 `dev` · #50 prod 배포(2026.12.07)

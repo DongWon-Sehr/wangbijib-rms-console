@@ -19,11 +19,13 @@ const FIELDS: Array<{ name: keyof BookingPolicy; label: string; prefix: string; 
   { name: 'cancelCutoffMinutes', label: '고객 취소 마감', prefix: '방문', suffix: '분 전', min: 0, max: 43200 },
 ];
 
-/** Booking rules shared by every branch (ADMIN only): `GET /public/booking-policy`, `PATCH /admin/booking-policy`. */
+/** Booking rules shared by every branch: everyone reads (`GET /public/booking-policy`), ADMIN edits (`PATCH /admin/booking-policy`). */
 export function BookingPolicyForm({
+  canEdit,
   onDirtyChange,
   onResult,
 }: {
+  canEdit: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onResult: (msg: string | null, err: string | null) => void;
 }) {
@@ -33,6 +35,7 @@ export function BookingPolicyForm({
   const providersQ = useQuery({
     queryKey: ['admin', 'ops', 'payment-providers'],
     queryFn: () => apiJson<Array<{ code: string; enabled: boolean }>>('/admin/payment-providers'),
+    enabled: canEdit, // ADMIN-only endpoint; the PayPal limit only matters when editing
   });
   const paypalOn = !!providersQ.data?.some((p) => p.code === 'paypal' && p.enabled);
   // A stored value above 21 (e.g. seeded before PayPal) stays keepable, but can only be lowered.
@@ -76,20 +79,24 @@ export function BookingPolicyForm({
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <span className="text-sm font-bold text-stone-900">예약 정책 (전 지점 공통)</span>
-          <p className="text-stone-500">모든 지점에 공통으로 적용됩니다. 최대 인원은 지점별로 설정합니다.</p>
+          <p className="text-stone-500">
+            모든 지점에 공통으로 적용됩니다. 최대 인원은 지점별로 설정합니다.{!canEdit && ' (읽기 전용 — ADMIN 만 수정)'}
+          </p>
         </div>
-        <button
-          type="submit"
-          disabled={!dirty || saving}
-          data-testid="booking-policy-save"
-          className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#731F2B] disabled:opacity-50"
-        >
-          {saving ? '저장 중...' : '저장'}
-        </button>
+        {canEdit && (
+          <button
+            type="submit"
+            disabled={!dirty || saving}
+            data-testid="booking-policy-save"
+            className="rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#731F2B] disabled:opacity-50"
+          >
+            {saving ? '저장 중...' : '저장'}
+          </button>
+        )}
       </div>
       <fieldset
         key={JSON.stringify(q.data)}
-        disabled={saving}
+        disabled={saving || !canEdit}
         onChange={(e) => setDirty(fieldsChangedFromDefaults(e.currentTarget))}
         className="grid gap-x-6 gap-y-3 disabled:opacity-80 sm:grid-cols-2"
       >
