@@ -10,14 +10,15 @@ test('top bar + left GNB: alerts and My up top, 시스템 설정 right after 로
   await page.goto('/reservations');
   const top = (await page.getByTestId('topbar').boundingBox())!;
   expect(top.y).toBe(0);
-  expect(top.width).toBeGreaterThan(page.viewportSize()!.width - 20); // full width (minus the scrollbar gutter)
   for (const id of ['notification-bell-btn', 'activity-feed-btn', 'my-menu-btn', 'gnb-home-logo']) {
     expect((await page.getByTestId(id).boundingBox())!.y, id).toBeLessThan(top.height);
   }
+  // macOS 26 window: the sidebar floats 10px in from the window edges, the toolbar runs beside it.
   const gnb = page.getByTestId('gnb');
   const box = (await gnb.boundingBox())!;
-  expect(box.x).toBe(0);
-  expect(box.y).toBe(top.height); // under the top bar
+  expect(box.x).toBe(10);
+  expect(box.y).toBe(10);
+  expect(top.x).toBeGreaterThanOrEqual(box.x + box.width);
   // Left GNB = menu only; 시스템 설정 is the item right after 로그, nothing account-related.
   await expect(page.getByTestId('nav-settings')).toHaveText(/시스템 설정/);
   expect(await page.getByTestId('nav-logs').evaluate((el) => el.nextElementSibling?.getAttribute('data-testid'))).toBe('nav-settings');

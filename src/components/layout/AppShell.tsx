@@ -39,7 +39,7 @@ import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { setAppBadge, usePush } from '../../features/notifications/usePush';
-import { exitMotion, leaveMs, menuMotion, motionOff } from '../ui/motion';
+import { exitMotion, leaveMs, menuMotion, motionOff, spring } from '../ui/motion';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
 import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
@@ -118,7 +118,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const section = top === 'settings' || top === 'stats' ? `${top}/${sub}` : top;
   // Layout effect: starts before the first paint, so new content never shows for a frame and then blinks out.
   useLayoutEffect(() => {
-    if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], spring('smooth'));
   }, [section]);
   const wide = pathname === '/settings/mail';
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
@@ -223,6 +223,20 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     },
   ] as const;
   const inGroup = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  // Phone tab bar: the same sections as the left menu; a group tab opens its first visible sub-page.
+  const tabs = [
+    { base: '/reservations', to: '/reservations', label: '예약 목록', icon: ClipboardList, testId: 'tab-reservations' },
+    { base: '/calendar', to: '/calendar', label: '캘린더', icon: CalendarDays, testId: 'tab-calendar' },
+    ...groups
+      .filter((g) => g.id === 'stats' && g.items.length > 0)
+      .map((g) => ({ base: g.base, to: g.items[0]!.to, label: g.label, icon: g.icon, testId: 'tab-stats' })),
+    ...(me.role === 'ADMIN'
+      ? [{ base: '/activity-logs', to: '/activity-logs', label: '로그', icon: ScrollText, testId: 'tab-logs' }]
+      : []),
+    ...groups
+      .filter((g) => g.id === 'settings' && g.items.length > 0)
+      .map((g) => ({ base: g.base, to: g.items[0]!.to, label: g.label, icon: g.icon, testId: 'tab-settings' })),
+  ];
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(groups.map((g) => [g.id, inGroup(g.base)])),
   );
@@ -272,6 +286,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       setOpenMenu(null);
       return;
     }
+    // One header popover at a time (예약 알림 · 시스템 알림 · My): switching closes the open one at once, without its
+    // shrink-out copy, so the two never show together (owner, 2026-12-23).
+    menuRef.current?.querySelectorAll('.motion-menu').forEach((el) => el.setAttribute('data-instant-exit', ''));
     setMenuStyle(menuPosition(anchor, menu === 'my' ? MY_W : MENU_W));
     setOpenMenu(menu);
   }
@@ -337,18 +354,20 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
 
   // One nav tree for both layouts: the md+ rail, and the drawer below md.
   const navClass = ({ isActive, section = false }: { isActive: boolean; section?: boolean }) =>
-    `flex w-full items-center gap-2 rounded-xl px-3.5 py-2 text-sm whitespace-nowrap transition ${
+    `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] leading-4 whitespace-nowrap max-md:min-h-11 max-md:rounded-xl max-md:px-3 max-md:text-[17px] max-md:leading-[22px] ${
       rail ? 'md:justify-center md:px-0' : ''
     } ${
       isActive
         ? 'bg-(--select-bg) font-semibold text-(--select-fg)'
         : section
-          ? 'font-bold text-stone-900 hover:bg-stone-100'
-          : 'font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+          ? 'font-bold text-black hover:bg-(--fill-4)'
+          : 'font-medium text-stone-800 hover:bg-(--fill-4)'
     }`;
   const label = (text: string) => <span className={rail ? 'md:sr-only' : ''}>{text}</span>;
+  // Toolbar buttons: borderless glyphs on the glass bar (44pt targets on phones, macOS-sized from md).
+  // Toolbar items inside one glass capsule (HIG Toolbars: group related items). 44pt on phones, 36 × 32 on macOS.
   const iconBtn =
-    'relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50';
+    'relative inline-flex h-11 w-11 items-center justify-center rounded-full text-stone-800 hover:bg-(--fill-4) md:h-8 md:w-9';
 
   const bellBadge = bellCount;
   // Unread 예약 알림 (not opened since the event). The API stops counting at 21, shown as `20+`.
@@ -375,9 +394,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const push = usePush();
 
   const panelHeader = (title: string, feed: 'items' | 'activity', hasItems: boolean, note?: ReactNode, extra?: ReactNode) => (
-    <div className="mb-2 border-b border-stone-100 pb-2">
+    <div className="mb-2 border-b border-(--separator-soft) px-1 pb-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-bold text-stone-900">{title}</span>
+        <span className="text-[15px] font-semibold text-black">{title}</span>
         <span className="flex items-center gap-2 text-xs text-stone-500">
           {note}
           {extra}
@@ -386,7 +405,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               type="button"
               data-testid={`${feed}-clear-btn`}
               onClick={() => setClearConfirm(feed)}
-              className="font-semibold text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
+              className="relative after:absolute after:-inset-x-1 after:-inset-y-3 font-semibold text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
             >
               전체 비우기
             </button>
@@ -452,8 +471,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   to={t.to}
                   data-testid={t.testId}
                   className={({ isActive }) =>
-                    `block rounded-lg py-1.5 pr-2 pl-10 text-[13px] whitespace-nowrap transition ${
-                      isActive ? 'bg-(--select-bg) font-semibold text-(--select-fg)' : 'font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900'
+                    `block rounded-lg py-1.5 pr-2 pl-9 text-[13px] leading-4 whitespace-nowrap max-md:rounded-xl max-md:py-3 max-md:pl-11 max-md:text-[15px] max-md:leading-5 ${
+                      isActive ? 'bg-(--select-bg) font-semibold text-(--select-fg)' : 'font-medium text-stone-600 hover:bg-(--fill-4) hover:text-black'
                     }`
                   }
                 >
@@ -468,12 +487,14 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F8F7F4]">
-      {/* Top bar (desktop and mobile, Cloudflare-style): brand left; alerts and My right. No backdrop-filter: it would
-          become the containing block of the fixed popups. */}
+    <div className="min-h-screen overflow-x-clip">
+      {/* Top bar (desktop and mobile, Cloudflare-style): brand left; alerts and My right. Liquid Glass via .glass-bar
+          (material on ::before, so the bar never becomes the containing block of its fixed popups). */}
       <header
         data-testid="topbar"
-        className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-[#E7E2DA] bg-white px-3 sm:px-4"
+        className={`glass-bar sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] md:h-[60px] md:pr-6 md:pl-6 ${
+          collapsed ? 'md:ml-[calc(4rem+10px)]' : 'md:ml-[calc(15rem+10px)]'
+        }`}
       >
         <button
           type="button"
@@ -482,7 +503,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           aria-label="메뉴 열기"
           aria-expanded={drawerOpen}
           aria-controls="gnb-drawer"
-          className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-stone-700 hover:bg-stone-100 md:hidden"
+          className="glass-capsule inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-800 md:hidden"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -530,7 +551,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
           </div>
         </div>
 
-        <div className="flex items-center gap-2" ref={menuRef}>
+        <div className="glass-group flex items-center gap-0.5 rounded-full p-0.5 md:p-1" ref={menuRef}>
             {/* Screens update by push (SSE); only a broken connection is surfaced. */}
             {sseStatus !== 'connected' && (
               <span
@@ -539,7 +560,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 aria-label={SSE_LABEL[sseStatus].text}
                 data-testid="sse-status-dot"
                 data-status={sseStatus}
-                className={`h-2.5 w-2.5 shrink-0 rounded-full ${SSE_LABEL[sseStatus].dot}`}
+                className={`mx-2 h-2.5 w-2.5 shrink-0 rounded-full ${SSE_LABEL[sseStatus].dot}`}
               />
             )}
             {/* Activity feed button */}
@@ -557,7 +578,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   <span
                     key={activityBadge}
                     data-testid="activity-badge"
-                    className="motion-badge absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                    className="motion-badge absolute -top-0.5 -right-0.5 inline-flex h-[18px] min-w-[18px] ring-2 ring-white/80 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
                   >
                     {activityBadge}
                   </span>
@@ -569,7 +590,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   data-testid="activity-panel"
                   ref={menuMotion}
                   style={menuStyle}
-                  className="motion-menu fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                  className="motion-menu glass-popover fixed z-50 flex flex-col rounded-[22px] p-3"
                 >
                   {panelHeader(
                     '예약 알림',
@@ -581,7 +602,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       data-testid="activity-read-all-btn"
                       disabled={activityUnread === 0}
                       onClick={() => setReadAllConfirm(true)}
-                      className="font-semibold text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline disabled:cursor-not-allowed disabled:text-stone-300 disabled:no-underline"
+                      className="relative after:absolute after:-inset-x-1 after:-inset-y-3 font-semibold text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline disabled:cursor-not-allowed disabled:text-stone-300 disabled:no-underline"
                     >
                       전체 읽음
                     </button>,
@@ -599,7 +620,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                             setOpenMenu(null);
                             navigate(reservationLink(item.reservationId));
                           }}
-                          className={`mb-1.5 block w-full rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50 ${
+                          className={`mb-1.5 block w-full rounded-xl border border-black/[0.06] bg-white/50 py-2 pr-8 pl-2.5 text-left hover:bg-white/80 ${
                             item.isRead ? 'opacity-60' : ''
                           }`}
                         >
@@ -655,7 +676,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                 {bellBadge > 0 && (
                   <span
                     key={bellBadge}
-                    className="motion-badge absolute -top-1 -right-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    className="motion-badge absolute -top-0.5 -right-0.5 inline-flex h-[18px] min-w-[18px] ring-2 ring-white/80 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
                     {bellBadge > 99 ? '99+' : bellBadge}
                   </span>
                 )}
@@ -666,7 +687,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   data-testid="notification-panel"
                   ref={menuMotion}
                   style={menuStyle}
-                  className="motion-menu fixed z-50 flex flex-col rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-xl"
+                  className="motion-menu glass-popover fixed z-50 flex flex-col rounded-[22px] p-3"
                 >
                   {panelHeader('시스템 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
                   <div className="min-h-0 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
@@ -694,7 +715,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                                   : reservationLink(item.reservationId),
                               );
                             }}
-                            className="mb-1.5 flex w-full items-center gap-2.5 rounded-lg border border-stone-100 py-2 pr-8 pl-2.5 text-left hover:bg-stone-50"
+                            className="mb-1 flex w-full items-center gap-2.5 rounded-[14px] bg-white/60 py-2 pr-8 pl-2.5 text-left hover:bg-white/90"
                           >
                             <span
                               data-testid="issue-badge"
@@ -743,9 +764,9 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   ref={menuMotion}
                   style={menuStyle}
                   onKeyDown={onMyMenuKey}
-                  className="motion-menu fixed z-50 overflow-y-auto rounded-2xl border border-[#E7E2DA] bg-white py-2 shadow-xl"
+                  className="motion-menu glass-popover fixed z-50 overflow-y-auto rounded-[14px] py-1.5"
                 >
-                  <div className="border-b border-stone-100 px-4 pt-1 pb-3" data-testid="my-info">
+                  <div className="mx-1.5 mb-1 border-b border-(--separator-soft) px-2.5 pt-1.5 pb-2.5" data-testid="my-info">
                     <div className="text-[11px] font-semibold text-stone-400">내 정보</div>
                     <div className="mt-1 truncate text-sm font-bold text-stone-900" data-testid="admin-user-name">
                       {me.name}
@@ -761,7 +782,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       role="menuitem"
                       data-testid="nav-account"
                       onClick={() => setOpenMenu(null)}
-                      className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                      className="mx-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-black hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none max-sm:min-h-11 max-sm:text-[15px]"
                     >
                       <UserRound className="h-4 w-4" aria-hidden="true" />
                       계정 설정
@@ -776,7 +797,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           if (install.canPrompt) void install.prompt();
                           else setInstallOpen(true);
                         }}
-                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                        className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-black hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none max-sm:min-h-11 max-sm:text-[15px]"
                       >
                         <Download className="h-4 w-4" aria-hidden="true" />
                         앱 설치
@@ -789,7 +810,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         data-testid="push-toggle-btn"
                         disabled={push.busy}
                         onClick={() => void push.toggle()}
-                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                        className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-black hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none max-sm:min-h-11 max-sm:text-[15px]"
                       >
                         {push.on ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <BellRing className="h-4 w-4" aria-hidden="true" />}
                         {push.on ? '푸시 알림 끄기' : '푸시 알림 켜기'}
@@ -804,7 +825,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           setOpenMenu(null);
                           setTestModeOpen(true);
                         }}
-                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50 focus:bg-stone-50 focus:outline-none"
+                        className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-black hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none max-sm:min-h-11 max-sm:text-[15px]"
                       >
                         <FlaskConical className="h-4 w-4" aria-hidden="true" />
                         테스트 모드
@@ -824,7 +845,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         setOpenMenu(null);
                         setLogoutConfirm(true);
                       }}
-                      className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
+                      className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-rose-700 hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none max-sm:min-h-11 max-sm:text-[15px]"
                     >
                       <Power className="h-4 w-4" aria-hidden="true" />
                       로그아웃
@@ -840,7 +861,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         <div
           data-testid="gnb-drawer-backdrop"
           ref={exitMotion}
-          className="motion-backdrop fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />
+          className="motion-backdrop fixed inset-0 z-40 bg-black/30 md:hidden" onClick={() => setDrawerOpen(false)} />
       )}
       {/* Left GNB: a drawer below md (hidden until opened); at md+ a rail under the top bar — pinned open (240px) or
           collapsed (64px), and a collapsed rail opens over the content while hovered or focused. */}
@@ -859,19 +880,19 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         onMouseLeave={() => setHover(false)}
         onFocus={() => setHover(true, 0)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false, 0)}
-        className={`fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto bg-white px-3 pt-3 pb-4 shadow-xl duration-(--motion-base) ease-(--ease-out) md:visible md:top-14 md:z-30 md:max-w-none md:translate-x-0 md:border-r md:border-[#E7E2DA] md:py-4 md:transition-[width] ${
+        className={`glass-panel fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto rounded-r-[28px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] duration-(--motion-base) ease-(--ease-out) max-md:bg-(--glass-fill-thick) md:visible md:top-2.5 md:bottom-2.5 md:left-2.5 md:z-30 md:max-w-none md:translate-x-0 md:rounded-[22px] md:px-2.5 md:pt-4 md:pb-3 md:transition-[width] ${
           // Visible at once on open (so focus can move in), hidden only after the slide-out.
           drawerOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[translate,visibility]'
-        } ${rail ? 'md:w-16 md:px-2' : 'md:w-60'} ${collapsed && !rail ? 'md:shadow-xl' : 'md:shadow-none'}`}
+        } ${rail ? 'md:w-16 md:px-2' : 'md:w-60'}`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-1 pb-3 md:hidden">
+        <div className="flex items-center justify-between gap-2 px-1 pb-1 md:hidden">
           <img src="/brand/wangbijib-logo.png" alt="왕비집 RMS" className="h-7 w-auto" />
           <button
             type="button"
             onClick={() => setDrawerOpen(false)}
             data-testid="gnb-drawer-close"
             aria-label="메뉴 닫기"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-(--fill-3) text-stone-600"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -901,7 +922,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </nav>
 
         {/* Left-aligned at the same x in every state (rail px-2 + pl-1 = expanded px-3), so the cursor never moves between clicks. */}
-        <div className={`hidden border-t border-stone-100 pt-3 md:flex md:justify-start ${rail ? 'md:pl-1' : ''}`}>
+        <div className={`hidden pt-1 md:flex md:justify-start`}>
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -909,12 +930,39 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
             aria-expanded={!collapsed}
             title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-            className="inline-flex h-9 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+            className="inline-flex h-8 w-9 items-center justify-center rounded-full text-stone-500 hover:bg-(--fill-4) hover:text-black"
           >
             {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
           </button>
         </div>
       </aside>
+
+      {/* Phones: iOS-style floating glass tab bar for the top-level sections. The menu drawer above still lists every
+          item (submenus included), so nothing is lost; 통계·시스템 설정 open their first sub-page. */}
+      <nav
+        aria-label="탭 메뉴"
+        data-testid="tab-bar"
+        className="glass-capsule fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[min(calc(100vw-2.5rem),30rem)] -translate-x-1/2 gap-0.5 rounded-full p-1 md:hidden"
+      >
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = inGroup(t.base);
+          return (
+            <Link
+              key={t.base}
+              to={t.to}
+              data-testid={t.testId}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] leading-3 font-semibold whitespace-nowrap ${
+                active ? 'bg-black/[0.07] text-(--select-fg)' : 'text-stone-800 active:bg-(--fill-4)'
+              }`}
+            >
+              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="max-w-full truncate">{t.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       {logoutConfirm && (
         <ModalFrame title="로그아웃" onClose={() => setLogoutConfirm(false)} busy={logout.isPending} testId="logout-confirm-dialog">
@@ -1007,7 +1055,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       {testModeOpen && <TestModeDialog me={me} onClose={() => setTestModeOpen(false)} />}
       {installOpen && <InstallAppDialog platform={install.platform} onClose={() => setInstallOpen(false)} />}
 
-      <div className={collapsed ? 'md:pl-16' : 'md:pl-60'}>
+      <div className={collapsed ? 'md:pl-[calc(4rem+10px)]' : 'md:pl-[calc(15rem+10px)]'}>
       <TestModeBanner me={me} />
       {hqChannelMissing && (
         <div role="alert" data-testid="telegram-missing-banner" className="border-b border-amber-200 bg-amber-50">
@@ -1029,7 +1077,13 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         </div>
       )}
 
-      <main ref={mainRef} className={`mx-auto px-4 py-6 ${wide ? 'max-w-[1920px]' : 'max-w-7xl'}`}>{children}</main>
+      {/* Phones: room for the floating tab bar and the home indicator below the last row. */}
+      <main
+        ref={mainRef}
+        className={`mx-auto pt-2 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-6 md:pt-1 md:pb-8 ${wide ? 'max-w-[1920px]' : 'max-w-7xl'}`}
+      >
+        {children}
+      </main>
       </div>
     </div>
   );

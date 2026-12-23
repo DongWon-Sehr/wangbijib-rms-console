@@ -30,7 +30,7 @@ export function SiteSettingsSwitch({ onResult }: { onResult: (msg: string | null
   }
 
   return (
-    <div data-testid="site-settings" className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
+    <div data-testid="site-settings" className="flex flex-wrap items-center gap-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs">
       <span className="text-sm font-bold text-stone-900">전 지점 지도</span>
       <span
         data-testid="all-locations-map-state"
@@ -44,7 +44,7 @@ export function SiteSettingsSwitch({ onResult }: { onResult: (msg: string | null
         target="_blank"
         rel="noopener noreferrer"
         data-testid="branch-map-link"
-        className="font-semibold text-stone-700 underline underline-offset-2 hover:text-stone-900"
+        className="relative font-semibold text-stone-700 underline underline-offset-2 after:absolute after:-inset-y-3 after:inset-x-0 hover:text-stone-900"
       >
         구글맵 커스텀 지도 편집 (예약 사이트 지점 핀 번호) ↗
       </a>

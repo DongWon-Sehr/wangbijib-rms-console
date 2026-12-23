@@ -23,6 +23,10 @@ import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
 import { toKstDateTime } from '../../utils/kst';
+import { COUNTRY_DIAL_CODES, countryName, DEFAULT_COUNTRY_ISO, dialCodeOf, isValidE164, splitE164, toE164 } from '../../utils/phone';
+
+const COUNTRY_OPTIONS = COUNTRY_DIAL_CODES.map((c) => ({ value: c.iso, label: `${c.name} ${c.dial}` })); // Korean name first, e.g. 대한민국 +82
+const FLAGS = new Map(COUNTRY_DIAL_CODES.map((c) => [c.iso, c.flag]));
 import { useCan } from '../auth/useCan';
 import {
   DEPOSIT_TOO_LATE_MESSAGE,
@@ -51,7 +55,7 @@ import { NotificationLogTimeline } from './NotificationLogTimeline';
 import { LegacyTransitionBox } from './LegacyTransitionBox';
 import { DeleteReservationAction } from './DeleteReservationDialog';
 import { Spinner } from '../../components/ui/Spinner';
-import { exitMotion } from '../../components/ui/motion';
+import { exitMotion, rejectSave } from '../../components/ui/motion';
 
 
 interface ReservationDrawerProps {
@@ -118,7 +122,10 @@ export function ReservationDrawer({
   const [slotTime, setSlotTime] = useState('');
   const [pax, setPax] = useState(2);
   const [guestName, setGuestName] = useState('');
-  const [guestPhone, setGuestPhone] = useState('');
+  // Phone: country + local number, recombined to the E.164 the API stores (same split as the create form).
+  const [phoneIso, setPhoneIso] = useState(DEFAULT_COUNTRY_ISO);
+  const [localPhone, setLocalPhone] = useState('');
+  const guestPhone = toE164(dialCodeOf(phoneIso), localPhone);
   const [internalNotes, setInternalNotes] = useState('');
   const [privateNotes, setPrivateNotes] = useState('');
   const [allowOverbooking, setAllowOverbooking] = useState(false);
@@ -148,7 +155,9 @@ export function ReservationDrawer({
     setSlotTime(src.slotTime);
     setPax(src.pax);
     setGuestName(src.guestName);
-    setGuestPhone(src.guestPhone);
+    const phone = splitE164(src.guestPhone, src.guestCountryCode);
+    setPhoneIso(phone.iso);
+    setLocalPhone(phone.local);
     setInternalNotes(src.internalNotes ?? '');
     setPrivateNotes(src.privateNotes ?? '');
     setAllowOverbooking(false);
@@ -253,11 +262,16 @@ export function ReservationDrawer({
 
   const nameChanged = !!d && guestName !== d.guestName;
   const nameError = nameChanged ? guestNameError(guestName) : null;
+  const phoneInvalid = !!d && guestPhone !== d.guestPhone && !isValidE164(guestPhone);
   // Legacy names are kept as-is; the BRANCH channel counts as unset when its latest log was SKIPPED.
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!d || nameError) return;
+    if (phoneInvalid) {
+      rejectSave(e.currentTarget, [e.currentTarget.querySelector('[data-testid="edit-phone"]')]);
+      return;
+    }
     setError(null);
     try {
       await updateMut.mutateAsync({
@@ -365,13 +379,13 @@ export function ReservationDrawer({
   return (
     <div
       ref={exitMotion}
-      className="motion-backdrop fixed inset-0 z-50 flex justify-end bg-black/40"
+      className="motion-backdrop fixed inset-0 z-50 flex justify-end bg-black/30 [-webkit-backdrop-filter:none] [backdrop-filter:none]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reservation-drawer-title"
       data-testid="reservation-drawer"
     >
-      <div ref={panelRef} tabIndex={-1} className="motion-drawer flex h-full w-full max-w-xl flex-col bg-white shadow-xl outline-none">
+      <div ref={panelRef} tabIndex={-1} className="motion-drawer flex h-full w-full max-w-xl flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:rounded-l-2xl">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div>
             <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-stone-500">
@@ -386,7 +400,7 @@ export function ReservationDrawer({
             type="button"
             onClick={requestClose}
             aria-label="닫기"
-            className="rounded-lg p-2 text-stone-500 hover:bg-stone-100"
+            className="rounded-full p-2.5 text-stone-500 hover:bg-black/5 sm:p-2"
           >
             <X className="h-5 w-5" />
           </button>
@@ -526,7 +540,25 @@ export function ReservationDrawer({
               )}
 
               {!editing ? (
-                <dl className="grid grid-cols-2 gap-3 rounded-xl border border-stone-200 bg-stone-50/60 p-4 text-xs">
+                <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/60 p-4 text-xs">
+                {/* Header row: 예약 수정 sits where the edit form's 취소/저장 sit, so the card top stays put. */}
+                <div className="flex min-h-9 items-center justify-between gap-2">
+                  <h3 className="text-[13px] font-semibold text-stone-900">예약 정보</h3>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditVersion(d.version);
+                        setEditing(true);
+                      }}
+                      data-testid="open-edit-btn"
+                      className="rounded-lg border border-stone-300 px-3 py-2 font-semibold text-stone-700"
+                    >
+                      예약 수정
+                    </button>
+                  )}
+                </div>
+                <dl className="grid grid-cols-2 gap-3">
                   <div>
                     <dt className="text-stone-500">방문 일시</dt>
                     <dd className="mt-0.5 font-semibold text-stone-900">
@@ -544,9 +576,14 @@ export function ReservationDrawer({
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-stone-500">연락처 ({d.guestCountryCode})</dt>
-                    <dd className="mt-0.5 flex items-center gap-1 font-mono font-medium text-stone-900">
-                      {d.guestPhone} <CopyButton value={d.guestPhone} testId="copy-phone" />
+                    <dt className="text-stone-500">연락처</dt>
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 font-mono font-medium text-stone-900">
+                      <span className="whitespace-nowrap">{d.guestPhone}</span> <CopyButton value={d.guestPhone} testId="copy-phone" />
+                      {countryName(d.guestCountryCode) && (
+                        <span data-testid="guest-country" className="font-sans font-normal whitespace-nowrap text-stone-500">
+                          {FLAGS.get(d.guestCountryCode ?? '')} {countryName(d.guestCountryCode)}
+                        </span>
+                      )}
                     </dd>
                   </div>
                   <div className="col-span-2">
@@ -572,8 +609,29 @@ export function ReservationDrawer({
                     </dd>
                   </div>
                 </dl>
+                </div>
               ) : (
                 <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-3 rounded-xl border border-stone-200 p-4 text-xs">
+                  <div className="flex min-h-9 items-center justify-between gap-2">
+                    <h3 className="text-[13px] font-semibold text-stone-900">예약 수정</h3>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(false)}
+                        className="rounded-lg border border-stone-300 px-3 py-2 font-semibold text-stone-700"
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={updateMut.isPending || editNeedsReauth || Boolean(nameError) || editDepositTooLate}
+                        data-testid="save-edit-btn"
+                        className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                      >
+                        {updateMut.isPending ? '저장 중...' : '저장'}
+                      </button>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="space-y-1">
                       <span className="font-semibold text-stone-700">방문 날짜</span>
@@ -609,16 +667,38 @@ export function ReservationDrawer({
                         required
                       />
                     </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-stone-700">전화번호 (E.164)</span>
-                      <input
-                        type="text"
-                        value={guestPhone}
-                        onChange={(e) => setGuestPhone(e.target.value)}
-                        className="w-full rounded-lg border border-stone-300 px-2.5 py-2 font-mono"
-                        required
-                      />
-                    </label>
+                    <div className="col-span-2 space-y-1">
+                      <label htmlFor="edit-phone" className="block font-semibold text-stone-700">
+                        전화번호
+                      </label>
+                      <div className="flex gap-1.5">
+                        <Select
+                          value={phoneIso}
+                          onChange={setPhoneIso}
+                          options={COUNTRY_OPTIONS}
+                          renderOption={(o) => `${FLAGS.get(o.value) ?? ''} ${o.label}`}
+                          aria-label="국가 번호"
+                          data-testid="edit-phone-country"
+                          className="w-40 shrink-0 truncate rounded-lg border border-stone-300 bg-white px-2.5 py-2"
+                        />
+                        <input
+                          id="edit-phone"
+                          type="tel"
+                          value={localPhone}
+                          onChange={(e) => setLocalPhone(e.target.value)}
+                          aria-invalid={phoneInvalid}
+                          aria-describedby={phoneInvalid ? 'edit-phone-error' : undefined}
+                          data-testid="edit-phone"
+                          className="min-w-0 flex-1 rounded-lg border border-stone-300 px-2.5 py-2"
+                          required
+                        />
+                      </div>
+                      {phoneInvalid && (
+                        <span id="edit-phone-error" role="alert" className="block text-red-700">
+                          국가 번호를 고르고 번호를 입력하세요(앞자리 0은 빼도 됩니다).
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {editDepositTooLate ? (
                     <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="edit-deposit-too-late">
@@ -627,7 +707,7 @@ export function ReservationDrawer({
                   ) : (
                     editStartsDeposit && (
                       <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="edit-deposit-request-note">
-                        9인 이상으로 저장하면 예약금 결제 대기로 바뀌며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요(예: [카톡 전송]).
+                        9인 이상으로 저장하면 예약금 결제 대기로 바뀌며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요.
                       </p>
                     )
                   )}
@@ -685,56 +765,24 @@ export function ReservationDrawer({
                       className="w-full rounded-lg border border-stone-300 px-2.5 py-2"
                     />
                   )}
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(false)}
-                      className="rounded-lg border border-stone-300 px-3 py-2 font-semibold text-stone-700"
-                    >
-                      취소
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={updateMut.isPending || editNeedsReauth || Boolean(nameError) || editDepositTooLate}
-                      data-testid="save-edit-btn"
-                      className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
-                    >
-                      {updateMut.isPending ? '저장 중...' : '저장'}
-                    </button>
-                  </div>
                 </form>
               )}
 
-              {canEdit && (
+              {canEdit && d.status === 'CONFIRMED' && transferableBranches.length > 0 && (
                 <div className="space-y-3 border-t border-stone-200 pt-4">
                   <div className="flex flex-wrap gap-2">
-                    {!editing && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditVersion(d.version);
-                          setEditing(true);
-                        }}
-                        data-testid="open-edit-btn"
-                        className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
-                      >
-                        예약 수정
-                      </button>
-                    )}
-                    {d.status === 'CONFIRMED' && transferableBranches.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTargetBranchId(transferableBranches[0]?.id ?? '');
-                          setTransferring((v) => !v);
-                        }}
-                        data-testid="open-transfer-btn"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
-                      >
-                        <ArrowRightLeft className="h-3.5 w-3.5" />
-                        지점 이동
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTargetBranchId(transferableBranches[0]?.id ?? '');
+                        setTransferring((v) => !v);
+                      }}
+                      data-testid="open-transfer-btn"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                      지점 이동
+                    </button>
                   </div>
 
                   {transferring && (
@@ -827,12 +875,10 @@ export function ReservationDrawer({
               {can.isAdmin && (
                 <LegacyTransitionBox
                   d={d}
-                  dirty={dirty}
                   onNotice={(m) => {
                     setError(null);
                     setNotice(m);
                   }}
-                  onError={setError}
                 />
               )}
 

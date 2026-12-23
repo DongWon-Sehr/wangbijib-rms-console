@@ -91,7 +91,7 @@ test('Google callback leaves with a fresh page: styles a Google-page extension i
   await expect(page).toHaveURL(/\/settings\/branches$/);
   await expect(page.getByTestId('settings-page')).toBeVisible();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(248, 247, 244)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(242, 242, 247)'); // systemGroupedBackground
   // The one-time code is gone and Back does not return to the callback.
   await page.goBack();
   await expect(page).not.toHaveURL(/callback/);
@@ -332,7 +332,7 @@ test('calendar chip opens /reservations/:id over the calendar and closing return
   await expect(page.getByTestId('reservation-drawer')).toContainText('WBJ-8K3P2M');
 
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/\/calendar\?view=day&date=2026-12-24$/);
+  await expect(page).toHaveURL(/\/calendar\?view=day(&date=2026-12-24)?$/); // date= is left out when it is today
   // week view (state) survived because the calendar stayed mounted behind the drawer
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
 });

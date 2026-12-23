@@ -21,7 +21,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6 rounded-2xl border border-[#E7E2DA] bg-white p-8 shadow-sm">
+      <div className="w-full max-w-md space-y-6 rounded-2xl border border-(--separator) bg-white p-8 shadow-sm">
         <div className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#8B2635] text-lg font-bold text-white">
             W

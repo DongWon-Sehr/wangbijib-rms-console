@@ -55,6 +55,11 @@ function buildAllCountries(): CountryDialCode[] {
 
 export const COUNTRY_DIAL_CODES: CountryDialCode[] = buildAllCountries();
 
+/** Korean country name for a guest's ISO code (staff never see the code); '' when unknown or missing. */
+export function countryName(iso: string | null | undefined): string {
+  return (iso && COUNTRY_DIAL_CODES.find((c) => c.iso === iso)?.name) || '';
+}
+
 export function dialCodeOf(iso: string): string {
   return COUNTRY_DIAL_CODES.find((c) => c.iso === iso)?.dial ?? '';
 }
@@ -70,4 +75,22 @@ export function toE164(dialCode: string, localNumber: string): string {
 
 export function isValidE164(phone: string): boolean {
   return E164_RE.test(phone.trim());
+}
+
+/**
+ * E.164 -> country + local number for the split input. Longest matching dial code wins; when countries share it
+ * (+1, +44, +7 …) `preferIso` (the reservation's country) is used if it matches, else the first in list order.
+ * Not E.164: the default country with the raw value as the local part, so nothing typed is lost.
+ */
+export function splitE164(phone: string, preferIso?: string | null): { iso: string; local: string } {
+  const digits = phone.trim();
+  if (!digits.startsWith('+')) return { iso: preferIso && dialCodeOf(preferIso) ? preferIso : DEFAULT_COUNTRY_ISO, local: digits };
+  for (let len = 3; len >= 1; len--) {
+    const dial = digits.slice(0, len + 1);
+    const matches = COUNTRY_DIAL_CODES.filter((c) => c.dial === dial);
+    if (matches.length === 0) continue;
+    const iso = matches.find((c) => c.iso === preferIso)?.iso ?? matches[0]!.iso;
+    return { iso, local: digits.slice(len + 1) };
+  }
+  return { iso: DEFAULT_COUNTRY_ISO, local: digits.slice(1) };
 }

@@ -2,6 +2,7 @@ import { Check, Copy, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useDialogLayer } from './useDialogLayer';
 import { exitMotion } from './motion';
+import { copyText } from '../../utils/clipboard';
 
 export interface DetailRow {
   label: string;
@@ -27,7 +28,7 @@ export function DetailDialog({
   const json = JSON.stringify(raw, null, 2);
 
   return (
-    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-[55] flex items-center justify-center bg-black/45 p-4">
+    <div ref={exitMotion} className="motion-backdrop sheet-backdrop fixed inset-0 z-[55] flex items-center justify-center bg-black/35 p-4">
       <div
         ref={ref}
         tabIndex={-1}
@@ -35,13 +36,13 @@ export function DetailDialog({
         aria-modal="true"
         aria-labelledby={`${testId}-title`}
         data-testid={testId}
-        className="motion-pop flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="motion-pop sheet flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id={`${testId}-title`} className="text-sm font-bold text-stone-900">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
+          <button type="button" onClick={onClose} aria-label="닫기" className="rounded-full p-2.5 text-stone-500 hover:bg-black/5 sm:p-1.5">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -62,9 +63,11 @@ export function DetailDialog({
               <button
                 type="button"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(json);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
+                  void copyText(json).then((ok) => {
+                    if (!ok) return;
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  });
                 }}
                 className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2 py-1 font-semibold text-stone-600 hover:bg-stone-50"
               >

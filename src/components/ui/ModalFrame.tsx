@@ -21,7 +21,10 @@ export function ModalFrame({
     if (!busy) onClose();
   });
   return (
-    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    // HIG Sheets: iOS bottom sheet on phones (index.css .sheet: grabber, spring rise), a centred sheet elsewhere.
+    // No backdrop-filter on the sheet itself: it would become the containing block of the fixed Select lists inside.
+    // Title centred, close as a round neutral button (iOS 26 sheet toolbar), no divider: content scrolls under the edge.
+    <div ref={exitMotion} className="motion-backdrop sheet-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         ref={ref}
         tabIndex={-1}
@@ -29,10 +32,10 @@ export function ModalFrame({
         aria-modal="true"
         aria-labelledby={`${testId}-title`}
         data-testid={testId}
-        className="motion-pop flex max-h-full w-full max-w-md flex-col rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="motion-pop sheet flex max-h-full w-full max-w-md flex-col rounded-[26px] bg-white text-[13px] outline-none"
       >
-        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
-          <h2 id={`${testId}-title`} className="text-sm font-bold text-stone-900">
+        <div className="relative flex min-h-14 items-center justify-center px-14 pt-1">
+          <h2 id={`${testId}-title`} className="text-center text-[17px] leading-[22px] font-semibold text-black sm:text-[15px] sm:leading-5">
             {title}
           </h2>
           <button
@@ -40,12 +43,12 @@ export function ModalFrame({
             disabled={busy}
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100"
+            className="absolute top-1/2 right-2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full before:absolute before:h-[30px] before:w-[30px] before:rounded-full before:bg-(--fill-3) sm:right-3"
           >
-            <X className="h-4 w-4" />
+            <X className="relative h-4 w-4 text-stone-600" strokeWidth={2.5} />
           </button>
         </div>
-        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-5">{children}</div>
+        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">{children}</div>
       </div>
     </div>
   );

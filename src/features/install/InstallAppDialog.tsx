@@ -2,6 +2,7 @@ import { Ellipsis, EllipsisVertical, Share, SquarePlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import type { InstallPlatform } from './installApp';
+import { copyText } from '../../utils/clipboard';
 
 const icon = 'mx-0.5 inline h-4 w-4 align-[-3px] text-stone-700';
 
@@ -61,7 +62,7 @@ export function InstallAppDialog({ platform, onClose }: { platform: InstallPlatf
             <button
               type="button"
               data-testid="install-copy-url-btn"
-              onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
+              onClick={() => void copyText(url).then(setCopied)}
               className="shrink-0 rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030]"
             >
               {copied ? '복사됨' : '주소 복사'}

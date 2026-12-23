@@ -65,7 +65,7 @@ export function SignatureTab({ me, onDirtyChange, onResult }: Props) {
 
   return (
     <div className="grid gap-4 text-xs lg:grid-cols-2" data-testid="signature-tab">
-      <form onSubmit={(e) => void save(e)} className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4">
+      <form onSubmit={(e) => void save(e)} className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4">
         <div>
           <p className="text-sm font-bold text-stone-900">메일 서명</p>
           <p className="text-stone-500">
@@ -99,7 +99,7 @@ export function SignatureTab({ me, onDirtyChange, onResult }: Props) {
           </div>
         )}
       </form>
-      <div className="space-y-2 rounded-2xl border border-[#E7E2DA] bg-white p-4">
+      <div className="space-y-2 rounded-2xl border border-(--separator) bg-white p-4">
         <p className="font-bold text-stone-900">미리보기</p>
         {/* Empty sandbox: the draft renders without scripts, forms or same-origin access (server sanitises on save). */}
         <iframe

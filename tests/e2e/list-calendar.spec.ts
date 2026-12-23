@@ -252,7 +252,10 @@ test('calendar: day view via URL, cancelled toggle, month click drills into the 
   await expect(page).not.toHaveURL(/view=/);
   await page.getByTestId('cal-day-2026-12-24').click();
   await expect(page).toHaveURL(/view=day/);
-  await expect(page).toHaveURL(/date=2026-12-24/);
+  // The URL leaves out date when it is today (KST), so this check would break on 2026-12-24 itself.
+  const todayKst = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  if (todayKst === '2026-12-24') await expect(page).not.toHaveURL(/date=/);
+  else await expect(page).toHaveURL(/date=2026-12-24/);
   await page.reload();
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
 });

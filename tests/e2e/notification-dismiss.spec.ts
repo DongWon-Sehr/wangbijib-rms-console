@@ -140,7 +140,8 @@ test.describe('with motion on', () => {
       expect(first.own).toBe(1);
       expect(first.inner).toBe(0);
       if (panelId !== 'my-menu') expect(first.rows).toBe(2);
-      await page.waitForTimeout(300);
+      // Let the opening spring (SwiftUI .snappy, index.css --spring-snappy) settle before measuring.
+      await panel.evaluate((p) => Promise.all(p.getAnimations().map((a) => a.finished)));
       // transform-origin = the button's centre in the panel's own coordinates.
       const o = await panel.evaluate((p, id) => {
         const b = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
@@ -273,5 +274,32 @@ test.describe('with motion on', () => {
     await expect(bell.getByRole('alert')).toContainText('알림을 지우지 못했습니다');
     await expect(bell.locator('.motion-row.is-leaving')).toHaveCount(0);
     await expect(bell.getByTestId('issue-item')).toHaveCount(2);
+  });
+});
+
+test.describe('header popovers, motion on', () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.removeItem('console-motion')));
+  test('only one header popover is open at a time: opening another closes the first at once', async ({ page }) => {
+    await mockConsoleApi(page, { authed: true });
+    await page.goto('/reservations');
+    const panels = { 'activity-feed-btn': 'activity-panel', 'notification-bell-btn': 'notification-panel', 'my-menu-btn': 'my-menu' } as const;
+    const open = () =>
+      page.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-testid="${id}"]`)), Object.values(panels));
+    for (const [first, second] of [
+      ['activity-feed-btn', 'notification-bell-btn'],
+      ['notification-bell-btn', 'activity-feed-btn'],
+      ['my-menu-btn', 'activity-feed-btn'],
+      ['notification-bell-btn', 'my-menu-btn'],
+    ] as const) {
+      await page.getByTestId(first).click();
+      await expect(page.getByTestId(panels[first])).toBeVisible();
+      await page.getByTestId(second).click();
+      await expect(page.getByTestId(panels[second])).toBeVisible();
+      expect(await open()).toEqual([panels[second]]);
+      // No shrinking copy of the first one left on screen next to the second.
+      await expect(page.locator('body > .motion-exit.motion-menu')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId(panels[second])).toHaveCount(0);
+    }
   });
 });

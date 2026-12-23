@@ -26,9 +26,9 @@ export function OperatingHoursEditor({ branchId, rows, canEdit, onChange }: Prop
         <table className="w-full min-w-[520px] text-left">
           <thead className="text-stone-500">
             <tr>
-              <th className="py-1 pr-2 font-semibold">요일</th>
-              <th className="py-1 pr-2 font-semibold">휴무</th>
-              <th className="py-1 pr-2 font-semibold">영업 시작 ~ 종료</th>
+              <th className="py-1 pr-2 font-semibold whitespace-nowrap">요일</th>
+              <th className="py-1 pr-2 font-semibold whitespace-nowrap">휴무</th>
+              <th className="py-1 pr-2 font-semibold whitespace-nowrap">영업 시작 ~ 종료</th>
               <th className="py-1 font-semibold">브레이크타임</th>
             </tr>
           </thead>

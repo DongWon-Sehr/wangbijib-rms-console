@@ -75,7 +75,7 @@ export function BookingPolicyForm({
 
   if (!q.data) return null;
   return (
-    <form onSubmit={(e) => void save(e)} data-testid="booking-policy" className="rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
+    <form onSubmit={(e) => void save(e)} data-testid="booking-policy" className="rounded-2xl border border-(--separator) bg-white p-4 text-xs">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <span className="text-sm font-bold text-stone-900">예약 정책 (전 지점 공통)</span>

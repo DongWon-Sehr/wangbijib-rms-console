@@ -179,7 +179,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
 
   return (
     <section className="space-y-4" data-testid="settings-page" data-dirty={anyDirty || undefined}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--separator) bg-white p-4">
         <div className="flex items-center gap-2">
           <Settings className="h-5 w-5 text-stone-500" />
           <h1 className="text-base font-bold text-stone-900">
@@ -196,8 +196,8 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
           data-testid="settings-toast"
           // Errors rise in and fade out when closed; success runs its own 2s fade (toast-fade).
           ref={err ? exitMotion : undefined}
-          className={`fixed bottom-20 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg sm:bottom-6 ${
-            err ? 'motion-toast bg-rose-700 text-white' : 'toast-fade border border-emerald-200 bg-emerald-50 text-emerald-800'
+          className={`toast-banner glass-popover flex items-center gap-3 ${
+            err ? 'motion-toast text-rose-700' : 'toast-fade text-emerald-800'
           }`}
         >
           {err ?? msg}
@@ -371,7 +371,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
                   } else await refreshBranches();
                 }, `${b.nameI18n.ko} 설정을 저장했습니다.`).finally(() => setSaving(false));
               }}
-              className="rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs"
+              className="rounded-2xl border border-(--separator) bg-white p-4 text-xs"
             >
               <div className="mb-3 flex items-center justify-between">
                 <div>
@@ -516,7 +516,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
 
       {/* Holidays tab */}
       {tab === 'holidays' && (
-        <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
+        <div className="space-y-4 rounded-2xl border border-(--separator) bg-white p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <input
@@ -693,7 +693,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
 
       {/* Telegram channels tab */}
       {tab === 'telegram' && isAdmin && (
-        <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs">
+        <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs">
           {(['HQ', 'ALERT'] as const).map((code) => {
             const label = code === 'HQ' ? '통합 예약알림' : '시스템알림';
             const current = (tgQ.data ?? []).find((c) => c.code === code);

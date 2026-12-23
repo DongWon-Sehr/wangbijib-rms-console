@@ -145,7 +145,7 @@ export function MultiSelect({
         <div
           data-testid={`${testId}-panel`}
           ref={menuMotion}
-          className={`motion-menu absolute z-40 mt-1.5 rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] border border-stone-200 bg-white p-2 shadow-lg`}
+          className={`motion-menu absolute z-40 mt-1.5 rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] glass-popover p-2`}
         >
           {searchable && (
             <div className="relative mb-2">
@@ -167,7 +167,7 @@ export function MultiSelect({
             <button
               type="button"
               onClick={() => onChange(allSelected ? [] : options.map((o) => o.value))}
-              className="font-semibold text-stone-700 hover:underline"
+              className="relative after:absolute after:-inset-x-1 after:-inset-y-3 font-semibold text-stone-700 hover:underline"
             >
               {allSelected ? '전체 선택 해제' : '전체 선택'}
             </button>

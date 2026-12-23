@@ -393,3 +393,31 @@ test('a background refetch keeps the open edit form and its lock version (no sil
   await expect.poll(() => patches.length).toBe(2);
   expect(patches[1]!.version).toBe(openedVersion + 5);
 });
+
+test('edit form: phone is split into country + number and saved back as E.164', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, reservationExtra: { guestPhone: '+821012345678', guestCountryCode: 'KR' } });
+  const patches: Array<Record<string, unknown>> = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PATCH' && /\/admin\/reservations\/[^/?]+$/.test(r.url())) patches.push(r.postDataJSON());
+  });
+  await page.goto(`/reservations/${RES_1}`);
+  const drawer = page.getByTestId('reservation-drawer');
+  // Detail: plain 연락처 label; the guest country shows as its Korean name, never the ISO code.
+  await expect(drawer.getByText('연락처', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('guest-country')).toHaveText('🇰🇷 대한민국');
+  await page.getByTestId('open-edit-btn').click();
+  await expect(drawer.locator('label[for="edit-phone"]')).toHaveText('전화번호');
+  await expect(page.getByTestId('edit-phone-country')).toHaveAttribute('data-value', 'KR');
+  await expect(page.getByTestId('edit-phone-country')).toContainText('대한민국 +82');
+  await expect(page.getByTestId('edit-phone')).toHaveValue('1012345678');
+  // An unusable number blocks the save.
+  await page.getByTestId('edit-phone').fill('12');
+  await page.getByTestId('save-edit-btn').click();
+  await expect(page.locator('#edit-phone-error')).toBeVisible();
+  expect(patches).toHaveLength(0);
+  await chooseOption(page.getByTestId('edit-phone-country'), 'JP');
+  await page.getByTestId('edit-phone').fill('090-1234-5678');
+  await page.getByTestId('save-edit-btn').click();
+  await expect.poll(() => patches.length).toBe(1);
+  expect(patches[0]!.guestPhone).toBe('+819012345678');
+});
