@@ -1482,6 +1482,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -1708,6 +1709,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -1878,6 +1880,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -2119,6 +2122,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -2273,6 +2277,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;
@@ -2416,6 +2421,7 @@ export interface paths {
                                     id: string;
                                     templateId: string | null;
                                     systemTemplateCode: string | null;
+                                    altBranchId: string | null;
                                     recipientEmail?: string;
                                     subject?: string;
                                     provider?: string | null;

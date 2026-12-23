@@ -15,6 +15,7 @@ const LABELS: Record<string, string> = {
   id: 'ID',
   status: '상태',
   systemTemplateCode: '시스템 템플릿',
+  altBranchId: '대체 지점 ID',
   templateId: '수동 템플릿 ID',
   recipientEmail: '수신자',
   subject: '제목',
@@ -41,10 +42,13 @@ const mailName = (log: LogRecord, names: Map<string, string>) =>
 export function NotificationLogTimeline({
   emailLogs,
   telegramLogs,
+  branches = [],
   detail = true,
 }: {
   emailLogs: LogRecord[];
   telegramLogs: LogRecord[];
+  /** Branch list the drawer already has (the same one the send dialog offers): names the offered branch. */
+  branches?: Array<{ id: string; nameI18n: { ko: string } }>;
   detail?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -55,6 +59,7 @@ export function NotificationLogTimeline({
     ...custom.map((t) => [t.id, t.name] as [string, string]),
     ...system.flatMap((t) => [[t.id, t.name], [t.code, t.name]] as Array<[string, string]>),
   ]);
+  const altName = (log: LogRecord) => branches.find((b) => b.id === log.altBranchId)?.nameI18n.ko;
   const [open, setOpen] = useState<Entry | null>(null);
 
   const entries: Entry[] = [
@@ -72,7 +77,7 @@ export function NotificationLogTimeline({
             <span className="min-w-0 break-words">
               <span className="font-mono text-stone-400">{toKstDateTime(str(e.log.createdAt)).slice(0, 16)} </span>
               {e.kind === 'mail'
-                ? `[메일] ${mailName(e.log, names)}${e.log.recipientEmail ? ` → ${str(e.log.recipientEmail)}` : ''}`
+                ? `[메일] ${mailName(e.log, names)}${altName(e.log) ? ` (대체 지점: ${altName(e.log)})` : ''}${e.log.recipientEmail ? ` → ${str(e.log.recipientEmail)}` : ''}`
                 : `[TG:${str(e.log.targetType)}] ${str(e.log.eventType)}`}
               {e.log.errorMessage ? <span data-testid="timeline-error" title={str(e.log.errorMessage)} className="line-clamp-3 text-rose-700 [overflow-wrap:anywhere]">{str(e.log.errorMessage)}</span> : null}
             </span>
