@@ -177,8 +177,8 @@ export function CalendarPage({ me }: { me: AdminMe }) {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-3.5 shadow-2xs">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--separator) bg-white p-3.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h1 className="text-base font-bold text-stone-900 sm:text-lg">예약 현황 캘린더</h1>
           <span className="rounded-full bg-stone-100 text-stone-700 px-3 py-0.5 text-xs font-bold">
             {range.label}
@@ -274,7 +274,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
       {calQuery.isLoading ? (
         <Spinner label="캘린더 불러오는 중..." />
       ) : view === 'month' ? (
-        <div className="overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs">
+        <div className="overflow-hidden rounded-2xl border border-(--separator) bg-white shadow-2xs">
           {/* 7-column weekday header (Mon..Sun) */}
           <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50 text-center text-xs font-bold">
             {WEEKDAYS_MON_FIRST.map((w, idx) => (
@@ -305,11 +305,11 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                   type="button"
                   data-testid={`cal-day-${dateStr}`}
                   onClick={() => setParams({ view: 'day', date: dateStr === todayKst ? null : dateStr })}
-                  className={`flex min-h-[108px] flex-col justify-start p-2 text-left transition hover:bg-amber-50/40 ${
+                  className={`flex min-h-[108px] flex-col justify-start p-2 text-left max-sm:p-1 transition hover:bg-amber-50/40 ${
                     isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-stone-400' : 'bg-white'
                   }`}
                 >
-                  <div className="flex w-full items-center justify-between">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-0.5">
                     <span
                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
                         isToday
@@ -324,8 +324,11 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                       {dayNum}
                     </span>
                     {day && day.totalReservations > 0 && (
-                      <span className="rounded-md bg-stone-100 text-stone-700 px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                        {day.totalReservations}팀 · {day.totalPax}명
+                      // Phones: the cell is ~50px wide, so 팀 and 명 sit on two lines instead of wrapping per character.
+                      <span className="rounded-md bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] leading-tight font-bold whitespace-nowrap text-stone-700 max-sm:px-1">
+                        {day.totalReservations}팀<span className="max-sm:hidden"> · </span>
+                        <br className="sm:hidden" />
+                        {day.totalPax}명
                       </span>
                     )}
                   </div>
@@ -362,7 +365,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           onChip={(id) => navigate(`/reservations/${id}`, { state: { background: location } })}
         />
       ) : days.length === 0 ? (
-        <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
+        <div className="rounded-2xl border border-(--separator) bg-white py-12 text-center text-sm text-stone-400">
           선택한 주간에 예약이 없습니다.
         </div>
       ) : (
@@ -370,7 +373,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           {(days as unknown as WeekDayRow[]).map((day) => (
             <div
               key={day.date}
-              className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs"
+              className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 shadow-2xs"
             >
               <div className="flex items-center justify-between border-b border-stone-100 pb-2">
                 <h2 className="font-mono text-sm font-bold text-stone-900">{withWeekday(day.date)}</h2>
@@ -458,17 +461,17 @@ function DayBranchGrid({
     effective.find((r) => r.branchId === branchId)?.slots.find((s) => s.slotTime === t);
   if (!times.length) {
     return (
-      <div className="rounded-2xl border border-[#E7E2DA] bg-white py-12 text-center text-sm text-stone-400">
+      <div className="rounded-2xl border border-(--separator) bg-white py-12 text-center text-sm text-stone-400">
         선택한 날짜에 예약이 없습니다.
       </div>
     );
   }
   return (
-    <div className="overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white p-3 shadow-2xs" data-testid="cal-day-grid">
+    <div className="overflow-x-auto rounded-2xl border border-(--separator) bg-white p-3 shadow-2xs" data-testid="cal-day-grid">
       <table className="w-full text-left text-xs">
         <thead className="border-b border-stone-200 text-stone-500">
           <tr>
-            <th className="sticky left-0 z-10 bg-white py-2 pr-3 font-semibold">
+            <th className="sticky left-0 z-10 bg-white py-2 pr-3 font-semibold whitespace-nowrap">
               {day ? `${day.totalReservations}팀 · ${day.totalPax}명` : ''}
             </th>
             {branches.map((b) => (

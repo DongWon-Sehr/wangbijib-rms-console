@@ -142,7 +142,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const overrideFor = (t: string) => (overridesQ.data ?? []).find((o) => o.slotTime === t);
 
   return (
-    <div className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 text-xs" data-testid="slots-tab">
+    <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs" data-testid="slots-tab">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -620,7 +620,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
   );
 
   return (
-    <div ref={exitMotion} className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+    <div ref={exitMotion} className="motion-backdrop sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -628,13 +628,13 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
         aria-modal="true"
         aria-labelledby="override-dialog-title"
         data-testid="override-dialog"
-        className="motion-pop max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white text-xs shadow-xl outline-none"
+        className="motion-pop sheet max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white text-xs shadow-xl outline-none"
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id="override-dialog-title" className="text-sm font-bold text-stone-900">
             커스텀 슬롯 설정
           </h2>
-          <button type="button" onClick={requestClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
+          <button type="button" onClick={requestClose} aria-label="닫기" className="rounded-full p-2.5 text-stone-500 hover:bg-black/5 sm:p-1.5">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -746,7 +746,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                           onClick={() =>
                             setSelected(all ? selected.filter((x) => !times.includes(x)) : [...new Set([...selected, ...times])])
                           }
-                          className={`inline-flex min-w-14 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 font-semibold ${
+                          className={`inline-flex min-w-14 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 font-semibold max-sm:min-h-8 ${
                             all
                               ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)'
                               : picked > 0
@@ -780,7 +780,7 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                                 }}
                                 aria-label={`${t} 정원`}
                                 data-testid={`slot-cap-${t}`}
-                                className="w-9 rounded border border-stone-200 bg-white px-1 text-center"
+                                className="w-9 rounded border border-stone-200 bg-white px-1 text-center max-sm:h-8"
                               />
                             </label>
                           ))}

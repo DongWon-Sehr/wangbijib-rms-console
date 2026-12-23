@@ -77,7 +77,7 @@ export function AnalyticsTabs({ me }: { me: AdminMe }) {
           path="overseas-cards"
           element={
             <div className="space-y-4">
-              <div className="flex items-center gap-2 rounded-2xl border border-[#E7E2DA] bg-white p-4">
+              <div className="flex items-center gap-2 rounded-2xl border border-(--separator) bg-white p-4">
                 <BarChart3 className="h-5 w-5 text-stone-500" />
                 <h1 className="text-base font-bold text-stone-900">
                   <span className="font-semibold text-stone-500">통계 · </span>해외 카드 결제

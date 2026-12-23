@@ -39,6 +39,7 @@ import { DuplicateGroups } from './DuplicateGroups';
 import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 import { Spinner } from '../../components/ui/Spinner';
 import { ModalFrame } from '../../components/ui/ModalFrame';
+import { copyText } from '../../utils/clipboard';
 
 /** Per-admin unread marker, styled like the legacy admin's `N` badge (solid red, pulsing). */
 function NewBadge() {
@@ -75,7 +76,8 @@ const viewPresetsFor = (today: string) =>
 type ViewPreset = keyof ReturnType<typeof viewPresetsFor>;
 
 const presetButtonClass = (active: boolean) =>
-  `rounded-md px-1.5 py-1 text-[11px] font-semibold ${active ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600 hover:bg-stone-100'}`;
+  // Segmented-control thumb (HIG Segmented controls): the selected preset is a raised white pill on the fill track.
+  `rounded-full px-2 py-1 text-[11px] font-semibold ${active ? 'bg-white text-black shadow-[0_0_0_0.5px_rgb(0_0_0/0.04),0_3px_8px_rgb(0_0_0/0.12)]' : 'text-stone-700 hover:bg-(--fill-4)'}`;
 
 export function ReservationsPage({ me }: { me: AdminMe }) {
   const can = useCan(me);
@@ -226,15 +228,18 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
 
   function handleCopyEmail(e: React.MouseEvent, id: string, email: string) {
     e.stopPropagation();
-    void navigator.clipboard.writeText(email);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1500);
+    void copyText(email).then((ok) => {
+      if (!ok) return;
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1500);
+    });
   }
 
   return (
     <section className="space-y-4">
+      <h1>예약 목록</h1>
       {/* Legacy-inspired crisp filter toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E7E2DA] bg-white p-3.5 shadow-2xs">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-(--separator) bg-white p-3.5 shadow-2xs">
         {/* Search */}
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
@@ -244,12 +249,12 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="고객명, 이메일, 메모, 예약ID 검색..."
             data-testid="search-input"
-            className="h-10 w-full rounded-xl border border-stone-200 pr-3 pl-9 text-xs outline-none focus:border-stone-500"
+            className="h-10 w-full rounded-full border border-transparent bg-(--fill-3) pr-3 pl-9 text-[13px] outline-none placeholder:text-stone-500 focus:bg-white"
           />
         </div>
 
         {/* Combined Date Type + Date Range + Quick Presets */}
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-stone-200 bg-white px-2 py-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-[20px] bg-(--fill-3) px-2 py-1">
           <Select
             value={dateType}
             onChange={(v) => setParams({ dateType: v === 'created' ? 'created' : null })}
@@ -351,15 +356,15 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           data-testid="duplicates-only-btn"
           className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
             duplicatesOnly
-              ? 'border-purple-400 bg-purple-100 text-purple-900'
-              : 'border-purple-200 bg-purple-50/70 text-purple-700 hover:bg-purple-100/70'
+              ? 'border-transparent bg-purple-100 text-purple-900'
+              : 'border-transparent bg-(--fill-3) text-purple-700 hover:bg-(--fill-2)'
           }`}
         >
           <Users className="h-3.5 w-3.5" aria-hidden="true" />
           중복 의심 ({meta?.duplicateCount ?? 0})
         </button>
         {duplicatesOnly && (
-          <div className="inline-flex h-10 shrink-0 items-center rounded-full border border-purple-200 bg-white p-0.5 text-xs font-semibold">
+          <div className="segmented h-10 shrink-0 text-xs font-semibold">
             {(['groups', 'list'] as const).map((v) => (
               <button
                 key={v}
@@ -367,7 +372,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                 aria-pressed={(v === 'groups') === groupView}
                 data-testid={`dup-view-${v}`}
                 onClick={() => setParams({ dupView: v === 'list' ? 'list' : null })}
-                className={`h-full rounded-full px-3 ${(v === 'groups') === groupView ? 'bg-purple-100 text-purple-900' : 'text-purple-700'}`}
+                className="h-full px-3 text-stone-700"
               >
                 {v === 'groups' ? '그룹 보기' : '목록 보기'}
               </button>
@@ -382,8 +387,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           data-testid="bounced-only-btn"
           className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
             bouncedOnly
-              ? 'border-rose-400 bg-rose-100 text-rose-900'
-              : 'border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100/70'
+              ? 'border-transparent bg-rose-100 text-rose-900'
+              : 'border-transparent bg-(--fill-3) text-rose-700 hover:bg-(--fill-2)'
           }`}
         >
           <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -410,8 +415,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
           data-testid="transfer-requested-btn"
           className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
             transferRequested
-              ? 'border-stone-500 bg-stone-200 text-stone-900'
-              : 'border-dashed border-stone-300 bg-stone-50 text-stone-600 hover:bg-stone-100'
+              ? 'border-transparent bg-(--select-bg) text-(--select-fg)'
+              : 'border-transparent bg-(--fill-3) text-stone-700 hover:bg-(--fill-2)'
           }`}
         >
           <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -422,8 +427,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         <label
           className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
             unreadOnly
-              ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)'
-              : 'border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100'
+              ? 'border-transparent bg-(--select-bg) text-(--select-fg)'
+              : 'border-transparent bg-(--fill-3) text-stone-700 hover:bg-(--fill-2)'
           }`}
         >
           <input
@@ -488,9 +493,9 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
       ) : (
         <>
       {/* Desktop table (legacy column order including inline memo columns) */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs md:block">
+      <div className="hidden overflow-x-auto rounded-2xl border border-(--separator) bg-white shadow-2xs md:block">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50/80 text-stone-500">
+          <thead className="border-b border-(--separator-soft) text-[11px] text-stone-500">
             <tr>
               <th className="w-12 px-3 py-3 text-center font-semibold">NO.</th>
               <th className="px-3 py-3 text-center font-semibold">
@@ -542,7 +547,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   onClick={() => openReservation(r.id)}
                   data-testid={`res-row-${r.reservationCode}`}
                   data-highlight={highlightProps(highlights[r.id])['data-highlight']}
-                  className={`cursor-pointer transition hover:bg-stone-50 ${highlightProps(highlights[r.id]).className}`}
+                  className={`cursor-pointer hover:bg-(--fill-4) active:bg-(--fill-3) ${highlightProps(highlights[r.id]).className}`}
                 >
                   <td className="px-3 py-3.5 text-center font-mono text-stone-500">{(page - 1) * pageSize + idx + 1}</td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
@@ -636,7 +641,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             onClick={() => openReservation(r.id)}
             data-testid={`res-card-${r.reservationCode}`}
             data-highlight={highlightProps(highlights[r.id])['data-highlight']}
-            className={`block w-full rounded-2xl border border-[#E7E2DA] bg-white p-4 text-left ${highlightProps(highlights[r.id]).className}`}
+            className={`block w-full rounded-[22px] bg-white p-4 text-left shadow-sm ${highlightProps(highlights[r.id]).className}`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">

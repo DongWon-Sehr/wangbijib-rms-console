@@ -24,8 +24,8 @@ export const ANALYTICS_OVERVIEW = {
   ],
   bySlotTime: [{ slotTime: '18:00', bookedTeams: 245 }],
   byCountry: [
-    { countryCode: 'US', reservations: 380, pax: 1420, share: 0.268 },
-    { countryCode: 'UNKNOWN', reservations: 45, pax: 150, share: 0.032 },
+    { countryCode: 'US', reservations: 380, pax: 1420, share: 0.268, cancelledCount: 38, visitedCount: 300, cancelRate: 0.1, visitedRate: 0.789 },
+    { countryCode: 'UNKNOWN', reservations: 45, pax: 150, share: 0.032, cancelledCount: 0, visitedCount: 0, cancelRate: 0, visitedRate: null },
   ],
   trend: [
     { bucket: '2026-12-04', reservations: 48, pax: 176, confirmed: 41, noShow: 2, cancelled: 5 },

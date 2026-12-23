@@ -238,6 +238,7 @@ export function RichHtmlEditor({ value, onChange, readOnly = false, placeholder,
     jodit.e.on('focus', () => handlers.current.onFocus?.());
     // Jodit may finish building (and swap) its editing element after make(): mark it once it is ready.
     void jodit.waitForReady().then(() => {
+      if (jodit.isDestructed) return; // resolved after cleanup destroyed it (page left, or StrictMode's dev remount)
       markEmpty(jodit, placeholder ?? '');
       jodit.e.on(jodit.editor, 'input', () => markEmpty(jodit)); // change is debounced; hide on the first keystroke
     });

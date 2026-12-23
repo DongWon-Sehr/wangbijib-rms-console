@@ -26,7 +26,17 @@ export interface AnalyticsOverview {
     depositNetSettlementUsd: number;
   }>;
   bySlotTime: Array<{ slotTime: string; bookedTeams: number }>;
-  byCountry: Array<{ countryCode: string; reservations: number; pax: number; share: number | null }>;
+  byCountry: Array<{
+    countryCode: string;
+    reservations: number;
+    pax: number;
+    share: number | null;
+    cancelledCount: number;
+    visitedCount: number;
+    cancelRate: number | null;
+    /** 방문 완료(시각이 지난 CONFIRMED) / 이 나라 예약. */
+    visitedRate: number | null;
+  }>;
   trend: Array<{
     bucket: string;
     reservations: number;
@@ -60,7 +70,7 @@ export function formatRate(rate: number | null | undefined): string {
 }
 
 export function countryLabel(code: string): string {
-  if (code === 'UNKNOWN') return '미식별 (UNKNOWN)';
+  if (code === 'UNKNOWN') return '미식별';
   try {
     return new Intl.DisplayNames(['ko'], { type: 'region' }).of(code) ?? code;
   } catch {
@@ -74,16 +84,37 @@ export function countryFlag(code: string): string {
   return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
 
-/** Donut slices: top `n` countries by reservations, the rest folded into one "기타" slice. */
+export type CountryBasis = 'reservations' | 'visited';
+type CountryRow = AnalyticsOverview['byCountry'][number];
+
+/** Count a country is ranked and shared by: all reservations, or 유효 예약 (방문 완료 = visitedCount). */
+export const basisCount = (c: CountryRow, basis: CountryBasis) => (basis === 'visited' ? c.visitedCount : c.reservations);
+
+/**
+ * Rows ranked by the basis count (ties → more reservations) with `basisShare` = count / basis total.
+ * The reservations basis keeps the API `share`; the visited share is client-side, null when nobody has visited yet.
+ */
+export function rankCountries(byCountry: AnalyticsOverview['byCountry'], basis: CountryBasis): Array<CountryRow & { basisShare: number | null }> {
+  const total = byCountry.reduce((s, c) => s + basisCount(c, basis), 0);
+  return [...byCountry]
+    .sort((a, b) => basisCount(b, basis) - basisCount(a, basis) || b.reservations - a.reservations)
+    .map((c) => ({
+      ...c,
+      basisShare: basis === 'reservations' ? c.share : total === 0 ? null : Number((c.visitedCount / total).toFixed(3)),
+    }));
+}
+
+/** Donut slices: top `n` countries by the basis count (zero counts skipped), the rest folded into one "기타" slice. */
 export function countrySlices(
   byCountry: AnalyticsOverview['byCountry'],
   n = 5,
-): Array<{ code: string; name: string; reservations: number }> {
-  const sorted = [...byCountry].sort((a, b) => b.reservations - a.reservations);
+  basis: CountryBasis = 'reservations',
+): Array<{ code: string; name: string; count: number }> {
+  const sorted = rankCountries(byCountry, basis).filter((c) => basisCount(c, basis) > 0);
   const slices = sorted
     .slice(0, n)
-    .map((c) => ({ code: c.countryCode, name: countryLabel(c.countryCode), reservations: c.reservations }));
-  const rest = sorted.slice(n).reduce((s, c) => s + c.reservations, 0);
-  if (rest > 0) slices.push({ code: 'OTHER', name: '기타', reservations: rest });
+    .map((c) => ({ code: c.countryCode, name: countryLabel(c.countryCode), count: basisCount(c, basis) }));
+  const rest = sorted.slice(n).reduce((s, c) => s + basisCount(c, basis), 0);
+  if (rest > 0) slices.push({ code: 'OTHER', name: '기타', count: rest });
   return slices;
 }

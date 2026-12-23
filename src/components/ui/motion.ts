@@ -5,6 +5,18 @@
 // No matchMedia (jsdom in unit tests) counts as off: nothing to animate there.
 export const motionOff = () => !window.matchMedia || document.documentElement.dataset.motion === 'off';
 
+/** Web Animations timing for an Apple spring token of index.css (`--spring-<name>` + `--spring-<name>-ms`). */
+export function spring(name: 'press' | 'snappy' | 'smooth' | 'sheet'): KeyframeAnimationOptions {
+  const css = getComputedStyle(document.documentElement);
+  // The CSS minifier may rewrite `642ms` as `.642s`.
+  const raw = css.getPropertyValue(`--spring-${name}-ms`).trim();
+  const ms = raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;
+  return {
+    duration: ms || 300,
+    easing: css.getPropertyValue(`--spring-${name}`).trim() || 'ease-out',
+  };
+}
+
 /** Time `count` staggered `.motion-row.is-leaving` rows need to slide out and collapse (index.css); 0 when motion is off. */
 export const leaveMs = (count = 1) => (motionOff() ? 0 : 220 + 160 + (count - 1) * 50);
 
@@ -16,7 +28,8 @@ export const leaveMs = (count = 1) => (motionOff() ? 0 : 220 + 160 + (count - 1)
 export function exitMotion(el: HTMLElement | null) {
   if (!el) return;
   return () => {
-    if (motionOff()) return;
+    // data-instant-exit: the caller replaces this overlay with another one at once (e.g. switching header popovers).
+    if (motionOff() || el.hasAttribute('data-instant-exit')) return;
     const ghost = el.cloneNode(true) as HTMLElement;
     // cloneNode copies attributes, not what was typed or ticked.
     // An absolutely placed panel would land elsewhere under <body>: pin the copy where the original is now.
@@ -74,10 +87,7 @@ export function menuMotion(el: HTMLElement | null) {
     // The copy exitMotion leaves keeps this inline origin, so the close shrinks toward the same point.
     el.style.transformOrigin = t ? `${t.left + t.width / 2 - p.left}px ${t.top + t.height / 2 - p.top}px` : 'top center';
     if (motionOff()) return;
-    el.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], {
-      duration: 200,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)', // --ease-out
-    });
+    el.animate([{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], spring('snappy'));
   });
   return exitMotion(el);
 }

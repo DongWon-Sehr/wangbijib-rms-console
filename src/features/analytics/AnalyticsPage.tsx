@@ -28,7 +28,19 @@ import { getTodayKst } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { formatUsd } from '../reservations/deposit';
 import { apiJson } from '../settings/api';
-import { countryFlag, countryLabel, countrySlices, formatRate, presetRange, rangeError, type AnalyticsOverview, type GroupBy, type Preset } from './analytics';
+import {
+  countryFlag,
+  countryLabel,
+  countrySlices,
+  formatRate,
+  presetRange,
+  rangeError,
+  rankCountries,
+  type AnalyticsOverview,
+  type CountryBasis,
+  type GroupBy,
+  type Preset,
+} from './analytics';
 import { Spinner } from '../../components/ui/Spinner';
 
 const PRESETS: Array<{ id: Preset; label: string }> = [
@@ -43,7 +55,7 @@ const GROUPS: Array<{ id: GroupBy; label: string }> = [
   { id: 'month', label: '월별' },
 ];
 
-const card = 'rounded-2xl border border-[#E7E2DA] bg-white p-4';
+const card = 'rounded-2xl border border-(--separator) bg-white p-4';
 
 const BRAND = '#8B2635';
 // Donut slots in fixed order (palette validator: CVD/normal-vision pass; low contrast relieved by legend + table); gray = 기타.
@@ -75,7 +87,7 @@ function Table({ head, children, testId }: { head: string[]; children: ReactNode
         <thead className="border-b border-stone-200 text-stone-500">
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={`py-2 pr-2 ${i > 0 ? 'text-right' : ''}`}>
+              <th key={h} className={`whitespace-nowrap py-2 pr-2 ${i > 0 ? 'text-right' : ''}`}>
                 {h}
               </th>
             ))}
@@ -92,7 +104,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
   const branchesQuery = useBranches();
   const today = getTodayKst();
 
-  // `?preset=7d|30d|month|custom&dateFrom=&dateTo=&groupBy=&branchIds=` (URL is the single source of truth).
+  // `?preset=7d|30d|month|custom&dateFrom=&dateTo=&groupBy=&branchIds=&countryBasis=visited` (URL is the single source of truth).
   const [params, setSearchParams] = useSearchParams();
   const rawPreset = params.get('preset');
   const preset: Preset = rawPreset === '7d' || rawPreset === 'month' || rawPreset === 'custom' ? rawPreset : '30d';
@@ -102,6 +114,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
     preset === 'custom' ? { dateFrom: params.get('dateFrom') ?? '', dateTo: params.get('dateTo') ?? '' } : presetRange(preset, today);
   const branchParam = params.get('branchIds') ?? '';
   const noneSelected = branchParam === NONE_SELECTED;
+  const countryBasis: CountryBasis = params.get('countryBasis') === 'visited' ? 'visited' : 'reservations';
   function setParams(patch: Record<string, string | null>) {
     setSearchParams(
       (prev) => {
@@ -136,8 +149,10 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
 
   const d = q.data;
   const [showAllCountries, setShowAllCountries] = useState(false);
-  const slices = useMemo(() => countrySlices(d?.byCountry ?? [], TOP_COUNTRIES), [d]);
+  const slices = useMemo(() => countrySlices(d?.byCountry ?? [], TOP_COUNTRIES, countryBasis), [d, countryBasis]);
   const sliceColor = (code: string, i: number) => (code === 'OTHER' ? DONUT_OTHER : DONUT[i]!);
+  const countries = useMemo(() => rankCountries(d?.byCountry ?? [], countryBasis), [d, countryBasis]);
+  const basisLabel = countryBasis === 'visited' ? '유효 예약' : '예약';
   const s = d?.summary;
 
   return (
@@ -332,15 +347,36 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
           </div>
 
           <div className={card}>
-            <h2 className="mb-3 text-sm font-bold text-stone-900">전화번호 기준 국가별 분포</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-stone-900">전화번호 기준 국가별 분포</h2>
+              <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs font-semibold" role="group" aria-label="점유율·순위 기준">
+                {(
+                  [
+                    ['reservations', '예약 건수'],
+                    ['visited', '유효 예약 건수'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`analytics-country-basis-${id}`}
+                    aria-pressed={countryBasis === id}
+                    onClick={() => setParams({ countryBasis: id === 'reservations' ? null : id })}
+                    className={`rounded-lg px-3 py-1.5 ${countryBasis === id ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {d.byCountry.length > 0 && (
               <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <div>
-                <ChartBox testId="analytics-country-donut" label={`국가별 예약 점유율 (상위 ${TOP_COUNTRIES}개국 + 기타)`} height={210}>
+                <ChartBox testId="analytics-country-donut" label={`국가별 ${basisLabel} 점유율 (상위 ${TOP_COUNTRIES}개국 + 기타)`} height={210}>
                   <PieChart>
                     <Pie
                       data={slices}
-                      dataKey="reservations"
+                      dataKey="count"
                       nameKey="name"
                       innerRadius="55%"
                       outerRadius="85%"
@@ -355,7 +391,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
                     <Tooltip formatter={(v) => num(Number(v))} />
                   </PieChart>
                 </ChartBox>
-                {/* Most reservations first, left to right; 기타 always last. */}
+                {/* Highest basis count first, left to right; 기타 always last. */}
                 <ul className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-stone-600" data-testid="analytics-country-legend">
                   {slices.map((sl, i) => (
                     <li key={sl.code} className="inline-flex items-center gap-1">
@@ -367,7 +403,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
               </div>
               <ChartBox
                 testId="analytics-country-chart"
-                label={`국가별 예약 건수 (상위 ${TOP_COUNTRIES}개국)`}
+                label={`국가별 ${basisLabel} 건수 (상위 ${TOP_COUNTRIES}개국)`}
                 height={Math.min(TOP_COUNTRIES, d.byCountry.length) * 32 + 40}
               >
                 <BarChart layout="vertical" data={slices.filter((sl) => sl.code !== 'OTHER')}>
@@ -375,7 +411,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
                   <XAxis type="number" allowDecimals={false} tickFormatter={num} tick={axis} />
                   <YAxis type="category" dataKey="name" tick={axis} width={110} />
                   <Tooltip formatter={(v) => num(Number(v))} />
-                  <Bar dataKey="reservations" name="예약" maxBarSize={28} isAnimationActive={false}>
+                  <Bar dataKey="count" name={basisLabel} maxBarSize={28} isAnimationActive={false}>
                     {slices
                       .filter((sl) => sl.code !== 'OTHER')
                       .map((sl, i) => (
@@ -386,18 +422,24 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
               </ChartBox>
               </div>
             )}
-            <Table testId="analytics-by-country" head={['국가', '예약', '인원', '점유율']}>
-              {(showAllCountries ? d.byCountry : d.byCountry.slice(0, TOP_COUNTRIES)).map((c) => (
+            <Table testId="analytics-by-country" head={['국가', '예약', '유효 예약', '인원', '점유율', '취소율', '유효 예약율']}>
+              {(showAllCountries ? countries : countries.slice(0, TOP_COUNTRIES)).map((c) => (
                 <tr key={c.countryCode}>
-                  <td className="py-2 pr-2 font-medium text-stone-800">
-                    <span aria-hidden="true">{countryFlag(c.countryCode)}</span> {countryLabel(c.countryCode)} <span className="font-mono text-stone-400">{c.countryCode !== 'UNKNOWN' && c.countryCode}</span>
+                  <td className="whitespace-nowrap py-2 pr-2 font-medium text-stone-800">
+                    <span aria-hidden="true">{countryFlag(c.countryCode)}</span> {countryLabel(c.countryCode)}
                   </td>
                   <td className="py-2 pr-2 text-right font-mono">{num(c.reservations)}</td>
+                  <td className="py-2 pr-2 text-right font-mono">{num(c.visitedCount)}</td>
                   <td className="py-2 pr-2 text-right font-mono">{num(c.pax)}</td>
-                  <td className="py-2 text-right font-mono">{formatRate(c.share)}</td>
+                  <td className="py-2 pr-2 text-right font-mono">{formatRate(c.basisShare)}</td>
+                  <td className="py-2 pr-2 text-right font-mono">{formatRate(c.cancelRate)}</td>
+                  <td className="py-2 text-right font-mono">{formatRate(c.visitedRate)}</td>
                 </tr>
               ))}
             </Table>
+            <p className="mt-2 text-[11px] leading-relaxed text-stone-500" data-testid="analytics-country-note">
+              점유율 = 이 나라 {basisLabel} / 전체 {basisLabel} (위에서 고른 기준) · 유효 예약 = 방문 완료 · 취소율 = 취소 / 이 나라 예약 · 유효 예약율 = 방문 완료 / 이 나라 예약 (앞으로 올 확정 예약은 아직 어느 쪽에도 안 들어감)
+            </p>
             {d.byCountry.length > TOP_COUNTRIES && (
               <button
                 type="button"

@@ -77,7 +77,7 @@ export function BranchListPanel({
   };
 
   return (
-    <div className="rounded-2xl border border-[#E7E2DA] bg-white text-xs" data-testid="branch-list">
+    <div className="rounded-2xl border border-(--separator) bg-white text-xs" data-testid="branch-list">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-4 py-3">
         <p className="text-stone-500">
           {editing ? (

@@ -1,3 +1,6 @@
+/** First line the legacy import puts in private_notes. */
+export const LEGACY_IMPORT_MARKER = '[이관] 레거시 예약';
+
 // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제
 // Ported from the AS-IS admin (wangbijib-rms-admin javascript.html: REFUND_ORDER_URLS).
 

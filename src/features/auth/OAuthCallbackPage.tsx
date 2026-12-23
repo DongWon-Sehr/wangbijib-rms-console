@@ -50,7 +50,7 @@ export function OAuthCallbackPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-8 text-center shadow-sm">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-(--separator) bg-white p-8 text-center shadow-sm">
         {error ? (
           <>
             <h1 className="text-lg font-bold text-stone-900">로그인에 실패했습니다</h1>
