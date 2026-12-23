@@ -17,7 +17,7 @@ const DOMAIN_OPTIONS = [
   ...EMAIL_DROPDOWN_DOMAINS.map((d) => ({ value: d, label: d })),
   { value: CUSTOM_DOMAIN, label: '직접 입력' },
 ];
-const COUNTRY_OPTIONS = COUNTRY_DIAL_CODES.map((c) => ({ value: c.iso, label: `${c.dial} ${c.name}` }));
+const COUNTRY_OPTIONS = COUNTRY_DIAL_CODES.map((c) => ({ value: c.iso, label: `${c.name} ${c.dial}` })); // Korean name first, e.g. 대한민국 +82
 const FLAGS = new Map(COUNTRY_DIAL_CODES.map((c) => [c.iso, c.flag]));
 
 /** Split a full address into the local part and a dropdown/custom domain (booking site EmailInput rule). */
@@ -126,16 +126,16 @@ export function CreateReservationModal({
   return (
     <div
       ref={exitMotion}
-      className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      className="motion-backdrop sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-reservation-title"
       data-testid="create-reservation-modal"
     >
-      <div ref={panelRef} tabIndex={-1} className="motion-pop flex max-h-full w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl outline-none">
+      <div ref={panelRef} tabIndex={-1} className="motion-pop sheet flex max-h-full w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl outline-none">
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 id="create-reservation-title" className="text-base font-bold text-stone-900">수동 예약 등록</h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100">
+          <button type="button" onClick={onClose} aria-label="닫기" className="rounded-full p-2.5 text-stone-500 hover:bg-black/5 sm:p-1.5">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -365,7 +365,7 @@ export function CreateReservationModal({
 
           <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600">
             관리자 생성 예약은 즉시 확정되며 고객 이메일로 확정 메일과 관리 링크가 발송됩니다. 8인 이하는 예약금이 적용되지 않습니다.
-            9인 이상은 예약금 <b>결제 대기</b> 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요(예: [카톡 전송]). 9인 이상 예약은 방문 2시간 전까지만 추가할 수 있습니다.
+            9인 이상은 예약금 <b>결제 대기</b> 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요. 9인 이상 예약은 방문 2시간 전까지만 추가할 수 있습니다.
           </p>
           {depositTooLate && (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="create-deposit-too-late">
