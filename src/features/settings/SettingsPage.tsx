@@ -258,15 +258,14 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
                     }}
                   />
                 )}
-                {isAdmin && (
-                  <BookingPolicyForm
-                    onDirtyChange={markPolicyDirty}
-                    onResult={(m, e) => {
-                      setMsg(m);
-                      setErr(e);
-                    }}
-                  />
-                )}
+                <BookingPolicyForm
+                  canEdit={isAdmin}
+                  onDirtyChange={markPolicyDirty}
+                  onResult={(m, e) => {
+                    setMsg(m);
+                    setErr(e);
+                  }}
+                />
                 {isAdmin && (
                   <div className="flex justify-end">
                     <button

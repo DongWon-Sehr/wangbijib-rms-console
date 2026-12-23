@@ -13,6 +13,7 @@ import {
   useMarkReservationRead,
   useSendTemplateEmail,
   useTransferReservation,
+  useClearTransferRequest,
   useUpdateAdminReservation,
   type AdminMe,
   type PublicBranch,
@@ -20,6 +21,7 @@ import {
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
 import { toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import {
@@ -80,6 +82,7 @@ export function ReservationDrawer({
   const updateMut = useUpdateAdminReservation();
   const statusMut = useChangeReservationStatus();
   const transferMut = useTransferReservation();
+  const clearTransferReqMut = useClearTransferRequest();
   const correctEmailMut = useCorrectEmailAndResend();
   const sendTplMut = useSendTemplateEmail();
   const depositMutating = useIsMutating({ mutationKey: DEPOSIT_MUTATION_KEY }) > 0;
@@ -450,6 +453,7 @@ export function ReservationDrawer({
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={d.displayStatus ?? d.status} testId="drawer-status-badge" className="px-2.5 text-xs" />
+                <TransferRequestBadge requestedAt={d.transferRequestedAt} className="px-2.5 text-xs" />
                 <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                   {d.branchNameKo}
                 </span>
@@ -457,6 +461,46 @@ export function ReservationDrawer({
                   생성 {toKstDateTime(d.createdAt).slice(0, 16)}
                 </span>
               </div>
+
+              {d.transferRequestedAt && (
+                <div
+                  data-testid="transfer-request-box"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-700"
+                >
+                  <span>
+                    <b className="font-semibold text-stone-900">변경 문의중</b> · 지점 변경 요청 메일 발송{' '}
+                    {toKstDateTime(d.transferRequestedAt).slice(0, 16)}. 손님이 옮기기로 하면 아래 지점 이동, 안 옮기면 해제하세요.
+                  </span>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      disabled={clearTransferReqMut.isPending}
+                      data-testid="clear-transfer-request-btn"
+                      onClick={async () => {
+                        if (
+                          !(await confirmDialog({
+                            title: '변경 문의 해제',
+                            message: '손님이 현재 지점에 그대로 방문하는 것으로 보고 `변경 문의중` 표시를 지웁니다. 메일은 발송되지 않습니다.',
+                            confirmLabel: '해제',
+                          }))
+                        )
+                          return;
+                        setError(null);
+                        setNotice(null);
+                        try {
+                          await clearTransferReqMut.mutateAsync(d.id);
+                          setNotice('변경 문의 표시를 해제했습니다.');
+                        } catch (e) {
+                          fail(e);
+                        }
+                      }}
+                      className="shrink-0 rounded-lg border border-stone-300 bg-white px-2.5 py-1 font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                    >
+                      해제
+                    </button>
+                  )}
+                </div>
+              )}
 
               {(d.transferredFrom || d.transferredTo) && (
                 <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">

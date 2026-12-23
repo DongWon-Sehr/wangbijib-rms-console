@@ -665,22 +665,30 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                 />
                 <span className="text-stone-500">{dates ? `${dates.length}일` : `최대 ${MAX_OVERRIDE_DATES}일`}</span>
               </div>
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => applyPreset('lunch')} className="rounded-lg border border-stone-300 px-2 py-1 font-semibold">
-                    점심 (17:00 이전)
-                  </button>
-                  <button type="button" onClick={() => applyPreset('afternoon')} className="rounded-lg border border-stone-300 px-2 py-1 font-semibold">
-                    오후 (17:00 이후)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('all')}
-                    data-testid="preset-all"
-                    className="rounded-lg border border-stone-300 px-2 py-1 font-semibold"
-                  >
-                    종일
-                  </button>
+              {/* One flow above the grid: pick times (preset or hour row) -> set capacity -> apply. */}
+              <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-2.5" data-testid="slot-select-toolbar">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-16 shrink-0 font-semibold text-stone-700">① 시간대</span>
+                  <div className="inline-flex overflow-hidden rounded-lg border border-stone-300 bg-white" role="group" aria-label="시간대 빠른 선택">
+                    <button type="button" onClick={() => applyPreset('lunch')} className="px-2 py-1 font-semibold hover:bg-stone-100">
+                      점심 (17:00 이전)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('afternoon')}
+                      className="border-l border-stone-300 px-2 py-1 font-semibold hover:bg-stone-100"
+                    >
+                      오후 (17:00 이후)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset('all')}
+                      data-testid="preset-all"
+                      className="border-l border-stone-300 px-2 py-1 font-semibold hover:bg-stone-100"
+                    >
+                      종일
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -688,17 +696,46 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                       setSelected([]);
                     }}
                     data-testid="reset-caps-btn"
-                    className="rounded-lg border border-stone-300 px-2 py-1 font-semibold"
+                    className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-semibold"
                   >
                     초기화
                   </button>
+                  <span className="text-stone-500">{selected.length}개 선택</span>
                 </div>
+                <label className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-16 shrink-0 font-semibold text-stone-700">② 정원</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={capacity}
+                    onChange={(e) => setCapacity(e.target.value)}
+                    aria-label="정원 (일괄)"
+                    data-testid="override-capacity"
+                    className="w-16 rounded-lg border border-stone-200 bg-white px-2 py-1"
+                  />
+                  <button
+                    type="button"
+                    disabled={capacity === '' || selected.length === 0}
+                    onClick={() => setCaps({ ...caps, ...Object.fromEntries(selected.map((t) => [t, capacity])) })}
+                    data-testid="apply-cap-btn"
+                    className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-semibold disabled:opacity-40"
+                  >
+                    체크한 시간대에 적용
+                  </button>
+                  <span className="text-stone-500">0 = 마감</span>
+                </label>
+              </div>
+              <div className="space-y-1">
+                <p className="text-[11px] text-stone-500" data-testid="hour-toggle-hint">
+                  왼쪽 <b className="font-semibold text-stone-700">○○시</b> 버튼을 누르면 그 시간의 칸이 한 번에 선택·해제됩니다. 칸을 하나씩 눌러 고를 수도 있습니다.
+                </p>
                 <div className="space-y-1 rounded-lg border border-stone-100 p-2" data-testid="batch-hour-rows">
                   {hourRows.map(([hour, times]) => {
                     const picked = times.filter((t) => selected.includes(t)).length;
                     const all = picked === times.length;
                     return (
-                      <div key={hour} className="flex items-center gap-2">
+                      <div key={hour} className="flex items-start gap-2">
                         {/* 3-state row toggle: none -> all, partial -> all, all -> none */}
                         <button
                           type="button"
@@ -709,11 +746,18 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                           onClick={() =>
                             setSelected(all ? selected.filter((x) => !times.includes(x)) : [...new Set([...selected, ...times])])
                           }
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                            all ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)' : 'border-stone-400 bg-white text-stone-700'
+                          className={`inline-flex min-w-14 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 font-semibold ${
+                            all
+                              ? 'border-(--select-fg)/30 bg-(--select-bg) text-(--select-fg)'
+                              : picked > 0
+                                ? 'border-stone-400 bg-stone-100 text-stone-800'
+                                : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
                           }`}
                         >
-                          {picked > 0 && <Check className="h-3 w-3" strokeWidth={3} />}
+                          <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-current/40">
+                            {picked > 0 && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                          </span>
+                          {hour}시
                         </button>
                         <div className="flex flex-wrap gap-1">
                           {times.map((t) => (
@@ -747,28 +791,6 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
                 </div>
               </div>
           </>
-          <label className="flex items-center gap-2">
-            <span className="font-semibold text-stone-700">정원 (일괄)</span>
-            <input
-              type="number"
-              min={0}
-              max={50}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              data-testid="override-capacity"
-              className="w-20 rounded-lg border border-stone-200 px-2 py-1"
-            />
-            <button
-                type="button"
-                disabled={capacity === '' || selected.length === 0}
-                onClick={() => setCaps({ ...caps, ...Object.fromEntries(selected.map((t) => [t, capacity])) })}
-                data-testid="apply-cap-btn"
-                className="rounded-lg border border-stone-300 px-2 py-1 font-semibold disabled:opacity-40"
-              >
-                체크한 시간대에 적용
-              </button>
-            <span className="text-stone-500">0 = 마감</span>
-          </label>
           <input
             type="text"
             maxLength={200}
