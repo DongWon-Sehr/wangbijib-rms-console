@@ -605,6 +605,15 @@ export function useMailTemplates(enabled = true) {
   });
 }
 
+/** Automatic mail templates; same key as the settings mail tab. Only id/code/name are read here. */
+export function useSystemMailTemplates(enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'ops', 'system-templates'],
+    enabled,
+    queryFn: () => apiJson<Array<{ id: string; code: string; name: string }>>('/admin/system-mail-templates'),
+  });
+}
+
 export interface BouncedEmail {
   reservationId: string;
   reservationCode: string;
