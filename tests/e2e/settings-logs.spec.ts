@@ -624,7 +624,7 @@ test(`reservation drawer: non-super ${role} sees the mail list (summary rows, no
       // Non-super shape: summary fields only, no Telegram logs.
       emailLogs: [
         { id: 'm1', status: 'DELIVERED', systemTemplateCode: 'BOOKING_CONFIRMED', templateId: null, sentAt: '2026-12-05T03:04:00.000Z', createdAt: '2026-12-05T03:04:00.000Z' },
-        { id: 'm0', status: 'SENT', systemTemplateCode: null, templateId: 'tpl-move', sentAt: '2026-12-05T02:00:00.000Z', createdAt: '2026-12-05T02:00:00.000Z' },
+        { id: 'm0', status: 'SENT', systemTemplateCode: null, templateId: 'tpl-move', altBranchId: BRANCH_2, sentAt: '2026-12-05T02:00:00.000Z', createdAt: '2026-12-05T02:00:00.000Z' },
         { id: 'mx', status: 'SENT', systemTemplateCode: null, templateId: null, sentAt: '2026-12-05T01:00:00.000Z', createdAt: '2026-12-05T01:00:00.000Z' },
       ],
       telegramLogs: [],
@@ -643,7 +643,7 @@ test(`reservation drawer: non-super ${role} sees the mail list (summary rows, no
   await expect(drawer.getByTestId('tg-resend-btn')).toHaveCount(0);
   await expect(drawer.getByTestId('drawer-tg-status')).toHaveCount(0);
   await expect(drawer.getByTestId('notification-log-item')).toHaveCount(3);
-  await expect(drawer.getByTestId('notification-log-item').nth(1)).toContainText('[메일] 지점 변경 문의');
+  await expect(drawer.getByTestId('notification-log-item').nth(1)).toContainText('[메일] 지점 변경 문의 (대체 지점: 왕비집 종로점)');
   // A log whose custom template was deleted (templateId nulled) reads as 수동 메일.
   await expect(drawer.getByTestId('notification-log-item').last()).toContainText('[메일] 수동 메일');
   const item = drawer.getByTestId('notification-log-item').first();

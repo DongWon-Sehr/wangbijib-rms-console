@@ -936,14 +936,14 @@ export function ReservationDrawer({
 
                     {/* Mail log list for every role; detail modal and Telegram rows are super-admin only. */}
                     {me.isSuperAdmin ? (
-                      <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} />
+                      <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={d.telegramLogs} branches={branches} />
                     ) : (
                       <>
                         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-testid="last-sent-summary">
                           <dt className="text-stone-500">최근 메일 발송</dt>
                           <dd data-testid="last-email-sent-at">{d.lastEmailSentAt ? toKstDateTime(d.lastEmailSentAt) : '—'}</dd>
                         </dl>
-                        <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={[]} detail={false} />
+                        <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={[]} branches={branches} detail={false} />
                       </>
                     )}
                   </div>
