@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AdminMe } from '../../api/queries';
-import { Select } from '../../components/ui/Select';
+import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
@@ -27,7 +27,7 @@ import { exitMotion, rejectSave } from '../../components/ui/motion';
 
 interface Props {
   me: AdminMe;
-  branches: Array<{ id: string; nameI18n: { ko: string } }>;
+  branches: Array<{ id: string; slug: string; nameI18n: { ko: string; en: string } }>;
   onResult: (msg: string | null, err: string | null) => void;
   /** Unsaved default-slot draft or override dialog edits (SettingsPage guards navigation). */
   onDirtyChange?: (dirty: boolean) => void;
@@ -36,17 +36,22 @@ interface Props {
 export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const can = useCan(me);
   const qc = useQueryClient();
-  const [pickedBranchId, setBranchId] = useState('');
-  const pivot = pickedBranchId === ALL_BRANCHES;
-  const branchId = pivot ? '' : pickedBranchId || branches[0]?.id || '';
+  // Same branch filter as the list and calendar: one branch = its slot table (editable), two or more = the
+  // time × branch pivot of the checked branches (read-only). Opens on the branches this account can access
+  // (ADMIN: 전체 지점 pivot; a one-branch MANAGER: their own table).
   const accessibleBranches = branches.filter((b) => can.canAccessBranch(b.id));
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const selectedIds = picked ?? accessibleBranches.map((b) => b.id);
+  const pivot = selectedIds.length > 1;
+  const branchId = selectedIds.length === 1 ? selectedIds[0]! : '';
+  const pivotBranches = accessibleBranches.filter((b) => selectedIds.includes(b.id));
   const canEditBranch = (id: string) => can.isManagerOrAbove && can.canAccessBranch(id);
   const [applyTo, setApplyTo] = useState<string[]>([]);
 
   const [date, setDate] = useState(getTodayKst);
   const canEdit = can.isManagerOrAbove && !!branchId && can.canAccessBranch(branchId);
   const pivotQ = useEffectiveSlotsByBranch(
-    accessibleBranches.map((x) => x.id),
+    pivotBranches.map((x) => x.id),
     date,
     pivot,
   );
@@ -145,22 +150,18 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
     <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs" data-testid="slots-tab">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={pivot ? ALL_BRANCHES : branchId}
-            onChange={async (v) => {
-              if (!(await confirmDiscard(draft !== null))) return;
-              setBranchId(v);
-              setDraft(null);
-              setApplyTo([]);
-            }}
-            aria-label="지점 선택"
-            data-testid="slots-branch-select"
-            options={[
-              ...(accessibleBranches.length > 1 ? [{ value: ALL_BRANCHES, label: '전체 지점 (시간대 × 지점)' }] : []),
-              ...branches.map((b) => ({ value: b.id, label: b.nameI18n.ko })),
-            ]}
-            className="w-48 rounded-lg border-stone-200 bg-white px-2 py-1.5"
-          />
+          <div className="w-48" data-testid="slots-branch-select">
+            <BranchMultiSelect
+              branches={branches}
+              selectedIds={selectedIds}
+              onChange={async (next) => {
+                if (!(await confirmDiscard(draft !== null))) return;
+                setPicked(next);
+                setDraft(null);
+                setApplyTo([]);
+              }}
+            />
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -234,7 +235,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
         )}
       </div>
 
-      {!canEdit && !pivot && (
+      {!canEdit && !!branchId && (
         <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-500" data-testid="slots-readonly-note">
           읽기 전용 — 슬롯 수정은 지점관리자 이상(할당 지점)만 가능합니다.
         </p>
@@ -283,9 +284,13 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
         </fieldset>
       )}
 
-      {pivot ? (
+      {!selectedIds.length ? (
+        <p className="py-8 text-center text-stone-400" data-testid="slots-no-branch">
+          지점을 선택하세요. 두 곳 이상 고르면 지점별로 나란히 봅니다.
+        </p>
+      ) : pivot ? (
         <SlotsPivotTable
-          branches={accessibleBranches}
+          branches={pivotBranches}
           date={date}
           rows={pivotQ.data ?? []}
           loading={pivotQ.isLoading}
@@ -407,8 +412,6 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   );
 }
 
-const ALL_BRANCHES = '__all__';
-
 /** console-spec 4.4: time slot × branch pivot of effective capacity on one date. */
 function SlotsPivotTable({
   branches,
@@ -475,7 +478,7 @@ function SlotsPivotTable({
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11px] text-stone-500">셀 = 그 날짜에 적용되는 정원. 정원 변경은 지점을 선택한 뒤 커스텀 슬롯 설정에서 합니다.</p>
+      <p className="mt-2 text-[11px] text-stone-500">셀 = 그 날짜에 적용되는 정원. 정원 변경은 지점을 하나만 선택한 뒤 커스텀 슬롯 설정에서 합니다.</p>
     </div>
   );
 }

@@ -143,21 +143,20 @@
   }
 }
 
-/* Page titles = Large Title. HIG Typography text styles + tracking tables:
-   iOS Large Title 34pt / 41pt leading, emphasized weight Bold, tracking +0.40pt (34pt row);
-   macOS Large Title 26pt / 32pt, Bold, tracking +0.22pt (26pt row). Unlayered so it beats each page's utilities. */
+/* Page titles = Title 3 (iOS 20pt / 25pt, tracking −0.45pt) and macOS Title 2 (17pt / 22pt, −0.43pt), Bold.
+   Large Title (34/26pt) was too big for a dense staff console. Unlayered so it beats each page's utilities. */
 main h1 {
-  font-size: 34px;
-  line-height: 41px;
+  font-size: 20px;
+  line-height: 25px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: -0.45px;
   color: var(--label);
 }
 @media (min-width: 768px) {
   main h1 {
-    font-size: 26px;
-    line-height: 32px;
-    letter-spacing: 0.22px;
+    font-size: 17px;
+    line-height: 22px;
+    letter-spacing: -0.43px;
   }
 }
 /* Phones: the "섹션 · " prefix of a two-level title drops out so the Large Title fits one line (text stays in the DOM). */
@@ -403,6 +402,45 @@ input[type='checkbox']:checked::after {
 input[type='checkbox']:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+/* On/off settings = iOS switch (HIG Toggles): a checkbox styled as a pill, so forms, labels and tests keep working.
+   Use <input type="checkbox" role="switch" class="switch">. Overrides the checkbox above (its ::after becomes the knob).
+   On = iOS systemBlue (owner, 2026-12-24 — not green). */
+:root {
+  --switch-on: #007aff;
+}
+input[type='checkbox'].switch {
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #d6d3d1;
+  box-shadow: none;
+  position: relative;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+input[type='checkbox'].switch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  clip-path: none;
+  scale: 1;
+  transition: translate var(--motion-fast) var(--ease-out);
+}
+input[type='checkbox'].switch:checked {
+  background: var(--switch-on);
+  box-shadow: none;
+}
+input[type='checkbox'].switch:checked::after {
+  translate: 16px 0;
+}
+input[type='checkbox'].switch:disabled {
+  opacity: 0.5;
 }
 /* macOS focus ring: an accent halo around the control, keyboard focus only (HIG Focus and selection). */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {

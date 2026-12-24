@@ -122,7 +122,8 @@ interface Props {
 
 export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
   const can = useCan(me);
-  const canEditCustom = can.isManagerOrAbove;
+  // Writing templates is ADMIN-only since api 1.10.0; MANAGER reads them (and sends from a reservation).
+  const canEditCustom = can.isAdmin;
   const qc = useQueryClient();
   const templatesQ = useQuery({
     queryKey: ['admin', 'ops', 'templates'],
@@ -510,7 +511,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                 </Suspense>
               </div>
               <span className="block text-stone-500">
-                브랜드 헤더·로고·푸터는 발송 시 자동으로 감쌉니다. 본문만 작성하세요. &lt;script&gt; 등은 저장 시 제거됩니다.
+                브랜드 헤더·로고·푸터는 발송 시 자동으로 감쌉니다. 본문만 작성하세요.
               </span>
             </div>
             {(
@@ -520,7 +521,8 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
                   disabled={readOnly}
                   checked={draft.isActive}
                   onChange={(e) => setDraft((d) => ({ ...d, isActive: e.target.checked }))}
-                  className="accent-(--select-fg)"
+                  role="switch"
+                  className="switch"
                   data-testid="mail-template-active"
                 />
                 <span>
