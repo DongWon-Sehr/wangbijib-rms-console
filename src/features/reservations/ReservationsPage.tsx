@@ -42,6 +42,7 @@ import { DEPOSIT_FILTER_OPTIONS, depositLabel } from './deposit';
 import { Spinner } from '../../components/ui/Spinner';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { copyText } from '../../utils/clipboard';
+import { DateInput } from '../../components/ui/DateInput';
 
 /** Per-admin unread marker, styled like the legacy admin's `N` badge (solid red, pulsing). */
 function NewBadge() {
@@ -202,22 +203,6 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     setParams({ sortBy: col, sortOrder: sortBy === col && sortOrder === 'desc' ? 'asc' : 'desc' });
   }
 
-  // 7일 looks back for request dates and ahead for visit dates. A preset counts as active whenever the range matches it.
-  const presetRange = (preset: 'today' | 'week'): [string, string] =>
-    preset === 'today'
-      ? [todayKst, todayKst]
-      : dateType === 'created'
-        ? [addDaysYmd(todayKst, -6), todayKst]
-        : [todayKst, addDaysYmd(todayKst, 6)];
-  const isPresetActive = (preset: 'today' | 'week') => {
-    const [from, to] = presetRange(preset);
-    return !issueOnly && dateFrom === from && dateTo === to;
-  };
-  function applyDatePreset(preset: 'today' | 'week') {
-    const [from, to] = presetRange(preset);
-    setParams({ dateFrom: from, dateTo: to });
-  }
-  const presetClass = (preset: 'today' | 'week') => presetButtonClass(isPresetActive(preset));
 
   // Dates are recomputed at click time so a tab left open past midnight still gets the new day.
   const viewPresets = viewPresetsFor(todayKst);
@@ -256,107 +241,96 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
       <h1>예약 목록</h1>
       {/* Legacy-inspired crisp filter toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-(--separator) bg-white p-3.5 shadow-2xs">
+        {/* Search */}
+        <div className="relative min-w-0 flex-1 sm:min-w-[200px]">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="고객명, 이메일, 메모, 예약ID 검색..."
+            data-testid="search-input"
+            className="h-10 w-full rounded-full border border-transparent bg-(--fill-3) pr-3 pl-9 text-[13px] outline-none placeholder:text-stone-500 focus:bg-white"
+          />
+        </div>
+
         <button
           type="button"
           onClick={() => setFiltersOpen((o) => !o)}
           aria-expanded={filtersOpen}
           aria-controls="reservation-filters"
           data-testid="filters-toggle"
-          className="inline-flex h-10 w-full items-center gap-2 rounded-xl bg-(--fill-3) px-3 text-[13px] font-semibold text-stone-700 sm:hidden"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-(--fill-3) px-3 text-[13px] font-semibold text-stone-700 sm:hidden"
         >
           <SlidersHorizontal className="h-4 w-4 text-stone-500" aria-hidden="true" />
-          검색·필터
+          필터
           {activeFilterCount > 0 && (
             <span className="rounded-full bg-(--select-bg) px-1.5 text-[11px] font-bold text-(--select-fg)" data-testid="filters-active-count">
               {activeFilterCount}
             </span>
           )}
           <ChevronDown
-            className={`ml-auto h-4 w-4 text-stone-400 transition-transform ${filtersOpen ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 text-stone-400 transition-transform ${filtersOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"
           />
         </button>
-        {/* display:contents keeps the desktop flex-wrap row unchanged; on mobile the toggle hides it. */}
+        {/* Quick presets + Date Type + Date Range */}
+        <div className="flex flex-wrap items-center gap-1 rounded-[20px] bg-(--fill-3) px-2 py-1 max-sm:w-full">
+          {(Object.keys(viewPresets) as ViewPreset[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => applyViewPreset(key)}
+              aria-pressed={isViewPresetActive(key)}
+              aria-label={viewPresets[key].title}
+              title={viewPresets[key].title}
+              data-testid={`preset-${key}`}
+              className={`whitespace-nowrap ${presetButtonClass(isViewPresetActive(key))}`}
+            >
+              {viewPresets[key].label}
+            </button>
+          ))}
+          {/* Phones: the presets stay first and visible; date basis and range fold away, then open on their own line. */}
+          <div className={filtersOpen ? 'contents' : 'contents [&>*]:max-sm:hidden'}>
+            <span className="mx-0.5 h-4 w-px bg-stone-200 max-sm:hidden" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 max-sm:basis-full">
+              <Select
+                value={dateType}
+                onChange={(v) => setParams({ dateType: v === 'created' ? 'created' : null })}
+                aria-label="날짜 기준"
+                data-testid="date-type-select"
+                options={[
+                  { value: 'reserved', label: '방문일' },
+                  { value: 'created', label: '예약요청일' },
+                ]}
+                className="h-8 w-[5.5rem] rounded-md border-transparent bg-transparent px-1 font-semibold"
+              />
+              <span className="h-4 w-px bg-stone-200 max-sm:hidden" aria-hidden="true" />
+              {/* From ~ to wrap together, never leaving the end date alone on a line. */}
+              <span className="inline-flex items-center gap-1">
+                <DateInput
+                  value={dateFrom}
+                  onChange={(e) => setParams({ dateFrom: e.target.value })}
+                  disabled={issueOnly}
+                  title={issueOnly ? '이메일 오류 필터는 날짜 범위를 무시합니다' : undefined}
+                  aria-label="시작 날짜"
+                  className="h-8 w-[4.75rem] min-w-0 bg-transparent px-0.5 text-xs text-stone-800 sm:w-[5.25rem] sm:px-1"
+                />
+                <span className="text-xs text-stone-400">~</span>
+                <DateInput
+                  value={dateTo}
+                  onChange={(e) => setParams({ dateTo: e.target.value })}
+                  disabled={issueOnly}
+                  aria-label="종료 날짜"
+                  className="h-8 w-[4.75rem] min-w-0 bg-transparent px-0.5 text-xs text-stone-800 sm:w-[5.25rem] sm:px-1"
+                />
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* display:contents keeps the desktop flex-wrap row unchanged; on phones the toggle folds the detailed filters. */}
         <div id="reservation-filters" className={`${filtersOpen ? 'contents' : 'hidden'} sm:contents`}>
-          {/* Search */}
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="고객명, 이메일, 메모, 예약ID 검색..."
-              data-testid="search-input"
-              className="h-10 w-full rounded-full border border-transparent bg-(--fill-3) pr-3 pl-9 text-[13px] outline-none placeholder:text-stone-500 focus:bg-white"
-            />
-          </div>
-
-          {/* Combined Date Type + Date Range + Quick Presets */}
-          <div className="flex flex-wrap items-center gap-1 rounded-[20px] bg-(--fill-3) px-2 py-1">
-            <Select
-              value={dateType}
-              onChange={(v) => setParams({ dateType: v === 'created' ? 'created' : null })}
-              aria-label="날짜 기준"
-              data-testid="date-type-select"
-              options={[
-                { value: 'reserved', label: '방문일' },
-                { value: 'created', label: '예약요청일' },
-              ]}
-              className="h-8 w-[5.5rem] rounded-md border-transparent bg-transparent px-1 font-semibold"
-            />
-            <span className="h-4 w-px bg-stone-200" aria-hidden="true" />
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setParams({ dateFrom: e.target.value })}
-              disabled={issueOnly}
-              title={issueOnly ? '이메일 오류 필터는 날짜 범위를 무시합니다' : undefined}
-              aria-label="시작 날짜"
-              className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
-            />
-            <span className="text-xs text-stone-400">~</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setParams({ dateTo: e.target.value })}
-              disabled={issueOnly}
-              aria-label="종료 날짜"
-              className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
-            />
-            <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => applyDatePreset('today')}
-              aria-pressed={isPresetActive('today')}
-              className={presetClass('today')}
-            >
-              오늘
-            </button>
-            <button
-              type="button"
-              onClick={() => applyDatePreset('week')}
-              aria-pressed={isPresetActive('week')}
-              className={presetClass('week')}
-            >
-              7일
-            </button>
-            <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
-            {(Object.keys(viewPresets) as ViewPreset[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => applyViewPreset(key)}
-                aria-pressed={isViewPresetActive(key)}
-                aria-label={viewPresets[key].title}
-                title={viewPresets[key].title}
-                data-testid={`preset-${key}`}
-                className={`whitespace-nowrap ${presetButtonClass(isViewPresetActive(key))}`}
-              >
-                {viewPresets[key].label}
-              </button>
-            ))}
-          </div>
-
           {/* Status */}
           <MultiSelect
             options={STATUS_FILTER_OPTIONS}

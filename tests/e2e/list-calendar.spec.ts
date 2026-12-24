@@ -355,7 +355,7 @@ test('no-branch banner hidden for ADMIN and for a MANAGER with a branch', async 
   await expect(page.getByTestId('no-branch-banner')).toHaveCount(0);
 });
 
-test('entering the list defaults to request date yesterday~today; 오늘/7일 highlight whenever the range matches', async ({ page }) => {
+test('entering the list defaults to request date yesterday~today; no 오늘/7일 date buttons', async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await mockConsoleApi(page, { authed: true });
   const reqs = listRequests(page);
@@ -363,22 +363,13 @@ test('entering the list defaults to request date yesterday~today; 오늘/7일 hi
   await showListFilters(page);
   await expect(page).toHaveURL(/dateType=created&dateFrom=2026-12-19&dateTo=2026-12-20/);
   await expect.poll(() => reqs.at(-1)?.searchParams.get('dateFrom')).toBe('2026-12-19');
-  const today = page.getByRole('button', { name: '오늘', exact: true });
-  const week = page.getByRole('button', { name: '7일', exact: true });
-  await expect(today).toHaveAttribute('aria-pressed', 'false');
+  // Only the 신규 예약 · 오늘 방문 · 내일 방문 views remain; 오늘/7일 date buttons were removed (1.13.1).
+  await expect(page.getByRole('button', { name: '오늘', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '7일', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '전체', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('status-filter-trigger')).toHaveText('전체 예약 상태');
   await expect(page.getByTestId('deposit-filter-trigger')).toHaveText('전체 예약금 상태');
 
-  await week.click(); // request date: looks back 7 days
-  await expect(page).toHaveURL(/dateFrom=2026-12-14&dateTo=2026-12-20/);
-  await expect(week).toHaveAttribute('aria-pressed', 'true');
-  await expect(today).toHaveAttribute('aria-pressed', 'false');
-
-  // Typing the same range as 오늘 by hand marks 오늘 active too.
-  await page.getByLabel('시작 날짜').fill('2026-12-20');
-  await expect(today).toHaveAttribute('aria-pressed', 'true');
-  await expect(week).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('신규 예약 / 오늘 방문 / 내일 방문 presets set date basis, KST range and sort', async ({ page }) => {
@@ -415,17 +406,21 @@ test('신규 예약 / 오늘 방문 / 내일 방문 presets set date basis, KST 
   await expect(visit).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('mobile folds search and filters behind a toggle with an active-filter count; desktop shows them, no toggle', async ({ page, isMobile }) => {
+test('mobile keeps search and the 신규·오늘·내일 presets out, folds the detailed filters behind a toggle with an active-filter count; desktop shows all, no toggle', async ({ page, isMobile }) => {
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
   const toggle = page.getByTestId('filters-toggle');
   const search = page.getByTestId('search-input');
-  // The toolbar row (count, page size, 수동 예약) stays visible either way.
+  const status = page.getByTestId('status-filter-trigger');
+  const dateType = page.getByTestId('date-type-select');
+  // Search, the three view presets and the toolbar row (count, page size, 수동 예약) stay visible either way.
+  await expect(search).toBeVisible();
+  for (const key of ['new', 'visitToday', 'visitTomorrow']) await expect(page.getByTestId(`preset-${key}`)).toBeVisible();
   await expect(page.getByTestId('list-total')).toBeVisible();
   await expect(page.getByTestId('open-create-btn')).toBeVisible();
   if (!isMobile) {
-    await expect(search).toBeVisible();
-    await expect(page.getByTestId('status-filter-trigger')).toBeVisible();
+    await expect(status).toBeVisible();
+    await expect(dateType).toBeVisible();
     await expect(toggle).toBeHidden();
     return;
   }
@@ -433,18 +428,22 @@ test('mobile folds search and filters behind a toggle with an active-filter coun
   // Entry defaults (신규 예약, nothing else) count as no active filter.
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(toggle).toHaveAttribute('aria-controls', 'reservation-filters');
-  await expect(search).toBeHidden();
+  await expect(status).toBeHidden();
+  await expect(dateType).toBeHidden();
   await expect(page.getByTestId('filters-active-count')).toHaveCount(0);
 
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(search).toBeVisible();
+  // Search and presets work while folded.
   await search.fill('Jane');
   await expect(page).toHaveURL(/search=Jane/);
   await page.getByTestId('preset-visitToday').click();
   await expect(page.getByTestId('preset-visitToday')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('filters-active-count')).toHaveText('2');
 
   await toggle.click();
-  await expect(search).toBeHidden();
-  await expect(page.getByTestId('filters-active-count')).toHaveText('2');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(status).toBeVisible();
+  await expect(dateType).toBeVisible();
+  await toggle.click();
+  await expect(status).toBeHidden();
+  await expect(search).toBeVisible();
 });
