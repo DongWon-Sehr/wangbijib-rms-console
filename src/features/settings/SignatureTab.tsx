@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { VAR_BADGE_CLASS } from '../../components/ui/mailTokens';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatApiError } from '../../api/client';
 import { API_BASE_URL } from '../../config/env';
@@ -52,7 +53,7 @@ export function SignatureTab({ me, onDirtyChange, onResult }: Props) {
       const next = await apiJson<MailSignature>('/admin/mail-signature', { method: 'PUT', body: JSON.stringify({ bodyHtml: toStoredHtml(bodyHtml) }) });
       qc.setQueryData(KEY, next);
       setDraft(null);
-      onResult('서명을 저장했습니다. 이후 발송되는 모든 메일의 [[signature]] 에 적용됩니다.', null);
+      onResult('서명을 저장했습니다. 이후 발송되는 모든 메일의 서명(signature)에 적용됩니다.', null);
     } catch (err) {
       onResult(null, formatApiError(err));
     } finally {
@@ -69,14 +70,13 @@ export function SignatureTab({ me, onDirtyChange, onResult }: Props) {
         <div>
           <p className="text-sm font-bold text-stone-900">메일 서명</p>
           <p className="text-stone-500">
-            모든 메일 템플릿에서 <code className="font-mono">[[signature]]</code> 변수로 넣는 공통 서명입니다. 로고 등 이미지는 API 에셋 주소를
-            씁니다.{!canEdit && ' (읽기 전용 — ADMIN 만 수정)'}
+            모든 메일 템플릿에서 <span className={VAR_BADGE_CLASS}>signature</span> 변수로 넣는 공통 서명입니다. 로고 등 이미지는 서버에
+            저장되어 있습니다. 변경 또는 추가를 원하시면 관리자에게 문의하세요.{!canEdit && ' (읽기 전용 — ADMIN 만 수정)'}
           </p>
         </div>
         <Suspense fallback={<Spinner label="편집기를 불러오는 중..." className="rounded-lg border border-stone-200 py-10" />}>
           <RichHtmlEditor ref={editorRef} readOnly={!canEdit} value={value} onChange={setDraft} placeholder="서명을 입력하세요." />
         </Suspense>
-        <p className="text-stone-500">&lt;script&gt; 등은 저장 시 제거됩니다.</p>
         {canEdit && (
           <div className="flex justify-end gap-2">
             {dirty && (

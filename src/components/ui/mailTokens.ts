@@ -1,8 +1,9 @@
 // [[key]] <-> editor markup for the mail body editor. Kept free of Jodit so the tab and unit tests stay light.
 
 const TOKEN = /\[\[([A-Za-z0-9_]+)\]\]/g;
-const BADGE_CLASS =
-  'mx-0.5 inline-block rounded bg-slate-100 text-slate-700 px-1.5 py-px align-baseline font-mono text-[11px] font-semibold';
+// The ring keeps every badge visible on grey or tinted backgrounds (read-only fields, coloured blocks), not only white.
+export const VAR_BADGE_CLASS =
+  'mx-0.5 inline-block rounded bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300 px-1.5 py-px align-baseline font-mono text-[11px] font-semibold';
 // Marks a title we added to a conditional row so it is stripped again on the way out.
 const HINT = 'data-if-hint';
 
@@ -11,7 +12,7 @@ export function variableNode(key: string): HTMLElement {
   const el = document.createElement('span');
   el.dataset.var = key;
   el.setAttribute('contenteditable', 'false');
-  el.className = BADGE_CLASS;
+  el.className = VAR_BADGE_CLASS;
   el.textContent = key;
   return el;
 }

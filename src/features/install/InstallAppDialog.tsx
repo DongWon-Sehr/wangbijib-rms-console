@@ -16,15 +16,31 @@ function Steps({ items }: { items: ReactNode[] }) {
   );
 }
 
+/** Safari's page-menu button as the owner's iPhone shows it (iOS 26 bottom address bar): a puzzle tile over two lines. */
+function SafariPageMenuIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={`${icon} h-[18px] w-[18px]`} role="img" aria-label="페이지 메뉴 아이콘" fill="currentColor">
+      {/* Square tile with a notch on the left and a knob on the right. */}
+      <path d="M4.5 2h5a1.5 1.5 0 0 1 1.5 1.5v1.2a1.3 1.3 0 1 1 0 2.6v1.2A1.5 1.5 0 0 1 9.5 10h-5A1.5 1.5 0 0 1 3 8.5V7.3a1.3 1.3 0 1 0 0-2.6V3.5A1.5 1.5 0 0 1 4.5 2Z" />
+      <rect x="3" y="13" width="15.5" height="2.2" rx="1.1" />
+      <rect x="3" y="18.3" width="10.5" height="2.2" rx="1.1" />
+    </svg>
+  );
+}
+
 const iosSteps = [
   <>
-    주소창 옆 <b>공유</b> 버튼
-    <Share className={icon} aria-label="공유 아이콘" />을 누릅니다. 안 보이면 <b>더 보기</b>
-    <Ellipsis className={icon} aria-label="더 보기 아이콘" /> → <b>공유</b>.
+    {/* iOS 26 Safari: Share sits in the page menu (left end of the bottom address bar), not next to the address
+        bar (owner's iPhone screenshots, 2026-12-24). */}
+    주소창 <b>왼쪽 끝 버튼</b>
+    <SafariPageMenuIcon />을 누르고 메뉴에서 <b>공유</b>
+    <Share className={icon} aria-label="공유 아이콘" />를 누릅니다. 주소창 옆에 공유 버튼이나 <b>더 보기</b>
+    <Ellipsis className={icon} aria-label="더 보기 아이콘" />가 보이면 거기서 <b>공유</b>를 눌러도 됩니다.
   </>,
   <>
-    목록을 아래로 내려 <b>홈 화면에 추가</b>
-    <SquarePlus className={icon} aria-label="홈 화면에 추가 아이콘" />를 누릅니다. 없으면 맨 아래 <b>작업 편집</b>에서 추가합니다.
+    {/* Icon first, as Safari's share sheet lists it. */}
+    목록을 아래로 내려 <SquarePlus className={icon} aria-label="홈 화면에 추가 아이콘" />
+    <b>홈 화면에 추가</b>를 누릅니다. 없으면 맨 아래 <b>작업 편집</b>에서 추가합니다.
   </>,
   <>
     <b>웹 앱으로 열기</b>가 켜져 있는지, 이름을 확인한 뒤 <b>추가</b>를 누릅니다.
@@ -34,7 +50,7 @@ const iosSteps = [
 
 const pushNote = (
   <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600" data-testid="install-push-note">
-    iPhone·iPad는 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있습니다. 앱에서 <b>My → 푸시 알림 켜기</b>를 누르세요.
+    푸시 알림을 받으려면 설치한 앱으로 들어가 <b>My → 푸시 알림</b>을 켜세요.
   </p>
 );
 
