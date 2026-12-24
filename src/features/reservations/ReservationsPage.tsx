@@ -442,18 +442,18 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
         </label>
 
         {/* Right actions: count + refresh + manual create */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
           {rows.some((r) => !r.isRead) && (
             <button
               type="button"
               onClick={() => setReadAllConfirm(true)}
               data-testid="read-all-btn"
-              className="inline-flex h-10 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+              className="inline-flex h-10 shrink-0 items-center rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50"
             >
               전체 읽음
             </button>
           )}
-          <span className="text-xs font-bold text-stone-700" data-testid="list-total">
+          <span className="shrink-0 text-xs font-bold text-stone-700" data-testid="list-total">
             총 <span className="text-stone-900">{meta?.total ?? 0}</span> 건
           </span>
           <Select
@@ -462,14 +462,14 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             aria-label="페이지당 건수"
             data-testid="page-size-select"
             options={['50', '100', '200'].map((n) => ({ value: n, label: `${n}개씩` }))}
-            className="h-10 w-24 rounded-xl border-stone-200 bg-white px-2.5"
+            className="h-10 w-24 shrink-0 rounded-xl border-stone-200 bg-white px-2.5"
           />
           {can.canCreateReservation && (
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
               data-testid="open-create-btn"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#8B2635] px-3.5 text-xs font-bold text-white hover:bg-[#731F2B]"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#8B2635] px-3.5 text-xs font-bold text-white hover:bg-[#731F2B]"
             >
               <Plus className="h-4 w-4" />
               수동 예약
