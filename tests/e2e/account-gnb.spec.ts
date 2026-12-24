@@ -257,12 +257,12 @@ test('account page: shows sign-in info and saves a trimmed display name', async 
 
 test('시스템 설정 submenu in the GNB: one route per tab, active child, role-hidden items, old ?tab= links redirect', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER' });
-  await page.goto('/settings?tab=holidays&x=1');
-  await expect(page).toHaveURL(/\/settings\/holidays\?x=1$/);
-  await expect(page.getByTestId('settings-tab-holidays')).toHaveAttribute('aria-current', 'page');
+  await page.goto('/settings?tab=branches&x=1');
+  await expect(page).toHaveURL(/\/settings\/branches\?x=1$/);
+  await expect(page.getByTestId('settings-tab-branches')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-expanded', 'true');
   // ADMIN-only tabs: no submenu item, and the URL falls back to 슬롯 관리.
-  for (const id of ['telegram', 'payments', 'users', 'migration']) await expect(page.getByTestId(`settings-tab-${id}`)).toHaveCount(0);
+  for (const id of ['signature', 'holidays', 'telegram', 'payments', 'users', 'migration']) await expect(page.getByTestId(`settings-tab-${id}`)).toHaveCount(0);
   await page.goto('/settings/users');
   await expect(page).toHaveURL(/\/settings\/slots$/);
   await clickNav(page, 'settings-tab-mail');
@@ -339,8 +339,8 @@ test('mobile GNB is a left drawer: opens from the menu button, traps focus, clos
   await expect(btn).toBeFocused();
 });
 
-test('통계 submenu: 예약현황 통계 · 해외 카드 결제 for every role; row toggles on its pages', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true, role: 'VIEWER' });
+test('통계 submenu: 예약현황 통계 · 해외 카드 결제 (MANAGER+, VIEWER has no 통계); row toggles on its pages', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER' });
   await page.goto('/reservations');
   await clickNav(page, 'nav-analytics');
   await expect(page).toHaveURL(/\/reservations(\?|$)/); // parent only opens the submenu
@@ -370,7 +370,7 @@ test('collapsed rail: clicking a parent icon widens the rail and shows its subme
   await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
 });
 
-test('My menu: 푸시 알림 켜기 only when the server has a VAPID key; the sw and manifest are served', async ({ page }) => {
+test('My menu: 푸시 알림 switch only when the server has a VAPID key; the sw and manifest are served', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
   await page.getByTestId('my-menu-btn').click();
@@ -382,7 +382,9 @@ test('My menu: 푸시 알림 켜기 only when the server has a VAPID key; the sw
   );
   await page.reload();
   await page.getByTestId('my-menu-btn').click();
-  await expect(page.getByTestId('push-toggle-btn')).toHaveText('푸시 알림 켜기');
+  // A switch row: the label never flips, the switch and the line under it show this device's state.
+  await expect(page.getByTestId('push-toggle-btn')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('push-state')).toHaveText('꺼짐');
 
   const sw = await page.request.get('/sw.js');
   expect(await sw.text()).toContain("addEventListener('push'");

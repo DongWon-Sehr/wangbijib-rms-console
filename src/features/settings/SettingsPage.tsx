@@ -35,7 +35,9 @@ export function SettingsRoute({ me }: { me: AdminMe }) {
   const { tab: pathTab } = useParams();
   const [params] = useSearchParams();
   const legacyTab = params.get('tab');
-  const tab = visibleSettingsTabs(me).find((t) => t.id === (pathTab ?? legacyTab))?.id;
+  const tabs = visibleSettingsTabs(me);
+  if (!tabs.length) return <Navigate replace to="/reservations" />;
+  const tab = tabs.find((t) => t.id === (pathTab ?? legacyTab))?.id;
   if (tab && pathTab && !legacyTab) return <SettingsPage me={me} tab={tab} />;
   const rest = new URLSearchParams(params);
   rest.delete('tab');
@@ -471,7 +473,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
                   </label>
                 )}
                 <label className="flex items-center gap-2 pt-4">
-                  <input type="checkbox" name="isNew" defaultChecked={b.isNew ?? false} className="h-4 w-4 accent-(--select-fg)" />
+                  <input type="checkbox" role="switch" name="isNew" defaultChecked={b.isNew ?? false} className="switch" />
                   <span>신규 오픈 배지</span>
                 </label>
                 {/* 지점 소개 (descriptionI18n) has no input: unused, and the PATCH leaves the stored value alone. */}
@@ -642,10 +644,15 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-label={`${h.name} 활성`}
+                    data-testid={`holiday-active-${h.holidayDate}`}
+                    checked={h.isActive}
                     disabled={!isAdmin}
-                    onClick={() =>
+                    onChange={() =>
                       void runAction(async () => {
                         await apiJson(`/admin/holidays/${h.holidayDate}`, {
                           method: 'PATCH',
@@ -654,12 +661,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
                         await qc.invalidateQueries({ queryKey: ['admin', 'ops', 'holidays'] });
                       }, '공휴일 활성 상태를 변경했습니다.')
                     }
-                    className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                      h.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-500'
-                    }`}
-                  >
-                    {h.isActive ? '활성' : '비활성'}
-                  </button>
+                  />
                   {isAdmin && h.source === 'MANUAL' && renaming?.date !== h.holidayDate && (
                     <button
                       type="button"

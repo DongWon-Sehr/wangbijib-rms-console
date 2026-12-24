@@ -36,7 +36,11 @@ test('slots: add a default slot, close one date with an override, clear it, rest
   };
   try {
     await page.goto('/settings?tab=slots');
-    await page.getByTestId('slots-branch-select').selectOption(id);
+    // Shared branch dropdown: clear the default branch, then check only this one.
+    await page.getByLabel('지점 선택 초기화').click();
+    await page.getByTestId('branch-multiselect-trigger').click();
+    await page.getByTestId(`branch-opt-${SETTINGS_BR.hm}`).check();
+    await page.keyboard.press('Escape');
     await page.getByTestId('edit-defaults-btn').click();
     await page.getByTestId('new-slot-time').fill('21:50');
     await page.getByTestId('add-slot-btn').click();
