@@ -261,3 +261,24 @@ test('select dropdowns stay on screen: filter bar, create modal, long list in la
   await expectInViewport(page, openList(target));
   await expectScrollsInternally(openList(target));
 });
+
+for (const size of [...PORTRAIT, { width: 345, height: 780 }]) {
+  test(`list toolbar labels stay on one line at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockConsoleApi(page, { authed: true });
+    await page.goto('/reservations');
+    for (const id of ['read-all-btn', 'list-total', 'open-create-btn']) {
+      const el = page.getByTestId(id);
+      await expect(el).toBeVisible();
+      // One line = every text fragment shares the same top (a wrapped label has two).
+      const lines = await el.evaluate((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size;
+      });
+      expect(lines, id).toBe(1);
+      await expectInViewport(page, el);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
+}
