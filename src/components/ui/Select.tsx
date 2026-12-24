@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { menuMotion } from './motion';
 import { useDialogLayer } from './useDialogLayer';
@@ -27,6 +27,9 @@ interface SelectProps {
   'data-testid'?: string;
   /** Size/border/background of the trigger; replaces the default. */
   className?: string;
+  /** A filter box at the top of the list (long lists such as country codes); matches label and value. */
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }
 
 const GAP = 4;
@@ -52,6 +55,8 @@ export function Select({
   'aria-label': ariaLabel,
   'data-testid': testId,
   className = 'h-10 w-full rounded-xl border-stone-200 bg-white px-3',
+  searchable = false,
+  searchPlaceholder = '검색...',
 }: SelectProps) {
   const [inner, setInner] = useState(defaultValue);
   const value = controlled ?? inner;
@@ -69,6 +74,11 @@ export function Select({
     };
   }, []);
   const typed = useRef({ text: '', at: 0 });
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = (o: SelectOption) => !q || `${o.label} ${o.value}`.toLowerCase().includes(q);
+  const hasMatch = options.some(matches);
   const baseId = useId();
   const listId = `${baseId}-list`;
   const triggerId = id ?? `${baseId}-trigger`;
@@ -91,13 +101,14 @@ export function Select({
 
   function openList() {
     if (disabled || !options.length) return;
+    setQuery('');
     setActive(selectedIndex >= 0 && !options[selectedIndex]!.disabled ? selectedIndex : step(-1, 1));
     setOpen(true);
   }
 
   /** Next enabled index from `from` in direction `dir` (stays put at the ends). */
   function step(from: number, dir: 1 | -1) {
-    for (let i = from + dir; i >= 0 && i < options.length; i += dir) if (!options[i]!.disabled) return i;
+    for (let i = from + dir; i >= 0 && i < options.length; i += dir) if (!options[i]!.disabled && matches(options[i]!)) return i;
     return from;
   }
 
@@ -132,7 +143,7 @@ export function Select({
       if (!triggerRef.current?.contains(t) && !listRef.current?.contains(t)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
-    listRef.current?.focus({ preventScroll: true });
+    (searchRef.current ?? listRef.current)?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener('resize', place);
       document.removeEventListener('scroll', onScroll, true);
@@ -156,6 +167,8 @@ export function Select({
       ' ': () => choose(active),
       Tab: () => close(true),
     };
+    // In the filter box a space is text and letters filter instead of jumping.
+    if (searchable && e.target === searchRef.current && (e.key === ' ' || e.key.length === 1)) return;
     const fn = keys[e.key];
     if (fn) {
       e.preventDefault();
@@ -230,7 +243,38 @@ export function Select({
           style={style}
           className="motion-menu glass-popover fixed z-40 overflow-y-auto overscroll-contain rounded-xl p-1 text-xs outline-none"
         >
+          {searchable && (
+            <li role="none" className="sticky -top-1 z-10 -mx-1 -mt-1 mb-1 bg-(--glass-fill-thick) p-1.5 backdrop-blur">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQuery(next);
+                    const nq = next.trim().toLowerCase();
+                    setActive(options.findIndex((o) => !o.disabled && (!nq || `${o.label} ${o.value}`.toLowerCase().includes(nq))));
+                  }}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  aria-controls={listId}
+                  aria-activedescendant={active >= 0 ? `${baseId}-${active}` : undefined}
+                  data-testid={testId ? `${testId}-search` : undefined}
+                  // Same box as the branch filter search (BranchMultiSelect).
+                  className="h-8 w-full rounded-lg border border-stone-200 bg-white pr-2.5 pl-8 text-xs outline-none focus:border-stone-500"
+                />
+              </div>
+            </li>
+          )}
+          {searchable && !hasMatch && (
+            <li role="none" className="px-2 py-2 text-stone-400">
+              검색 결과가 없습니다
+            </li>
+          )}
           {options.map((o, i) => {
+            if (!matches(o)) return null;
             const isSelected = i === selectedIndex;
             return (
               <li

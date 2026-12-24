@@ -34,6 +34,7 @@ test('VERSION_CONFLICT shows the reload banner; reload refetches the detail', as
   await page.goto(`/reservations/${RES_1}`);
   await expect(drawer(page)).toContainText('WBJ-8K3P2M');
   await page.getByTestId('open-edit-btn').click();
+  await drawer(page).getByLabel('내부 메모').fill('conflicting edit'); // 저장 needs a change
   await page.getByTestId('save-edit-btn').click();
   await expect(page.getByTestId('version-conflict-banner')).toContainText('다른 담당자 또는 고객이 예약을 먼저 수정했습니다');
   const before = gets;
@@ -66,7 +67,8 @@ test('edit form: slot dropdown with remaining seats, full slot only with overboo
   await expect(slot).toBeFocused();
   await expect(drawer(page)).toBeVisible();
 
-  // Unchanged name is not sent (legacy names stay as-is)
+  // Unchanged name is not sent (legacy names stay as-is); a memo edit makes the form savable.
+  await drawer(page).getByLabel('내부 메모').fill('memo edit');
   await page.getByTestId('save-edit-btn').click();
   await expect(page.getByTestId('save-edit-btn')).toBeHidden();
   expect(patchBody).not.toHaveProperty('guestName');
@@ -131,6 +133,13 @@ test('9+ within 2 hours of the visit: create and edit-to-9+ blocked with a reaso
   await chooseOption(page.getByTestId('create-slot-select'), '18:00');
   await page.getByTestId('create-guest-name').fill('Jane Smith');
   await page.getByTestId('create-guest-email').fill('jane@gmail.com');
+  // Dial code search: '+82' finds 대한민국; an unknown term shows the empty note.
+  await page.getByTestId('create-phone-country').click();
+  await page.getByTestId('create-phone-country-search').fill('없는나라');
+  await expect(page.getByTestId('create-phone-country-list')).toContainText('검색 결과가 없습니다');
+  await page.getByTestId('create-phone-country-search').fill('+82');
+  await expect(page.getByTestId('create-phone-country-list').getByRole('option', { name: /대한민국/ })).toBeVisible();
+  await page.keyboard.press('Escape');
   await chooseOption(page.getByTestId('create-phone-country'), 'KR');
   await page.getByTestId('create-guest-phone').fill('010-1234-5678');
   await page.getByTestId('create-pax').fill('9');
@@ -161,18 +170,22 @@ test('manual template mail: system resend or active template, alt branch require
       json: { data: { reservationId: RES_1, emailLogId: '55555555-5555-4555-8555-555555555509', recipientEmail: 'jane@example.com', status: 'SENT' } },
     });
   });
+  // The resend option shows the system mail's stored name (here 예약 확정), not a fixed label.
+  await page.route('**/api/v1/admin/system-mail-templates', (route) =>
+    route.fulfill({ json: { data: [{ id: 'sys-1', code: 'BOOKING_CONFIRMED', name: '예약 확정' }] } }),
+  );
   await page.goto(`/reservations/${RES_1}`);
   await page.getByTestId('open-template-btn').click();
   const select = page.getByTestId('template-select');
   await select.click();
-  await expect(openList(select).getByRole('option')).toHaveText(['확정 메일 재발송 (자동 템플릿)', 'Alt Branch', '안내']);
+  await expect(openList(select).getByRole('option')).toHaveText(['자동예약 확정', '수동Alt Branch', '수동안내']);
   await page.keyboard.press('Escape');
   await page.getByTestId('send-template-confirm').click();
   await expect(page.getByTestId('drawer-notice')).toContainText('메일을 발송했습니다 (jane@example.com)');
 
   await page.getByTestId('open-template-btn').click();
   await expect(page.getByTestId('send-template-dialog')).not.toContainText('고객 언어');
-  await chooseOption(select, { label: 'Alt Branch' });
+  await chooseOption(select, '66666666-6666-4666-8666-666666666602'); // Alt Branch (the option name now starts with its 수동 badge)
   await expect(page.getByTestId('send-template-confirm')).toBeDisabled();
   const alt = page.getByTestId('alt-branch-select');
   await expect(alt).toHaveText('지점 선택');
@@ -389,6 +402,8 @@ test('a background refetch keeps the open edit form and its lock version (no sil
   // Reload refills the form with the latest values and locks to the new version.
   await page.getByTestId('version-conflict-reload').click();
   await expect(memo).toHaveValue('other staff memo');
+  await expect(page.getByTestId('save-edit-btn')).toBeDisabled(); // refilled = nothing changed yet
+  await memo.fill('other staff memo + mine');
   await page.getByTestId('save-edit-btn').click();
   await expect.poll(() => patches.length).toBe(2);
   expect(patches[1]!.version).toBe(openedVersion + 5);
@@ -406,16 +421,35 @@ test('edit form: phone is split into country + number and saved back as E.164', 
   await expect(drawer.getByText('연락처', { exact: true })).toBeVisible();
   await expect(page.getByTestId('guest-country')).toHaveText('🇰🇷 대한민국');
   await page.getByTestId('open-edit-btn').click();
-  await expect(drawer.locator('label[for="edit-phone"]')).toHaveText('전화번호');
+  await expect(drawer.locator('label[for="edit-phone"]')).toHaveText('전화번호*');
   await expect(page.getByTestId('edit-phone-country')).toHaveAttribute('data-value', 'KR');
   await expect(page.getByTestId('edit-phone-country')).toContainText('대한민국 +82');
   await expect(page.getByTestId('edit-phone')).toHaveValue('1012345678');
+  // Nothing changed yet: 저장 stays off (dirty check). A cleared required field keeps it off too.
+  const save = page.getByTestId('save-edit-btn');
+  await expect(save).toBeDisabled();
+  await page.getByTestId('edit-pax').fill('');
+  await expect(save).toBeDisabled();
+  await page.getByTestId('edit-pax').fill('5');
+  await expect(save).toBeEnabled();
+  await page.getByTestId('edit-guest-name').fill('');
+  await expect(save).toBeDisabled();
+  await page.getByTestId('edit-guest-name').fill('Jane Doe');
+  await page.getByTestId('edit-phone').fill('');
+  await expect(save).toBeDisabled();
+  await expect(drawer.locator('label[for="edit-phone"]')).toContainText('*');
   // An unusable number blocks the save.
   await page.getByTestId('edit-phone').fill('12');
   await page.getByTestId('save-edit-btn').click();
   await expect(page.locator('#edit-phone-error')).toBeVisible();
   expect(patches).toHaveLength(0);
-  await chooseOption(page.getByTestId('edit-phone-country'), 'JP');
+  // Long country list: the filter box narrows it, and Enter picks the first match.
+  await page.getByTestId('edit-phone-country').click();
+  await expect(page.getByTestId('edit-phone-country-search')).toBeFocused();
+  await page.getByTestId('edit-phone-country-search').fill('일본');
+  await expect(page.getByTestId('edit-phone-country-list').getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('edit-phone-country')).toHaveAttribute('data-value', 'JP');
   await page.getByTestId('edit-phone').fill('090-1234-5678');
   await page.getByTestId('save-edit-btn').click();
   await expect.poll(() => patches.length).toBe(1);
