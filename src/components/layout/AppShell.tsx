@@ -834,7 +834,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                         </span>
                       </button>
                     )}
-                    {me.realIsSuperAdmin && (
+                    {me.realRole === 'ADMIN' && (
                       <button
                         type="button"
                         role="menuitem"
