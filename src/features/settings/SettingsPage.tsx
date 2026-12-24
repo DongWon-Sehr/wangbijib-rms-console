@@ -24,6 +24,7 @@ import { SiteSettingsSwitch } from './SiteSettingsSwitch';
 import { SlotsTab } from './SlotsTab';
 import { UsersTab } from './UsersTab';
 import { visibleSettingsTabs, type SettingsTab } from './tabs';
+import { DateInput } from '../../components/ui/DateInput';
 
 type Tab = SettingsTab;
 
@@ -549,8 +550,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
             </div>
             {isAdmin && (
             <div className="flex items-center gap-2">
-              <input
-                type="date"
+              <DateInput
                 value={newHolidayDate}
                 onChange={(e) => setNewHolidayDate(e.target.value)}
                 aria-label="수동 공휴일 날짜"

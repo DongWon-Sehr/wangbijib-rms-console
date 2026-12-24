@@ -24,6 +24,7 @@ import {
 } from './slots';
 import { Spinner } from '../../components/ui/Spinner';
 import { exitMotion, rejectSave } from '../../components/ui/motion';
+import { DateInput } from '../../components/ui/DateInput';
 
 interface Props {
   me: AdminMe;
@@ -171,8 +172,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-            <input
-              type="date"
+            <DateInput
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
               aria-label="조회 날짜"
@@ -650,16 +650,14 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
           <>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-stone-700">날짜 범위</span>
-                <input
-                  type="date"
+                <DateInput
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
                   aria-label="시작 날짜"
                   className="rounded-lg border border-stone-200 px-2 py-1"
                 />
                 ~
-                <input
-                  type="date"
+                <DateInput
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
                   aria-label="종료 날짜"

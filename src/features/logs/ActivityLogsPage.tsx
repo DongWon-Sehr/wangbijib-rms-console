@@ -8,6 +8,7 @@ import { API_BASE_URL } from '../../config/env';
 import { addDaysYmd, getTodayKst, toKstDateTime } from '../../utils/kst';
 import { changeEntries, formatValue } from './changes';
 import { Spinner } from '../../components/ui/Spinner';
+import { DateInput } from '../../components/ui/DateInput';
 
 interface ActivityLogRow {
   id: string;
@@ -132,8 +133,7 @@ export function ActivityLogsPage() {
             className="h-9 w-28 rounded-lg border-stone-200 bg-white px-2.5"
           />
           <div className="flex h-9 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2">
-            <input
-              type="date"
+            <DateInput
               value={dateFrom}
               onChange={(e) => setFilter({ dateFrom: e.target.value, dateTo, period: '' })}
               aria-label="시작 날짜"
@@ -141,8 +141,7 @@ export function ActivityLogsPage() {
               className="h-8 bg-transparent outline-none"
             />
             ~
-            <input
-              type="date"
+            <DateInput
               value={dateTo}
               onChange={(e) => setFilter({ dateFrom, dateTo: e.target.value, period: '' })}
               aria-label="종료 날짜"
