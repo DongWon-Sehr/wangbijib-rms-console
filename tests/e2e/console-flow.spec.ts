@@ -360,3 +360,20 @@ test('/logs redirects to /activity-logs', async ({ page }) => {
   await expect(page).toHaveURL(/\/activity-logs$/);
   await expect(page.getByTestId('nav-logs')).toHaveAttribute('href', '/activity-logs');
 });
+
+test('login page shows the app logo and marks the last used sign-in method on this device', async ({ page, context }) => {
+  await mockConsoleApi(page);
+  await page.goto('/login');
+  await expect(page.getByTestId('login-logo')).toBeVisible();
+  await expect(page.getByTestId('login-last-used')).toHaveCount(0); // first visit: nothing to mark
+
+  await page.goto('/auth/google/callback?code=ok&state=valid-state');
+  await expect(page).toHaveURL(/\/reservations(\?[^/]*)?$/);
+
+  // Next visit on the same device (signed out): the Google button carries 최근 사용.
+  const again = await context.newPage();
+  await mockConsoleApi(again);
+  await again.goto('/login');
+  await expect(again.getByTestId('login-google-btn').getByTestId('login-last-used')).toHaveText('최근 사용');
+  await expect(again.getByTestId('login-kakao-btn').getByTestId('login-last-used')).toHaveCount(0);
+});

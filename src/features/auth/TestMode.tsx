@@ -31,12 +31,13 @@ export function TestModeBanner({ me }: { me: AdminMe }) {
   );
 }
 
-/** Super admin picks a role (and branches for VIEWER/MANAGER, which are branch-scoped) to view the console as. */
+/** A real ADMIN picks a role (and branches for VIEWER/MANAGER, which are branch-scoped) to view the console as; 슈퍼관리자 only for a real super admin. */
 export function TestModeDialog({ me, onClose }: { me: AdminMe; onClose: () => void }) {
   const branches = useBranches().data ?? [];
   const testMode = useTestMode();
   const [role, setRole] = useState<TestRole>(me.testRole ?? 'VIEWER');
   const [branchIds, setBranchIds] = useState<string[]>(me.testRole ? me.branchIds : []);
+  const roles = me.realIsSuperAdmin ? ROLES : ROLES.filter((r) => r !== 'SUPER_ADMIN');
   const scoped = role === 'VIEWER' || role === 'MANAGER';
   const toggle = (id: string) => setBranchIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
@@ -48,7 +49,7 @@ export function TestModeDialog({ me, onClose }: { me: AdminMe; onClose: () => vo
       </p>
       <fieldset className="space-y-1">
         <legend className="mb-1 font-semibold text-stone-700">권한</legend>
-        {ROLES.map((r) => (
+        {roles.map((r) => (
           <label key={r} className="flex items-center gap-2 text-stone-800">
             <input type="radio" name="test-role" value={r} checked={role === r} onChange={() => setRole(r)} data-testid={`test-role-${r}`} />
             {TEST_ROLE_LABEL[r]}

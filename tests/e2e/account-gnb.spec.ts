@@ -139,7 +139,7 @@ test('My menu: 내 정보, 계정 설정, 앱 설치, red 로그아웃; closes o
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('install-app-btn')).toBeFocused(); // not the installed app
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('test-mode-btn')).toBeFocused(); // super admin only
+  await expect(page.getByTestId('test-mode-btn')).toBeFocused(); // ADMIN only
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('logout-btn')).toBeFocused();
   await expect(page.getByTestId('logout-btn')).toHaveClass(/text-rose-700/);
@@ -163,13 +163,14 @@ test('My menu: 내 정보, 계정 설정, 앱 설치, red 로그아웃; closes o
   await expect(page.getByTestId('logout-confirm-dialog')).toBeVisible();
 });
 
-test('test mode: only a real super admin sees it; the banner shows on every page until 해제', async ({ page }) => {
+test('test mode: a real super admin can use it, 슈퍼관리자 included; the banner shows on every page until 해제', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, isSuperAdmin: true });
   await page.goto('/reservations');
   await expect(page.getByTestId('test-mode-banner')).toHaveCount(0);
   await page.getByTestId('my-menu-btn').click();
   await page.getByTestId('test-mode-btn').click();
   const dialog = page.getByTestId('test-mode-dialog');
+  await expect(dialog.getByTestId('test-role-SUPER_ADMIN')).toBeVisible();
   await dialog.getByTestId('test-role-MANAGER').check();
   await dialog.getByTestId('test-branch-myeongdong-central').check();
   const put = page.waitForRequest((r) => r.url().includes('/auth/test-mode') && r.method() === 'PUT');
@@ -193,12 +194,24 @@ test('test mode: only a real super admin sees it; the banner shows on every page
   await expect(page.getByTestId('my-info')).toContainText('슈퍼관리자 · 2개 지점');
 });
 
-test('test mode: hidden for a plain ADMIN', async ({ page }) => {
+test('test mode: a plain ADMIN can use it without the 슈퍼관리자 option; MANAGER and VIEWER never see it', async ({ page, context }) => {
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
   await page.getByTestId('my-menu-btn').click();
-  await expect(page.getByTestId('nav-account')).toBeVisible();
-  await expect(page.getByTestId('test-mode-btn')).toHaveCount(0);
+  await page.getByTestId('test-mode-btn').click();
+  const dialog = page.getByTestId('test-mode-dialog');
+  await expect(dialog.getByTestId('test-role-MANAGER')).toBeVisible();
+  await expect(dialog.getByTestId('test-role-SUPER_ADMIN')).toHaveCount(0); // no escalation; the API refuses it too
+
+  for (const role of ['MANAGER', 'VIEWER'] as const) {
+    const p = await context.newPage();
+    await mockConsoleApi(p, { authed: true, role, branchIds: [BRANCH_1] });
+    await p.goto('/reservations');
+    await p.getByTestId('my-menu-btn').click();
+    await expect(p.getByTestId('nav-account')).toBeVisible();
+    await expect(p.getByTestId('test-mode-btn')).toHaveCount(0);
+    await p.close();
+  }
 });
 
 test('mobile: tapping anywhere on the 시스템 설정 row toggles its submenu, even with the desktop rail collapsed', async ({ page, isMobile }) => {
