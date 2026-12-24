@@ -1,4 +1,5 @@
 import { Select } from '../../components/ui/Select';
+import { TemplateKindBadge } from '../../components/ui/TemplateKindBadge';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -319,13 +320,7 @@ export function MailTemplatesTab({ me, onResult, onDirtyChange }: Props) {
             const inactive = !allOptions.find((x) => x.value === o.value)?.isActive;
             return (
               <span className="flex min-w-0 items-center gap-1.5">
-                <span
-                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                    auto ? 'bg-sky-50 text-sky-700' : 'bg-stone-100 text-stone-600'
-                  }`}
-                >
-                  {auto ? '자동' : '수동'}
-                </span>
+                <TemplateKindBadge auto={auto} />
                 <span className={`truncate ${inactive ? 'text-stone-400' : ''}`}>{o.label}</span>
                 {inactive && <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">비활성</span>}
               </span>

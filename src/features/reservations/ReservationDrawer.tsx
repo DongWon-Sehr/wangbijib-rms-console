@@ -20,6 +20,7 @@ import {
 } from '../../api/queries';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { Select } from '../../components/ui/Select';
+import { RequiredMark } from '../../components/ui/RequiredMark';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
 import { toKstDateTime } from '../../utils/kst';
@@ -48,6 +49,7 @@ import {
 } from './DepositPanel';
 import { ConfirmStatusDialog, type StatusAction } from './ConfirmStatusDialog';
 import { DepositStatusDialog } from './DepositStatusDialog';
+import { isValidPax } from './createReservationForm';
 import { guestNameError, normalizeGuestName } from './guestName';
 import { SendTemplateDialog } from './SendTemplateDialog';
 import { SlotSelect } from './SlotSelect';
@@ -197,7 +199,8 @@ export function ReservationDrawer({
     correctEmailMut,
     sendTplMut,
   ].some((m) => m.isPending) || depositMutating;
-  const dirty =
+  // A changed reservation value; the overbooking tick and its reason alone are not a change to save.
+  const editChanged =
     editing &&
     !!d &&
     (reservedDate !== d.reservedDate ||
@@ -206,9 +209,8 @@ export function ReservationDrawer({
       guestName !== d.guestName ||
       guestPhone !== d.guestPhone ||
       internalNotes !== (d.internalNotes ?? '') ||
-      privateNotes !== (d.privateNotes ?? '') ||
-      allowOverbooking ||
-      editReason !== '');
+      privateNotes !== (d.privateNotes ?? ''));
+  const dirty = editChanged || (editing && (allowOverbooking || editReason !== ''));
 
   // Unsaved edit: in-app navigation (menu, back, links) and tab close/reload ask first (UnsavedChangesBlocker).
   const releaseGuard = useUnsavedChangesGuard(dirty);
@@ -263,6 +265,14 @@ export function ReservationDrawer({
   const nameChanged = !!d && guestName !== d.guestName;
   const nameError = nameChanged ? guestNameError(guestName) : null;
   const phoneInvalid = !!d && guestPhone !== d.guestPhone && !isValidE164(guestPhone);
+  // Required fields (날짜·시간·인원·고객명·전화번호): a cleared one keeps 저장 off, like the create form.
+  const editIncomplete =
+    !reservedDate ||
+    !slotTime ||
+    !isValidPax(String(pax)) ||
+    !normalizeGuestName(guestName) ||
+    !localPhone.trim() ||
+    (allowOverbooking && !editReason.trim());
   // Legacy names are kept as-is; the BRANCH channel counts as unset when its latest log was SKIPPED.
 
   async function handleSaveEdit(e: React.FormEvent) {
@@ -624,7 +634,14 @@ export function ReservationDrawer({
                       </button>
                       <button
                         type="submit"
-                        disabled={updateMut.isPending || editNeedsReauth || Boolean(nameError) || editDepositTooLate}
+                        disabled={
+                          updateMut.isPending ||
+                          !editChanged ||
+                          editIncomplete ||
+                          editNeedsReauth ||
+                          Boolean(nameError) ||
+                          editDepositTooLate
+                        }
                         data-testid="save-edit-btn"
                         className="rounded-lg bg-[#8B2635] px-4 py-2 font-semibold text-white disabled:opacity-50"
                       >
@@ -634,7 +651,7 @@ export function ReservationDrawer({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="space-y-1">
-                      <span className="font-semibold text-stone-700">방문 날짜</span>
+                      <span className="font-semibold text-stone-700">방문 날짜<RequiredMark /></span>
                       <input
                         type="date"
                         value={reservedDate}
@@ -644,7 +661,7 @@ export function ReservationDrawer({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-semibold text-stone-700">시간 (잔여)</span>
+                      <span className="font-semibold text-stone-700">시간 (잔여)<RequiredMark /></span>
                       <SlotSelect
                         branchId={d.branchId}
                         date={reservedDate}
@@ -655,7 +672,7 @@ export function ReservationDrawer({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-semibold text-stone-700">인원</span>
+                      <span className="font-semibold text-stone-700">인원<RequiredMark /></span>
                       <input
                         type="number"
                         min={1}
@@ -669,13 +686,15 @@ export function ReservationDrawer({
                     </label>
                     <div className="col-span-2 space-y-1">
                       <label htmlFor="edit-phone" className="block font-semibold text-stone-700">
-                        전화번호
+                        전화번호<RequiredMark />
                       </label>
                       <div className="flex gap-1.5">
                         <Select
                           value={phoneIso}
                           onChange={setPhoneIso}
                           options={COUNTRY_OPTIONS}
+                          searchable
+                          searchPlaceholder="국가명·국가번호 검색"
                           renderOption={(o) => `${FLAGS.get(o.value) ?? ''} ${o.label}`}
                           aria-label="국가 번호"
                           data-testid="edit-phone-country"
@@ -707,12 +726,12 @@ export function ReservationDrawer({
                   ) : (
                     editStartsDeposit && (
                       <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="edit-deposit-request-note">
-                        9인 이상으로 저장하면 예약금 결제 대기로 바뀌며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요.
+                        9인 이상으로 저장하면 예약금 결제 대기로 바뀌며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다. 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요.
                       </p>
                     )
                   )}
                   <label className="block space-y-1">
-                    <span className="font-semibold text-stone-700">고객명</span>
+                    <span className="font-semibold text-stone-700">고객명<RequiredMark /></span>
                     <input
                       type="text"
                       value={guestName}
@@ -987,7 +1006,9 @@ export function ReservationDrawer({
                       <>
                         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-testid="last-sent-summary">
                           <dt className="text-stone-500">최근 메일 발송</dt>
-                          <dd data-testid="last-email-sent-at">{d.lastEmailSentAt ? toKstDateTime(d.lastEmailSentAt) : '—'}</dd>
+                          <dd data-testid="last-email-sent-at" className={d.lastEmailSentAt ? '' : 'text-stone-400'}>
+                            {d.lastEmailSentAt ? toKstDateTime(d.lastEmailSentAt) : '발송 내역 없음'}
+                          </dd>
                         </dl>
                         <NotificationLogTimeline emailLogs={d.emailLogs} telegramLogs={[]} branches={branches} detail={false} />
                       </>
