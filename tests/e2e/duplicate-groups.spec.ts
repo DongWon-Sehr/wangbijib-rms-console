@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { BRANCH_1, mockConsoleApi, RES_1, RES_2 } from './mock-api';
+import { showListFilters } from './layout';
 
 const row = (id: string, reservationCode: string, guestEmail: string) => ({
   id,
@@ -53,6 +54,7 @@ test('duplicate filter opens legacy-style group cards; list view toggle keeps th
     });
   });
   await page.goto('/reservations?duplicatesOnly=true');
+  await showListFilters(page);
 
   const group = page.getByTestId('duplicate-group-0');
   await expect(group).toContainText('그룹 1 · 2건');

@@ -2,11 +2,13 @@ import {
   AlertCircle,
   ArrowRightLeft,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   Plus,
   Search,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -148,6 +150,8 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const markAllRead = useMarkAllReservationsRead();
   const [readAllConfirm, setReadAllConfirm] = useState(false);
+  // Mobile only: the search/filter block takes half the screen, so it starts folded (desktop always shows it).
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const permittedBranches = useMemo(
     () => (branchesQuery.data ?? []).filter((b) => can.canAccessBranch(b.id)),
@@ -226,6 +230,18 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
     setParams({ dateType: dt === 'created' ? 'created' : null, dateFrom: from, dateTo: to, sortBy: sb, sortOrder: so });
   }
 
+  // Filters differing from the entry state (신규 예약 preset, everything else off), shown on the folded mobile toggle.
+  const activeFilterCount = [
+    !isViewPresetActive('new'), // also true while the email-bounce chip overrides the dates
+    search.trim(),
+    status,
+    depositStatus,
+    branchParam,
+    unreadOnly,
+    duplicatesOnly,
+    transferRequested,
+  ].filter(Boolean).length;
+
   function handleCopyEmail(e: React.MouseEvent, id: string, email: string) {
     e.stopPropagation();
     void copyText(email).then((ok) => {
@@ -240,206 +256,229 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
       <h1>예약 목록</h1>
       {/* Legacy-inspired crisp filter toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-(--separator) bg-white p-3.5 shadow-2xs">
-        {/* Search */}
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="고객명, 이메일, 메모, 예약ID 검색..."
-            data-testid="search-input"
-            className="h-10 w-full rounded-full border border-transparent bg-(--fill-3) pr-3 pl-9 text-[13px] outline-none placeholder:text-stone-500 focus:bg-white"
-          />
-        </div>
-
-        {/* Combined Date Type + Date Range + Quick Presets */}
-        <div className="flex flex-wrap items-center gap-1 rounded-[20px] bg-(--fill-3) px-2 py-1">
-          <Select
-            value={dateType}
-            onChange={(v) => setParams({ dateType: v === 'created' ? 'created' : null })}
-            aria-label="날짜 기준"
-            data-testid="date-type-select"
-            options={[
-              { value: 'reserved', label: '방문일' },
-              { value: 'created', label: '예약요청일' },
-            ]}
-            className="h-8 w-[5.5rem] rounded-md border-transparent bg-transparent px-1 font-semibold"
-          />
-          <span className="h-4 w-px bg-stone-200" aria-hidden="true" />
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setParams({ dateFrom: e.target.value })}
-            disabled={issueOnly}
-            title={issueOnly ? '이메일 오류 필터는 날짜 범위를 무시합니다' : undefined}
-            aria-label="시작 날짜"
-            className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
-          />
-          <span className="text-xs text-stone-400">~</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setParams({ dateTo: e.target.value })}
-            disabled={issueOnly}
-            aria-label="종료 날짜"
-            className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
-          />
-          <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => applyDatePreset('today')}
-            aria-pressed={isPresetActive('today')}
-            className={presetClass('today')}
-          >
-            오늘
-          </button>
-          <button
-            type="button"
-            onClick={() => applyDatePreset('week')}
-            aria-pressed={isPresetActive('week')}
-            className={presetClass('week')}
-          >
-            7일
-          </button>
-          <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
-          {(Object.keys(viewPresets) as ViewPreset[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => applyViewPreset(key)}
-              aria-pressed={isViewPresetActive(key)}
-              aria-label={viewPresets[key].title}
-              title={viewPresets[key].title}
-              data-testid={`preset-${key}`}
-              className={`whitespace-nowrap ${presetButtonClass(isViewPresetActive(key))}`}
-            >
-              {viewPresets[key].label}
-            </button>
-          ))}
-        </div>
-
-        {/* Status */}
-        <MultiSelect
-          options={STATUS_FILTER_OPTIONS}
-          selected={selectionFromParam(status, STATUS_FILTER_OPTIONS, (p) => selectedOf(STATUS_FILTER_OPTIONS, p))}
-          onChange={(v) => setParams({ status: selectionToParam(v, STATUS_FILTER_OPTIONS.length) })}
-          label="예약 상태"
-          renderOption={(o) => <StatusBadge status={o.value} />}
-          testId="status-filter"
-          className="w-36"
-        />
-
-        {/* Deposit Status */}
-        <MultiSelect
-          options={DEPOSIT_OPTIONS}
-          selected={selectionFromParam(depositStatus, DEPOSIT_OPTIONS, (p) => selectedOf(DEPOSIT_OPTIONS, p))}
-          onChange={(v) => setParams({ depositStatus: selectionToParam(v, DEPOSIT_OPTIONS.length) })}
-          label="예약금 상태"
-          testId="deposit-filter"
-          className="w-40"
-        />
-
-        {/* Branch Multi-Select */}
-        <div className="w-full sm:w-44">
-          <BranchMultiSelect
-            branches={permittedBranches}
-            selectedIds={selectedBranchIds}
-            onChange={(next) => setParams({ branchIds: selectionToParam(next, permittedBranches.length) })}
-          />
-        </div>
-
-        {/* Duplicate suspect filter chip */}
         <button
           type="button"
-          onClick={() => setParams({ duplicatesOnly: !duplicatesOnly, dupView: null })}
-          data-testid="duplicates-only-btn"
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-            duplicatesOnly
-              ? 'border-transparent bg-purple-100 text-purple-900'
-              : 'border-transparent bg-(--fill-3) text-purple-700 hover:bg-(--fill-2)'
-          }`}
+          onClick={() => setFiltersOpen((o) => !o)}
+          aria-expanded={filtersOpen}
+          aria-controls="reservation-filters"
+          data-testid="filters-toggle"
+          className="inline-flex h-10 w-full items-center gap-2 rounded-xl bg-(--fill-3) px-3 text-[13px] font-semibold text-stone-700 sm:hidden"
         >
-          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-          중복 의심 ({meta?.duplicateCount ?? 0})
+          <SlidersHorizontal className="h-4 w-4 text-stone-500" aria-hidden="true" />
+          검색·필터
+          {activeFilterCount > 0 && (
+            <span className="rounded-full bg-(--select-bg) px-1.5 text-[11px] font-bold text-(--select-fg)" data-testid="filters-active-count">
+              {activeFilterCount}
+            </span>
+          )}
+          <ChevronDown
+            className={`ml-auto h-4 w-4 text-stone-400 transition-transform ${filtersOpen ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
         </button>
-        {duplicatesOnly && (
-          <div className="segmented h-10 shrink-0 text-xs font-semibold">
-            {(['groups', 'list'] as const).map((v) => (
+        {/* display:contents keeps the desktop flex-wrap row unchanged; on mobile the toggle hides it. */}
+        <div id="reservation-filters" className={`${filtersOpen ? 'contents' : 'hidden'} sm:contents`}>
+          {/* Search */}
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="고객명, 이메일, 메모, 예약ID 검색..."
+              data-testid="search-input"
+              className="h-10 w-full rounded-full border border-transparent bg-(--fill-3) pr-3 pl-9 text-[13px] outline-none placeholder:text-stone-500 focus:bg-white"
+            />
+          </div>
+
+          {/* Combined Date Type + Date Range + Quick Presets */}
+          <div className="flex flex-wrap items-center gap-1 rounded-[20px] bg-(--fill-3) px-2 py-1">
+            <Select
+              value={dateType}
+              onChange={(v) => setParams({ dateType: v === 'created' ? 'created' : null })}
+              aria-label="날짜 기준"
+              data-testid="date-type-select"
+              options={[
+                { value: 'reserved', label: '방문일' },
+                { value: 'created', label: '예약요청일' },
+              ]}
+              className="h-8 w-[5.5rem] rounded-md border-transparent bg-transparent px-1 font-semibold"
+            />
+            <span className="h-4 w-px bg-stone-200" aria-hidden="true" />
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setParams({ dateFrom: e.target.value })}
+              disabled={issueOnly}
+              title={issueOnly ? '이메일 오류 필터는 날짜 범위를 무시합니다' : undefined}
+              aria-label="시작 날짜"
+              className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
+            />
+            <span className="text-xs text-stone-400">~</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setParams({ dateTo: e.target.value })}
+              disabled={issueOnly}
+              aria-label="종료 날짜"
+              className="h-8 bg-transparent px-1 text-xs text-stone-800 outline-none"
+            />
+            <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => applyDatePreset('today')}
+              aria-pressed={isPresetActive('today')}
+              className={presetClass('today')}
+            >
+              오늘
+            </button>
+            <button
+              type="button"
+              onClick={() => applyDatePreset('week')}
+              aria-pressed={isPresetActive('week')}
+              className={presetClass('week')}
+            >
+              7일
+            </button>
+            <span className="mx-0.5 h-4 w-px bg-stone-200" aria-hidden="true" />
+            {(Object.keys(viewPresets) as ViewPreset[]).map((key) => (
               <button
-                key={v}
+                key={key}
                 type="button"
-                aria-pressed={(v === 'groups') === groupView}
-                data-testid={`dup-view-${v}`}
-                onClick={() => setParams({ dupView: v === 'list' ? 'list' : null })}
-                className="h-full px-3 text-stone-700"
+                onClick={() => applyViewPreset(key)}
+                aria-pressed={isViewPresetActive(key)}
+                aria-label={viewPresets[key].title}
+                title={viewPresets[key].title}
+                data-testid={`preset-${key}`}
+                className={`whitespace-nowrap ${presetButtonClass(isViewPresetActive(key))}`}
               >
-                {v === 'groups' ? '그룹 보기' : '목록 보기'}
+                {viewPresets[key].label}
               </button>
             ))}
           </div>
-        )}
 
-        {/* Bounced email filter chip */}
-        <button
-          type="button"
-          onClick={() => setParams({ emailBounceStatus: bouncedOnly ? null : 'BOUNCED', includePast: null })}
-          data-testid="bounced-only-btn"
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-            bouncedOnly
-              ? 'border-transparent bg-rose-100 text-rose-900'
-              : 'border-transparent bg-(--fill-3) text-rose-700 hover:bg-(--fill-2)'
-          }`}
-        >
-          <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          이메일 오류 ({bouncedCount})
-        </button>
-        {issueOnly && (
-          <label className="inline-flex h-10 shrink-0 items-center gap-1.5 text-xs font-semibold text-rose-800">
+          {/* Status */}
+          <MultiSelect
+            options={STATUS_FILTER_OPTIONS}
+            selected={selectionFromParam(status, STATUS_FILTER_OPTIONS, (p) => selectedOf(STATUS_FILTER_OPTIONS, p))}
+            onChange={(v) => setParams({ status: selectionToParam(v, STATUS_FILTER_OPTIONS.length) })}
+            label="예약 상태"
+            renderOption={(o) => <StatusBadge status={o.value} />}
+            testId="status-filter"
+            className="w-36"
+          />
+
+          {/* Deposit Status */}
+          <MultiSelect
+            options={DEPOSIT_OPTIONS}
+            selected={selectionFromParam(depositStatus, DEPOSIT_OPTIONS, (p) => selectedOf(DEPOSIT_OPTIONS, p))}
+            onChange={(v) => setParams({ depositStatus: selectionToParam(v, DEPOSIT_OPTIONS.length) })}
+            label="예약금 상태"
+            testId="deposit-filter"
+            className="w-40"
+          />
+
+          {/* Branch Multi-Select */}
+          <div className="w-full sm:w-44">
+            <BranchMultiSelect
+              branches={permittedBranches}
+              selectedIds={selectedBranchIds}
+              onChange={(next) => setParams({ branchIds: selectionToParam(next, permittedBranches.length) })}
+            />
+          </div>
+
+          {/* Duplicate suspect filter chip */}
+          <button
+            type="button"
+            onClick={() => setParams({ duplicatesOnly: !duplicatesOnly, dupView: null })}
+            data-testid="duplicates-only-btn"
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+              duplicatesOnly
+                ? 'border-transparent bg-purple-100 text-purple-900'
+                : 'border-transparent bg-(--fill-3) text-purple-700 hover:bg-(--fill-2)'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            중복 의심 ({meta?.duplicateCount ?? 0})
+          </button>
+          {duplicatesOnly && (
+            <div className="segmented h-10 shrink-0 text-xs font-semibold">
+              {(['groups', 'list'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={(v === 'groups') === groupView}
+                  data-testid={`dup-view-${v}`}
+                  onClick={() => setParams({ dupView: v === 'list' ? 'list' : null })}
+                  className="h-full px-3 text-stone-700"
+                >
+                  {v === 'groups' ? '그룹 보기' : '목록 보기'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Bounced email filter chip */}
+          <button
+            type="button"
+            onClick={() => setParams({ emailBounceStatus: bouncedOnly ? null : 'BOUNCED', includePast: null })}
+            data-testid="bounced-only-btn"
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+              bouncedOnly
+                ? 'border-transparent bg-rose-100 text-rose-900'
+                : 'border-transparent bg-(--fill-3) text-rose-700 hover:bg-(--fill-2)'
+            }`}
+          >
+            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            이메일 오류 ({bouncedCount})
+          </button>
+          {issueOnly && (
+            <label className="inline-flex h-10 shrink-0 items-center gap-1.5 text-xs font-semibold text-rose-800">
+              <input
+                type="checkbox"
+                checked={includePast}
+                onChange={(e) => setParams({ includePast: e.target.checked })}
+                data-testid="bounced-include-past"
+                className="h-3.5 w-3.5 accent-rose-700"
+              />
+              지난 건 포함
+            </label>
+          )}
+
+          {/* "변경 문의중" filter chip: confirmed reservations waiting on a 지점 변경 요청 answer */}
+          <button
+            type="button"
+            aria-pressed={transferRequested}
+            onClick={() => setParams({ transferRequested: !transferRequested })}
+            data-testid="transfer-requested-btn"
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+              transferRequested
+                ? 'border-transparent bg-(--select-bg) text-(--select-fg)'
+                : 'border-transparent bg-(--fill-3) text-stone-700 hover:bg-(--fill-2)'
+            }`}
+          >
+            <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            변경 문의중
+          </button>
+
+          {/* Unread filter chip */}
+          <label
+            className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+              unreadOnly
+                ? 'border-transparent bg-(--select-bg) text-(--select-fg)'
+                : 'border-transparent bg-(--fill-3) text-stone-700 hover:bg-(--fill-2)'
+            }`}
+          >
             <input
               type="checkbox"
-              checked={includePast}
-              onChange={(e) => setParams({ includePast: e.target.checked })}
-              data-testid="bounced-include-past"
-              className="h-3.5 w-3.5 accent-rose-700"
+              checked={unreadOnly}
+              onChange={(e) => setParams({ unreadOnly: e.target.checked })}
+              data-testid="unread-only-checkbox"
+              className="h-3.5 w-3.5 accent-(--select-fg)"
             />
-            지난 건 포함
+            안 읽음
           </label>
-        )}
-
-        {/* "변경 문의중" filter chip: confirmed reservations waiting on a 지점 변경 요청 answer */}
-        <button
-          type="button"
-          aria-pressed={transferRequested}
-          onClick={() => setParams({ transferRequested: !transferRequested })}
-          data-testid="transfer-requested-btn"
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-            transferRequested
-              ? 'border-transparent bg-(--select-bg) text-(--select-fg)'
-              : 'border-transparent bg-(--fill-3) text-stone-700 hover:bg-(--fill-2)'
-          }`}
-        >
-          <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          변경 문의중
-        </button>
-
-        {/* Unread filter chip */}
-        <label
-          className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-            unreadOnly
-              ? 'border-transparent bg-(--select-bg) text-(--select-fg)'
-              : 'border-transparent bg-(--fill-3) text-stone-700 hover:bg-(--fill-2)'
-          }`}
-        >
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            onChange={(e) => setParams({ unreadOnly: e.target.checked })}
-            data-testid="unread-only-checkbox"
-            className="h-3.5 w-3.5 accent-(--select-fg)"
-          />
-          안 읽음
-        </label>
+        </div>
 
         {/* Right actions: count + refresh + manual create */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">

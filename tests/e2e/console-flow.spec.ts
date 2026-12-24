@@ -1,4 +1,4 @@
-import { clickMy, clickNav } from './layout';
+import { clickMy, clickNav, showListFilters } from './layout';
 import { expect, test, type Page } from '@playwright/test';
 import { answerConfirm } from './confirm';
 import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1, RES_2 } from './mock-api';
@@ -101,6 +101,7 @@ test('Google callback leaves with a fresh page: styles a Google-page extension i
 test('list row pushes /reservations/:id, focus is trapped, ESC closes and keeps list filters', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
+  await showListFilters(page);
 
   await page.getByTestId('search-input').fill('Jane');
   await expect(page).toHaveURL(/\/reservations\?([^/]*&)?search=Jane$/);
