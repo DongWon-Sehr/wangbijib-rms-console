@@ -4,6 +4,7 @@ import { ApiError, formatApiError } from '../../api/client';
 import { completeOAuth } from '../../api/queries';
 import { consumeReturnTo } from './returnTo';
 import { Spinner } from '../../components/ui/Spinner';
+import { LAST_LOGIN_KEY } from './LoginPage';
 
 /**
  * Leaves the callback with a full page load, not an SPA navigate: the provider's redirect query
@@ -32,7 +33,10 @@ export function OAuthCallbackPage() {
 
     const redirectUri = `${window.location.origin}/auth/${provider}/callback`;
     void completeOAuth(provider, { code, redirectUri, state })
-      .then(() => leave(consumeReturnTo()))
+      .then(() => {
+        localStorage.setItem(LAST_LOGIN_KEY, provider);
+        leave(consumeReturnTo());
+      })
       .catch((err) => {
         if (err instanceof ApiError) {
           if (err.code === 'ACCOUNT_PENDING_APPROVAL') {
