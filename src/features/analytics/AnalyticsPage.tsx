@@ -42,6 +42,7 @@ import {
   type Preset,
 } from './analytics';
 import { Spinner } from '../../components/ui/Spinner';
+import { DateInput } from '../../components/ui/DateInput';
 
 const PRESETS: Array<{ id: Preset; label: string }> = [
   { id: '7d', label: '최근 7일' },
@@ -185,8 +186,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
               </button>
             ))}
           </div>
-          <input
-            type="date"
+          <DateInput
             aria-label="시작 날짜"
             data-testid="analytics-date-from"
             value={dateFrom}
@@ -194,8 +194,7 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
             className="h-9 rounded-lg border border-stone-200 px-2.5"
           />
           <span className="text-stone-400">~</span>
-          <input
-            type="date"
+          <DateInput
             aria-label="종료 날짜"
             data-testid="analytics-date-to"
             value={dateTo}

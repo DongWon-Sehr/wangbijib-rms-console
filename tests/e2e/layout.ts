@@ -70,5 +70,5 @@ export async function showListFilters(page: Page) {
   const toggle = page.getByTestId('filters-toggle');
   await expect(page.getByTestId('list-total')).toBeVisible();
   if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-  await expect(page.getByTestId('search-input')).toBeVisible();
+  await expect(page.getByTestId('status-filter-trigger')).toBeVisible();
 }

@@ -12,6 +12,7 @@ import { DEPOSIT_TOO_LATE_MESSAGE, depositRequestTooLate } from './deposit';
 import { guestNameError, normalizeGuestName } from './guestName';
 import { SlotSelect } from './SlotSelect';
 import { exitMotion } from '../../components/ui/motion';
+import { DateInput } from '../../components/ui/DateInput';
 
 const CUSTOM_DOMAIN = '__custom__';
 const DOMAIN_OPTIONS = [
@@ -163,8 +164,7 @@ export function CreateReservationModal({
           <div className="grid grid-cols-3 gap-2">
             <label className="space-y-1">
               <span className="font-semibold text-stone-700">날짜<RequiredMark /></span>
-              <input
-                type="date"
+              <DateInput
                 value={reservedDate}
                 onChange={(e) => setReservedDate(e.target.value)}
                 data-testid="create-date"
