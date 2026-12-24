@@ -38,7 +38,7 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
   await page.getByRole('button', { name: '닫기' }).click();
   await clickNav(page, 'nav-calendar');
   await expect(page).toHaveURL(/\/calendar$/);
-  await expect(page.getByTestId('cal-day-2026-12-24')).toBeVisible();
+  await expect(page.getByTestId('cal-view-month')).toBeVisible(); // default view differs by device (phones: day)
 
   // Logout asks first: cancel stays, confirm logs out
   await clickMy(page, 'logout-btn');
@@ -325,7 +325,7 @@ test('bell and activity feed items open the specific reservation', async ({ page
 
 test('calendar chip opens /reservations/:id over the calendar and closing returns to it', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
-  await page.goto('/calendar');
+  await page.goto('/calendar?view=month');
   await page.getByTestId('cal-day-2026-12-24').click();
   await page.getByTestId('cal-chip-WBJ-8K3P2M').click();
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}(\\?[^/]*)?$`));
