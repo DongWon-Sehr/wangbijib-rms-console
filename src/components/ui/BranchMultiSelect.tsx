@@ -1,5 +1,5 @@
 import { ChevronDown, Search, Store, X } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { menuMotion } from './motion';
 import { useDialogLayer } from './useDialogLayer';
 
@@ -63,9 +63,37 @@ export function MultiSelect({
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  // Panel is at least 15rem wide; anchor it to the trigger's right edge when it would overflow the viewport.
-  const [alignEnd, setAlignEnd] = useState(false);
+  // The panel is `position: fixed` from the trigger rect (like Select), so a modal's scroll box never clips it or grows a scrollbar.
+  const [panelStyle, setPanelStyle] = useState<CSSProperties>({});
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = containerRef.current!.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      // At least 15rem wide; anchored to the trigger's left edge, or its right edge when that would overflow.
+      const width = Math.min(Math.max(r.width, 240), vw - 16);
+      const left = r.left + width > vw - 8 ? r.right - width : r.left;
+      const below = vh - r.bottom - 14;
+      const h = panelRef.current?.offsetHeight ?? 0;
+      const up = below < h && r.top - 14 > below;
+      setPanelStyle({ left: Math.min(Math.max(8, left), vw - 8 - width), width, ...(up ? { bottom: vh - r.top + 6 } : { top: r.bottom + 6 }) });
+    };
+    place();
+    // Follow the trigger when the page/modal scrolls; ignore scrolls inside the panel's own list.
+    const onScroll = (e: Event) => {
+      if (!panelRef.current?.contains(e.target as Node)) place();
+    };
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -109,11 +137,7 @@ export function MultiSelect({
     <div ref={containerRef} className={`relative ${className}`}>
       <button
         type="button"
-        onClick={() => {
-          const rect = containerRef.current?.getBoundingClientRect();
-          if (rect) setAlignEnd(rect.left + Math.max(rect.width, 240) > window.innerWidth - 8);
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-testid={`${testId}-trigger`}
         className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 text-left text-xs font-medium text-stone-800 outline-none transition hover:border-stone-300 focus:border-stone-500"
@@ -144,8 +168,12 @@ export function MultiSelect({
       {open && (
         <div
           data-testid={`${testId}-panel`}
-          ref={menuMotion}
-          className={`motion-menu absolute z-40 mt-1.5 rounded-xl ${alignEnd ? 'right-0' : 'left-0'} min-w-[max(100%,15rem)] glass-popover p-2`}
+          ref={(el) => {
+            panelRef.current = el;
+            menuMotion(el);
+          }}
+          style={panelStyle}
+          className="motion-menu fixed z-40 rounded-xl glass-popover p-2"
         >
           {searchable && (
             <div className="relative mb-2">

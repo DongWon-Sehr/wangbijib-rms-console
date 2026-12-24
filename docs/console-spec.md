@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**문서버전:** Draft 0.132
-**최근작성일:** 2026.12.24 16:36:56
+**문서버전:** Draft 0.133
+**최근작성일:** 2026.12.24 16:58:27
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -717,7 +717,7 @@ wangbijib-rms-console/
 
 #### UI 컴포넌트 규칙 (현재 구현)
 
-- **네이티브 `<select>` 사용 금지.** 단일 선택은 공용 `Select`(`src/components/ui/Select.tsx`), 다중 지점 선택은 `BranchMultiSelect`를 쓴다. 호출부는 `options`(`{ value, label, disabled? }`)와 `onChange(value)`를 넘기고, 트리거 크기·테두리는 `className`으로 지정한다(기본 `h-10 w-full rounded-xl`).
+- **네이티브 `<select>` 사용 금지.** 단일 선택은 공용 `Select`(`src/components/ui/Select.tsx`), 다중 지점 선택은 `BranchMultiSelect`를 쓴다. 두 목록 모두 트리거 위치 기준 `position: fixed` 로 띄워 모달·드로어 스크롤 영역에 잘리거나 모달에 세로 스크롤을 만들지 않는다(`BranchMultiSelect` 는 v1.14.3, 가입 승인 창의 지점 목록이 모달보다 길어 스크롤이 생기던 문제 — 아래 공간이 모자라면 위로 펼침). 호출부는 `options`(`{ value, label, disabled? }`)와 `onChange(value)`를 넘기고, 트리거 크기·테두리는 `className`으로 지정한다(기본 `h-10 w-full rounded-xl`).
   - **접근성:** 버튼 트리거(`aria-haspopup="listbox"`, `aria-expanded`) + `role="listbox"`/`role="option"`(`aria-selected`, 비활성 옵션 `aria-disabled`), 감싼 `<label>`·`aria-label`로 이름 지정. 키보드 ↓/↑/Enter/Space로 열기, ↑↓·Home/End 이동(비활성 옵션 건너뜀), Enter/Space 선택, ESC 닫기 후 트리거로 포커스 복귀, Tab 닫기, 글자 입력 type-ahead.
   - **폼:** `placeholder`(값이 옵션에 없을 때 흐리게 표시), `disabled`(`<fieldset disabled>` 포함), `required`·`name`(숨은 입력으로 브라우저 필수 검증과 `FormData` 유지), 비제어 `defaultValue`. 네이티브 `change` 이벤트가 없으므로 Dirty 표시는 `onChange`에서 처리한다.
   - **팝업 위치:** 트리거 기준 `position: fixed`로 그려 모달·드로어의 `overflow`에 잘리지 않는다. 아래 공간이 부족하고 위가 더 넓으면 위로 펼치고, 좌우는 화면 안(8px 여백)으로 맞추며, 최대 높이 256px(공간이 더 작으면 그만큼)에서 내부 스크롤한다. 페이지·모달 스크롤과 화면 크기 변경 시 위치를 다시 계산한다. ESC는 `useDialogLayer` 스택 최상위로 동작해 드롭다운만 닫힌다.
