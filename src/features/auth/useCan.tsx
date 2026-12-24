@@ -36,9 +36,11 @@ const ADMIN_ONLY = new Set<CanAction>([
   'telegramChannel.manage',
   'user.manage',
   'activityLog.view',
+  // API 1.10.0: manual mail template writes are ADMIN-only (managers read and send).
+  'mailTemplate.create',
+  'mailTemplate.edit',
+  'mailTemplate.delete',
 ]);
-// MANAGER+ regardless of branch.
-const MANAGER_ANY_BRANCH = new Set<CanAction>(['mailTemplate.create', 'mailTemplate.edit', 'mailTemplate.delete']);
 
 export function canDo(me: AdminMe | undefined, action: CanAction, ctx: CanContext = {}): boolean {
   if (!me) return false;
@@ -47,7 +49,6 @@ export function canDo(me: AdminMe | undefined, action: CanAction, ctx: CanContex
   if (action === 'reservation.readMark') return ctx.branchId ? inBranch(ctx.branchId) : true;
   if (ADMIN_ONLY.has(action)) return isAdmin;
   if (me.role === 'VIEWER') return false;
-  if (MANAGER_ANY_BRANCH.has(action)) return true;
   if (action === 'reservation.create') return ctx.branchId ? inBranch(ctx.branchId) : true;
   if (action === 'reservation.transfer') {
     return (
