@@ -6,12 +6,16 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
-export type InstallPlatform = 'ios-safari' | 'ios-other' | 'android' | 'desktop';
+export type InstallPlatform = 'ios-safari' | 'ios-other' | 'in-app' | 'android' | 'desktop';
 
-/** iPadOS 13+ reports a Mac UA, so touch points tell it apart; every other iOS browser (Chrome, kakao in-app…) is `ios-other`. */
+/** In-app browsers (KakaoTalk, Naver, Instagram…) cannot install on iOS or Android: the user has to reopen the page in the phone's own browser. */
+export const IN_APP_UA = /KAKAOTALK|NAVER\(inapp|DaumApps|Line\/|Instagram|FBA[NV]/;
+
+/** iPadOS 13+ reports a Mac UA, so touch points tell it apart; every other iOS browser (Chrome, Edge…) is `ios-other`. */
 export function installPlatform(ua: string, maxTouchPoints: number): InstallPlatform {
+  if (IN_APP_UA.test(ua)) return 'in-app';
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1);
-  if (ios) return /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|KAKAOTALK|NAVER|DaumApps|Whale|Line\/|Instagram|FBA[NV]/.test(ua) ? 'ios-safari' : 'ios-other';
+  if (ios) return /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|NAVER|Whale/.test(ua) ? 'ios-safari' : 'ios-other';
   return /Android/.test(ua) ? 'android' : 'desktop';
 }
 

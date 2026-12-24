@@ -58,6 +58,19 @@ const pushNote = (
 export function InstallAppDialog({ platform, onClose }: { platform: InstallPlatform; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const url = `${window.location.origin}/`;
+  const copyRow = (
+    <div className="flex items-center gap-2">
+      <code className="min-w-0 flex-1 truncate rounded-lg border border-stone-200 px-2 py-1.5 text-stone-700">{url}</code>
+      <button
+        type="button"
+        data-testid="install-copy-url-btn"
+        onClick={() => void copyText(url).then(setCopied)}
+        className="shrink-0 rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030]"
+      >
+        {copied ? '복사됨' : '주소 복사'}
+      </button>
+    </div>
+  );
   return (
     <ModalFrame title="앱 설치" onClose={onClose} testId={`install-dialog-${platform}`}>
       {platform === 'ios-safari' && (
@@ -70,22 +83,20 @@ export function InstallAppDialog({ platform, onClose }: { platform: InstallPlatf
       {platform === 'ios-other' && (
         <>
           <p className="text-stone-600">
-            이 브라우저의 공유 메뉴에 <b>홈 화면에 추가</b>가 있으면 아래 순서대로 추가하세요(iOS 16.4 이상, Chrome·Edge 등). 없으면(카카오톡 등 앱
-            안 브라우저) 주소를 복사해 <b>Safari</b>에서 열고 추가하세요.
+            이 브라우저의 공유 메뉴에 <b>홈 화면에 추가</b>가 있으면 아래 순서대로 추가하세요(iOS 16.4 이상). 없으면 주소를 복사해 Safari에 붙여 넣어 연 뒤 다시{' '}
+            <b>앱 설치</b>를 누르세요.
           </p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-lg border border-stone-200 px-2 py-1.5 text-stone-700">{url}</code>
-            <button
-              type="button"
-              data-testid="install-copy-url-btn"
-              onClick={() => void copyText(url).then(setCopied)}
-              className="shrink-0 rounded-lg bg-[#8B2635] px-3 py-1.5 font-semibold text-white hover:bg-[#7a2030]"
-            >
-              {copied ? '복사됨' : '주소 복사'}
-            </button>
-          </div>
+          {copyRow}
           <Steps items={iosSteps} />
           {pushNote}
+        </>
+      )}
+      {platform === 'in-app' && (
+        <>
+          <p className="text-stone-600">
+            카카오톡 등 앱 안에서는 앱 설치가 되지 않습니다. Safari·삼성 인터넷·Chrome 등 브라우저로 다시 들어가 <b>앱 설치</b> 메뉴를 누르세요.
+          </p>
+          {copyRow}
         </>
       )}
       {platform === 'android' && (
