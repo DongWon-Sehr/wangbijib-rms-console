@@ -5,8 +5,8 @@
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 직원 공유용 역할별 권한 브리핑  
 **문서버전:** 1.0  
-**최근작성일:** 2026.12.24 16:37:29  
-**앱(UI) 버전:** 1.14.2  
+**최근작성일:** 2026.12.24 17:07:10  
+**앱(UI) 버전:** 1.14.3  
 **API 버전:** 1.11.1  
 **관련 문서:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](console-operations-policy.md) · [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md)
 
