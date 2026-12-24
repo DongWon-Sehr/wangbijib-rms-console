@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**문서버전:** Draft 0.129
-**최근작성일:** 2026.12.24 15:22:56
+**문서버전:** Draft 0.130
+**최근작성일:** 2026.12.24 15:47:32
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -44,6 +44,7 @@
 ### 2.1 Google · Kakao 간편가입 및 승인 로그인 흐름
 
 1. 비로그인 사용자는 `/login`으로 리다이렉트된다.
+   - 로그인 화면 맨 위에 앱 로고(`/brand/wangbijib-logo.png`, v1.14.0). 로그인에 성공하면 그 수단(`google`·`kakao`)을 이 기기 `localStorage`(`console-last-login`)에 남기고, 다음에 로그인 화면을 열면 그 버튼 오른쪽에 `최근 사용` 배지를 보여 준다.
 2. **`Google 계정으로 계속하기`** 또는 **`카카오 계정으로 계속하기`** 클릭 시 백엔드 `GET /api/v1/admin/auth/oauth/:provider/start`를 호출해 서버가 발급한 CSRF `state`와 인가 URL(`authorizeUrl`)로 OAuth 2.0 인증을 수행하고, 콜백에서 발급된 `code`·`state`를 `POST /api/v1/admin/auth/google` 또는 `POST /api/v1/admin/auth/kakao`로 전송한다. *(OAuth Client ID/Secret 및 Redirect URI 화이트리스트는 백엔드가 전담 관리하므로 프론트엔드에는 OAuth 시크릿이 필요하지 않다.)*
 3. 백엔드는 OAuth 토큰을 검증해 `admin_users`를 조회하며, 미등록 신규 사용자는 `approval_status = 'PENDING'`(승인 대기)으로 자동 가입 신청된다.
    - `APPROVED`: `admin_sessions` 생성 후 `HttpOnly; Secure; SameSite=Lax` 쿠키 발급 → `/reservations` 진입
@@ -99,7 +100,7 @@
 
 ### 3.1 전역 레이아웃 (`AppShell`, `LayoutHeader` 계승)
 
-- **테스트 모드 (v1.5.0, API 1.6.0):** 실제 슈퍼 관리자가 My 메뉴 `테스트 모드` 를 누르면 창(`test-mode-dialog`)에서 권한(`열람전용`·`지점관리자`·`관리자`·`슈퍼관리자`)을 고르고, `열람전용`·`지점관리자` 는 할당 지점(체크박스, 0개도 가능)을 고른 뒤 `적용`(테마색 버튼) → `PUT /admin/auth/test-mode`. 켜져 있으면 창에 `해제` 도 있다. 켜는 동안 서버가 이 로그인 세션을 그 권한으로 인가하므로(쓰기 `403` 등) 콘솔 메뉴·버튼도 `me` 의 테스트 값(`role`·`isSuperAdmin`·`branchIds`)으로 그대로 보인다. 모든 화면 헤더 아래에 `테스트 모드: ○○ 권한으로 보는 중`(`열람전용`·`지점관리자` 는 ` (N개 지점)`) 안내(`test-mode-banner`, 하늘색 — 테마색 아님)와 `해제` 버튼(`DELETE /admin/auth/test-mode`, 테마색). 켜기·끄기 뒤에는 캐시·SSE 를 새 권한으로 다시 받도록 페이지를 새로 고친다. 로그아웃하면 끝나고, 다른 기기·탭의 다른 로그인에는 영향이 없다. 기록(활동 로그)은 실제 계정으로 남는다.
+- **테스트 모드 (v1.5.0, API 1.6.0 / 일반 관리자 허용 v1.14.0, API 1.11.0):** 실제 `ADMIN`(`realRole === 'ADMIN'`, 슈퍼 관리자 여부 무관 — 열람전용·지점관리자에게는 메뉴가 없음)이 My 메뉴 `테스트 모드` 를 누르면 창(`test-mode-dialog`)에서 권한(`열람전용`·`지점관리자`·`관리자`, 실제 슈퍼 관리자만 `슈퍼관리자` 도 — 서버도 일반 관리자의 `SUPER_ADMIN` 선택을 거부)을 고르고, `열람전용`·`지점관리자` 는 할당 지점(체크박스, 0개도 가능)을 고른 뒤 `적용`(테마색 버튼) → `PUT /admin/auth/test-mode`. 켜져 있으면 창에 `해제` 도 있다. 켜는 동안 서버가 이 로그인 세션을 그 권한으로 인가하므로(쓰기 `403` 등) 콘솔 메뉴·버튼도 `me` 의 테스트 값(`role`·`isSuperAdmin`·`branchIds`)으로 그대로 보인다. 모든 화면 헤더 아래에 `테스트 모드: ○○ 권한으로 보는 중`(`열람전용`·`지점관리자` 는 ` (N개 지점)`) 안내(`test-mode-banner`, 하늘색 — 테마색 아님)와 `해제` 버튼(`DELETE /admin/auth/test-mode`, 테마색). 켜기·끄기 뒤에는 캐시·SSE 를 새 권한으로 다시 받도록 페이지를 새로 고친다. 로그아웃하면 끝나고, 다른 기기·탭의 다른 로그인에는 영향이 없다. 기록(활동 로그)은 실제 계정으로 남는다.
 - **지점 미할당 안내 (현재 구현):** `ADMIN`이 아닌 계정에 할당 지점이 하나도 없으면 헤더 아래에 `할당된 지점이 없습니다. 관리자에게 지점 권한을 요청하세요. 지점이 할당되기 전까지 예약·캘린더·통계가 비어 보입니다.` 안내(`no-branch-banner`)를 모든 화면에 표시한다. 목록·캘린더·통계가 비어 보이는 이유를 알려 데이터 유실로 오해하지 않게 한다.
 
 - **GNB — 상단 바 + 왼쪽 메뉴 (현재 구현, 2026.12.06 상단 헤더에서 사이드바로 이동, v1.2.0 Cloudflare 대시보드 방식으로 재배치):**
