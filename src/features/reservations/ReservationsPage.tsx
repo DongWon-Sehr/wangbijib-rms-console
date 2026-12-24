@@ -33,6 +33,7 @@ import {
 import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
+import { PendingPaxBadge } from '../../components/ui/PendingPaxBadge';
 import { addDaysYmd, getTodayKst, STATUS_LABELS, toKstDateTime } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { highlightProps, useRowHighlights } from '../notifications/rowHighlight';
@@ -616,8 +617,11 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
-                    <span className="inline-block rounded-lg border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
-                      {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
+                    <span className="inline-flex flex-col items-center gap-1">
+                      <span className="inline-block rounded-lg border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
+                        {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
+                      </span>
+                      <PendingPaxBadge pax={r.pax} pending={r.pendingPaxChange} />
                     </span>
                   </td>
                   <td className="max-w-[140px] truncate px-3 py-3.5 text-stone-600" title={r.notes ?? ''}>
@@ -676,6 +680,11 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                 </span>
               )}
             </div>
+            {r.pendingPaxChange && (
+              <div className="mt-1">
+                <PendingPaxBadge pax={r.pax} pending={r.pendingPaxChange} />
+              </div>
+            )}
             <div className="mt-1 text-xs text-stone-600">
               {r.branchNameKo} · {r.reservedDate} {r.slotTime}
             </div>

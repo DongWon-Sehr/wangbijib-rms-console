@@ -91,7 +91,7 @@ test('edit form: slot dropdown with remaining seats, full slot only with overboo
   expect(patchBody).toMatchObject({ slotTime: '17:00', guestName: 'Jane Smith', allowOverbooking: true, reason: '단골 요청' });
 });
 
-test('edit form: raising 8 or fewer guests to 9+ explains the automatic payment request mail', async ({ page }) => {
+test('edit form: raising 8 or fewer guests to 9+ explains the payment request (unpaid keeps the old party)', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T03:00:00.000Z'));
   await mockConsoleApi(page, { authed: true });
   await page.goto(`/reservations/${RES_1}`);
@@ -99,12 +99,35 @@ test('edit form: raising 8 or fewer guests to 9+ explains the automatic payment 
   const note = page.getByTestId('edit-deposit-request-note');
   await expect(note).toHaveCount(0);
   await page.getByTestId('edit-pax').fill('9');
-  await expect(note).toContainText('1시간 안에 결제하지 않으면 예약이 자동 취소됩니다');
+  await expect(note).toContainText('결제하지 않으면 지금 인원(4명) 그대로 유지됩니다(예약은 취소되지 않습니다)');
   await expect(note).toContainText('직원 연락 필요');
   await expect(page.getByTestId('edit-deposit-too-late')).toHaveCount(0);
   await expect(page.getByTestId('save-edit-btn')).toBeEnabled();
   await page.getByTestId('edit-pax').fill('8');
   await expect(note).toHaveCount(0);
+});
+
+test('raise to 9+ waits for payment: save notice, drawer box and list badge show the pending party', async ({ page, isMobile }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T03:00:00.000Z'));
+  const extra: Record<string, unknown> = {};
+  await mockConsoleApi(page, { authed: true, reservationExtra: extra });
+  await page.route(`**/api/v1/admin/reservations/${RES_1}`, (route) => {
+    // The API keeps the old party (4) and returns the pending change; reservationExtra is read on every response.
+    if (route.request().method() === 'PATCH') Object.assign(extra, { pax: 4, pendingPaxChange: { pax: 12, depositAmountUsd: 100, expiresAt: '2026-12-18T05:32:00.000Z' } });
+    return route.fallback();
+  });
+  await page.goto(`/reservations/${RES_1}`);
+  await expect(page.getByTestId('pending-pax-badge')).toHaveCount(0);
+  await page.getByTestId('open-edit-btn').click();
+  await page.getByTestId('edit-pax').fill('12');
+  await page.getByTestId('save-edit-btn').click();
+  await expect(page.getByTestId('drawer-notice')).toHaveText('저장했습니다. 고객이 14:32까지 예약금을 결제하면 12명으로 바뀝니다.');
+  await expect(drawer(page).getByTestId('pending-pax-badge')).toHaveText('인원 변경 결제 대기 4→12명 · 14:32까지');
+  await expect(page.getByTestId('pending-pax-box')).toContainText('고객이 $100.00 예약금을 결제하면 12명으로 바뀝니다. 14:32까지 결제하지 않으면 4명 그대로 유지됩니다.');
+
+  await page.goto('/reservations');
+  const row = page.getByTestId(isMobile ? 'res-card-WBJ-8K3P2M' : 'res-row-WBJ-8K3P2M');
+  await expect(row.getByTestId('pending-pax-badge')).toHaveText('인원 변경 결제 대기 4→12명 · 14:32까지');
 });
 
 // Mock visit 2026-12-24 18:00 KST (09:00Z); now is 1.5 hours before.
@@ -118,7 +141,7 @@ test('9+ within 2 hours of the visit: create and edit-to-9+ blocked with a reaso
   await page.getByTestId('open-edit-btn').click();
   const save = page.getByTestId('save-edit-btn');
   await page.getByTestId('edit-pax').fill('9');
-  await expect(page.getByTestId('edit-deposit-too-late')).toContainText('방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나 9인 이상으로 늘릴 수 없습니다.');
+  await expect(page.getByTestId('edit-deposit-too-late')).toContainText('방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나, 예약금이 더 필요한 인원');
   await expect(page.getByTestId('edit-deposit-request-note')).toHaveCount(0);
   await expect(save).toBeDisabled();
   await page.getByTestId('edit-pax').fill('8');
