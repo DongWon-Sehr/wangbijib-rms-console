@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**문서버전:** Draft 0.102
-**최근작성일:** 2026.12.24 16:15:28
+**문서버전:** Draft 0.103
+**최근작성일:** 2026.12.24 18:25:57
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -157,6 +157,7 @@
 - [x] 캘린더 개선(v1.11.0, 2026.12.24 오너 요청) — 주간 = 일간과 같은 시간대 표(가로 7일, 월~일), 휴대폰 기본 일간, 월간 앞뒤 달 날짜, 공휴일 빨강, 기간 배지 옆 팀 수(월간은 그달만), `이번 달`/`이번 주`/`오늘`. 회귀: `tests/e2e/list-calendar.spec.ts`
 - [x] 슬롯 관리 공통 지점 드롭다운·켜기/끄기 설정 알약 스위치(v1.11.0) — 한 곳 = 표, 여러 곳 = 피벗, 파란 스위치(템플릿 활성·신규 오픈 배지·공휴일 활성·전 지점 지도·푸시 알림). 회귀: `tests/e2e/settings-logs.spec.ts`
 - [x] 지점 신규 등록·지점 정보 편집, 공휴일 이름 수정(2026.12.15, v0.11.0) — `지점 · 영업시간 관리` 탭 `[지점 추가]`(`ADMIN`, `POST /admin/branches`: 슬러그·지점명 4개 언어·주소·구글맵 링크·노출 상태(기본 `HIDDEN`)·노출 순서·최대 인원(공휴일 일요일 영업시간 체크박스는 v0.24.0 에서 삭제), `409 SLUG_ALREADY_EXISTS` 안내), 인라인 폼에 지점명·소개·프로모션 4개 언어, 주소, 구글맵 링크, 노출 순서, 신규 오픈 배지, 고객 변경·취소 마감(분) 추가, 슬러그는 읽기 전용 표시(api `PATCH` 가 `slug` 를 받지 않음). 공휴일 `MANUAL` 행 `[이름 수정]`(`Enter` 저장·`Esc` 취소, `PATCH /admin/holidays/:date` `{ name }`). 원 설계의 목록 테이블·등록/수정 `Dialog` 는 드롭다운 + 인라인 폼으로 대체(v0.26.0 에서 목록 → 상세, 노출 순서는 목록 `[순서 편집]` 으로 바뀜. v0.26.0 지점 폼은 지점명 한국어·영어만, 노출 순서·소개·마감 칸 없음 — 마감은 전 지점 공통 예약 정책). e2e `settings-logs.spec.ts`, unit `settings-utils.test.ts` (4.4절 탭 2·5)
+- [x] `인원 변경 결제 대기` 표시(v1.15.0, 2026.12.24 사장님 결정, API `pendingPaxChange` 필요) — 직원이 예약금 구간을 올리는 증원(8→9+, 가승인 11→21 등)은 결제 후 반영·미결제면 이전 인원 유지: 목록·모바일 카드·상세 배지 `인원 변경 결제 대기 8→12명 · HH:mm까지`, 상세 박스(금액·유지 안내), 저장 안내 `저장했습니다. 고객이 HH:mm까지 예약금을 결제하면 N명으로 바뀝니다.`, 수정 폼 안내 문구 변경(자동 취소 → 이전 인원 유지), 2시간 제한도 구간 상승 전체에 적용(`depositUsdForPax`). 회귀: `tests/e2e/drawer-gaps.spec.ts`, `tests/unit/deposit.test.ts`
 - [x] `변경 문의중` 표시(v1.8.0, 2026.12.23 — 대기 상태 대신, API `transferRequestedAt` 필요) — 목록·모바일 카드·캘린더 칩·상세 배지(툴팁 발송 시각, 필드 없으면 숨김), 목록 필터 칩(`transferRequested=true`), 상세 박스 `[해제]`(확인 후 `DELETE /admin/reservations/:id/transfer-request`). 회귀: `tests/e2e/transfer-request.spec.ts`
 - [x] 커스텀 슬롯 설정 창 정리(v1.8.0, 사장님 메모) — 프리셋과 `체크한 시간대에 적용` 을 격자 위 한 박스(`① 시간대` → `② 정원`)로, 시간 단위 선택을 `11시` 버튼 + 한 줄 안내로(동작 같음, testid 유지). 회귀: `tests/e2e/settings-logs.spec.ts`
 - [x] `예약 정책 (전 지점 공통)` 카드 `MANAGER`·`VIEWER` 읽기 전용 표시(v1.8.0, 2026.12.23 오너 결정) — 잠긴 칸, `[저장]` 없음, `(읽기 전용 — ADMIN 만 수정)`, 결제사 목록 미호출. 회귀: `tests/e2e/settings-logs.spec.ts`
