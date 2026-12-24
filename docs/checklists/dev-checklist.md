@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**문서버전:** Draft 0.101
-**최근작성일:** 2026.12.24 14:02:33
+**문서버전:** Draft 0.102
+**최근작성일:** 2026.12.24 16:15:28
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -196,7 +196,8 @@
 - [x] 공통 상태 화면 `StatusPage`(예약 사이트와 동일 디자인): 404 페이지(셸 안, 기존 무조건 리다이렉트 대체), 세션 확인 5xx 시 오류 화면(로그인 튕김 방지), e2e `error-page` 3건
 - [x] 푸시 알림 앱 이름 짧게(v1.6.3, 오너 요청 2026.12.19 "from.. 앱 네임이 공간을 차지"): `apple-mobile-web-app-title` = `왕비집 예약관리 콘솔`(v1.6.4, iOS 알림 `from …` 줄, manifest `name`·`short_name` 도 같게) → v1.7.0 사장님 결정으로 되돌림(메타 삭제, manifest `왕비집 관리자 콘솔`·`왕비집 RMS`, iOS 는 `<title>`), 푸시 글은 API 1.6.2 텔레그램 형식, e2e `push-sw` 여러 줄 본문 (콘솔 스펙 5절 웹 푸시)
 - [x] My 메뉴 `앱 설치`(v1.7.0, 오너 요청 2026.12.19 "매장 직원한테 메뉴 스크린캡쳐 해가면서 설명하기 번거로운데"): Chromium `beforeinstallprompt` 를 `main.tsx` 에서 잡아 메뉴에서 `prompt()`, iOS(설치 API 없음)·iOS 다른 브라우저(`주소 복사`)·설치 창 없는 안드로이드·PC 는 안내 창(`ModalFrame`), 홈 화면 앱이면 숨김. 유닛 `install-platform`, e2e `install-app`·`account-gnb` (4절 콘솔 스펙 3.1 My 메뉴)
-- [ ] 실기기 확인(사용자): Android Chrome `앱 설치` → 설치 창, iPhone Safari·카카오톡 안 브라우저에서 안내 창 문구가 실제 화면과 맞는지
+- [x] 앱 안 브라우저 설치 안내(v1.14.1, 오너 요청 2026.12.24): 카카오톡 등 앱 안 브라우저는 아이폰·안드로이드 모두 `install-dialog-in-app`(Safari·삼성 인터넷·Chrome 등으로 다시 들어가 앱 설치 한 줄 + `주소 복사`). 유닛 `install-platform`, e2e `install-app`
+- [ ] 실기기 확인(사용자): Android Chrome `앱 설치` → 설치 창, iPhone Safari·카카오톡 안 브라우저에서 안내 창 문구가 실제 화면과 맞는지, 안드로이드 카카오톡에서 새 안내 창이 뜨는지
 - [x] 홈 화면 앱 새 빌드 자동 적용(v1.6.2, 오너 보고 2026.12.19 "모바일에서 알림 개별 삭제 시 슬라이드 안 됨" — 배포 13분 뒤 확인, 설치 앱이 옛 빌드 실행): 앱 복귀 시 `index.html` 번들이 바뀌었으면 새로고침(편집 중이면 안 함), 유닛 `new-build`, e2e `notification-dismiss` 휴대폰 터치 탭 → 행이 왼쪽으로 이동·투명해짐 확인 (4절 콘솔 스펙 공통 오류 화면)
 - [x] 공통 오류 화면 `ErrorPage`(라우터 `errorElement`, 원문·모듈명 비노출) + 배포 후 청크 로드 실패 시 1회 자동 새로고침(`vite:preloadError`, 10초 루프 방지), e2e `error-page` — dev 통계 진입 `Failed to fetch dynamically imported module` 대응
 - [x] 통계 정리(2026.12.06, console #43 배포): 예약율 KPI·선·열 제거(슬롯 정원 변동), 시간대별은 유효 예약 팀 수, 국가별 상위 5개국 도넛·막대·범례 색상 통일(많은 순, `기타` 마지막)·표 상위 5개국 + `더보기`, 천 단위 쉼표(`formatUsd` 포함), e2e
