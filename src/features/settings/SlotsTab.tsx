@@ -672,22 +672,19 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
               <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-2.5" data-testid="slot-select-toolbar">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="w-16 shrink-0 font-semibold text-stone-700">① 시간대</span>
-                  <div className="inline-flex overflow-hidden rounded-lg border border-stone-300 bg-white" role="group" aria-label="시간대 빠른 선택">
-                    <button type="button" onClick={() => applyPreset('lunch')} className="px-2 py-1 font-semibold hover:bg-stone-100">
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="시간대 빠른 선택">
+                    {/* One-shot presets (not a persistent choice), so plain bordered capsules like 초기화, not a segmented control. */}
+                    <button type="button" onClick={() => applyPreset('lunch')} className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-semibold">
                       점심 (17:00 이전)
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => applyPreset('afternoon')}
-                      className="border-l border-stone-300 px-2 py-1 font-semibold hover:bg-stone-100"
-                    >
+                    <button type="button" onClick={() => applyPreset('afternoon')} className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-semibold">
                       오후 (17:00 이후)
                     </button>
                     <button
                       type="button"
                       onClick={() => applyPreset('all')}
                       data-testid="preset-all"
-                      className="border-l border-stone-300 px-2 py-1 font-semibold hover:bg-stone-100"
+                      className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-semibold"
                     >
                       종일
                     </button>
