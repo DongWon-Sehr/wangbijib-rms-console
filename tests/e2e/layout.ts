@@ -64,3 +64,11 @@ export async function clickSubNav(page: Page, parentId: string, childId: string)
   if ((await page.getByTestId(parentId).getAttribute('aria-expanded')) !== 'true') await page.getByTestId(parentId).click();
   await page.getByTestId(childId).click();
 }
+
+/** Unfold the reservation list's search/filter block (folded on mobile only; desktop has no toggle). */
+export async function showListFilters(page: Page) {
+  const toggle = page.getByTestId('filters-toggle');
+  await expect(page.getByTestId('list-total')).toBeVisible();
+  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  await expect(page.getByTestId('search-input')).toBeVisible();
+}

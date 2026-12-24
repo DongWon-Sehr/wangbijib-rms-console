@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BRANCH_1, BRANCH_2, mockConsoleApi } from './mock-api';
 import { chooseOption } from './select';
+import { showListFilters } from './layout';
 
 // 2026-12-20 12:00 KST
 const NOW = new Date('2026-12-20T03:00:00.000Z');
@@ -18,6 +19,7 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   await mockConsoleApi(page, { authed: true });
   const reqs = listRequests(page);
   await page.goto('/reservations?status=NO_SHOW&pageSize=100&sortBy=reservedAt&sortOrder=asc&page=3&depositStatus=CAPTURE_DECLINED');
+  await showListFilters(page);
   await expect.poll(() => reqs.length).toBeGreaterThan(0);
   const first = reqs.at(-1)!.searchParams;
   expect(Object.fromEntries(first)).toMatchObject({
@@ -57,6 +59,7 @@ test('list filters live in the URL: deep link, change resets page, reload keeps 
   await expect.poll(() => reqs.at(-1)!.searchParams.get('pageSize')).toBe('200');
 
   await page.reload();
+  await showListFilters(page);
   await expect(page.getByTestId('status-filter-trigger')).toContainText('예약 상태 (1/4)');
   // Partial selection shows only 전체 선택; clearing the last box leaves (0/3), no list request, empty table.
   await page.getByTestId('status-filter-trigger').click();
@@ -88,6 +91,7 @@ test('방문완료: VISITED badge in list and drawer; filter sends VISITED; dang
   await mockConsoleApi(page, { authed: true, reservationExtra: { displayStatus: 'VISITED' } });
   const reqs = listRequests(page);
   await page.goto('/reservations');
+  await showListFilters(page);
   const row = page.locator('[data-testid="res-row-WBJ-8K3P2M"]:visible, [data-testid="res-card-WBJ-8K3P2M"]:visible').first();
   await expect(row.locator('[data-status="VISITED"]')).toHaveText('방문완료');
 
@@ -125,6 +129,7 @@ test('bounced chip: count from /admin/emails/bounced, ignores date range, "지�
   const reqs = listRequests(page);
   await page.clock.setFixedTime(NOW);
   await page.goto('/reservations?dateFrom=2026-11-01&dateTo=2026-11-30');
+  await showListFilters(page);
   const chip = page.getByTestId('bounced-only-btn');
   await expect(chip).toHaveText('이메일 오류 (2)');
   await chip.click();
@@ -147,6 +152,7 @@ test('list has no Telegram column, badge or failure chip', async ({ page }) => {
     reservationExtra: { telegramStatus: 'FAILED', telegramLastSentAt: '2026-12-05T00:00:00.000Z' },
   });
   await page.goto('/reservations');
+  await showListFilters(page);
   await expect(page.getByTestId('search-input')).toBeVisible();
   await expect(page.getByTestId('telegram-failed-btn')).toHaveCount(0);
   await expect(page.locator('[data-testid="tg-badge"]')).toHaveCount(0);
@@ -354,6 +360,7 @@ test('entering the list defaults to request date yesterday~today; 오늘/7일 hi
   await mockConsoleApi(page, { authed: true });
   const reqs = listRequests(page);
   await page.goto('/reservations');
+  await showListFilters(page);
   await expect(page).toHaveURL(/dateType=created&dateFrom=2026-12-19&dateTo=2026-12-20/);
   await expect.poll(() => reqs.at(-1)?.searchParams.get('dateFrom')).toBe('2026-12-19');
   const today = page.getByRole('button', { name: '오늘', exact: true });
@@ -379,6 +386,7 @@ test('신규 예약 / 오늘 방문 / 내일 방문 presets set date basis, KST 
   await mockConsoleApi(page, { authed: true });
   const reqs = listRequests(page);
   await page.goto('/reservations');
+  await showListFilters(page);
   const fresh = page.getByRole('button', { name: '어제·오늘 들어온 예약' });
   const visit = page.getByRole('button', { name: '오늘 방문 예정 예약' });
   const tomorrow = page.getByRole('button', { name: '내일 방문 예정 예약' });
@@ -405,4 +413,38 @@ test('신규 예약 / 오늘 방문 / 내일 방문 presets set date basis, KST 
   await expect.poll(() => reqs.at(-1)?.searchParams.get('sortBy')).toBe('createdAt');
   await expect(fresh).toHaveAttribute('aria-pressed', 'true');
   await expect(visit).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('mobile folds search and filters behind a toggle with an active-filter count; desktop shows them, no toggle', async ({ page, isMobile }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  const toggle = page.getByTestId('filters-toggle');
+  const search = page.getByTestId('search-input');
+  // The toolbar row (count, page size, 수동 예약) stays visible either way.
+  await expect(page.getByTestId('list-total')).toBeVisible();
+  await expect(page.getByTestId('open-create-btn')).toBeVisible();
+  if (!isMobile) {
+    await expect(search).toBeVisible();
+    await expect(page.getByTestId('status-filter-trigger')).toBeVisible();
+    await expect(toggle).toBeHidden();
+    return;
+  }
+
+  // Entry defaults (신규 예약, nothing else) count as no active filter.
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAttribute('aria-controls', 'reservation-filters');
+  await expect(search).toBeHidden();
+  await expect(page.getByTestId('filters-active-count')).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(search).toBeVisible();
+  await search.fill('Jane');
+  await expect(page).toHaveURL(/search=Jane/);
+  await page.getByTestId('preset-visitToday').click();
+  await expect(page.getByTestId('preset-visitToday')).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(search).toBeHidden();
+  await expect(page.getByTestId('filters-active-count')).toHaveText('2');
 });
