@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**문서버전:** Draft 0.130
-**최근작성일:** 2026.12.24 15:47:32
+**문서버전:** Draft 0.131
+**최근작성일:** 2026.12.24 16:15:28
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -109,7 +109,8 @@
   - **앱 설치 (v1.7.0, 2026.12.19 사장님 요청 — 매장 직원에게 화면 캡처로 설치 방법을 설명하지 않도록):** My 메뉴 `앱 설치`(`install-app-btn`, 다운로드 아이콘). 홈 화면 앱(`display-mode: standalone` 또는 iOS `navigator.standalone`)으로 열었거나 이 탭에서 설치를 마치면(`appinstalled`·설치 창 `accepted`) 숨긴다. `src/features/install/`.
     - **Chrome·Edge·삼성 인터넷(안드로이드·PC):** `main.tsx` 가 시작하자마자 `beforeinstallprompt` 를 잡아 두고(`preventDefault`, 메뉴가 열리기 전에 와도 놓치지 않음) `앱 설치` 를 누르면 그 이벤트의 `prompt()` 로 브라우저 설치 창을 띄운다. 이벤트는 한 번만 쓸 수 있어 누른 뒤 버리고, 거절하면 브라우저가 나중에 다시 보낼 때까지 아래 안내 창을 연다.
     - **iOS·iPadOS:** 설치 API 가 없다(`beforeinstallprompt` 미지원 — MDN 호환표 Safari·Safari iOS·WebView iOS `No`; 홈 화면 추가는 사용자가 공유 메뉴에서만, WebKit 블로그 "Web Push for Web Apps on iOS and iPadOS"). 그래서 안내 창(`install-dialog-ios-safari`)에 순서를 보여 준다: 주소창 왼쪽 끝 버튼(페이지 메뉴 — 사장님 아이폰 화면과 같은 모양의 인라인 SVG: 위 퍼즐 조각 + 아래 줄 두 개) → `공유`(iOS 26 Safari 하단 주소창은 공유가 이 메뉴 안에 있음, 2026.12.24 사장님 아이폰 확인. 주소창 옆에 `공유`·`더 보기` 가 보이면 거기서 눌러도 됨) → 목록에서 `홈 화면에 추가`(없으면 `작업 편집`) → `웹 앱으로 열기` 켜짐·이름 확인 → `추가`(이름은 적지 않음 — 아래 웹 푸시 앱 이름 참고)(Apple 지원 문서 문구, 아이콘은 lucide 인라인 SVG — 외부 이미지·Apple 화면 캡처 없음). 아래 회색 안내(iOS·Android 안내 창 공통, 2026.12.24 문구): `푸시 알림을 받으려면 설치한 앱으로 들어가 My → 푸시 알림을 켜세요.` iPad 는 Mac UA 라 터치 포인트로 구분한다.
-    - **iOS 다른 브라우저(Chrome `CriOS`·Firefox `FxiOS`·Edge `EdgiOS`·카카오톡 등 앱 안 브라우저):** iOS 16.4 부터 다른 브라우저도 공유 메뉴에 `홈 화면에 추가` 를 넣을 수 있지만(WebKit 블로그, 브라우저 앱이 지원해야 함) 앱 안 브라우저는 없다 → 창(`install-dialog-ios-other`)에 "있으면 같은 순서, 없으면 Safari 에서" 와 `주소 복사`(테마색) 버튼, 같은 순서·푸시 안내.
+    - **앱 안 브라우저(v1.14.1, 아이폰·안드로이드 공통 — UA 에 `KAKAOTALK`·`NAVER(inapp`·`DaumApps`·`Line/`·`Instagram`·`FBAN`/`FBAV`):** 어느 OS 에서도 설치할 수 없다 → 창(`install-dialog-in-app`)에 "카카오톡 등 앱 안에서는 앱 설치가 되지 않습니다. Safari·삼성 인터넷·Chrome 등 브라우저로 다시 들어가 앱 설치 메뉴를 누르세요." 한 줄과 `주소 복사`(테마색)만 — 홈 화면 추가 순서는 보여 주지 않는다. 앱 메뉴의 "기본 브라우저로 열기" 안내나 `kakaotalk://web/openExternal` 버튼은 쓰지 않는다(오너 결정 2026.12.24 — 앱·기기마다 메뉴가 달라 더 헷갈림).
+    - **iOS 다른 브라우저(Chrome `CriOS`·Firefox `FxiOS`·Edge `EdgiOS`):** iOS 16.4 부터 다른 브라우저도 공유 메뉴에 `홈 화면에 추가` 를 넣을 수 있다(WebKit 블로그, 브라우저 앱이 지원해야 함) → 창(`install-dialog-ios-other`)에 "있으면 아래 순서대로, 없으면 주소를 복사해 Safari 에서 연 뒤 다시 앱 설치" 와 `주소 복사`(테마색), 같은 순서·푸시 안내.
     - **안드로이드에서 설치 창이 안 올 때(이미 설치·조건 미달·삼성 인터넷 등):** 창(`install-dialog-android`): Chrome 오른쪽 위 메뉴 `⋮` → `홈 화면에 추가`(또는 `앱 설치`) → `페이지를 앱으로 설치` 선택 → `설치`(바로가기 만들기는 브라우저 탭으로 열리니 고르지 않음), 삼성 인터넷은 `≡` → `페이지 추가` → `홈 화면`, 이미 설치했다면 앱 아이콘으로 열라는 안내. PC 는 `install-dialog-desktop`(Chrome·Edge 설치 아이콘·`⋮` → `전송, 저장, 공유` → `페이지를 앱으로 설치`, Mac Safari `파일` → `Dock에 추가`).
     - **테스트:** 유닛 `install-platform`(UA 판별), e2e `install-app.spec.ts`(홈 화면 앱이면 숨김·가짜 `beforeinstallprompt` → `prompt()` 호출 후 숨김·iPhone Safari/Chrome·Android 안내 창), `account-gnb` My 메뉴 순서.
   - **왼쪽 메뉴 (`md`(768px) 이상, v1.2.0):** 창 가장자리에서 10px 떨어져 위아래로 떠 있는 둥근 유리 사이드바(2026.12.23, macOS 26 — 이전 상단 바 아래 고정). 순서: `예약 목록`, `캘린더`, `통계`, `로그`[`ADMIN`] — 로그 아이콘은 `ScrollText`, `시스템 설정`(로그 바로 아래, 하위 메뉴) — 맨 아래 접기·펼치기 토글(펼침·접힘·호버 펼침 어느 상태에서도 같은 자리 — 왼쪽 정렬, 레일 아이콘과 같은 왼쪽 여백·같은 높이라 연달아 눌러도 마우스를 옮길 필요가 없다, 2026.12.18 사장님 결정. 아이콘만 « / » 로 바뀐다). 알림·계정 설정·사용자 정보·로그아웃은 상단 바로 옮겼다. **펼침(고정)** 은 폭 240px 로 본문을 민다. **접힘** 은 64px 아이콘 레일이며, 레일에 마우스를 올리거나(약 150ms 지연, 깜빡임 방지) 키보드 포커스가 들어오면 본문을 밀지 않고 위에 겹쳐 240px 로 잠시 펼쳐지고(그림자, 상단 바보다 위에 떠서 로고·제목을 덮는다 — v1.11.1, 이전에는 상단 바 아래로 들어가 로고가 메뉴를 가렸다). 상단 바 유리 배경은 창 왼쪽 끝까지 깔리고 사이드바가 그 위에 뜬다(macOS 26 — 이전에는 로고 왼쪽에서 배경이 세로로 끊겼다). 층 순서: 상단 바 `z-40` < 사이드바 `z-45` < 모달 `z-50`, 마우스가 나가거나 포커스가 빠지면 다시 접힌다. 토글로 펼치면 펼침 상태를 유지한다(`localStorage` `console-gnb-collapsed`, 새로고침 후에도 유지). 하위 메뉴는 펼침·호버 펼침 상태에서 보인다.

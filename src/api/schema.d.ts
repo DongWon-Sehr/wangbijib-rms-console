@@ -1123,7 +1123,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Super admin: view the console as another role (this session only) */
+        /** Admin: view the console as another role (this session only; SUPER_ADMIN for super admins) */
         put: {
             parameters: {
                 query?: never;
@@ -1172,7 +1172,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Super admin: turn test mode off (back to the real role) */
+        /** Admin: turn test mode off (back to the real role) */
         delete: {
             parameters: {
                 query?: never;
