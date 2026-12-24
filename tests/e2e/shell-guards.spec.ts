@@ -190,8 +190,8 @@ test('activity feed: change-type badge, actor and KST time per item', async ({ p
   const panel = page.getByTestId('activity-panel');
   await expect(panel.getByTestId('activity-change-badge')).toHaveText(['신규', '변경', '취소']);
   await expect(panel.getByTestId('activity-time')).toHaveText(['10:05', '01:30', '12/05 08:00']);
-  await expect(panel).toContainText('고객 · 왕비집 명동중앙점');
-  await expect(panel).toContainText('관리자 · 왕비집 명동중앙점');
-  await expect(panel).toContainText('시스템 · 왕비집 명동중앙점');
+  await expect(panel).toContainText('고객 · 중앙점');
+  await expect(panel).toContainText('관리자 · 중앙점');
+  await expect(panel).toContainText('시스템 · 중앙점');
   await page.screenshot({ path: test.info().outputPath('activity-feed.png') });
 });

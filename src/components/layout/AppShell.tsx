@@ -51,6 +51,7 @@ import { formatKstFeedTime } from '../../utils/kst';
 import { ModalFrame } from '../ui/ModalFrame';
 import { useDialogLayer } from '../ui/useDialogLayer';
 import { Spinner } from '../ui/Spinner';
+import { shortBranchName } from '../../utils/branchName';
 
 const SSE_LABEL: Record<SseStatus, { text: string; dot: string }> = {
   connecting: { text: '실시간 연결 중', dot: 'bg-amber-400' },
@@ -647,7 +648,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                           </div>
                           <div className="mt-1 flex items-center justify-between gap-2 text-xs text-stone-500">
                             <span className="truncate">
-                              {[ACTOR_LABEL[item.actorType] ?? item.actorType, item.branchNameKo].filter(Boolean).join(' · ')}
+                              {[ACTOR_LABEL[item.actorType] ?? item.actorType, item.branchNameKo && shortBranchName(item.branchNameKo)].filter(Boolean).join(' · ')}
                             </span>
                             <time dateTime={item.occurredAt} data-testid="activity-time" className="shrink-0 tabular-nums">
                               {formatKstFeedTime(item.occurredAt)}
@@ -701,7 +702,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       itemsQuery.data.map((item) => {
                         const badge = ISSUE_BADGE[item.category] ?? { text: '알림', cls: 'border-stone-200 bg-stone-50 text-stone-700' };
                         const [title, detail] = issueLines(item.category, item.summary);
-                        const sub = [detail, item.branchNameKo?.replace(/^왕비집\s*/, '')].filter(Boolean).join(' · ');
+                        const sub = [detail, item.branchNameKo && shortBranchName(item.branchNameKo)].filter(Boolean).join(' · ');
                         return (
                           <div key={item.id} {...rowProps(item.id)}>
                           <div className="relative">
