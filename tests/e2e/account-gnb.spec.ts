@@ -95,6 +95,9 @@ test('top bar + left GNB: alerts and My up top, 시스템 설정 right after 로
   await expect.poll(async () => (await gnb.boundingBox())!.width).toBe(240);
   expect(await mainX()).toBe(xRail);
   expect(await toggleXY()).toEqual(t0); // hover-expanded too
+  // The hover-opened rail sits above the top bar, so the logo never shows through or covers the menu.
+  const z = (id: string) => page.getByTestId(id).evaluate((el) => Number(getComputedStyle(el).zIndex));
+  expect(await z('gnb')).toBeGreaterThan(await z('topbar'));
   await page.mouse.move(700, 600);
   await expect(gnb).toHaveAttribute('data-expanded', 'false');
   // Keyboard focus inside the rail opens it too.
