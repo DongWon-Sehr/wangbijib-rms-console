@@ -3,6 +3,7 @@ import { ApiError, formatApiError, isNetworkError } from '../../src/api/client';
 import { createIdempotencyKeys } from '../../src/api/idempotency';
 import {
   captureAmountUsd,
+  depositUsdForPax,
   depositLabel,
   PAYMENT_STATUS_LABELS,
   providerName,
@@ -146,5 +147,11 @@ describe('depositLabel (staff-visible deposit states)', () => {
     expect(providerName('stripe')).toBe('Stripe');
     expect(providerName(null)).toBeNull();
     expect(providerName(undefined)).toBeNull();
+  });
+});
+
+describe('depositUsdForPax', () => {
+  it('matches the server tiers: 9–19 $100, then +$100 per 10 guests', () => {
+    expect([8, 9, 19, 20, 21, 29, 30].map(depositUsdForPax)).toEqual([0, 100, 100, 200, 200, 200, 300]);
   });
 });

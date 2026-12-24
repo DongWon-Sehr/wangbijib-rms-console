@@ -119,6 +119,7 @@ export async function mockConsoleApi(
     privateNotes: '',
     transferredFrom: null,
     transferredTo: null,
+    pendingPaxChange: null,
     payments: [],
     depositJobs: [],
     lastEmailSentAt: null,

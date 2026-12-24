@@ -554,6 +554,12 @@ export interface paths {
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
                                 depositRetryDeadline: string | null;
+                                staffPaxRequest: {
+                                    pax: number;
+                                    newDepositAmountUsd: number;
+                                    /** Format: date-time */
+                                    expiresAt: string;
+                                } | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
@@ -668,6 +674,12 @@ export interface paths {
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
                                 depositRetryDeadline: string | null;
+                                staffPaxRequest: {
+                                    pax: number;
+                                    newDepositAmountUsd: number;
+                                    /** Format: date-time */
+                                    expiresAt: string;
+                                } | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
                                     /** Format: uuid */
@@ -1344,6 +1356,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1435,6 +1452,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1581,6 +1603,11 @@ export interface paths {
                                     telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                     telegramLastSentAt: string | null;
                                     transferRequestedAt: string | null;
+                                    pendingPaxChange: {
+                                        pax: number;
+                                        depositAmountUsd: number;
+                                        expiresAt: string;
+                                    } | null;
                                     version: number;
                                     notes: string | null;
                                     promoText: string | null;
@@ -1662,6 +1689,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -1833,6 +1865,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2075,6 +2112,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2230,6 +2272,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -2374,6 +2421,11 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                pendingPaxChange: {
+                                    pax: number;
+                                    depositAmountUsd: number;
+                                    expiresAt: string;
+                                } | null;
                                 version: number;
                                 notes: string | null;
                                 promoText: string | null;
@@ -4485,7 +4537,7 @@ export interface paths {
                         subject: string;
                         bodyHtml: string;
                         /** @enum {string} */
-                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED";
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED";
                     };
                 };
             };
@@ -4653,7 +4705,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED";
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED";
                 };
                 cookie?: never;
             };

@@ -121,7 +121,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   useLayoutEffect(() => {
     if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], spring('smooth'));
   }, [section]);
-  const wide = pathname === '/settings/mail';
+  // Reservation list: wide table (requested-at column fits without a horizontal scroll on wide screens).
+  const wide = pathname === '/settings/mail' || /^\/reservations(\/|$)/.test(pathname);
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
   const reservationLink = (id: string | null) => ({
     pathname: id ? `/reservations/${id}` : '/reservations',
