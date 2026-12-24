@@ -49,7 +49,14 @@ export function depositRequestTooLate(reservedDate: string, slotTime: string, no
   return new Date(`${reservedDate}T${slotTime}:00+09:00`).getTime() - now.getTime() < 2 * 3_600_000;
 }
 
-export const DEPOSIT_TOO_LATE_MESSAGE = '방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나 9인 이상으로 늘릴 수 없습니다.';
+export const DEPOSIT_TOO_LATE_MESSAGE =
+  '방문 2시간 전부터는 9인 이상 예약(예약금 결제 필요)을 추가하거나, 예약금이 더 필요한 인원(8명 이하 → 9명 이상, 19명 이하 → 20명 이상 등)으로 늘릴 수 없습니다.';
+
+/** Deposit (USD) for a party size, same tiers as the server's calcDepositUsd: 9–19 $100, then +$100 per 10 guests. */
+export function depositUsdForPax(pax: number): number {
+  if (pax < 9) return 0;
+  return pax <= 19 ? 100 : 100 + Math.ceil((pax - 19) / 10) * 100;
+}
 
 /** `D-12`, `D-day`, `D+1` relative to today (KST) for an ISO timestamp. */
 export function dDayLabel(iso: string, now = new Date()): string {
@@ -77,7 +84,7 @@ export const DEPOSIT_LABELS: Record<string, string> = {
 export const DEPOSIT_HELP: Record<string, string> = {
   CARD_SAVED: '아직 카드에 잡힌 금액이 없습니다. 방문 3일 전에 자동으로 가승인됩니다.',
   AUTH_FAILED: '저장된 카드로 가승인하지 못했습니다. 고객에게 다시 결제해 달라는 메일을 보냈습니다. 방문 3일 전 23:59까지 재결제가 없으면 예약이 자동 취소됩니다.',
-  DEPOSIT_PENDING: '예약금이 아직 결제되지 않았습니다(직원이 만든 9인 이상 예약 또는 이전 홈페이지에서 가져온 예약). 고객에게 예약금 결제 요청 메일을 보냈고, 결제 기한까지 결제가 없으면 자동 취소됩니다. 직원이 만든 예약의 기한은 생성(또는 9인 이상으로 수정) 후 1시간입니다. 이메일이 없어 메일을 보내지 못했으면 고객에게 결제 링크를 직접 전달해 주세요.',
+  DEPOSIT_PENDING: '예약금이 아직 결제되지 않았습니다(직원이 만든 9인 이상 예약 또는 이전 홈페이지에서 가져온 예약). 고객에게 예약금 결제 요청 메일을 보냈고, 결제 기한까지 결제가 없으면 자동 취소됩니다. 직원이 만든 예약의 기한은 생성 후 1시간입니다. 이메일이 없어 메일을 보내지 못했으면 고객에게 결제 링크를 직접 전달해 주세요.',
 };
 
 const PROVIDER_NAMES: Record<string, string> = { paypal: 'PayPal', stripe: 'Stripe', legacy_squarespace: 'Squarespace' };

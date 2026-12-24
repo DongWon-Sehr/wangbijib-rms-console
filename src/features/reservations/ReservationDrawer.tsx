@@ -23,6 +23,7 @@ import { Select } from '../../components/ui/Select';
 import { RequiredMark } from '../../components/ui/RequiredMark';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TransferRequestBadge } from '../../components/ui/TransferRequestBadge';
+import { PendingPaxBadge, pendingPaxDue } from '../../components/ui/PendingPaxBadge';
 import { toKstDateTime } from '../../utils/kst';
 import { COUNTRY_DIAL_CODES, countryName, DEFAULT_COUNTRY_ISO, dialCodeOf, isValidE164, splitE164, toE164 } from '../../utils/phone';
 
@@ -32,6 +33,8 @@ import { useCan } from '../auth/useCan';
 import {
   DEPOSIT_TOO_LATE_MESSAGE,
   depositRequestTooLate,
+  depositUsdForPax,
+  formatUsd,
   isNoShowWindowOpen,
   requiresReauthorization,
   type DepositAction,
@@ -247,8 +250,11 @@ export function ReservationDrawer({
   const transferNeedsReauth =
     !!d && depositHeld && transferDate !== d.reservedDate && requiresReauthorization(transferDate, d.depositExpiresAt);
   const noShowOpen = d ? isNoShowWindowOpen(d.reservedDate, d.slotTime) : false;
-  // Raising 8 or fewer to 9+ starts the deposit request (owner decision 2026.12.18).
-  const editStartsDeposit = !!d && pax >= 9 && d.pax <= 8;
+  // Raising into a higher deposit tier (8 → 9+, or past a held deposit) asks the guest to pay before the new party applies.
+  const editStartsDeposit =
+    !!d &&
+    (d.depositStatus === 'NA' || d.depositStatus === 'AUTHORIZED') &&
+    depositUsdForPax(pax) > (d.depositStatus === 'NA' ? 0 : d.depositAmountUsd);
   const editDepositTooLate = editStartsDeposit && depositRequestTooLate(reservedDate, slotTime);
   const hasStatusActions =
     !!d &&
@@ -285,7 +291,7 @@ export function ReservationDrawer({
     }
     setError(null);
     try {
-      await updateMut.mutateAsync({
+      const saved = await updateMut.mutateAsync({
         id: d.id,
         body: {
           version: editVersion ?? d.version,
@@ -301,6 +307,9 @@ export function ReservationDrawer({
         },
       });
       setEditing(false);
+      // A raise into a higher deposit tier waits for the guest's payment: the old party stays until then.
+      if (saved.pendingPaxChange)
+        setNotice(`저장했습니다. 고객이 ${pendingPaxDue(saved.pendingPaxChange)}까지 예약금을 결제하면 ${saved.pendingPaxChange.pax}명으로 바뀝니다.`);
     } catch (err) {
       fail(err);
     }
@@ -479,6 +488,7 @@ export function ReservationDrawer({
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={d.displayStatus ?? d.status} testId="drawer-status-badge" className="px-2.5 text-xs" />
                 <TransferRequestBadge requestedAt={d.transferRequestedAt} className="px-2.5 text-xs" />
+                <PendingPaxBadge pax={d.pax} pending={d.pendingPaxChange} className="px-2.5 text-xs" />
                 <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                   {d.branchNameKo}
                 </span>
@@ -486,6 +496,16 @@ export function ReservationDrawer({
                   생성 {toKstDateTime(d.createdAt).slice(0, 16)}
                 </span>
               </div>
+
+              {d.pendingPaxChange && (
+                <div
+                  data-testid="pending-pax-box"
+                  className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+                >
+                  <b className="font-semibold">인원 변경 결제 대기</b> · 고객이 {formatUsd(d.pendingPaxChange.depositAmountUsd)} 예약금을 결제하면{' '}
+                  {d.pendingPaxChange.pax}명으로 바뀝니다. {pendingPaxDue(d.pendingPaxChange)}까지 결제하지 않으면 {d.pax}명 그대로 유지됩니다.
+                </div>
+              )}
 
               {d.transferRequestedAt && (
                 <div
@@ -726,7 +746,7 @@ export function ReservationDrawer({
                   ) : (
                     editStartsDeposit && (
                       <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="edit-deposit-request-note">
-                        9인 이상으로 저장하면 예약금 결제 대기로 바뀌며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다. 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요.
+                        {pax}명은 예약금 {formatUsd(depositUsdForPax(pax))}이 필요해 저장해도 인원은 바로 바뀌지 않습니다. 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하면 {pax}명으로 바뀌며, 결제하지 않으면 지금 인원({d?.pax}명) 그대로 유지됩니다(예약은 취소되지 않습니다). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 예약 관리 링크를 직접 전달해 주세요.
                       </p>
                     )
                   )}

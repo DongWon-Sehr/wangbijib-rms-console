@@ -447,3 +447,16 @@ test('mobile keeps search and the 신규·오늘·내일 presets out, folds the 
   await expect(status).toBeHidden();
   await expect(search).toBeVisible();
 });
+
+test('desktop list is wide on a wide screen: the 예약요청일 column fits without a horizontal scroll', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop table only');
+  await page.setViewportSize({ width: 1680, height: 900 });
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  const box = page.locator('div.overflow-x-auto:has(table)').first();
+  await expect(box.locator('th', { hasText: '예약요청일' })).toBeVisible();
+  // The live table needs about 1265px; the old 1280px body left 1230px for it (horizontal scroll).
+  const { scroll, client } = await box.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(client).toBeGreaterThan(1300);
+  expect(scroll).toBeLessThanOrEqual(client);
+});
