@@ -270,11 +270,17 @@ for (const size of [...PORTRAIT, { width: 345, height: 780 }]) {
     for (const id of ['read-all-btn', 'list-total', 'open-create-btn']) {
       const el = page.getByTestId(id);
       await expect(el).toBeVisible();
-      // One line = every text fragment shares the same top (a wrapped label has two).
+      // Lines of text only (the + icon sits at its own height): a wrapped label has tops more than 4px apart.
       const lines = await el.evaluate((e) => {
-        const r = document.createRange();
-        r.selectNodeContents(e);
-        return new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size;
+        const tops: number[] = [];
+        const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          const r = document.createRange();
+          r.selectNodeContents(n);
+          for (const c of r.getClientRects()) if (c.width > 0) tops.push(c.top);
+        }
+        tops.sort((x, y) => x - y);
+        return tops.filter((t, i) => i === 0 || t - tops[i - 1]! > 4).length;
       });
       expect(lines, id).toBe(1);
       await expectInViewport(page, el);
