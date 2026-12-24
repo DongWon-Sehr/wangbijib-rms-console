@@ -898,7 +898,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
         onMouseLeave={() => setHover(false)}
         onFocus={() => setHover(true, 0)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false, 0)}
-        className={`glass-panel fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto rounded-r-[28px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] duration-(--motion-base) ease-(--ease-out) max-md:bg-(--glass-fill-thick) md:visible md:top-2.5 md:bottom-2.5 md:left-2.5 md:z-30 md:max-w-none md:translate-x-0 md:rounded-[22px] md:px-2.5 md:pt-4 md:pb-3 md:transition-[width] ${
+        className={`glass-panel fixed inset-y-0 left-0 z-50 flex w-[80vw] max-w-xs flex-col gap-3 overflow-y-auto rounded-r-[28px] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] duration-(--motion-base) ease-(--ease-out) max-md:bg-(--glass-fill-thick) md:visible md:top-2.5 md:bottom-2.5 md:left-2.5 md:z-[45] md:max-w-none md:translate-x-0 md:rounded-[22px] md:px-2.5 md:pt-4 md:pb-3 md:transition-[width] ${
           // Visible at once on open (so focus can move in), hidden only after the slide-out.
           drawerOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[translate,visibility]'
         } ${rail ? 'md:w-16 md:px-2' : 'md:w-60'}`}

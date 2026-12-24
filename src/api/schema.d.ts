@@ -4425,7 +4425,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a manual mail template (MANAGER+) */
+        /** Create a manual mail template (ADMIN) */
         post: {
             parameters: {
                 query?: never;
@@ -4515,7 +4515,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a manual mail template (MANAGER+) */
+        /** Delete a manual mail template (ADMIN) */
         delete: {
             parameters: {
                 query?: never;
@@ -4538,7 +4538,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update a manual mail template (MANAGER+) */
+        /** Update a manual mail template (ADMIN) */
         patch: {
             parameters: {
                 query?: never;

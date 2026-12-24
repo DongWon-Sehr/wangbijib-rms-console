@@ -253,6 +253,13 @@ main h2 {
     mask-image: linear-gradient(to bottom, #000 60%, transparent);
     pointer-events: none;
   }
+  /* The bar's material runs to the window's left edge, under the floating sidebar (z-45: above the bar, below modals), so it
+     never stops in a hard line beside the logo (macOS 26: toolbar and content extend beneath the sidebar). */
+  @media (min-width: 768px) {
+    .glass-bar::before {
+      left: -100vw;
+    }
+  }
   /* Modal scrims: dimming + a light blur so the sheet reads as lifted (≈: UIKit dims only; the blur stands in for the
      depth cue of the system's zoomed-back presenting view). */
   .motion-backdrop {
