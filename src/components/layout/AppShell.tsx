@@ -211,7 +211,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
       label: '통계',
       icon: BarChart3,
       testId: 'nav-analytics',
-      items: STATS_TABS.map((t) => ({ to: `/stats/${t.id}`, label: t.label, testId: `stats-tab-${t.id}` })),
+      // VIEWER sees only 예약 목록·캘린더: no 통계 (API 403 too).
+      items: me.role === 'VIEWER' ? [] : STATS_TABS.map((t) => ({ to: `/stats/${t.id}`, label: t.label, testId: `stats-tab-${t.id}` })),
     },
     {
       id: 'settings',
@@ -607,7 +608,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       전체 읽음
                     </button>,
                   )}
-                  <div className="min-h-0 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
+                  {/* min-h-16 = the empty-state line's height (py-6 + 16px text), so a cleared list never shrinks below it. */}
+                  <div className="min-h-16 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {!activityQuery.data?.items.length ? (
                       <p className="motion-fade py-6 text-center text-stone-400">최근 예약 변동이 없습니다.</p>
                     ) : (
@@ -690,7 +692,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                   className="motion-menu glass-popover fixed z-50 flex flex-col rounded-[22px] p-3"
                 >
                   {panelHeader('시스템 알림', 'items', !!itemsQuery.data?.length, bellBadge > 0 ? `${bellBadge}건` : undefined)}
-                  <div className="min-h-0 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
+                  <div className="min-h-16 overflow-y-auto overscroll-contain text-xs sm:max-h-72">
                     {itemsQuery.isLoading ? (
                       <Spinner className="py-6" />
                     ) : !itemsQuery.data?.length ? (
@@ -804,16 +806,32 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
                       </button>
                     )}
                     {push.available && (
+                      // A settings switch, not an action label: the row always reads 푸시 알림 and the switch shows this
+                      // device's current state (HIG Toggles, same look as `.switch`) — 켜기/끄기 labels read as the opposite of the state.
                       <button
                         type="button"
-                        role="menuitem"
+                        role="menuitemcheckbox"
+                        aria-checked={push.on}
                         data-testid="push-toggle-btn"
                         disabled={push.busy}
                         onClick={() => void push.toggle()}
-                        className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-black hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none max-sm:min-h-11 max-sm:text-[15px]"
+                        className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-black hover:bg-(--fill-4) focus:bg-(--fill-4) focus:outline-none disabled:opacity-60 max-sm:min-h-11 max-sm:text-[15px]"
                       >
-                        {push.on ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <BellRing className="h-4 w-4" aria-hidden="true" />}
-                        {push.on ? '푸시 알림 끄기' : '푸시 알림 켜기'}
+                        {push.on ? <BellRing className="h-4 w-4" aria-hidden="true" /> : <BellOff className="h-4 w-4 text-stone-400" aria-hidden="true" />}
+                        <span className="flex-1">
+                          푸시 알림
+                          <span className="block text-[11px] font-normal text-stone-500" data-testid="push-state">
+                            {push.busy ? '바꾸는 중…' : push.on ? '이 기기에서 받는 중' : '꺼짐'}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-(--motion-fast) ${push.on ? 'bg-(--switch-on)' : 'bg-stone-300'}`}
+                        >
+                          <span
+                            className={`absolute top-[2px] left-[2px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform duration-(--motion-fast) ease-(--ease-out) ${push.on ? 'translate-x-4' : ''}`}
+                          />
+                        </span>
                       </button>
                     )}
                     {me.realIsSuperAdmin && (
@@ -911,14 +929,14 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             {label('캘린더')}
           </NavLink>
-          {navGroup(groups[0])}
+          {groups[0].items.length > 0 && navGroup(groups[0])}
           {me.role === 'ADMIN' && (
             <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs" title="로그">
               <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
               {label('로그')}
             </NavLink>
           )}
-          {navGroup(groups[1])}
+          {groups[1].items.length > 0 && navGroup(groups[1])}
         </nav>
 
         {/* Left-aligned at the same x in every state (rail px-2 + pl-1 = expanded px-3), so the cursor never moves between clicks. */}

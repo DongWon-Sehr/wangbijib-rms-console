@@ -171,7 +171,7 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
       },
     });
   });
-  await page.goto('/calendar');
+  await page.goto('/calendar?view=month');
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('예약금 1');
   await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('점유');
   await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('임시 지정');
@@ -184,7 +184,8 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
 
   await page.goto('/calendar?view=day&date=2026-12-24');
   const grid = page.getByTestId('cal-day-grid');
-  await expect(grid.getByRole('columnheader')).toHaveText(['1팀 · 4명', '명동중앙점', '종로점']);
+  await expect(grid.getByRole('columnheader')).toHaveText(['', '명동중앙점', '종로점']);
+  await expect(page.getByTestId('cal-day-total')).toHaveText('1팀'); // beside the date badge, not in the grid corner
   // No booked/capacity counts in the day view; the date carries its weekday.
   await expect(page.getByTestId(`day-cell-${BRANCH_1}-18:00`)).toHaveText('');
   await expect(grid).not.toContainText('2팀');
@@ -208,11 +209,33 @@ test('calendar: 지점 전체 선택 해제 shows nothing and sends no request',
     const u = new URL(r.url());
     if (u.pathname.endsWith('/admin/calendar')) reqs.push(u);
   });
+  // Week effective slots: one per branch per day; 12-25 is outside hours at 15:00 for every branch.
+  await page.route('**/api/v1/admin/slots/effective**', (route) => {
+    const u = new URL(route.request().url());
+    expect(u.searchParams.get('dateFrom')).toBe('2026-12-21'); // weeks run 월~일
+    expect(u.searchParams.get('dateTo')).toBe('2026-12-27');
+    return route.fulfill({
+      json: {
+        data: (u.searchParams.get('branchIds') ?? '').split(',').flatMap((id) =>
+          ['2026-12-24', '2026-12-25'].map((date) => ({
+            branchId: id,
+            date,
+            slots: [{ slotTime: '15:00', effectiveCapacity: date === '2026-12-25' ? 0 : 2, bookedTeams: 0, source: date === '2026-12-25' ? 'OPERATING_HOURS' : 'DEFAULT', reason: null }],
+          })),
+        ),
+      },
+    });
+  });
   await page.goto('/calendar?view=week&date=2026-12-24');
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toBeVisible();
-  // Week view: weekdays on the range and each day, slot times without counts.
-  await expect(page.getByText('2026-12-24 (목) ~ 2026-12-30 (수)', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '2026-12-24 (목)' })).toBeVisible();
+  // Week view = the day view's slot grid with one column per date: every slot time, booked or not.
+  await expect(page.getByText('2026-12-21 (월) ~ 2026-12-27 (일)', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('cal-today-btn')).toHaveText('이번 주');
+  const grid = page.getByTestId('cal-day-grid');
+  await expect(grid.getByRole('columnheader')).toHaveCount(8);
+  await expect(grid.getByRole('columnheader', { name: /^12-24 \(목\)/ })).toBeVisible();
+  await expect(page.getByTestId('day-cell-2026-12-25-15:00')).toHaveText('영업 외');
+  await expect(page.getByTestId('day-cell-2026-12-24-15:00')).toHaveText('');
   await expect(page.getByText(/^\d\d:\d\d \(\d+\/\d+\)$/)).toHaveCount(0);
   await page.getByTestId('branch-multiselect-trigger').click();
   const before = reqs.length;
@@ -221,6 +244,57 @@ test('calendar: 지점 전체 선택 해제 shows nothing and sends no request',
   await expect(page.getByTestId('branch-multiselect-trigger')).toContainText('지점 (0/');
   await expect(page.getByTestId('cal-chip-WBJ-8K3P2M')).toHaveCount(0);
   expect(reqs.length).toBe(before);
+});
+
+test('calendar: active public holidays read red in month, week and day views', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.route('**/api/v1/admin/holidays?year=*', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { holidayDate: '2026-12-25', name: '성탄절', source: 'API', isActive: true, adminOverride: false },
+          { holidayDate: '2026-12-28', name: '꺼진 휴일', source: 'MANUAL', isActive: false, adminOverride: true },
+        ],
+      },
+    }),
+  );
+  await page.goto('/calendar?view=month&date=2026-12-24');
+  // Whole weeks Mon..Sun: November's tail and January's head fill the grid, muted; today button = 이번 달.
+  await expect(page.getByTestId('cal-day-2026-11-30')).toHaveAttribute('data-outside', 'true');
+  await expect(page.getByTestId('cal-day-2027-01-03')).toHaveAttribute('data-outside', 'true');
+  await expect(page.getByTestId('cal-day-2026-12-01')).not.toHaveAttribute('data-outside');
+  await expect(page.getByTestId('cal-today-btn')).toHaveText('이번 달');
+  await expect(page.getByTestId('cal-day-total')).toHaveText(/^\d+팀$/);
+  const xmas = page.getByTestId('cal-day-2026-12-25').locator('[data-holiday]');
+  await expect(xmas).toHaveClass(/text-rose-600/);
+  await expect(xmas).toHaveAttribute('title', '성탄절');
+  await expect(page.getByTestId('cal-day-2026-12-28').locator('[data-holiday]')).toHaveCount(0); // inactive
+  await page.goto('/calendar?view=week&date=2026-12-24');
+  await expect(page.locator('th[data-holiday]')).toHaveCount(1);
+  await expect(page.locator('th[data-holiday]')).toHaveClass(/text-rose-600/);
+  await page.goto('/calendar?view=day&date=2026-12-25');
+  await expect(page.getByTestId('cal-range-label')).toContainText('성탄절');
+  await expect(page.getByTestId('cal-range-label')).toHaveClass(/text-rose-600/);
+});
+
+test('calendar: team count beside the badge — month counts only its own days', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const row = (date: string, n: number) => ({ date, totalReservations: n, totalPax: n * 2, byBranch: [] });
+  await page.route('**/api/v1/admin/calendar?*', (route) =>
+    new URL(route.request().url()).searchParams.get('view') === 'month'
+      ? route.fulfill({ json: { data: { days: [row('2026-11-30', 5), row('2026-12-24', 1), row('2026-12-31', 2), row('2027-01-02', 7)] } } })
+      : route.fallback(),
+  );
+  await page.goto('/calendar?view=month&date=2026-12-24');
+  await expect(page.getByTestId('cal-day-total')).toHaveText('3팀'); // Nov 30 and Jan 2 are on the grid but not counted
+});
+
+test('calendar: phones open on the day view, desktop on the month', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/calendar');
+  const phone = page.viewportSize()!.width < 768;
+  await expect(page.getByTestId(phone ? 'cal-view-day' : 'cal-view-month')).toHaveClass(/bg-\(--select-bg\)/);
+  await expect(page).not.toHaveURL(/view=/);
 });
 
 test('calendar: day view via URL, cancelled toggle, month click drills into the day', async ({ page }) => {
@@ -249,7 +323,7 @@ test('calendar: day view via URL, cancelled toggle, month click drills into the 
   await expect(page).toHaveURL(/date=2026-12-25/);
 
   await page.getByTestId('cal-view-month').click();
-  await expect(page).not.toHaveURL(/view=/);
+  await expect(page).toHaveURL(/view=month/);
   await page.getByTestId('cal-day-2026-12-24').click();
   await expect(page).toHaveURL(/view=day/);
   // The URL leaves out date when it is today (KST), so this check would break on 2026-12-24 itself.

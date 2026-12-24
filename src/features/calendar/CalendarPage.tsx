@@ -6,6 +6,7 @@ import {
   useAdminCalendar,
   useBranches,
   useEffectiveSlotsByBranch,
+  useHolidays,
   type AdminMe,
   type EffectiveBranchDay,
 } from '../../api/queries';
@@ -68,16 +69,17 @@ const WEEKDAYS_MON_FIRST = ['월', '화', '수', '목', '금', '토', '일'];
 /** `2026-12-24` -> `2026-12-24 (목)` */
 const withWeekday = (ymd: string) => `${ymd} (${'일월화수목금토'[new Date(`${ymd}T12:00:00Z`).getUTCDay()]})`;
 
-function buildMonthGridCells(monthFrom: string, monthTo: string): Array<string | null> {
-  const startDow = new Date(`${monthFrom}T12:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
-  const leadingBlanks = (startDow + 6) % 7; // Mon=0..Sun=6
-  const totalDays = Number(monthTo.slice(8, 10));
-  const prefix = monthFrom.slice(0, 8);
-  const cells: Array<string | null> = Array.from({ length: leadingBlanks }, () => null);
-  for (let d = 1; d <= totalDays; d++) {
-    cells.push(`${prefix}${String(d).padStart(2, '0')}`);
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
+/** Monday of the week holding `ymd` (weeks run 월~일). */
+const mondayOf = (ymd: string) => addDaysYmd(ymd, -((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7));
+
+/** Month grid Mon..Sun: whole weeks, so the first and last rows carry the neighbouring months' days (≤ 42 days). */
+function monthGridRange(monthFrom: string, monthTo: string): { from: string; to: string } {
+  return { from: mondayOf(monthFrom), to: addDaysYmd(mondayOf(monthTo), 6) };
+}
+
+function buildMonthGridCells(gridFrom: string, gridTo: string): string[] {
+  const cells: string[] = [];
+  for (let d = gridFrom; d <= gridTo; d = addDaysYmd(d, 1)) cells.push(d);
   return cells;
 }
 
@@ -89,7 +91,9 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   // `?view=month|week|day&date=&branchIds=&showCancelled=` keeps the view shareable and survives the drawer.
   const [params, setSearchParams] = useSearchParams();
   const rawView = params.get('view');
-  const view: 'month' | 'week' | 'day' = rawView === 'week' || rawView === 'day' ? rawView : 'month';
+  // Phones open on today's day view (floor check); desktop on the month (planning). Same md breakpoint as the layout.
+  const defaultView = window.matchMedia('(max-width: 767.98px)').matches ? 'day' : 'month';
+  const view: 'month' | 'week' | 'day' = rawView === 'month' || rawView === 'week' || rawView === 'day' ? rawView : defaultView;
   const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : todayKst;
   const branchParam = params.get('branchIds') ?? '';
   const showCancelled = params.get('showCancelled') === 'true';
@@ -106,7 +110,7 @@ export function CalendarPage({ me }: { me: AdminMe }) {
       { replace: true },
     );
   }
-  const setView = (v: 'month' | 'week' | 'day') => setParams({ view: v === 'month' ? null : v });
+  const setView = (v: 'month' | 'week' | 'day') => setParams({ view: v }); // always explicit: the omitted default differs by device
   const setAnchorDate = (d: string) => setParams({ date: d === todayKst ? null : d });
   const step = (dir: 1 | -1) =>
     setAnchorDate(view === 'month' ? shiftMonth(anchorDate, dir) : addDaysYmd(anchorDate, (view === 'week' ? 7 : 1) * dir));
@@ -125,13 +129,13 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   const noneSelected = branchParam === NONE_SELECTED;
 
   const range = useMemo(() => {
-    if (view === 'month') return getMonthRange(anchorDate);
+    if (view === 'month') {
+      const m = getMonthRange(anchorDate);
+      return { ...monthGridRange(m.from, m.to), label: m.label, month: m.from.slice(0, 7) };
+    }
     if (view === 'day') return { from: anchorDate, to: anchorDate, label: withWeekday(anchorDate) };
-    return {
-      from: anchorDate,
-      to: addDaysYmd(anchorDate, 6),
-      label: `${withWeekday(anchorDate)} ~ ${withWeekday(addDaysYmd(anchorDate, 6))}`,
-    };
+    const from = mondayOf(anchorDate);
+    return { from, to: addDaysYmd(from, 6), label: `${withWeekday(from)} ~ ${withWeekday(addDaysYmd(from, 6))}` };
   }, [view, anchorDate]);
 
   const calQuery = useAdminCalendar(
@@ -147,18 +151,43 @@ export function CalendarPage({ me }: { me: AdminMe }) {
   );
 
   const days = noneSelected ? [] : (calQuery.data?.days ?? []);
+  // Active public holidays read red like Sundays in every view (a week can span two years).
+  const holidaysFrom = useHolidays(Number(range.from.slice(0, 4)));
+  const holidaysTo = useHolidays(Number(range.to.slice(0, 4)));
+  const holidays = useMemo(
+    () =>
+      new Map(
+        [...(holidaysFrom.data ?? []), ...(holidaysTo.data ?? [])].filter((h) => h.isActive).map((h) => [h.holidayDate, h.name]),
+      ),
+    [holidaysFrom.data, holidaysTo.data],
+  );
+  const dayTone = (ymd: string) => {
+    const dow = new Date(`${ymd}T12:00:00Z`).getUTCDay();
+    return holidays.has(ymd) || dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-blue-600' : '';
+  };
   const highlights = useRowHighlights();
 
-  // Day view: branch columns with effective capacity, read-only (console-spec 4.3).
+  // Day and week views share one slot grid (console-spec 4.3): every slot time as a row, open/closed per cell.
+  // Day: one column per branch. Week: one column per date, the selected branches together.
   const dayBranches = useMemo(
     () => permittedBranches.filter((b) => selectedBranchIds.includes(b.id)),
     [permittedBranches, selectedBranchIds],
   );
   const effectiveQ = useEffectiveSlotsByBranch(
     dayBranches.map((b) => b.id),
-    anchorDate,
-    view === 'day',
+    range.from,
+    view !== 'month',
+    range.to,
   );
+  const gridColumns: SlotColumn[] =
+    view === 'day'
+      ? dayBranches.map((b) => ({ key: b.id, label: shortBranch(b.nameI18n.ko), date: anchorDate, branchIds: [b.id] }))
+      : Array.from({ length: 7 }, (_, i) => addDaysYmd(range.from, i)).map((date) => ({
+          key: date,
+          label: withWeekday(date).slice(5),
+          date,
+          branchIds: dayBranches.map((b) => b.id),
+        }));
 
   const monthDayMap = useMemo(() => {
     const map = new Map<string, MonthDayRow>();
@@ -180,9 +209,23 @@ export function CalendarPage({ me }: { me: AdminMe }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-(--separator) bg-white p-3.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h1 className="text-base font-bold text-stone-900 sm:text-lg">예약 현황 캘린더</h1>
-          <span className="rounded-full bg-stone-100 text-stone-700 px-3 py-0.5 text-xs font-bold">
+          <span
+            className={`rounded-full bg-stone-100 px-3 py-0.5 text-xs font-bold ${view === 'day' ? dayTone(anchorDate) || 'text-stone-700' : 'text-stone-700'}`}
+            data-testid="cal-range-label"
+            title={view === 'day' ? holidays.get(anchorDate) : undefined}
+          >
             {range.label}
+            {view === 'day' && holidays.has(anchorDate) && ` · ${holidays.get(anchorDate)}`}
           </span>
+          {/* Teams in the period beside its badge. Month: that month only, not the neighbouring days the grid shows. */}
+          {!calQuery.isLoading && (
+            <span className="text-sm font-bold text-black tabular-nums" data-testid="cal-day-total">
+              {(days as Array<{ date: string; totalReservations: number }>)
+                .filter((d) => !('month' in range) || d.date.startsWith(range.month))
+                .reduce((n, d) => n + d.totalReservations, 0)}
+              팀
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -248,9 +291,11 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             <button
               type="button"
               onClick={() => setAnchorDate(todayKst)}
-              className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold hover:bg-stone-50"
+              data-testid="cal-today-btn"
+              // Fixed width: 오늘 / 이번 주 / 이번 달 swap without shifting the arrows.
+              className="h-10 w-16 shrink-0 rounded-xl border border-stone-200 bg-white text-center text-xs font-semibold whitespace-nowrap hover:bg-stone-50"
             >
-              오늘
+              {view === 'month' ? '이번 달' : view === 'week' ? '이번 주' : '오늘'}
             </button>
             <button
               type="button"
@@ -290,14 +335,12 @@ export function CalendarPage({ me }: { me: AdminMe }) {
           </div>
 
           <div className="grid grid-cols-7 divide-x divide-y divide-stone-100">
-            {monthCells.map((dateStr, idx) => {
-              if (!dateStr) {
-                return <div key={`blank-${idx}`} className="min-h-[108px] bg-stone-50/50" />;
-              }
+            {monthCells.map((dateStr) => {
+              // Neighbouring months' days fill the first/last week, muted (owner, 2026-12-24).
+              const outside = 'month' in range && !dateStr.startsWith(range.month);
               const day = monthDayMap.get(dateStr);
               const isToday = dateStr === todayKst;
               const dayNum = Number(dateStr.slice(8, 10));
-              const colIdx = idx % 7;
 
               return (
                 <button
@@ -305,20 +348,17 @@ export function CalendarPage({ me }: { me: AdminMe }) {
                   type="button"
                   data-testid={`cal-day-${dateStr}`}
                   onClick={() => setParams({ view: 'day', date: dateStr === todayKst ? null : dateStr })}
+                  data-outside={outside || undefined}
                   className={`flex min-h-[108px] flex-col justify-start p-2 text-left max-sm:p-1 transition hover:bg-amber-50/40 ${
-                    isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-stone-400' : 'bg-white'
+                    isToday ? 'bg-rose-50/40 ring-1 ring-inset ring-stone-400' : outside ? 'bg-stone-50/60 opacity-55' : 'bg-white'
                   }`}
                 >
                   <div className="flex w-full flex-wrap items-center justify-between gap-0.5">
                     <span
+                      title={holidays.get(dateStr)}
+                      data-holiday={holidays.has(dateStr) || undefined}
                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                        isToday
-                          ? 'bg-stone-800 text-white'
-                          : colIdx === 5
-                            ? 'text-blue-600'
-                            : colIdx === 6
-                              ? 'text-rose-600'
-                              : 'text-stone-800'
+                        isToday ? `bg-stone-800 ${holidays.has(dateStr) ? 'text-rose-300' : 'text-white'}` : dayTone(dateStr) || 'text-stone-800'
                       }`}
                     >
                       {dayNum}
@@ -356,63 +396,18 @@ export function CalendarPage({ me }: { me: AdminMe }) {
             })}
           </div>
         </div>
-      ) : view === 'day' ? (
-        <DayBranchGrid
-          day={(days as unknown as WeekDayRow[])[0]}
-          branches={dayBranches}
+      ) : (
+        <SlotGrid
+          days={days as unknown as WeekDayRow[]}
+          columns={gridColumns}
           effective={effectiveQ.data ?? []}
           highlights={highlights}
+          todayKst={view === 'week' ? todayKst : ''}
+          dayTone={dayTone}
+          holidays={holidays}
+          emptyText={view === 'day' ? '선택한 날짜에 예약이 없습니다.' : '선택한 주간에 예약이 없습니다.'}
           onChip={(id) => navigate(`/reservations/${id}`, { state: { background: location } })}
         />
-      ) : days.length === 0 ? (
-        <div className="rounded-2xl border border-(--separator) bg-white py-12 text-center text-sm text-stone-400">
-          선택한 주간에 예약이 없습니다.
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {(days as unknown as WeekDayRow[]).map((day) => (
-            <div
-              key={day.date}
-              className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 shadow-2xs"
-            >
-              <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-                <h2 className="font-mono text-sm font-bold text-stone-900">{withWeekday(day.date)}</h2>
-                <span className="text-xs font-semibold text-stone-600">
-                  {day.totalReservations}팀 · {day.totalPax}명
-                </span>
-              </div>
-              <div className="space-y-2">
-                {day.slots.map((slot) => (
-                  <div key={slot.slotTime} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                    <div className="w-20 shrink-0 font-mono text-xs font-bold text-stone-600">
-                      {slot.slotTime}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {slot.reservations.map((r) => {
-                        const hl = highlightProps(highlights[r.id]);
-                        return (
-                        <button
-                          key={r.id}
-                          type="button"
-                          onClick={() => navigate(`/reservations/${r.id}`, { state: { background: location } })}
-                          data-testid={`cal-chip-${r.reservationCode}`}
-                          data-highlight={hl['data-highlight']}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition hover:opacity-85 ${
-                            STATUS_BADGE_CLASSES[r.displayStatus ?? r.status] ?? 'bg-stone-100 text-stone-700'
-                          } ${hl.className}`}
-                        >
-                          {r.guestName} ({r.pax}명) · {r.branchNameKo}
-                          <TransferRequestBadge requestedAt={r.transferRequestedAt} className="ml-1.5 px-1.5 text-[10px]" />
-                        </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
       )}
       </div>
 
@@ -439,30 +434,53 @@ function MonthBadges({ day }: { day: MonthDayRow }) {
   );
 }
 
-/** Day view: rows = slot times (union), columns = branches; cell = closed / blocked marker + reservation chips. */
-function DayBranchGrid({
-  day,
-  branches,
+const shortBranch = (name: string) => name.replace(/^왕비집\s*/, '');
+
+/** A slot-grid column: one branch on one date (day view) or one date across branches (week view). */
+interface SlotColumn {
+  key: string;
+  label: string;
+  date: string;
+  branchIds: string[];
+}
+
+/** Day and week views: rows = slot times (union), columns = branches or dates; cell = closed / blocked marker + chips. */
+function SlotGrid({
+  days,
+  columns,
   effective,
   highlights,
+  todayKst,
+  dayTone,
+  holidays,
+  emptyText,
   onChip,
 }: {
-  day: WeekDayRow | undefined;
-  branches: Array<{ id: string; nameI18n: { ko: string } }>;
+  days: WeekDayRow[];
+  dayTone: (ymd: string) => string;
+  holidays: ReadonlyMap<string, string>;
+  columns: SlotColumn[];
   effective: EffectiveBranchDay[];
   highlights: Readonly<Record<string, ChangeType>>;
+  todayKst: string;
+  emptyText: string;
   onChip: (reservationId: string) => void;
 }) {
-  const chips = (day?.slots ?? []).flatMap((s) => s.reservations.map((r) => ({ ...r, slotTime: s.slotTime })));
+  const chips = days.flatMap((d) =>
+    d.slots.flatMap((s) => s.reservations.map((r) => ({ ...r, date: d.date, slotTime: s.slotTime }))),
+  );
   const times = [
     ...new Set([...effective.flatMap((r) => r.slots.map((s) => s.slotTime)), ...chips.map((c) => c.slotTime)]),
   ].sort();
-  const cellOf = (branchId: string, t: string) =>
-    effective.find((r) => r.branchId === branchId)?.slots.find((s) => s.slotTime === t);
+  const slotsOf = (col: SlotColumn, t: string) =>
+    effective
+      .filter((r) => r.date === col.date && col.branchIds.includes(r.branchId))
+      .flatMap((r) => r.slots.filter((s) => s.slotTime === t));
+  const totals = (date: string) => days.find((d) => d.date === date);
   if (!times.length) {
     return (
       <div className="rounded-2xl border border-(--separator) bg-white py-12 text-center text-sm text-stone-400">
-        선택한 날짜에 예약이 없습니다.
+        {emptyText}
       </div>
     );
   }
@@ -471,35 +489,43 @@ function DayBranchGrid({
       <table className="w-full text-left text-xs">
         <thead className="border-b border-stone-200 text-stone-500">
           <tr>
-            <th className="sticky left-0 z-10 bg-white py-2 pr-3 font-semibold whitespace-nowrap">
-              {day ? `${day.totalReservations}팀 · ${day.totalPax}명` : ''}
-            </th>
-            {branches.map((b) => (
-              <th key={b.id} className="min-w-[140px] whitespace-nowrap px-2 py-2 font-semibold">
-                {b.nameI18n.ko.replace(/^왕비집\s*/, '')}
-              </th>
-            ))}
+            <th className="sticky left-0 z-10 bg-white py-2 pr-3" aria-label="시간" />
+            {columns.map((col) => {
+              const sum = col.key === col.date ? totals(col.date) : undefined; // week columns: that day's teams
+              return (
+                <th
+                  key={col.key}
+                  title={col.key === col.date ? holidays.get(col.date) : undefined}
+                  data-holiday={(col.key === col.date && holidays.has(col.date)) || undefined}
+                  className={`min-w-[140px] whitespace-nowrap px-2 py-2 font-semibold ${
+                    col.key === col.date ? dayTone(col.date) || (col.date === todayKst ? 'text-stone-900' : '') : ''
+                  }`}
+                >
+                  {col.label}
+                  {sum && <span className="ml-1.5 font-normal text-stone-400">{sum.totalReservations}팀</span>}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
           {times.map((t) => (
             <tr key={t} className={`align-top ${t.endsWith(':00') ? 'border-t-2 border-stone-200' : 'border-t border-stone-100'}`}>
               <td className="sticky left-0 z-10 bg-white py-1.5 pr-3 font-mono font-bold text-stone-700">{t}</td>
-              {branches.map((b) => {
-                const c = cellOf(b.id, t);
-                const cellChips = chips.filter((r) => r.slotTime === t && r.branchId === b.id);
-                const closed = c?.source === 'OPERATING_HOURS';
-                // No booked/capacity counts here: only whether the slot can take bookings at all.
-                const blocked = !closed && c?.effectiveCapacity === 0;
-                const tone = !c ? 'text-stone-300' : closed ? 'bg-stone-100 text-stone-400' : blocked ? 'bg-red-50 text-red-700' : '';
-                const label = c ? (
-                  closed ? '영업 외' : blocked ? '마감' : ''
-                ) : (
-                  '—'
+              {columns.map((col) => {
+                const cs = slotsOf(col, t);
+                const cellChips = chips.filter(
+                  (r) => r.date === col.date && r.slotTime === t && (!r.branchId || col.branchIds.includes(r.branchId)),
                 );
-                const testId = `day-cell-${b.id}-${t}`;
+                // Several branches in one cell: closed only when all are, blocked only when none can take a booking.
+                // No booked/capacity counts here: only whether the slot can take bookings at all.
+                const closed = cs.length > 0 && cs.every((c) => c.source === 'OPERATING_HOURS');
+                const blocked = !closed && cs.length > 0 && cs.every((c) => c.effectiveCapacity === 0);
+                const tone = !cs.length ? 'text-stone-300' : closed ? 'bg-stone-100 text-stone-400' : blocked ? 'bg-red-50 text-red-700' : '';
+                const label = !cs.length ? '—' : closed ? '영업 외' : blocked ? '마감' : '';
+                const testId = `day-cell-${col.key}-${t}`;
                 return (
-                  <td key={b.id} className="px-2 py-1.5">
+                  <td key={col.key} className="px-2 py-1.5">
                     <span data-testid={testId} className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${tone}`}>
                       {label}
                     </span>
@@ -517,7 +543,7 @@ function DayBranchGrid({
                               STATUS_BADGE_CLASSES[r.displayStatus ?? r.status] ?? 'bg-stone-100 text-stone-700'
                             } ${hl.className}`}
                           >
-                            {r.guestName} ({r.pax}명)
+                            {r.guestName} ({r.pax}명){col.branchIds.length > 1 && ` · ${shortBranch(r.branchNameKo)}`}
                             <TransferRequestBadge requestedAt={r.transferRequestedAt} className="ml-1 px-1.5 text-[10px]" />
                           </button>
                         );

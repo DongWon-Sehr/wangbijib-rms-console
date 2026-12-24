@@ -558,18 +558,35 @@ export interface EffectiveBranchDay {
   slots: EffectiveSlot[];
 }
 
+export interface Holiday {
+  holidayDate: string;
+  name: string;
+  source: string;
+  isActive: boolean;
+  adminOverride: boolean;
+}
+
+/** `GET /admin/holidays?year=` (every role). Same key as 설정 → 공휴일 관리, so its edits refresh the calendar. */
+export function useHolidays(year: number) {
+  return useQuery({
+    queryKey: ['admin', 'ops', 'holidays', year],
+    staleTime: 60 * 60_000,
+    queryFn: () => apiJson<Holiday[]>(`/admin/holidays?year=${year}`),
+  });
+}
+
 /** `GET /admin/slots/effective` (max 42 days, permitted branches only). */
 export function fetchEffectiveSlots(branchIds: string[], dateFrom: string, dateTo: string) {
   const qs = new URLSearchParams({ branchIds: branchIds.join(','), dateFrom, dateTo });
   return apiJson<EffectiveBranchDay[]>(`/admin/slots/effective?${qs}`);
 }
 
-/** Effective slots of several branches on one date (slots pivot, calendar day view). */
-export function useEffectiveSlotsByBranch(branchIds: string[], date: string, enabled = true) {
+/** Effective slots of several branches on one date, or `date`..`dateTo` (slots pivot, calendar day and week views). */
+export function useEffectiveSlotsByBranch(branchIds: string[], date: string, enabled = true, dateTo = date) {
   return useQuery({
-    queryKey: ['admin', 'slots', 'effective', branchIds.join(','), date],
+    queryKey: ['admin', 'slots', 'effective', branchIds.join(','), date, dateTo],
     enabled: enabled && branchIds.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date),
-    queryFn: () => fetchEffectiveSlots(branchIds, date, date),
+    queryFn: () => fetchEffectiveSlots(branchIds, date, dateTo),
   });
 }
 

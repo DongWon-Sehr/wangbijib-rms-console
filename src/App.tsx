@@ -50,7 +50,7 @@ function ProtectedConsole() {
       <Routes location={background ?? location}>
         <Route path="/reservations/:id?" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
-        <Route path="/stats/*" element={<AnalyticsTabs me={me} />} />
+        <Route path="/stats/*" element={me.role === 'VIEWER' ? <Navigate to="/reservations" replace /> : <AnalyticsTabs me={me} />} />
         <Route path="/analytics/*" element={<LegacyAnalyticsRedirect />} />
         <Route path="/settings/:tab?" element={<SettingsRoute me={me} />} />
         <Route path="/account" element={<AccountPage me={me} />} />
