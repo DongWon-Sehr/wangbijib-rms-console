@@ -1,6 +1,7 @@
 import { expect, test, type Request } from '@playwright/test';
 import { answerConfirm } from './confirm';
 import { mockConsoleApi, RES_1 } from './mock-api';
+import { showListFilters } from './layout';
 
 // "변경 문의중" marker: badge from transferRequestedAt, list filter in the URL, manual clear in the drawer.
 test('marker shows as a badge, filters the list and clears from the drawer', async ({ page, isMobile }) => {
@@ -18,6 +19,7 @@ test('marker shows as a badge, filters the list and clears from the drawer', asy
   });
 
   await page.goto('/reservations');
+  await showListFilters(page);
   const row = page.getByTestId(isMobile ? 'res-card-WBJ-8K3P2M' : 'res-row-WBJ-8K3P2M');
   await expect(row.getByTestId('transfer-requested-badge')).toHaveAttribute('title', /2026-12-22 12:00/);
 

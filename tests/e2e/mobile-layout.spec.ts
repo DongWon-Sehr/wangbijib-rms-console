@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectInViewport, expectNoHorizontalOverflow, expectPageScrollLocked, expectScrollsInternally } from './layout';
+import { expectInViewport, expectNoHorizontalOverflow, expectPageScrollLocked, expectScrollsInternally, showListFilters } from './layout';
 import { BRANCH_1, mockConsoleApi, RES_1 } from './mock-api';
 import { openList } from './select';
 
@@ -222,6 +222,7 @@ test('no page scrolls sideways at 360px (selects, date inputs, filters)', async 
   for (const path of ['/reservations', '/calendar', '/stats/reservations', '/stats/overseas-cards', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
+    if (path === '/reservations') await showListFilters(page);
     await expectNoHorizontalOverflow(page);
   }
 });
@@ -230,6 +231,7 @@ test('select dropdowns stay on screen: filter bar, create modal, long list in la
   await page.setViewportSize({ width: 360, height: 780 });
   await mockConsoleApi(page, { authed: true });
   await page.goto('/reservations');
+  await showListFilters(page);
   for (const id of ['status-filter', 'deposit-filter']) {
     await page.getByTestId(`${id}-trigger`).scrollIntoViewIfNeeded();
     await page.getByTestId(`${id}-trigger`).click();
