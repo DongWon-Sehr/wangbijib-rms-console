@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { formatApiError } from '../../api/client';
 import { useCreateAdminReservation, type PublicBranch } from '../../api/queries';
+import { RequiredMark } from '../../components/ui/RequiredMark';
 import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { EMAIL_DROPDOWN_DOMAINS, suggestEmailCorrection } from '../../utils/emailTypo';
@@ -148,7 +149,7 @@ export function CreateReservationModal({
           )}
 
           <label className="block space-y-1">
-            <span className="font-semibold text-stone-700">지점</span>
+            <span className="font-semibold text-stone-700">지점<RequiredMark /></span>
             <Select
               value={branchId}
               onChange={setBranchId}
@@ -161,7 +162,7 @@ export function CreateReservationModal({
 
           <div className="grid grid-cols-3 gap-2">
             <label className="space-y-1">
-              <span className="font-semibold text-stone-700">날짜</span>
+              <span className="font-semibold text-stone-700">날짜<RequiredMark /></span>
               <input
                 type="date"
                 value={reservedDate}
@@ -172,7 +173,7 @@ export function CreateReservationModal({
               />
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-stone-700">시간 (잔여)</span>
+              <span className="font-semibold text-stone-700">시간 (잔여)<RequiredMark /></span>
               {branchId && reservedDate ? (
                 <SlotSelect
                   branchId={branchId}
@@ -195,7 +196,7 @@ export function CreateReservationModal({
               )}
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-stone-700">인원</span>
+              <span className="font-semibold text-stone-700">인원<RequiredMark /></span>
               <input
                 type="number"
                 min={1}
@@ -210,7 +211,7 @@ export function CreateReservationModal({
           </div>
 
           <label className="block space-y-1">
-            <span className="font-semibold text-stone-700">고객명</span>
+            <span className="font-semibold text-stone-700">고객명<RequiredMark /></span>
             <input
               type="text"
               value={guestName}
@@ -230,7 +231,7 @@ export function CreateReservationModal({
 
           <div className="space-y-1">
             <label htmlFor="create-guest-email" className="block font-semibold text-stone-700">
-              이메일
+              이메일<RequiredMark />
             </label>
             <div
               className="grid grid-cols-[1fr_auto_1.2fr] items-center gap-1.5"
@@ -297,7 +298,7 @@ export function CreateReservationModal({
 
           <div className="space-y-1">
             <label htmlFor="create-guest-phone" className="block font-semibold text-stone-700">
-              전화번호
+              전화번호<RequiredMark />
             </label>
             <div
               className="flex gap-1.5"
@@ -309,6 +310,8 @@ export function CreateReservationModal({
                 value={countryIso}
                 onChange={setCountryIso}
                 options={COUNTRY_OPTIONS}
+                searchable
+                searchPlaceholder="국가명·국가번호 검색"
                 renderOption={(o) => `${FLAGS.get(o.value) ?? ''} ${o.label}`}
                 aria-label="국가 번호"
                 data-testid="create-phone-country"
@@ -365,7 +368,7 @@ export function CreateReservationModal({
 
           <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600">
             관리자 생성 예약은 즉시 확정되며 고객 이메일로 확정 메일과 관리 링크가 발송됩니다. 8인 이하는 예약금이 적용되지 않습니다.
-            9인 이상은 예약금 <b>결제 대기</b> 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다(리마인더 없음). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 결제 링크를 직접 전달해 주세요. 9인 이상 예약은 방문 2시간 전까지만 추가할 수 있습니다.
+            9인 이상은 예약금 <b>결제 대기</b> 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다. 9인 이상 예약은 방문 2시간 전까지만 추가할 수 있습니다.
           </p>
           {depositTooLate && (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="create-deposit-too-late">

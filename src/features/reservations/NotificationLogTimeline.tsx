@@ -66,7 +66,13 @@ export function NotificationLogTimeline({
     ...emailLogs.map((log) => ({ kind: 'mail' as const, log })),
     ...telegramLogs.map((log) => ({ kind: 'telegram' as const, log })),
   ].sort((a, b) => str(b.log.createdAt).localeCompare(str(a.log.createdAt)));
-  if (entries.length === 0) return null;
+  // The non-super-admin view already says so in its 최근 메일 발송 row.
+  if (entries.length === 0)
+    return detail ? (
+      <p className="border-t border-stone-100 pt-2 text-[11px] text-stone-400" data-testid="notification-log-empty">
+        발송 내역 없음
+      </p>
+    ) : null;
   const visible = showAll ? entries : entries.slice(0, RECENT);
 
   return (

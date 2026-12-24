@@ -29,9 +29,10 @@ describe('canDo action matrix (console-spec 5.3 4)', () => {
     },
   );
 
-  it('mail templates: MANAGER+ regardless of branch', () => {
-    expect(canDo(manager, 'mailTemplate.create')).toBe(true);
-    expect(canDo(manager, 'mailTemplate.delete', { branchId: 'b2' })).toBe(true);
+  it('mail templates: ADMIN only (managers read and send)', () => {
+    expect(canDo(admin, 'mailTemplate.create')).toBe(true);
+    expect(canDo(manager, 'mailTemplate.create')).toBe(false);
+    expect(canDo(manager, 'mailTemplate.delete', { branchId: 'b1' })).toBe(false);
     expect(canDo(viewer, 'mailTemplate.edit')).toBe(false);
   });
 

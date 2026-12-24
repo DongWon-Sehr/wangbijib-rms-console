@@ -25,6 +25,7 @@ test('admin login callback -> reservations list -> drawer edit/transfer -> calen
 
   // Edit reservation
   await page.getByTestId('open-edit-btn').click();
+  await page.getByTestId('reservation-drawer').getByLabel('내부 메모').fill('flow memo'); // 저장 needs a change
   await page.getByTestId('save-edit-btn').click();
   await expect(page.getByTestId('drawer-status-badge')).toHaveText('확정');
 

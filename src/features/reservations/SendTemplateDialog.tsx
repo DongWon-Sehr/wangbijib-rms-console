@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { useMailTemplates, type AdminReservationDetail, type PublicBranch } from '../../api/queries';
+import { TemplateKindBadge } from '../../components/ui/TemplateKindBadge';
+import { useMailTemplates, useSystemMailTemplates, type AdminReservationDetail, type PublicBranch } from '../../api/queries';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { Select } from '../../components/ui/Select';
 import { DialogButtons } from './DepositPanel';
@@ -8,7 +9,7 @@ const SYSTEM = '__BOOKING_CONFIRMED';
 
 export type SendTemplateBody = { systemTemplate: 'BOOKING_CONFIRMED' } | { templateId: string; altBranchId?: string };
 
-/** Manual mail: `확정 메일 재발송` (system template) or an active staff template, alt branch when required. */
+/** Manual mail: the BOOKING_CONFIRMED system mail (resend) or an active staff template, alt branch when required. */
 export function SendTemplateDialog({
   d,
   branches,
@@ -26,6 +27,8 @@ export function SendTemplateDialog({
 }) {
   const templatesQ = useMailTemplates();
   const templates = (templatesQ.data ?? []).filter((t) => t.isActive);
+  // The resend option shows the system mail's stored name, like the staff templates (fallback while loading or on error).
+  const systemName = useSystemMailTemplates().data?.find((t) => t.code === 'BOOKING_CONFIRMED')?.name ?? '확정 메일 재발송';
   const [choice, setChoice] = useState(SYSTEM);
   const [altBranchId, setAltBranchId] = useState('');
   const tpl = templates.find((t) => t.id === choice);
@@ -48,9 +51,15 @@ export function SendTemplateDialog({
         aria-label="메일 템플릿"
         data-testid="template-select"
         options={[
-          { value: SYSTEM, label: '확정 메일 재발송 (자동 템플릿)' },
+          { value: SYSTEM, label: systemName },
           ...templates.map((t) => ({ value: t.id, label: t.name })),
         ]}
+        renderOption={(o) => (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <TemplateKindBadge auto={o.value === SYSTEM} />
+            <span className="truncate">{o.label}</span>
+          </span>
+        )}
         className="w-full rounded-lg border-stone-300 bg-white px-2.5 py-2"
       />
       {templatesQ.isError && <p className="text-red-700">직원 템플릿 목록을 불러오지 못했습니다. 확정 메일 재발송만 가능합니다.</p>}

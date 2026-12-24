@@ -9,3 +9,6 @@ graphify-out/
 .env.*
 !.env.example
 *.tsbuildinfo
+
+# Staff guide screenshots (live console, kept local only)
+docs/guides/img/
