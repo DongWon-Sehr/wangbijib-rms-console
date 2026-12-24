@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**문서버전:** Draft 0.53
-**최근작성일:** 2026.12.24 14:02:33
+**문서버전:** Draft 0.54
+**최근작성일:** 2026.12.24 14:24:09
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [직원 역할별 권한 안내 (staff-role-guide.md)](staff-role-guide.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -113,7 +113,7 @@
 
 ## 2. 단체 예약금(PayPal) 금융 안전 SOP
 
-9인 이상 단체 예약은 노쇼 및 임박 취소를 방지하기 위해 PayPal **가승인(Authorize)** 으로 예약금 한도를 홀드한다. 예약당 활성 가승인은 항상 **최대 1건** 이며, 고객 인원 증가로 예약금 구간이 올라가면 새 전체 예약금으로 **증원 재가승인(교체, `INCREMENTAL`)** 을 받고 기존 가승인은 해제된다. 반대로 인원을 축소하더라도(9인+ 구간 내 축소 및 8인 이하 축소 모두) 원래 예약금 가승인은 감액·자동 `Void` 없이 그대로 유지된다. 가승인 상태에서는 실제 승인이 발생하지 않으며, 정상 방문(현장 즉시 수동 `Void` 또는 방문일 + 2일 `D+2` `00:00 KST` 이후 매시간 배치 노쇼 미처리 시 **자동 `Void`** ) 또는 D-3 이전 취소로 해제(`Void`)할 때 결제 수수료는 **$0** 이다. 반면 D-2 이후 늦은 취소 및 노쇼 시에는 **4단계 위약금 정책** 에 따라 항상 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건에 대해 `Partial Capture`(`final_capture: true`) 또는 `Full Capture`를 실행한다. 모든 승인(`Capture`) 금액은 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다(수수료 지점 부담).
+9인 이상 단체 예약은 노쇼 및 임박 취소를 방지하기 위해 카드 **가승인(Authorize)** 으로 예약금 한도를 홀드한다. 예약당 활성 가승인은 항상 **최대 1건** 이며, 고객 인원 증가로 예약금 구간이 올라가면 새 전체 예약금으로 **증원 재가승인(교체, `INCREMENTAL`)** 을 받고 기존 가승인은 해제된다. 반대로 인원을 축소하더라도(9인+ 구간 내 축소 및 8인 이하 축소 모두) 원래 예약금 가승인은 감액·자동 `Void` 없이 그대로 유지된다. 가승인 상태에서는 실제 승인이 발생하지 않으며, 정상 방문(현장 즉시 수동 `Void` 또는 방문일 + 2일 `D+2` `00:00 KST` 이후 매시간 배치 노쇼 미처리 시 **자동 `Void`** ) 또는 D-3 이전 취소로 해제(`Void`)할 때 결제 수수료는 **$0** 이다. 반면 D-2 이후 늦은 취소 및 노쇼 시에는 **4단계 위약금 정책** 에 따라 항상 **가승인액(`totalAuthorizedAmountUsd`) 단일 기준** 으로 활성 가승인 1건에 대해 `Partial Capture`(`final_capture: true`) 또는 `Full Capture`를 실행한다. 모든 승인(`Capture`) 금액은 **사용 중인 결제사(PayPal·Stripe)로 매입** 되며, 본사는 **결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다(수수료 지점 부담).
 
 **카드 표시:** 예약금 패널에는 카드 브랜드와 끝 4자리(`VISA •••• 4206`)만 보인다. 고객이 "어느 카드에 잡혔느냐" 고 물으면 이 값으로 안내한다. 카드 번호 전체는 시스템 어디에도 없으며, PayPal 계정으로 결제한 건과 이전 결제 건은 카드 줄이 없다.
 
@@ -233,12 +233,12 @@
   2. 예약 상세 드로어(`ReservationDrawer`)의 `[상태 재조회]`(또는 페이지 리로드)를 실행하여 서버 DB의 최신 `depositStatus` 및 `payments[]` 이력을 재조회한다.
   3. 재조회 결과 `재시도 중` 건은 서버 처리를 기다리고, `DEAD` 건은 위 2번대로 원래 버튼으로 다시 처리하며, 결제사 실제 상태와의 불일치가 의심되면 본사 **`ADMIN`** 에게 에스컬레이션한다.
 
-### 2.8 본사 PayPal 승인 및 지점 정산 정책 (수수료 지점 부담)
+### 2.8 결제사 매입 및 지점 정산 정책 (수수료 지점 부담)
 
-- **본사 PayPal 계정 통합 입금:** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture`로 승인된 모든 예약금 위약금은 **본사 PayPal 계정으로 입금** 된다.
-- **PayPal 수수료 지점 부담 및 순수령액 정산:** 본사는 승인 완료 건별로 부과된 **PayPal 결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 해당 지점에 정산** 한다(결제 수수료 지점 부담 원칙).
+- **결제사 매입 및 지점 정산:** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture`로 승인된 모든 예약금 위약금은 **사용 중인 결제사(PayPal·Stripe)로 매입** 된다.
+- **PayPal 수수료 지점 부담 및 순수령액 정산:** 본사는 승인 완료 건별로 부과된 **결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 해당 지점에 정산** 한다(결제 수수료 지점 부담 원칙).
 - **콘솔 정산 내역 확인:**
-  - 개별 예약의 `DepositPanel` 승인 완료·환불 건에는 **실승인액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **PayPal 결제 수수료(`providerFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
+  - 개별 예약의 `DepositPanel` 승인 완료·환불 건에는 **실승인액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **결제 수수료(`providerFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
   - 기간·지점별 정산 집계는 `/stats/reservations` 통계 대시보드(통계 › 예약현황 통계)의 **순승인액(`depositCapturedUsd`)** 과 **수수료 차감 순정산액(`depositNetSettlementUsd`)** 을 병기하여 확인한다(전액 환불 `REFUNDED` 및 부분 환불 `PARTIALLY_REFUNDED` 금액 모두 차감 반영).
 - **정상 방문·면제 `Void` 수수료:** 정상 방문(현장 수동 `Void` 및 `D+2` 자동 `Void`)과 D-3 이전 취소·예외 면제 `Void`는 실제 승인이 발생하지 않으므로 결제 수수료가 `$0`이며 지점 부담 비용이 없다.
 
@@ -428,7 +428,7 @@
 | **유효 예약 (`bookedTeams`)** | 유효 예약 팀 수(`CONFIRMED` + `NO_SHOW`) | `CANCELLED`, `EXPIRED`, `PENDING_PAYMENT`는 제외. 슬롯 예약율(정원 대비)은 과거 정원 이력을 보관하지 않아 제공하지 않는다(2026.12.06 제거) |
 | **노쇼율 (`noShowRate`)** | **과거 도래 예약** 중 `NO_SHOW` ÷ (`CONFIRMED` + `NO_SHOW`) × 100 (%) | 방문 예정 일시가 아직 도래하지 않은 미래 예약은 분모에서 제외. 별도 `VISITED` 마킹이 없으므로 과거 도래 `CONFIRMED`를 정상 방문으로 집계 |
 | **취소율 (`cancelRate`)** | `CANCELLED` ÷ (`CONFIRMED` + `NO_SHOW` + `CANCELLED`) × 100 (%) | 결제 미완료 자동 만료(`EXPIRED`) 및 진행 중(`PENDING_PAYMENT`)은 모수에서 제외. 지점 이동으로 취소된 원래 예약(`cancel_reason = 'BRANCH_TRANSFER'`)은 분자·분모 모두 제외(이동된 새 예약은 정상 집계) |
-| **예약금 순승인액 (`depositCapturedUsd`) / 수수료 차감 순정산액 (`depositNetSettlementUsd`)** | **순승인액:** `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))` — 기간 내 승인 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`) 기준 (USD)<br> **순정산액:** `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − providerFeeUsd` (USD) | 노쇼 승인과 D-2(50%)·D-1/당일(100%) 늦은 취소 위약금 승인을 통합 집계하며 전체 환불(`REFUNDED`) 및 부분 환불(`PARTIALLY_REFUNDED`) 금액을 모두 차감. 전액 환불 건도 집계에 포함되어 순정산액에 `−providerFeeUsd`(지점 부담 수수료 손실)로 반영되며, 승인 거절(`CAPTURE_DECLINED`) 건과 이관된 레거시 결제(`legacy_squarespace`) 건은 제외. 본사 PayPal 입금 후 **수수료 지점 부담** 원칙에 따른 지점 정산 기준액(`depositNetSettlementUsd`)을 순승인액과 병기 (필요 시 `captureReason`별 내역 병기) |
+| **예약금 순승인액 (`depositCapturedUsd`) / 수수료 차감 순정산액 (`depositNetSettlementUsd`)** | **순승인액:** `SUM(capturedAmountUsd − COALESCE(refundedAmountUsd, 0))` — 기간 내 승인 건(`NO_SHOW` + `LATE_CANCEL_50` + `LATE_CANCEL_100` + `ADMIN_MANUAL`) 기준 (USD)<br> **순정산액:** `SUM(netAmountUsd − COALESCE(refundedAmountUsd, 0))`, `netAmountUsd = capturedAmountUsd − providerFeeUsd` (USD) | 노쇼 승인과 D-2(50%)·D-1/당일(100%) 늦은 취소 위약금 승인을 통합 집계하며 전체 환불(`REFUNDED`) 및 부분 환불(`PARTIALLY_REFUNDED`) 금액을 모두 차감. 전액 환불 건도 집계에 포함되어 순정산액에 `−providerFeeUsd`(지점 부담 수수료 손실)로 반영되며, 승인 거절(`CAPTURE_DECLINED`) 건과 이관된 레거시 결제(`legacy_squarespace`) 건은 제외. 결제사 매입 후 **수수료 지점 부담** 원칙에 따른 지점 정산 기준액(`depositNetSettlementUsd`)을 순승인액과 병기 (필요 시 `captureReason`별 내역 병기) |
 | **국가별 예약 분포** | 고객 전화번호 국가코드(`guestCountryCode`, ISO 3166-1 alpha-2) 기준 집계 | 형식 파싱 불가 번호는 `미식별(UNKNOWN)`으로 별도 표기 |
 
 ### 7.2 외부 연동 및 시스템 장애 시 수기 Fallback SOP

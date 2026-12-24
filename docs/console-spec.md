@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**문서버전:** Draft 0.126
-**최근작성일:** 2026.12.24 14:16:32
+**문서버전:** Draft 0.127
+**최근작성일:** 2026.12.24 14:24:09
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -30,7 +30,7 @@
 | **제거** | Google Calendar iFrame 및 이벤트 동기화 | 지점별 `calendar_id` 입력 및 Google Calendar iFrame 임베드 제거 → 전용 집계 API 기반 자체 캘린더 뷰로 대체 |
 | **제거** | Gmail 스레드 ID / 라벨 동기화 | `email_thread_id`, `신규 스레드 생성`, 메일 발송 시 스레드 선택 제약, Gmail 라벨 동기화 제거 → 트랜잭션 이메일 API(`From: noreply@`, `Reply-To: wangbijib@gmail.com`) 직접 발송 |
 | **전환기 임시** | Squarespace 외부 환불 링크 | `전환기 임시 작업` 박스(`ADMIN` 전용, 4.2절 예약금 패널 아래) — 이관 예약(`legacy_squarespace`)이면 `[Squarespace 환불처리]` 링크·`[환불 완료 처리]`(PG 호출 없음), 예약금 `결제 대기` 인 이관 예약(비공개 메모 첫 줄 `[이관] 레거시 예약`)이면 `[Squarespace 결제 확인]`(v0.23.0). 둘 다 아닌 예약에는 박스가 없다(`[카톡 전송]` 은 2026.12.24 삭제). 레거시 환불이 끝나면 박스째 삭제한다. 신규 예약은 PayPal·Stripe API 직접 제어 |
-| **신규** | PayPal 단체 예약금 관리 | 9인 이상 예약당 활성 가승인 1건(`INITIAL`, 증원으로 예약금 구간 상승 시 새 전체 금액 재가승인 `INCREMENTAL`로 교체 — 기존 가승인은 해제), 인원 축소 시(8인 이하 포함) 원래 예약금 유지, 활성 가승인 만료일(`depositExpiresAt`) 표시(날짜 연기로 만료 범위를 넘으면 고객 관리 링크 재가승인, 콘솔 변경은 `REAUTHORIZATION_REQUIRED`), **`totalAuthorizedAmountUsd` 단일 기준 4단계 취소·노쇼 위약금 정책** (D-3+ `0%` Void / D-2 `50%` Partial Capture + `final_capture: true` / D-1·당일·노쇼 `100%` Full Capture), 가승인 상태 관리자 수동 취소 시 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)의 0~2일 전 예외 사유 기반 `VOID`(전액 해제, 청구 없음)/`CAPTURE_50`(50% 승인, 나머지 해제)/`CAPTURE_100`(100% 승인) 선택 지원, 승인 완료(`CAPTURED`) 건의 `MANAGER` 이상 사후 수동 환불(전체 100% / 부분 50%, `PARTIALLY_REFUNDED` 배지 및 `refundedAmountUsd` 표시), 정상 방문 시 현장 즉시 `[예약금 환불]` 및 **방문일 + 2일(`D+2` `00:00 KST` 이후 매시간 배치) 노쇼 미처리 건 자동 `Void`(수수료 `$0`, `CONFIRMED` 유지, 8인 이하 축소 유지 건 포함)**, 승인 완료 건 본사 PayPal 입금 후 수수료(`providerFeeUsd`) 차감 순수령액(`netAmountUsd`) 지점 정산 표시, 결제 처리 실패 시 서버 자동 재시도(`DEAD` 건은 원래 버튼으로 다시 처리) |
+| **신규** | PayPal 단체 예약금 관리 | 9인 이상 예약당 활성 가승인 1건(`INITIAL`, 증원으로 예약금 구간 상승 시 새 전체 금액 재가승인 `INCREMENTAL`로 교체 — 기존 가승인은 해제), 인원 축소 시(8인 이하 포함) 원래 예약금 유지, 활성 가승인 만료일(`depositExpiresAt`) 표시(날짜 연기로 만료 범위를 넘으면 고객 관리 링크 재가승인, 콘솔 변경은 `REAUTHORIZATION_REQUIRED`), **`totalAuthorizedAmountUsd` 단일 기준 4단계 취소·노쇼 위약금 정책** (D-3+ `0%` Void / D-2 `50%` Partial Capture + `final_capture: true` / D-1·당일·노쇼 `100%` Full Capture), 가승인 상태 관리자 수동 취소 시 `MANAGER` 이상(`ADMIN` 및 할당 지점 `MANAGER`)의 0~2일 전 예외 사유 기반 `VOID`(전액 해제, 청구 없음)/`CAPTURE_50`(50% 승인, 나머지 해제)/`CAPTURE_100`(100% 승인) 선택 지원, 승인 완료(`CAPTURED`) 건의 `MANAGER` 이상 사후 수동 환불(전체 100% / 부분 50%, `PARTIALLY_REFUNDED` 배지 및 `refundedAmountUsd` 표시), 정상 방문 시 현장 즉시 `[예약금 환불]` 및 **방문일 + 2일(`D+2` `00:00 KST` 이후 매시간 배치) 노쇼 미처리 건 자동 `Void`(수수료 `$0`, `CONFIRMED` 유지, 8인 이하 축소 유지 건 포함)**, 승인 완료 건 결제사 매입 후 수수료(`providerFeeUsd`) 차감 순수령액(`netAmountUsd`) 지점 정산 표시, 결제 처리 실패 시 서버 자동 재시도(`DEAD` 건은 원래 버튼으로 다시 처리) |
 | **신규** | 트랜잭션 이메일 발송·바운스 로그 | `email_logs` 기반 도달(`DELIVERED`)/반송(`BOUNCED`) 이력 조회 및 `/admin/emails/bounced` 전용 연동 |
 | **신규** | 지점 운영 규칙 · 영업시간 관리 | 통합 다국어 필드(`nameI18n`, `descriptionI18n`, `promoTextI18n`), 3단계 예약 모드(`bookingMode`: `ONLINE` / `WALK_IN_ONLY` / `HIDDEN`), `maxPax`, 전 지점 공통 예약 정책(`bookingCutoffHours` 신규 6시간 전, `modifyCutoffMinutes` 변경 30분 전, `cancelCutoffMinutes` 취소 1분 전, `maxAdvanceDays` — v0.26.0 부터 지점별이 아닌 공통 1벌, `ADMIN` 전용) 및 정규화된 **요일별 영업시간·브레이크타임(`branch_operating_hours` / `operatingHours`)** CRUD |
 | **신규** | 한국 공휴일 관리 | 설정 `공휴일 관리`(`/settings/holidays`) — 연도별 공휴일 목록(`public_holidays`), 공공데이터포털 특일정보 자동 동기화(`sync-public-holidays`) 결과 확인·`[공휴일 API 동기화]`, 수동(`MANUAL`) 공휴일 추가·삭제, 공휴일 활성/비활성 전환 (변경은 `ADMIN` 전용) |
@@ -339,7 +339,7 @@
      - **D-2 (`2일 전`):** 위약금 `50%` → `Partial Capture` (활성 가승인 `totalAuthorizedAmountUsd × 50%` 승인 + `final_capture: true`, 잔여 50% 자동 해제)
      - **D-1 (`1일 전`) / 당일 취소 (`<= 0일`) / 노쇼 (`NO_SHOW`):** 위약금 `100%` → `Full Capture` (활성 가승인 `totalAuthorizedAmountUsd` `100%` 승인; 노쇼 수동 마킹은 **방문일 기준 2일 이내(D+0 ~ D+1)** 에만 처리)
      - **정상 방문:** 현장 즉시 수동 `Void` 또는 **방문예정일 + 2일부터(`D+2` `00:00 KST` 이후 매시간 배치) 노쇼 미처리 건 자동 `Void`** (`CONFIRMED` 유지, 수수료 `$0`, 활성 가승인 해제)
-     - **본사 PayPal 승인 및 지점 정산 (수수료 지점 부담):** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture` 금액은 모두 **본사 PayPal 계정으로 입금** 되며, 본사는 **PayPal 결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다.
+     - **결제사 매입 및 지점 정산 (수수료 지점 부담):** 노쇼 `100%` `Capture` 및 늦은 취소 `50%`/`100%` `Capture` 금액은 모두 **사용 중인 결제사(PayPal·Stripe)로 매입** 되며, 본사는 **결제 수수료(`providerFeeUsd`)를 제외한 순수령액(`netAmountUsd`)을 지점에 정산** 한다.
    - **`DepositPanel` 표시 항목 (예약당 활성 가승인 1건):**
      - **요약 헤더:**
        - **대표 상태 배지:** `AUTHORIZED` / `CAPTURED` / `VOIDED` / `EXPIRED` / `PARTIALLY_REFUNDED` / `REFUNDED` / `CAPTURE_DECLINED`(승인 거절 — 매장 손실, 재청구 버튼 없음) / `TRANSFERRED`(지점 이동으로 가승인이 새 예약으로 이전됨 — 모든 금전 액션 비활성, `이동된 예약 WBJ-…` 링크 표시) (결제 처리 재시도 중이면 `재시도 중` 배지 병기, `DEAD` 작업 존재 시 경고 배지)
