@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**문서버전:** Draft 0.103
-**최근작성일:** 2026.12.24 18:25:57
+**문서버전:** Draft 0.104
+**최근작성일:** 2026.12.26 16:52:57
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -126,7 +126,7 @@
 - [x] 예약 알림 피드 항목 표시 — 변경 유형 배지(`신규`/`변경`/`취소`), 수행 주체(`고객`/`관리자`/`시스템`), 발생 시각 KST(오늘 `HH:mm`, 그 외 `MM/DD HH:mm`, 기존 UTC `slice` 버그 수정), 글자 크기 13~14px/12px. 회귀: `tests/e2e/shell-guards.spec.ts`·`tests/unit/rbac-and-kst.test.ts` — console #40, dev·prod 배포 (3.1절)
 - [x] 텔레그램 발송 상태 표시·수동 재발송·이메일 오타 교정 및 재발송
 
-## 4. 9인 이상 예약금
+## 4. 단체 예약금 (예약금 대상 인원 — 현재 설정, 기본 5인 이상)
 
 - [x] 예약금 상세 — 결제 이력(`INITIAL` / `INCREMENTAL`), 상태 배지(`VOID_PENDING` 포함) (4.2절)
 - [x] Void · 50%/100% 환불 · 실패 작업 재시도 처리 UI (4.2절) — Void 확인 `Dialog`(가승인액·수수료 $0), Refund 2단계 확인 `Dialog`(100%/50% 라디오·예상 환불액·사유 5자+), void·refund·retry `Idempotency-Key`(동작별 유지, 성공·`IDEMPOTENCY_MISMATCH` 시 교체), `409 CONFLICT` `details.reason` 문구 매핑. api #36 승인 구현 반영, 실서버 PayPal 샌드박스 승인·환불은 QA에서 검증 필요(검증 필요)
@@ -149,6 +149,11 @@
 - [x] 예약금 패널 카드 표시(2026.12.15, v0.10.0) — 요약에 `카드` 줄(`VISA •••• 4206`, 카드 정보가 있는 결제 건만, 모든 역할). `deposit.spec.ts`
 - [x] Stripe 카드 저장 후 가승인(2026.12.14, v0.9.0) — 예약금 상태 `CARD_SAVED`(`카드 등록`, 회색 배지·`가승인 예정액`·자동 가승인 안내)·`AUTH_FAILED`(`가승인 실패`, 빨간 배지·재결제 메일 안내), 결제 건 상태 `카드 등록`, 목록 예약금 필터 2종 추가, 두 상태에서 Void·Refund 미노출. 결제사 표시는 `ADMIN` 전용(`payments[].provider` 가 `null` 이면 `결제사` 줄 숨김 + `결제사 수수료` 등 중립 문구), 수동 예약 모달 안내에서 PayPal 문구 제거. 자동 발송 메일 `DEPOSIT_AUTH_FAILED` 는 API 목록 그대로 표시(콘솔 변경 없음). `api:gen` 재생성 (unit `deposit.test.ts`, e2e `deposit.spec.ts`)
 - [x] 직원 생성 9인+ 예약금 결제 요청 + 상태 `DEPOSIT_PENDING` 이름 변경 — 구현 완료(v1.1.0, 결정 2026.12.18, dev·운영 반영 2026.12.18, API 1.3.0 함께): 상태 이름 `레거시 대기` → `결제 대기`(배지·예약금 필터 `대기` 묶음 `DEPOSIT_PENDING,AUTH_FAILED`·상세 안내·마이그레이션 탭 문구), 수동 예약 등록 안내와 예약 수정 폼(8인 이하 → 9인 이상일 때만 `edit-deposit-request-note`)에 9인 이상이면 예약금 결제 요청 메일 바로 발송·1시간 안에 미결제면 자동 취소(리마인더 없음)·이메일 없으면 지점·통합 예약알림 텔레그램 `직원 연락 필요` 안내(버튼·끄기 옵션 없음), 예약금 패널 `결제 기한: MM/DD HH:mm (KST)`(API `depositDueAt`), 9인 이상은 방문 2시간 전부터 등록·9인 이상으로 수정 불가(`depositRequestTooLate`, 서버 `422 DEPOSIT_REQUEST_TOO_LATE` 오류 문구 — 사용자 결정 2026.12.18), 전환기 박스 `[Squarespace 결제 확인]` 은 이관 표시(`[이관] 레거시 예약`)가 있는 결제 대기 예약만, `schema.d.ts` 를 API openapi 에서 재생성(`pnpm api:gen`). 정책: api [payment-and-deposit-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/policies/payment-and-deposit-policy.md) 3.6절
+- [ ] 예약금 구간 표 설정 (2026.12.26 사장님 결정 — 전체 구간 편집, API `booking_policy` 에 `depositTiers` 필요) — `예약 정책 (전 지점 공통)` 카드 아래 `예약금 구간` 표(`[시작] ~ [끝] 명 · $ [금액] ✕`, `[+ 구간 추가]`, 시작 인원 순 정렬, 휴대폰 한 줄), 서버와 같은 검사(0~20줄·정수·1~79명·$1~$10,000·겹침 없음, 빈 인원 허용 — 줄별 빨간 안내·`[저장]` 막음), 도움말(구간 밖 인원 예약금 없음·이후 새 예약·인원 변경부터 적용·기존 예약 그대로), 카드의 한 `[저장]`·미저장 변경 배너, 표가 바뀌었을 때만 `depositTiers` 전체 교체 `PATCH`, `schema.d.ts` 재생성(`pnpm api:gen`) (console-spec 4.4절)
+- [ ] 예약금 구간 권한 — `ADMIN`(슈퍼 관리자 포함)만 수정, `MANAGER` 읽기 전용(잠긴 칸·`✕`·`[+ 구간 추가]`·`[저장]` 없음), `VIEWER` 비노출(시스템 설정 메뉴 없음·`/settings/*` 직접 진입 차단). 회귀: `tests/e2e/settings-logs.spec.ts`
+- [ ] 예약금 기준 인원 하드코딩 제거 — `deposit.ts`(`depositUsdForPax`·`depositRequestTooLate`)·수동 예약 등록 안내·수정 폼 `edit-deposit-request-note`·2시간 제한 안내(`create-deposit-too-late`·`edit-deposit-too-late`)·`결제 대기` 안내·결제 연동 탭 설명의 `8인 이하`/`9인 이상` 을 구간표 값(`{N}` = 첫 구간 시작, 구간 없음 처리)으로, 구간 순서를 가정하지 않고 인원 증가 + 금액 증가일 때만 결제 요청 안내(빈 구간·감소는 안내 없음), `예약금 대상 아님 (1~8인)` → `예약금 대상 아님`(소급 없음 때문에 인원 범위 제거). 회귀: `tests/unit/deposit.test.ts`, `tests/e2e/drawer-gaps.spec.ts`
+- [ ] 9인 미만 구간 예약금 흐름 검증 — 직원 생성 5~8인 `결제 대기`·결제 요청 메일·1시간 기한, 4→6·6→10 증원 `인원 변경 결제 대기`, 방문 2시간 전 제한, 예약금 패널 해제·매입·환불·위약금이 9인 이상과 같음, 설정 변경 전 예약의 저장된 예약금 유지(QA 실스택 포함)
+- [ ] 문서 반영 후 직원 안내(manager-guide 7장·staff-role-guide) 화면 캡처 갱신 — 구현 후
 
 ## 5. 운영 기능
 

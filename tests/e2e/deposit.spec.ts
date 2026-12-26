@@ -487,7 +487,7 @@ test('DEPOSIT_PENDING (MANAGER): 결제 대기 badge and payment notice, no depo
   });
   await openDrawer(page, D_MINUS_1);
   await expect(page.getByTestId('deposit-status-badge')).toHaveText('결제 대기');
-  await expect(page.getByTestId('deposit-status-help')).toContainText('직원이 만든 9인 이상 예약 또는 이전 홈페이지에서 가져온 예약');
+  await expect(page.getByTestId('deposit-status-help')).toContainText('직원이 만든 예약금 대상 예약 또는 이전 홈페이지에서 가져온 예약');
   await expect(page.getByTestId('deposit-due-at')).toHaveText('결제 기한: 12/18 14:30 (KST)');
   for (const id of ['danger-deposit', 'deposit-void-btn', 'deposit-refund-btn']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
@@ -590,7 +590,7 @@ test('MANAGER without the branch is read-only; non-deposit reservation shows the
 
   await mockConsoleApi(page, { authed: true });
   await page.goto(`/reservations/${RES_1}`);
-  await expect(page.getByTestId('deposit-na')).toHaveText('예약금 대상 아님 (1~8인)');
+  await expect(page.getByTestId('deposit-na')).toHaveText('예약금 대상 아님');
 });
 
 // shortcut: 전환기 전용, 레거시 환불 완료 후 삭제
