@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 관리자 프론트엔드 화면·기능 상세설계  
-**문서버전:** Draft 0.135
-**최근작성일:** 2026.12.26 18:43:02
+**문서버전:** Draft 0.136
+**최근작성일:** 2026.12.26 19:02:13
 **상위 문서:** [wangbijib-rms-api/README.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)  
 **운영 정책:** [매장·본사 운영 정책 및 SOP (console-operations-policy.md)](policies/console-operations-policy.md)
 
@@ -147,7 +147,7 @@
   - **색 역할 규칙 (v1.2.0, 2026.12.18 사장님 결정):** **샌드 = 선택 상태 전용, 와인 = 핵심 액션 전용, 배지는 둘 다 쓰지 않음.** 프라이머리 컬러(와인 `#8B2635`)는 화면당 핵심 액션 버튼에만 쓴다(예: 결제 연동 관리의 `켜기` — 그 화면에서 할 수 있는 유일한 액션이라 와인 유지(2026.12.18 사장님 확인), 예약 목록 `수동 예약 추가`, 창·폼의 주 확인/저장 버튼, 목록 위 `지점 추가`·`사전 계정 등록`). 선택·토글된 상태는 모두 샌드(`--select-bg` `#ECDFCC` / `--select-fg` `#6E4B2A`, 대비 5.9:1) — 메뉴, 예약 목록 빠른 필터(`오늘`·`7일`·`신규 예약`·`오늘 방문`·`내일 방문`)·`미열람만` 칩, 캘린더 월/주/일 전환, 통계 기간 프리셋, 사용자 관리 상태 필터, 셀렉트 선택 항목, 슬롯 `전체` 토글, 메일 템플릿 `새 템플릿` 선택. 보조 버튼은 회색 채움 캡슐(테두리 없음, 2026.12.23 — 이전 흰 바탕·회색 테두리), 삭제·거절 같은 위험 동작은 빨강(rose) 그대로. 배지·칩·라벨(역할, `신규오픈`, 메일 변수 칩, 오늘 날짜 표시 등)은 샌드·와인 모두 쓰지 않고 중립색(stone·slate)을 쓴다. 예외로 `신규오픈` 배지는 파랑(blue-50 바탕 · blue-800 글자 · blue-200 테두리, 대비 8.0:1 — 2026.12.18 사장님 결정, 슬레이트 `슈퍼관리자`·주황 `프로모션` 과 구분). 체크박스·라디오 색(`accent`)과 텍스트 링크는 샌드 글자색(`--select-fg`)·회색, 입력 포커스는 샌드 후광(macOS 포커스 링, 2026.12.23 — 이전 `stone-500` 테두리). 아이콘 장식(머리글 아이콘·스피너·상태 화면 큰 숫자)도 회색. 알림 개수 배지는 rose-600.
   - **브랜드 로고·홈 이동 (2026.12.14):** 브랜드 영역의 로고는 앱 로고 이미지(`/brand/wangbijib-logo.png`, `gnb-home-logo`)이고, 로고와 앱 이름 `왕비집 RMS`(`gnb-home-title`)는 모두 홈(`/` → 예약 목록)으로 가는 링크다.
   - **앱 버전 표기 (2026.12.13):** 브랜드의 `관리자 콘솔` 옆에 콘솔 버전을 `v0.2.0` 형식(작은 회색 고정폭 글씨, `app-version`)으로 표시한다. 값은 콘솔 `package.json` 의 `version`(빌드 시 포함)이며, 버전 뒤에 ⓘ 아이콘(`app-version-info`)을 둔다. 버전이나 아이콘에 마우스를 올리면(키보드 포커스 포함) 자체 툴팁(`app-version-tip`, 브라우저 기본 `title` 아님)으로 `UI v0.2.0` / `API v0.2.0` 을 두 줄로 보여 주고, 아이콘을 클릭하면 다른 곳을 클릭할 때까지 계속 보인다 — api 버전은 `GET /health` 의 `version`(API `package.json`)이고 받지 못하면 `확인 불가`. 사이드바를 접으면 브랜드 글자와 함께 숨는다. 버전 규칙은 `AGENTS.md` "앱 버전".
-  - **시스템 설정 하위 메뉴 (v1.2.0, 2단계 메뉴, 메뉴 이름 `설정` → `시스템 설정`):** 설정 화면 안의 탭 줄을 없애고 GNB `시스템 설정` 아래에 하위 항목(`슬롯 관리`·`지점 · 영업시간 관리`·`메일 템플릿 관리`·`서명 관리`·`공휴일 관리`·`텔레그램 채널 관리`·`결제 연동 관리`·`사용자 관리`·`마이그레이션`)을 둔다. 항목마다 주소가 따로 있다(`/settings/<탭>`, 3.2절). 하위 항목은 역할별로 예전 탭과 똑같이 보인다(`telegram`·`payments`·`users` 는 `ADMIN`, `migration` 은 슈퍼 관리자, 4.4절). `시스템 설정` 행(하위 메뉴가 있는 1단계 행 공통 — `통계` 도 같음, 2026.12.18 사장님 결정)은 링크가 아닌 버튼(`aria-expanded`·`aria-controls`, 오른쪽 `ChevronDown`)이며 아이콘·글자·화살표 어디를 눌러도 하위 메뉴를 접고 펴기만 한다 — 어느 화면에서 눌러도 주소는 바뀌지 않고, 페이지 이동은 하위 항목을 눌렀을 때만 한다. 모바일 드로어에서는 1단계 행을 눌러도 드로어가 열린 채로 있고 하위 항목을 누르면 이동하며 닫힌다. 접힌 데스크톱 레일에서 1단계 아이콘을 누르면 호버와 같이 레일이 바로 240px 로 펼쳐지며 그 하위 메뉴가 열린다(이동 없음). 해당 화면에 들어오면 하위 메뉴를 자동으로 편다. 선택 표시: 샌드 채움은 화면에 보이는 선택 항목 하나에만 — 하위 메뉴가 보이면 현재 하위 항목만 샌드이고 1단계 행은 굵은 진한 글씨(`font-bold`·`stone-900`)로 현재 구역임을 알린다. 하위 메뉴를 접었거나 레일이 접혀 하위 항목이 안 보이면 1단계 행이 샌드로 선택 표시된다. 화면 머리글은 `시스템 설정 · <탭 이름>`. *(v1.2.0 검수 수정: 모바일 드로어에서 탭이 안 되던 문제 — 데스크톱 전용 접힘 상태(`console-gnb-collapsed`)가 드로어에도 적용돼 토글을 막고 있었다.)*
+  - **시스템 설정 하위 메뉴 (v1.2.0, 2단계 메뉴, 메뉴 이름 `설정` → `시스템 설정`):** 설정 화면 안의 탭 줄을 없애고 GNB `시스템 설정` 아래에 하위 항목(`슬롯 관리`·`지점 · 영업시간 관리`·`메일 템플릿 관리`·`서명 관리`·`공휴일 관리`·`텔레그램 채널 관리`·`결제 연동 관리`·`사용자 관리`·`마이그레이션`)을 둔다. 항목마다 주소가 따로 있다(`/settings/<탭>`, 3.2절). 하위 항목은 역할별로 예전 탭과 똑같이 보인다(`telegram`·`payments`·`users` 는 `ADMIN`, `migration` 은 슈퍼 관리자, 4.4절). `시스템 설정` 행(하위 메뉴가 있는 1단계 행, 2026.12.18 사장님 결정 — `통계` 는 2026.12.26 부터 하위 메뉴 없는 링크, 4.6절)은 링크가 아닌 버튼(`aria-expanded`·`aria-controls`, 오른쪽 `ChevronDown`)이며 아이콘·글자·화살표 어디를 눌러도 하위 메뉴를 접고 펴기만 한다 — 어느 화면에서 눌러도 주소는 바뀌지 않고, 페이지 이동은 하위 항목을 눌렀을 때만 한다. 모바일 드로어에서는 1단계 행을 눌러도 드로어가 열린 채로 있고 하위 항목을 누르면 이동하며 닫힌다. 접힌 데스크톱 레일에서 1단계 아이콘을 누르면 호버와 같이 레일이 바로 240px 로 펼쳐지며 그 하위 메뉴가 열린다(이동 없음). 해당 화면에 들어오면 하위 메뉴를 자동으로 편다. 선택 표시: 샌드 채움은 화면에 보이는 선택 항목 하나에만 — 하위 메뉴가 보이면 현재 하위 항목만 샌드이고 1단계 행은 굵은 진한 글씨(`font-bold`·`stone-900`)로 현재 구역임을 알린다. 하위 메뉴를 접었거나 레일이 접혀 하위 항목이 안 보이면 1단계 행이 샌드로 선택 표시된다. 화면 머리글은 `시스템 설정 · <탭 이름>`. *(v1.2.0 검수 수정: 모바일 드로어에서 탭이 안 되던 문제 — 데스크톱 전용 접힘 상태(`console-gnb-collapsed`)가 드로어에도 적용돼 토글을 막고 있었다.)*
   - **메뉴 드로어 (`md` 미만, v1.2.0 — 이전 가로 스크롤 메뉴 행 대체, Cloudflare 대시보드 참고):** 상단 바 구조는 데스크톱과 같고 맨 왼쪽 위에 메뉴(햄버거, `Menu`) 버튼이 있다. 메뉴 버튼(`aria-label="메뉴 열기"`, `aria-expanded`, `aria-controls="gnb-drawer"`)을 누르면 왼쪽 메뉴가 드로어(화면 폭 80%, 최대 320px, 왼쪽에서 밀려 나옴)로 페이지 위에 열리고 뒤는 어둡게 가린다. 드로어 맨 위에 로고와 오른쪽 위 닫기(`X`, `메뉴 닫기`) 버튼, 그 아래 데스크톱과 같은 메뉴(`시스템 설정` 하위 메뉴 포함 — 사용자 정보·로그아웃은 My 메뉴로)가 있다. 닫기 버튼·뒤 어두운 영역 탭·`Esc`·메뉴 항목 선택(링크)으로 닫힌다(`시스템 설정` 행은 하위 메뉴를 펼치므로 드로어가 열린 채 남는다). 열려 있는 동안 포커스는 드로어 안에 갇히고(`role="dialog"`·`aria-modal`, 첫 포커스는 닫기 버튼) 뒤 페이지는 스크롤되지 않으며, 닫으면 메뉴 버튼으로 포커스가 돌아온다(`useDialogLayer`). 화면을 `md` 이상으로 넓히면 닫힌다.
   - **역할 라벨:** `ADMIN` `관리자`(기존 `최고관리자`), 슈퍼 관리자 `슈퍼관리자`, `MANAGER` `지점관리자`, `VIEWER` `열람전용`(`src/features/auth/roles.ts`).
   - **유틸리티 (알림·연결 상태):**
@@ -192,7 +192,7 @@
     - **헤더 팝오버 배치 (현재 구현, 시스템 알림·예약 알림 피드 공통):** 좁은 화면에서는 우측 버튼 묶음이 메뉴 아래 줄로 내려가 왼쪽에 놓이므로, 버튼 기준 `absolute right-0`(폭 320px) 배치는 화면 왼쪽 밖으로 잘리고, sticky 헤더 안 패널은 스크롤로 닿을 수 없어 짧은 가로 화면에서 아래가 잘렸다. 지금은 열 때 버튼 위치를 재서 `position: fixed`로 둔다 — 640px(`sm`) 미만은 좌우 8px 꽉 찬 패널, 그 이상은 버튼 오른쪽 끝에 맞춘 320px 패널(화면 안으로 보정, 데스크톱 모양 동일). 최대 높이는 `calc(100dvh - 패널 top - 8px)`이고 목록만 내부 스크롤(`sm+`는 기존 `max-h-72` 유지). 640px 미만에서 열려 있는 동안 뒤 페이지 스크롤을 잠근다. ESC·바깥 탭으로 닫히고, 화면 회전·크기 변경 시 닫힌다.
   - **텔레그램 채널 미설정 배너 (`ADMIN` 전용):** `ADMIN` 로그인 시 `GET /admin/telegram-channels`를 조회해 `HQ.chatId === null`이면 헤더 아래에 `"텔레그램 채널 미설정 — 통합 예약알림 채널이 비어 있어 통합 예약알림 텔레그램이 발송되지 않습니다"` 경고 배너와 `[설정으로 이동]`(`/settings/telegram`) 버튼을 표시한다. `MANAGER`/`VIEWER`에게는 렌더링하지 않는다.
     4. **사용자 정보:** 상단 바 My 메뉴의 `내 정보`(이름·이메일·`역할 라벨 · N개 지점`)와 `로그아웃`(v1.2.0, 전에는 사이드바 하단). 이메일·로그인 방식·접근 지점은 **계정 설정** (`/account`)에서 본다. 로그아웃 아이콘은 전원 모양(`Power`)이다 — 화살표 모양을 쓰지 않는다(2026.12.14).
-    5. **공통 스피너 (`Spinner`, 2026.12.14):** 시간이 걸리는 불러오기는 모두 같은 회전 아이콘 + 문구(`role="status"`)로 표시한다 — 앱 초기 진입(세션 확인), 로그인 인증 확인, 예약 목록·중복 의심·예약 상세, 캘린더, 통계(집계·해외 카드 결제 통계 화면 확인), 활동 로그, 시스템 알림, 슬롯 설정, 메일 편집기.
+    5. **공통 스피너 (`Spinner`, 2026.12.14):** 시간이 걸리는 불러오기는 모두 같은 회전 아이콘 + 문구(`role="status"`)로 표시한다 — 앱 초기 진입(세션 확인), 로그인 인증 확인, 예약 목록·중복 의심·예약 상세, 캘린더, 통계(집계), 활동 로그, 시스템 알림, 슬롯 설정, 메일 편집기.
   - **모바일 (`< md`):** 위 상단 바 + 왼쪽 메뉴 드로어(v1.2.0) + 아래 유리 탭 바(위 `애플 디자인`). 매장 직원이 텔레그램 알림 수신 후 스마트폰·태블릿에서 바로 조작할 수 있도록 최소 `44px` 터치 타깃과 반응형 간격을 적용한다.
 
 ### 3.2 라우팅 테이블 (React Router v7)
@@ -208,8 +208,8 @@
 | `/reservations/:id` | `ReservationsPage` + `ReservationDrawer` (`ReservationRouteDrawer` 가 라우트에 연결) | `VIEWER+` | 예약 상세 드로어 딥링크 지원 (텔레그램·알림·캘린더·로그에서 직접 진입). api 텔레그램 링크 형식은 `{CONSOLE_ORIGIN}/reservations/<예약 UUID>`. 목록·시스템 알림·예약 알림 피드에서 열면 이 경로로 push하고 닫으면 `/reservations`로 돌아간다(목록 필터 상태 유지). 캘린더 칩에서 열면 캘린더를 배경으로 유지하고 닫으면 캘린더로 돌아간다. 상세 조회가 `4xx`(없음·권한 없음·잘못된 ID)면 토스트 후 `/reservations`로 이동 |
 | `/calendar` | `CalendarPage` | `VIEWER+` | 일/주/월 캘린더 및 슬롯 잔여 현황 (`GET /admin/calendar`) |
 | `/stats/reservations` | `AnalyticsTabs` → `AnalyticsPage` | `MANAGER+` | 통계 `예약현황 통계`(v1.2.0 전 `예약금` 탭, `/analytics/deposits`) — 유효 예약·노쇼율·취소율·국가별 예약 분포 통계 대시보드 ( **코드 스플리팅** ). `/stats` 와 그 밖의 하위 경로는 쿼리를 유지한 채 이 경로로 넘긴다 |
-| `/stats/overseas-cards` | `AnalyticsTabs` → `CardPaymentStats` | `MANAGER+` | 통계 `해외 카드 결제`(v1.2.0 전 `/analytics/card-payments`) — 임시로 외부(Apps Script) 페이지를 `iframe` 으로 표시(4.6절) |
-| `/analytics/*` | `LegacyAnalyticsRedirect` | `VIEWER+` | v1.2.0 전 주소 — `/analytics/card-payments` 는 `/stats/overseas-cards`, 나머지는 `/stats/reservations` 로 쿼리를 유지한 채 넘긴다 |
+| `/stats/overseas-cards` | Redirect | `MANAGER+` | 통계 `해외 카드 결제` — 2026.12.26 삭제, 추후 네이티브 기능으로 재추가 예정. 옛 즐겨찾기를 위해 `/stats/reservations` 로 넘긴다(`/stats/*` 공통 규칙) |
+| `/analytics/*` | `LegacyAnalyticsRedirect` | `VIEWER+` | v1.2.0 전 주소 — 모두 `/stats/reservations` 로 쿼리를 유지한 채 넘긴다(`/analytics/card-payments` 포함, 2026.12.26) |
 | `/settings/:tab` | `SettingsRoute` → `SettingsPage` | `MANAGER+` | 설정 하위 화면 `slots`·`branches`·`mail`·`users`·`holidays`·`telegram`·`payments`·`migration` (GNB `시스템 설정` 하위 메뉴, `mail` 탭 에디터 **코드 스플리팅** ). `/settings` 는 `/settings/slots` 로, 이전 형식 `/settings?tab=<탭>`(텔레그램 가입 알림 링크·즐겨찾기)은 다른 쿼리를 유지한 채 `/settings/<탭>` 으로 넘긴다(v1.2.0). 권한 없는 탭·없는 탭은 `/settings/slots` 로, 설정 탭이 하나도 없는 `VIEWER` 는 `/reservations` 로(통계 `/stats/*` 도 같음) |
 | `/account` | `AccountPage` | `VIEWER+` | **계정 설정** — 이름(닉네임) 수정 폼(`PATCH /admin/auth/me`, 1~50자)과 읽기 전용 **내 접속 정보** (이메일, 로그인 수단, 권한, 접근 지점) |
 | `/activity-logs` | `ActivityLogsPage` | `ADMIN` | 비 `ADMIN` 접근 시 `/reservations` 리다이렉트. 구 경로 `/logs`는 `/activity-logs`로 리다이렉트 |
@@ -637,9 +637,9 @@
 
 ### 4.6 예약 통계 뷰 (`/analytics`, 신규 · 코드 스플리팅)
 
-**구성 (v1.2.0, 2단계 메뉴):** 화면 안 탭 줄을 없애고 GNB `통계` 아래 하위 메뉴 `예약현황 통계`(`/stats/reservations`, v1.2.0 전 `예약금` 탭)·`해외 카드 결제`(`/stats/overseas-cards`)로 고른다. 두 항목 모두 모든 역할에 보인다(예전 탭과 같음). `통계` 행은 `시스템 설정` 과 같이 동작한다 — 눌러도 하위 메뉴를 접고 펴기만 하고(이동 없음, 3.1절), 하위 항목을 눌러야 이동한다. `/stats` 주소로 직접 들어오면 `예약현황 통계` 로 넘긴다. 머리글은 `통계 · 예약현황 통계` / `통계 · 해외 카드 결제`. 옛 `/analytics…` 주소는 3.2절대로 넘긴다. 아래 내용은 `예약현황 통계` 이다.
+**구성 (v1.15.1, 2026.12.26):** 통계 화면은 `예약현황 통계`(`/stats/reservations`, v1.2.0 전 `예약금` 탭) 하나뿐이라 GNB `통계` 는 하위 메뉴 없이 이 화면으로 바로 가는 링크다(휴대폰 하단 탭 `통계` 도 같음, `VIEWER` 는 메뉴 없음). `/stats` 와 그 밖의 하위 경로는 `예약현황 통계` 로 넘긴다. 머리글은 `통계 · 예약현황 통계`. 옛 `/analytics…` 주소는 3.2절대로 넘긴다. *(v1.2.0~v1.15.0 은 `통계` 아래 하위 메뉴 `예약현황 통계`·`해외 카드 결제` 2단계 메뉴였다.)*
 
-**`해외 카드 결제` (임시):** 직접 구현하기 전까지 Apps Script 로 만든 외부 통계 페이지를 `iframe` 으로 보여 준다. 브라우저는 다른 사이트 `iframe` 안의 오류를 알 수 없으므로 먼저 `GET /admin/analytics/card-payments` 로 주소(`url`)와 삽입 가능 여부(`available`)를 받고, `available: true` 일 때만 `iframe` 을 **숨긴 채로** 불러온다. 서버 확인만으로는 이 브라우저가 실제로 받는 화면(Google 로그인 상태, 삽입 거부, Apps Script 가 `200` 으로 내려 주는 자체 오류 페이지)을 알 수 없으므로, 콘솔이 `iframe` 안에 하위 프레임이 생겼는지(`contentWindow.length > 0` — 정상 Apps Script 페이지는 항상 샌드박스 `iframe` 을 품고, 오류 페이지·거부된 프레임에는 없음)를 확인한 뒤에만 화면에 보여 준다. `iframe` 의 `load` 가 끝난 시점(+0.1초)에 하위 프레임이 없으면 바로 실패로 판정하고(2026.12.14 — 10초를 기다리지 않음), `load` 자체가 오지 않는 경우에만 10초 뒤 실패로 본다. 확인 중에는 불러오는 중 문구를 표시한다. `available: false`, 조회 실패, 10초 안에 확인되지 않은 경우 모두 공통 오류 화면(`StatusPage` `error`, 500 + `[새로고침]`)을 탭 아래에 표시하며, 브라우저의 원본 오류 화면(`refused to connect` 등)은 노출하지 않는다. 외부 페이지가 열리려면 Apps Script 쪽에서 접근 권한을 `모든 사용자` 로 두고 `setXFrameOptionsMode(ALLOWALL)` 로 삽입을 허용해야 한다.
+**`해외 카드 결제`:** 2026.12.26 삭제, 추후 네이티브 기능으로 재추가 예정(임시 Apps Script `iframe` 화면, `GET /admin/analytics/card-payments` 호출, CSP `frame-src` 모두 제거).
 
 **연동 API:** `GET /admin/analytics/overview`
 
@@ -700,7 +700,7 @@ wangbijib-rms-console/
 │   │   ├── account/              # AccountPage
 │   │   ├── reservations/         # ReservationsPage, ReservationDrawer, ReservationRouteDrawer, DepositPanel, DepositStatusDialog, ConfirmStatusDialog, CreateReservationModal, SendTemplateDialog, NotificationLogTimeline, DuplicateGroups, SlotSelect, deposit.ts, guestName.ts
 │   │   ├── calendar/             # CalendarPage
-│   │   ├── analytics/            # AnalyticsTabs(`/stats/*` 경로·해외 카드 결제 iframe·옛 주소 리다이렉트), statsTabs.ts(통계 하위 메뉴), AnalyticsPage (lazy), analytics.ts
+│   │   ├── analytics/            # AnalyticsTabs(`/stats/*` 경로·옛 주소 리다이렉트), AnalyticsPage (lazy), analytics.ts
 │   │   ├── settings/             # SettingsPage(`SettingsRoute` 주소 처리, 지점·공휴일·텔레그램 탭 포함), tabs.ts(설정 하위 메뉴 목록·역할별 노출), BranchForms(다국어 칸·지점 추가 창), SlotsTab, MailTemplatesTab, UsersTab, PaymentProvidersTab, MigrationTab, OperatingHoursEditor, api.ts, branches.ts, slots.ts, operatingHours.ts, users.ts
 │   │   ├── logs/                 # ActivityLogsPage, changes.ts
 │   │   └── notifications/        # useAdminEvents (SSE), rowHighlight
@@ -866,7 +866,7 @@ export const queryKeys = {
 - **보안 및 OAuth 시크릿 배제 원칙:**
   - `VITE_*` 접두사가 붙은 모든 값은 클라이언트 번들에 평문으로 포함되므로 **API 시크릿 키·비공개 토큰·자격증명을 절대 등록하지 않는다.**
   - Google / Kakao OAuth의 `Client ID`, `Client Secret`, `Redirect URI`는 백엔드(`wangbijib-rms-api`)의 `GET /api/v1/admin/auth/oauth/:provider/start`에서 전담 관리하므로, Console 프론트엔드에는 OAuth 관련 시크릿이나 클라이언트 키가 필요하지 않다.
-- **보안 응답 헤더 (`public/_headers`):** CSP(`default-src 'self'`, `frame-src https://script.google.com https://*.googleusercontent.com`(통계 `해외 카드 결제` 임시 `iframe` 전용), 카카오톡 공유용 Kakao 출처(`t1.kakaocdn.net`·`*.kakao.com`·`kapi.kakao.com`)는 `[카톡 전송]` 삭제와 함께 뺐다(2026.12.24), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`(카메라·마이크·위치 차단), `X-Robots-Tag: noindex, nofollow` 를 모든 경로에 적용한다. 외부 스크립트·연결 도메인을 추가할 때는 CSP를 함께 갱신한다.
+- **보안 응답 헤더 (`public/_headers`):** CSP(`default-src 'self'`, 통계 `해외 카드 결제` 임시 `iframe` 전용이던 `frame-src`(Apps Script 출처)는 그 메뉴와 함께 뺐다(2026.12.26), 카카오톡 공유용 Kakao 출처(`t1.kakaocdn.net`·`*.kakao.com`·`kapi.kakao.com`)는 `[카톡 전송]` 삭제와 함께 뺐다(2026.12.24), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`(카메라·마이크·위치 차단), `X-Robots-Tag: noindex, nofollow` 를 모든 경로에 적용한다. 외부 스크립트·연결 도메인을 추가할 때는 CSP를 함께 갱신한다.
 
 ---
 

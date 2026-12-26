@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
-**문서버전:** Draft 0.104
-**최근작성일:** 2026.12.26 16:52:57
+**문서버전:** Draft 0.105
+**최근작성일:** 2026.12.26 19:02:13
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -188,7 +188,8 @@
 - [x] 통계 탭 분리 — `예약금`(`/analytics/deposits`)·`해외 카드 결제`(`/analytics/card-payments`), `/analytics` 는 쿼리 유지 리다이렉트. 카드 결제 탭은 임시로 Apps Script 페이지 `iframe`(`GET /admin/analytics/card-payments` 의 `available` 확인 후 표시, 아니면 500 공통 화면), CSP `frame-src` 추가 (`analytics.spec.ts`). `iframe` 은 숨긴 채 불러와 하위 프레임이 생긴 것을 확인한 뒤에만 표시 — Apps Script 오류 페이지(`200`)·삽입 거부·연결 거부·`403` 은 10초 뒤 500 공통 화면(2026.12.14 수정)
 - [x] 메일 변수 `cancel_reason`(2026.12.15, v0.11.0) — 계산 문단 그룹에 추가(`COMPUTED_VARS`, 영문 키 배지·한글은 툴팁), `variables` 에 있는 자동 발송 메일(`BOOKING_CANCELLED`)에서만 보이고 제목에 넣으면 본문으로 들어감, 수동 템플릿에는 안 보임. 변수 정의는 api `notifications/templates.ts`(api 변경은 별도 PR, `openapi.json` 에 변수 목록이 없어 `api:gen` 영향 없음). e2e `settings-logs.spec.ts` (4.4절 탭 3)
 - [x] 메일 변수 `change_summary`(2026.12.15, v0.11.1) — 계산 문단 그룹에 추가(`COMPUTED_VARS`, 툴팁 `변경 내역 표`), `variables` 에 있는 자동 발송 메일(`BOOKING_MODIFIED`)에서만 보이고 제목에 넣으면 본문으로 들어감, 수동 템플릿에는 안 보임. 변수 정의는 api `notifications/templates.ts`(api 변경은 별도 PR). 같은 api PR 의 공개 예약 응답 `manageToken` 으로 `api:gen` 재생성(`schema.d.ts` 2줄, 콘솔은 사용 안 함). e2e `settings-logs.spec.ts` (4.4절 탭 3)
-- [ ] 해외 카드 결제 통계 직접 구현(임시 `iframe`·api `card-payments` 경로 제거) — 보류(2026.12.15 확인): 임시 페이지는 배포자 계정만 볼 수 있는 Apps Script 웹 앱이고 데이터는 그 스크립트 쪽(Google 계정 소유 자료)에 있다. api DB 에는 예약의 예약금 결제(`reservation_payments`)만 있고 매장 해외 카드 결제 테이블·조회 API 가 없어 콘솔만으로는 만들 수 없다. 먼저 데이터 원천(시트·카드 단말 정산 자료 등)과 api 수집·집계 경로를 정해야 한다 — 계속 대기(사용자 결정 2026.12.18)
+- [x] 통계 `해외 카드 결제` 메뉴 삭제(v1.15.1, 2026.12.26) — 2026.12.26 삭제, 추후 네이티브 기능으로 재추가 예정. 임시 Apps Script `iframe`·CSP `frame-src`·`/admin/analytics/card-payments` 호출 제거, GNB `통계` 는 하위 메뉴 없이 `예약현황 통계`(`/stats/reservations`)로 바로 가는 링크, `/stats/overseas-cards`·`/analytics/card-payments` 는 `/stats/reservations` 로 리다이렉트 (`analytics.spec.ts`·`account-gnb.spec.ts`). api `card-payments` 경로·`schema.d.ts` 타입은 api 쪽에서 별도 정리
+- [ ] 해외 카드 결제 통계 네이티브 기능으로 재추가(api `card-payments` 경로 제거) — 보류(2026.12.15 확인): 임시 페이지는 배포자 계정만 볼 수 있는 Apps Script 웹 앱이고 데이터는 그 스크립트 쪽(Google 계정 소유 자료)에 있다. api DB 에는 예약의 예약금 결제(`reservation_payments`)만 있고 매장 해외 카드 결제 테이블·조회 API 가 없어 콘솔만으로는 만들 수 없다. 먼저 데이터 원천(시트·카드 단말 정산 자료 등)과 api 수집·집계 경로를 정해야 한다 — 계속 대기(사용자 결정 2026.12.18)
 - [x] 통계 국가별 도넛(상위 5개국 + `기타`)·표 이모지 국기(`countryFlag`, 의존성 추가 없음) (4.6절)
 - [x] 캘린더 월간 빈 날짜 배지 — api 월간 응답이 모든 날짜 × 지점·유효 정원(`slotCapacity`)을 담으므로 유효 정원 0인 날 `휴무` (4.3절)
 - [x] 설정 `마이그레이션` 탭(슈퍼 관리자 `isSuperAdmin` 전용) — 예약 데이터 CSV 선택(10 MB 사전 검사) → 미리보기 요약·제외/시각 보정 표 → 확인 `Dialog` 후 가져오기, 누락 컬럼 이름 안내, 완료 후 예약·캘린더·통계 쿼리 무효화, e2e(`tests/e2e/migration.spec.ts`) (4.4절 탭 7)
