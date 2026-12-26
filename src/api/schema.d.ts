@@ -560,6 +560,7 @@ export interface paths {
                                     newDepositAmountUsd: number;
                                     /** Format: date-time */
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
@@ -681,6 +682,7 @@ export interface paths {
                                     newDepositAmountUsd: number;
                                     /** Format: date-time */
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
