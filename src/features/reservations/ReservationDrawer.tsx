@@ -317,7 +317,7 @@ export function ReservationDrawer({
       // A raise into a higher deposit tier waits for the guest's payment: the old party stays until then.
       if (saved.pendingPaxChange)
         setNotice(
-          `저장했습니다. 고객이 ${pendingPaxDue(saved.pendingPaxChange)}까지 예약금을 결제하면 ${saved.pendingPaxChange.pax}명으로 바뀝니다.${saved.depositStatus === 'DEPOSIT_PENDING' || saved.depositStatus === 'AUTH_FAILED' ? ' 기한까지 결제하지 않으면 예약이 자동 취소됩니다.' : ''}`,
+          `저장했습니다. 고객이 ${pendingPaxDue(saved.pendingPaxChange)}까지 예약금을 결제하면 ${saved.pendingPaxChange.pax}명으로 바뀝니다.${saved.pendingPaxChange.cancelsIfUnpaid ? ' 기한까지 결제하지 않으면 예약이 자동 취소됩니다.' : ''}`,
         );
     } catch (err) {
       fail(err);
@@ -513,7 +513,7 @@ export function ReservationDrawer({
                 >
                   <b className="font-semibold">인원 변경 결제 대기</b> · 고객이 {formatUsd(d.pendingPaxChange.depositAmountUsd)} 예약금을 결제하면{' '}
                   {d.pendingPaxChange.pax}명으로 바뀝니다. {pendingPaxDue(d.pendingPaxChange)}까지 결제하지 않으면{' '}
-                  {owedDeposit ? '예약이 자동 취소됩니다(미납 예약금 규칙).' : `${d.pax}명 그대로 유지됩니다.`}
+                  {d.pendingPaxChange.cancelsIfUnpaid ? '예약이 자동 취소됩니다(미납 예약금 규칙).' : `${d.pax}명 그대로 유지됩니다.`}
                 </div>
               )}
 

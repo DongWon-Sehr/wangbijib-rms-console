@@ -155,7 +155,7 @@ test('raise to 9+ waits for payment: save notice, drawer box and list badge show
   await mockConsoleApi(page, { authed: true, reservationExtra: extra });
   await page.route(`**/api/v1/admin/reservations/${RES_1}`, (route) => {
     // The API keeps the old party (4) and returns the pending change; reservationExtra is read on every response.
-    if (route.request().method() === 'PATCH') Object.assign(extra, { pax: 4, pendingPaxChange: { pax: 12, depositAmountUsd: 100, expiresAt: '2026-12-18T05:32:00.000Z' } });
+    if (route.request().method() === 'PATCH') Object.assign(extra, { pax: 4, pendingPaxChange: { pax: 12, depositAmountUsd: 100, expiresAt: '2026-12-18T05:32:00.000Z', cancelsIfUnpaid: false } });
     return route.fallback();
   });
   await page.goto(`/reservations/${RES_1}`);
@@ -177,7 +177,7 @@ test('unpaid deposit (결제 대기) raised: note, save notice and drawer box sa
   const extra: Record<string, unknown> = { pax: 6, depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 50, depositDueAt: '2026-12-18T04:00:00.000Z' };
   await mockConsoleApi(page, { authed: true, reservationExtra: extra });
   await page.route(`**/api/v1/admin/reservations/${RES_1}`, (route) => {
-    if (route.request().method() === 'PATCH') Object.assign(extra, { pendingPaxChange: { pax: 10, depositAmountUsd: 100, expiresAt: '2026-12-18T04:00:00.000Z' } });
+    if (route.request().method() === 'PATCH') Object.assign(extra, { pendingPaxChange: { pax: 10, depositAmountUsd: 100, expiresAt: '2026-12-18T04:00:00.000Z', cancelsIfUnpaid: true } });
     return route.fallback();
   });
   await page.goto(`/reservations/${RES_1}`);
@@ -188,6 +188,23 @@ test('unpaid deposit (결제 대기) raised: note, save notice and drawer box sa
   await page.getByTestId('save-edit-btn').click();
   await expect(page.getByTestId('drawer-notice')).toHaveText('저장했습니다. 고객이 13:00까지 예약금을 결제하면 10명으로 바뀝니다. 기한까지 결제하지 않으면 예약이 자동 취소됩니다.');
   await expect(page.getByTestId('pending-pax-box')).toContainText('고객이 $100.00 예약금을 결제하면 10명으로 바뀝니다. 13:00까지 결제하지 않으면 예약이 자동 취소됩니다');
+});
+
+test('unpaid deposit the deadline does not cancel (staff-handled import): save notice and drawer box do not claim auto-cancel', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T03:00:00.000Z'));
+  const extra: Record<string, unknown> = { pax: 6, depositStatus: 'DEPOSIT_PENDING', depositAmountUsd: 50, depositDueAt: '2026-12-18T04:00:00.000Z' };
+  await mockConsoleApi(page, { authed: true, reservationExtra: extra });
+  await page.route(`**/api/v1/admin/reservations/${RES_1}`, (route) => {
+    if (route.request().method() === 'PATCH') Object.assign(extra, { pendingPaxChange: { pax: 10, depositAmountUsd: 100, expiresAt: '2026-12-18T04:00:00.000Z', cancelsIfUnpaid: false } });
+    return route.fallback();
+  });
+  await page.goto(`/reservations/${RES_1}`);
+  await page.getByTestId('open-edit-btn').click();
+  await page.getByTestId('edit-pax').fill('10');
+  await page.getByTestId('save-edit-btn').click();
+  await expect(page.getByTestId('drawer-notice')).toHaveText('저장했습니다. 고객이 13:00까지 예약금을 결제하면 10명으로 바뀝니다.');
+  await expect(page.getByTestId('pending-pax-box')).toContainText('13:00까지 결제하지 않으면 6명 그대로 유지됩니다.');
+  await expect(page.getByTestId('pending-pax-box')).not.toContainText('자동 취소');
 });
 
 // Mock visit 2026-12-24 18:00 KST (09:00Z); now is 1.5 hours before.

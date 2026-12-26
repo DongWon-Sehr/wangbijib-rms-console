@@ -1364,6 +1364,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -1460,6 +1461,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -1611,6 +1613,7 @@ export interface paths {
                                         pax: number;
                                         depositAmountUsd: number;
                                         expiresAt: string;
+                                        cancelsIfUnpaid: boolean;
                                     } | null;
                                     version: number;
                                     notes: string | null;
@@ -1697,6 +1700,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -1873,6 +1877,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -2120,6 +2125,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -2280,6 +2286,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -2429,6 +2436,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
