@@ -219,7 +219,7 @@ test('toast and branch picker stay on screen at 360px', async ({ page }) => {
 test('no page scrolls sideways at 360px (selects, date inputs, filters)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await mockConsoleApi(page, { authed: true });
-  for (const path of ['/reservations', '/calendar', '/stats/reservations', '/stats/overseas-cards', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
+  for (const path of ['/reservations', '/calendar', '/stats/reservations', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     if (path === '/reservations') await showListFilters(page);

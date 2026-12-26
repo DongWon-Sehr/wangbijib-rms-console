@@ -170,65 +170,22 @@ test('country panel: top 5 in donut, legend and bars (same colors, most first, �
   await expect(firstCells.first()).toContainText('미국');
 });
 
-const REPORT_URL = 'https://script.google.com/macros/s/test/exec';
-// A real Apps Script page nests its sandbox iframe; error pages and refused frames have none.
-const GAS_PAGE = '<iframe srcdoc="<p>card stats</p>"></iframe>';
-
-async function mockCardPayments(page: Page, report: Parameters<Page['route']>[1] | null, available = true) {
+test('통계 is a single menu link: /stats, the removed /stats/overseas-cards and old /analytics links go to 예약현황 통계', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
-  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ json: { data: { url: REPORT_URL, available } } }));
-  if (report) await page.route('https://script.google.com/**', report);
-}
-
-test('통계 2-step menu: /stats and old /analytics links redirect; 해외 카드 결제 shows the external page once it has really loaded', async ({ page }) => {
-  await mockCardPayments(page, (r) => r.fulfill({ contentType: 'text/html', body: GAS_PAGE }));
 
   await page.goto('/stats?preset=month');
   await expect(page).toHaveURL(/\/stats\/reservations\?preset=month$/);
   await page.goto('/analytics?preset=month');
   await expect(page).toHaveURL(/\/stats\/reservations\?preset=month$/);
+  await page.goto('/analytics/card-payments');
+  await expect(page).toHaveURL(/\/stats\/reservations$/);
+  await page.goto('/stats/overseas-cards');
+  await expect(page).toHaveURL(/\/stats\/reservations$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('통계 · 예약현황 통계');
   await expect(page.getByTestId('analytics-kpis')).toBeVisible();
-  await expect(page.getByTestId('analytics-tab-card-payments')).toHaveCount(0); // no in-page tab bar
 
-  await clickNav(page, 'stats-tab-overseas-cards');
-  await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('통계 · 해외 카드 결제');
-  await expect(page.getByTestId('card-payments-frame')).toBeVisible();
-  await expect(page.getByTestId('card-payments-frame')).toHaveAttribute('src', REPORT_URL);
-  await expect(page.getByTestId('status-page')).toHaveCount(0);
-  await expect(page.getByTestId('stats-tab-overseas-cards')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-expanded', 'true');
-
-  await page.goto('/stats/overseas-cards');
-  await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
-});
-
-const BROKEN_REPORTS: Array<[string, Parameters<Page['route']>[1]]> = [
-  ['an Apps Script error page served as 200', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Error</title><div>Error: owner only</div>' })],
-  ['a page that refuses framing', (r) => r.fulfill({ contentType: 'text/html', body: GAS_PAGE, headers: { 'X-Frame-Options': 'DENY' } })],
-  ['a refused connection', (r) => r.abort('connectionrefused')],
-  ['a 403', (r) => r.fulfill({ status: 403, body: '' })],
-];
-for (const [name, report] of BROKEN_REPORTS) {
-  test(`card-payments: shared 500 page, never the raw frame, for ${name}`, async ({ page }) => {
-    await mockCardPayments(page, report);
-    await page.goto('/stats/overseas-cards');
-    // The frame is never visible: hidden while checking, removed on failure.
-    await expect(page.getByTestId('card-payments-frame')).toBeHidden();
-    await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error', { timeout: 2_000 }); // on frame load, not the 10 s fallback
-    await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
-    await expect(page.getByTestId('stats-tab-reservations')).toBeAttached(); // the shell and its menu stay
-  });
-}
-
-test('card-payments: shared 500 page when the API says unavailable or the check fails', async ({ page }) => {
-  await mockCardPayments(page, null, false);
-  await page.goto('/stats/overseas-cards');
-  await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error');
-  await expect(page.getByTestId('card-payments-frame')).toHaveCount(0);
-
-  await page.route('**/api/v1/admin/analytics/card-payments', (r) => r.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'x' } } }));
-  await page.reload();
-  await expect(page.getByTestId('status-page')).toHaveAttribute('data-kind', 'error');
+  await page.goto('/reservations');
+  await clickNav(page, 'nav-analytics');
+  await expect(page).toHaveURL(/\/stats\/reservations$/);
+  await expect(page.getByTestId('stats-tab-overseas-cards')).toHaveCount(0);
 });

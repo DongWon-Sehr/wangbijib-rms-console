@@ -45,7 +45,6 @@ import { roleLabel } from '../../features/auth/roles';
 import { TestModeBanner, TestModeDialog } from '../../features/auth/TestMode';
 import { InstallAppDialog } from '../../features/install/InstallAppDialog';
 import { useInstallApp } from '../../features/install/installApp';
-import { STATS_TABS } from '../../features/analytics/statsTabs';
 import { visibleSettingsTabs } from '../../features/settings/tabs';
 import { formatKstFeedTime } from '../../utils/kst';
 import { ModalFrame } from '../ui/ModalFrame';
@@ -204,18 +203,11 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   // Icon-only rail (md+ only: every `rail` style is md-prefixed, the mobile drawer is always full).
   const rail = collapsed && !hoverOpen;
 
-  // 시스템 설정 submenu: opens on entering /settings/*, toggled by the 시스템 설정 row.
-  // Left-nav groups with a submenu (통계, 시스템 설정): open on entering their pages; the row toggles them.
+  // Left-nav group with a submenu (시스템 설정): opens on entering its pages; the row toggles it.
+  // 통계 is a plain link: its only page is 예약현황 통계 (해외 카드 결제 removed 2026.12.26).
+  // VIEWER sees only 예약 목록·캘린더: no 통계 (API 403 too).
+  const showStats = me.role !== 'VIEWER';
   const groups = [
-    {
-      id: 'stats',
-      base: '/stats',
-      label: '통계',
-      icon: BarChart3,
-      testId: 'nav-analytics',
-      // VIEWER sees only 예약 목록·캘린더: no 통계 (API 403 too).
-      items: me.role === 'VIEWER' ? [] : STATS_TABS.map((t) => ({ to: `/stats/${t.id}`, label: t.label, testId: `stats-tab-${t.id}` })),
-    },
     {
       id: 'settings',
       base: '/settings',
@@ -230,9 +222,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   const tabs = [
     { base: '/reservations', to: '/reservations', label: '예약 목록', icon: ClipboardList, testId: 'tab-reservations' },
     { base: '/calendar', to: '/calendar', label: '캘린더', icon: CalendarDays, testId: 'tab-calendar' },
-    ...groups
-      .filter((g) => g.id === 'stats' && g.items.length > 0)
-      .map((g) => ({ base: g.base, to: g.items[0]!.to, label: g.label, icon: g.icon, testId: 'tab-stats' })),
+    ...(showStats ? [{ base: '/stats', to: '/stats/reservations', label: '통계', icon: BarChart3, testId: 'tab-stats' }] : []),
     ...(me.role === 'ADMIN'
       ? [{ base: '/activity-logs', to: '/activity-logs', label: '로그', icon: ScrollText, testId: 'tab-logs' }]
       : []),
@@ -931,14 +921,19 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             {label('캘린더')}
           </NavLink>
-          {groups[0].items.length > 0 && navGroup(groups[0])}
+          {showStats && (
+            <NavLink to="/stats/reservations" className={navClass} data-testid="nav-analytics" title="통계">
+              <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {label('통계')}
+            </NavLink>
+          )}
           {me.role === 'ADMIN' && (
             <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs" title="로그">
               <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
               {label('로그')}
             </NavLink>
           )}
-          {groups[1].items.length > 0 && navGroup(groups[1])}
+          {groups[0].items.length > 0 && navGroup(groups[0])}
         </nav>
 
         {/* Left-aligned at the same x in every state (rail px-2 + pl-1 = expanded px-3), so the cursor never moves between clicks. */}
