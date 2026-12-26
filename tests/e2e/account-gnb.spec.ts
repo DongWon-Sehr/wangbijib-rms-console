@@ -355,20 +355,14 @@ test('mobile GNB is a left drawer: opens from the menu button, traps focus, clos
   await expect(btn).toBeFocused();
 });
 
-test('통계 submenu: 예약현황 통계 · 해외 카드 결제 (MANAGER+, VIEWER has no 통계); row toggles on its pages', async ({ page }) => {
+test('통계 is one link straight to 예약현황 통계 (MANAGER+, VIEWER has no 통계)', async ({ page }) => {
   await mockConsoleApi(page, { authed: true, role: 'MANAGER' });
   await page.goto('/reservations');
   await clickNav(page, 'nav-analytics');
-  await expect(page).toHaveURL(/\/reservations(\?|$)/); // parent only opens the submenu
-  await page.getByTestId('stats-tab-reservations').click();
   await expect(page).toHaveURL(/\/stats\/reservations$/);
   if (test.info().project.name.startsWith('mobile')) await page.getByTestId('gnb-drawer-btn').click();
-  await expect(page.getByTestId('stats-tab-reservations')).toHaveText('예약현황 통계');
-  await expect(page.getByTestId('stats-tab-overseas-cards')).toHaveText('해외 카드 결제');
-  await expect(page.getByTestId('stats-tab-reservations')).toHaveAttribute('aria-current', 'page');
-  await page.getByTestId('nav-analytics').click();
-  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('stats-tab-reservations')).toBeHidden();
+  await expect(page.getByTestId('nav-analytics')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('nav-analytics')).not.toHaveAttribute('aria-expanded');
 });
 
 test('collapsed rail: clicking a parent icon widens the rail and shows its submenu, without navigating', async ({ page, isMobile }) => {
@@ -378,12 +372,12 @@ test('collapsed rail: clicking a parent icon widens the rail and shows its subme
   await page.goto('/reservations');
   const gnb = page.getByTestId('gnb');
   await expect(gnb).toHaveAttribute('data-expanded', 'false');
-  await page.getByTestId('nav-analytics').click();
+  await page.getByTestId('nav-settings').click();
   await expect(gnb).toHaveAttribute('data-expanded', 'true');
-  await expect(page.getByTestId('stats-tab-overseas-cards')).toBeVisible();
+  await expect(page.getByTestId('settings-tab-holidays')).toBeVisible();
   await expect(page).toHaveURL(/\/reservations(\?|$)/);
-  await page.getByTestId('stats-tab-overseas-cards').click();
-  await expect(page).toHaveURL(/\/stats\/overseas-cards$/);
+  await page.getByTestId('settings-tab-holidays').click();
+  await expect(page).toHaveURL(/\/settings\/holidays$/);
 });
 
 test('My menu: 푸시 알림 switch only when the server has a VAPID key; the sw and manifest are served', async ({ page }) => {
