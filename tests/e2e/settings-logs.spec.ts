@@ -1,6 +1,6 @@
 import { clickNav } from './layout';
 import { expect, test, type Page } from '@playwright/test';
-import { BRANCH_1, BRANCH_2, mockConsoleApi, RES_1 } from './mock-api';
+import { BRANCH_1, BRANCH_2, DEFAULT_DEPOSIT_TIERS, mockConsoleApi, RES_1 } from './mock-api';
 import { answerConfirm } from './confirm';
 import { chooseOption, openList } from './select';
 
@@ -373,7 +373,7 @@ test('VIEWER: only 예약 목록·캘린더 — no 통계·설정 menus, and the
   await expect(page.getByTestId('nav-settings')).toHaveCount(0);
   await expect(page.getByTestId('tab-stats')).toHaveCount(0);
   await expect(page.getByTestId('tab-settings')).toHaveCount(0);
-  for (const path of ['/settings/slots', '/settings?tab=mail', '/stats/reservations', '/analytics']) {
+  for (const path of ['/settings/slots', '/settings?tab=mail', '/settings?tab=branches', '/stats/reservations', '/analytics']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/reservations(\?|$)/);
   }
@@ -1117,7 +1117,7 @@ test('PayPal guard: turning PayPal on while the global booking window is over 21
 test('booking policy (ADMIN): global cutoffs and window; [저장] only when changed; sends only the changed fields', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
-  let policy = { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21 };
+  let policy = { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21, depositTiers: DEFAULT_DEPOSIT_TIERS };
   const patches: unknown[] = [];
   await page.route('**/api/v1/public/booking-policy', (r) => r.fulfill({ json: { data: policy } }));
   await page.route('**/api/v1/admin/booking-policy', async (r) => {
@@ -1146,6 +1146,134 @@ test('booking policy (ADMIN): global cutoffs and window; [저장] only when chan
   await expect(page.getByTestId('settings-page')).not.toHaveAttribute('data-dirty', 'true');
   expect(patches).toEqual([{ modifyCutoffMinutes: 120, cancelCutoffMinutes: 60 }]);
   await expect(form.getByLabel('고객 취소 마감')).toHaveValue('60');
+
+  // Deposit tier table (2026.12.26): every tier editable, one [저장] for the whole card, full replacement in the PATCH.
+  const tiers = page.getByTestId('deposit-tiers');
+  await expect(form.getByTestId('booking-policy-deposit-help')).toHaveText(
+    '구간 밖 인원은 예약금이 없습니다. 변경은 이후 새 예약·인원 변경부터 적용되며, 기존 예약의 예약금은 그대로입니다.',
+  );
+  await expect(tiers.getByTestId('deposit-tier-row')).toHaveCount(8);
+  await expect(tiers.getByLabel('1번째 구간 시작 인원')).toHaveValue('5');
+  await expect(tiers.getByLabel('8번째 구간 끝 인원')).toHaveValue('79');
+  const add = tiers.getByTestId('deposit-tier-add');
+  await expect(add).toBeDisabled(); // last tier already ends at 79
+
+  // Overlap: inline error, save disabled, no PATCH.
+  await tiers.getByLabel('1번째 구간 끝 인원').fill('9');
+  await expect(tiers.getByTestId('deposit-tier-error')).toHaveText(['앞 구간(5~9명)과 겹칩니다.']);
+  await expect(save).toBeDisabled();
+  await expect(page.getByTestId('unsaved-banner')).toBeVisible();
+  await tiers.getByLabel('1번째 구간 끝 인원').fill('8');
+  await expect(save).toBeDisabled(); // back to the server value = clean
+  await tiers.getByLabel('2번째 구간 금액(USD)').fill('12.5');
+  await expect(tiers.getByTestId('deposit-tier-error')).toHaveText(['금액은 $1~$10,000 사이 정수로 입력하세요.']);
+  await expect(save).toBeDisabled();
+
+  // Delete the last tier (70–79), raise 9–19 to $120, add a row: it starts after the last row and needs an amount.
+  await tiers.getByLabel('2번째 구간 금액(USD)').fill('120');
+  await tiers.getByLabel('8번째 구간 삭제').click();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(tiers.getByLabel('8번째 구간 시작 인원')).toHaveValue('70');
+  await expect(tiers.getByLabel('8번째 구간 끝 인원')).toHaveValue('79');
+  await expect(tiers.getByTestId('deposit-tier-error')).toHaveText(['금액은 $1~$10,000 사이 정수로 입력하세요.']);
+  await expect(save).toBeDisabled();
+  // A row typed out of order moves into place once its start field is left.
+  await tiers.getByLabel('8번째 구간 끝 인원').fill('2');
+  await tiers.getByLabel('8번째 구간 금액(USD)').fill('10');
+  await tiers.getByLabel('8번째 구간 시작 인원').fill('1');
+  await tiers.getByLabel('8번째 구간 시작 인원').blur();
+  await expect(tiers.getByLabel('1번째 구간 시작 인원')).toHaveValue('1');
+  await expect(tiers.getByLabel('2번째 구간 시작 인원')).toHaveValue('5');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(save).toBeDisabled();
+  expect(patches[1]).toEqual({
+    depositTiers: [
+      { minPax: 1, maxPax: 2, amountUsd: 10 },
+      { minPax: 5, maxPax: 8, amountUsd: 50 },
+      { minPax: 9, maxPax: 19, amountUsd: 120 },
+      ...[2, 3, 4, 5, 6].map((k) => ({ minPax: k * 10, maxPax: k * 10 + 9, amountUsd: k * 100 })),
+    ],
+  });
+  await expect(tiers.getByLabel('1번째 구간 끝 인원')).toHaveValue('2');
+
+  // [되돌리기]: off when clean; resets the four fields and the tier table to the server values and clears the banner.
+  const revert = form.getByTestId('booking-policy-revert');
+  await expect(revert).toBeDisabled();
+  await form.getByLabel('예약 요청 마감').fill('12');
+  await tiers.getByLabel('1번째 구간 금액(USD)').fill('999');
+  await tiers.getByLabel('2번째 구간 삭제').click();
+  await expect(revert).toBeEnabled();
+  await expect(page.getByTestId('unsaved-banner')).toBeVisible();
+  await revert.click();
+  await expect(form.getByLabel('예약 요청 마감')).toHaveValue('6');
+  await expect(tiers.getByTestId('deposit-tier-row')).toHaveCount(8);
+  await expect(tiers.getByLabel('1번째 구간 금액(USD)')).toHaveValue('10');
+  await expect(tiers.getByLabel('2번째 구간 시작 인원')).toHaveValue('5');
+  await expect(save).toBeDisabled();
+  await expect(revert).toBeDisabled();
+  await expect(page.getByTestId('unsaved-banner')).toHaveCount(0);
+  await expect(page.getByTestId('settings-page')).not.toHaveAttribute('data-dirty', 'true');
+
+  // Removing every tier is allowed (no deposit for anyone).
+  for (let i = 8; i >= 1; i--) await tiers.getByLabel(`${i}번째 구간 삭제`).click();
+  await expect(tiers).toContainText('설정된 구간이 없습니다.');
+  await save.click();
+  await expect(save).toBeDisabled();
+  expect(patches[2]).toEqual({ depositTiers: [] });
+});
+
+test('booking policy: warns (without blocking save) when the biggest branch maxPax is outside every deposit tier', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await mockSettingsApi(page);
+  const branch = (id: string, ko: string, maxPax: number) => ({ id, slug: ko, nameI18n: { ko, en: ko }, bookingMode: 'ONLINE', maxPax, operatingHours: hours() });
+  await page.route('**/api/v1/admin/branches', (r) =>
+    r.fulfill({ json: { data: [branch(BRANCH_1, '왕비집 명동중앙점', 38), branch(BRANCH_2, '왕비집 종로점', 79)] } }),
+  );
+  await page.route('**/api/v1/public/booking-policy', (r) =>
+    r.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21, depositTiers: DEFAULT_DEPOSIT_TIERS } } }),
+  );
+  await page.goto('/settings?tab=branches');
+  const form = page.getByTestId('booking-policy');
+  const tiers = form.getByTestId('deposit-tiers');
+  const warning = tiers.getByTestId('deposit-tier-max-pax-warning');
+  const save = form.getByTestId('booking-policy-save');
+  await expect(tiers.getByTestId('deposit-tier-row')).toHaveCount(8);
+  await expect(warning).toHaveCount(0); // 70~79 covers 79
+
+  // Deleting 70~79 leaves 79 outside every tier: warning, but save stays enabled.
+  await tiers.getByLabel('8번째 구간 삭제').click();
+  await expect(warning).toHaveText('지점 최대 인원 79명(왕비집 종로점)이 예약금 구간에 포함되지 않습니다. 구간 밖 인원은 예약금 없이 예약됩니다.');
+  await expect(save).toBeEnabled();
+  await form.getByTestId('booking-policy-revert').click();
+  await expect(warning).toHaveCount(0);
+
+  // Live as typed: the last tier ending below the max warns; covering it again clears the warning.
+  await tiers.getByLabel('8번째 구간 끝 인원').fill('78');
+  await expect(warning).toBeVisible();
+  await expect(save).toBeEnabled();
+  await tiers.getByLabel('8번째 구간 끝 인원').fill('79');
+  await expect(warning).toHaveCount(0);
+
+  // Gaps between rows warn too (below the first row is intentional, so 1~4 never warns); save stays enabled.
+  const gap = tiers.getByTestId('deposit-tier-gap-warning');
+  await expect(gap).toHaveCount(0);
+  await tiers.getByLabel('2번째 구간 시작 인원').fill('10');
+  await expect(gap).toHaveText('9명은 예약금 구간이 없어 예약금 없이 예약됩니다.');
+  await expect(save).toBeEnabled();
+  await tiers.getByLabel('3번째 구간 삭제').click(); // 20~29
+  await expect(gap).toHaveText('9명, 20~29명은 예약금 구간이 없어 예약금 없이 예약됩니다.');
+  await expect(save).toBeEnabled();
+  await tiers.getByLabel('2번째 구간 시작 인원').fill('9');
+  await expect(gap).toHaveText('20~29명은 예약금 구간이 없어 예약금 없이 예약됩니다.');
+  await tiers.getByLabel('2번째 구간 끝 인원').fill('29');
+  await expect(gap).toHaveCount(0);
+
+  // An empty table warns too (nobody pays).
+  for (let i = 7; i >= 1; i--) await tiers.getByLabel(`${i}번째 구간 삭제`).click();
+  await expect(warning).toBeVisible();
+  await expect(save).toBeEnabled();
 });
 
 test('booking policy: while PayPal is on a window over 21 cannot be saved (red border, no PATCH); with Stripe it goes to 30; a 400 shows the PayPal message', async ({ page }) => {
@@ -1208,7 +1336,7 @@ test('booking policy: while PayPal is on a window over 21 cannot be saved (red b
 test('booking policy: a stored window over 21 with PayPal on can be kept (PATCH sends only the edited field) or lowered, never raised', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await mockSettingsApi(page);
-  let policy = { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 25 };
+  let policy = { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 25, depositTiers: DEFAULT_DEPOSIT_TIERS };
   const patches: unknown[] = [];
   await page.route('**/api/v1/admin/payment-providers', (r) =>
     r.fulfill({
@@ -1288,7 +1416,14 @@ for (const role of ['MANAGER'] as const) {
     await expect(form).toContainText('읽기 전용 — ADMIN 만 수정');
     await expect(form.locator('input').first()).toBeDisabled();
     await expect(form.locator('input').first()).not.toHaveValue('');
+    const tiers = form.getByTestId('deposit-tiers');
+    await expect(tiers.getByTestId('deposit-tier-row')).toHaveCount(8);
+    await expect(tiers.getByLabel('1번째 구간 금액(USD)')).toHaveValue('50');
+    await expect(tiers.getByLabel('1번째 구간 시작 인원')).toBeDisabled();
+    await expect(tiers.getByTestId('deposit-tier-add')).toHaveCount(0);
+    await expect(tiers.getByTestId('deposit-tier-delete')).toHaveCount(0);
     await expect(page.getByTestId('booking-policy-save')).toHaveCount(0);
+    await expect(page.getByTestId('booking-policy-revert')).toHaveCount(0);
     expect(providerCalls).toBe(0);
   });
 }
@@ -1597,12 +1732,27 @@ test('booking policy layout: 2 per row in owner order, units beside the input, P
       : r.fallback(),
   );
   await page.route('**/api/v1/public/booking-policy', (r) =>
-    r.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21 } } }),
+    r.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21, depositTiers: DEFAULT_DEPOSIT_TIERS } } }),
   );
   await page.goto('/settings/branches');
   const form = page.getByTestId('booking-policy');
   const labels = form.locator('fieldset label');
   await expect(labels).toHaveText(['예약 요청 마감', '예약 가능 기간', '고객 변경 마감', '고객 취소 마감']);
+  // Tier table: column headers 인원 / 예약금 (USD), rows "[시작] ~ [끝] 명 | $ [금액] | [X 삭제]" on one line, also on mobile.
+  const tierTable = form.getByTestId('deposit-tiers').locator('table');
+  await expect(tierTable.locator('thead th')).toHaveText(['인원', '예약금 (USD)', '삭제']);
+  const row = form.getByTestId('deposit-tier-row').first();
+  await expect(row).toHaveText(/^\s*~\s*명\s*\$\s*$/);
+  // The amount input fits "10000" ($10,000) without clipping.
+  const amount = row.getByLabel('1번째 구간 금액(USD)');
+  await amount.fill('10000');
+  expect(await amount.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // Columns line up: every row's amount input starts at the same x.
+  const xs = await form.getByLabel(/번째 구간 금액\(USD\)/).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
+  expect(new Set(xs).size).toBe(1);
+  const tierBox = async (n: string) => (await row.getByLabel(n).boundingBox())!;
+  expect(Math.abs((await tierBox('1번째 구간 시작 인원')).y - (await tierBox('1번째 구간 금액(USD)')).y)).toBeLessThan(4);
+  expect(Math.abs((await tierBox('1번째 구간 시작 인원')).y - (await row.getByLabel('1번째 구간 삭제').boundingBox())!.y)).toBeLessThan(8);
   await expect(form.getByLabel('예약 가능 기간').locator('..')).toHaveText(/^오늘부터\s*일 후까지$/);
   await expect(form.getByLabel('예약 요청 마감').locator('..')).toHaveText(/^방문\s*시간 전$/);
   const note = form.getByTestId('booking-policy-paypal-note');

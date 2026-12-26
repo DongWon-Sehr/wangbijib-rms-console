@@ -1,14 +1,14 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { formatApiError } from '../../api/client';
-import { useCreateAdminReservation, type PublicBranch } from '../../api/queries';
+import { useBookingPolicy, useCreateAdminReservation, type PublicBranch } from '../../api/queries';
 import { RequiredMark } from '../../components/ui/RequiredMark';
 import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { EMAIL_DROPDOWN_DOMAINS, suggestEmailCorrection } from '../../utils/emailTypo';
 import { COUNTRY_DIAL_CODES, DEFAULT_COUNTRY_ISO, dialCodeOf, isValidE164, toE164 } from '../../utils/phone';
 import { isCreateFormComplete, normalizeEmail } from './createReservationForm';
-import { DEPOSIT_TOO_LATE_MESSAGE, depositRequestTooLate } from './deposit';
+import { depositRequestTooLate, depositStartPax, depositTooLateMessage, depositUsdForPax } from './deposit';
 import { guestNameError, normalizeGuestName } from './guestName';
 import { SlotSelect } from './SlotSelect';
 import { exitMotion } from '../../components/ui/motion';
@@ -45,6 +45,7 @@ export function CreateReservationModal({
   onCreated,
 }: CreateReservationModalProps) {
   const createMut = useCreateAdminReservation();
+  const policy = useBookingPolicy().data;
   // No defaults: staff pick every value (owner decision 2026.12.15).
   const [branchId, setBranchId] = useState('');
   const [reservedDate, setReservedDate] = useState('');
@@ -88,7 +89,8 @@ export function CreateReservationModal({
     allowOverbooking,
     reason,
   });
-  const depositTooLate = Number(pax) >= 9 && depositRequestTooLate(reservedDate, slotTime);
+  const depositFrom = depositStartPax(policy);
+  const depositTooLate = depositUsdForPax(Number(pax), policy) > 0 && depositRequestTooLate(reservedDate, slotTime);
 
   function setEmail(full: string) {
     const { local, choice, custom } = splitEmail(full);
@@ -367,12 +369,20 @@ export function CreateReservationModal({
           )}
 
           <p className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600">
-            관리자 생성 예약은 즉시 확정되며 고객 이메일로 확정 메일과 관리 링크가 발송됩니다. 8인 이하는 예약금이 적용되지 않습니다.
-            9인 이상은 예약금 <b>결제 대기</b> 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동 취소됩니다. 9인 이상 예약은 방문 2시간 전까지만 추가할 수 있습니다.
+            관리자 생성 예약은 즉시 확정되며 고객 이메일로 확정 메일과 관리 링크가 발송됩니다.
+            {depositFrom == null ? (
+              ' 예약금 구간이 없어 예약금이 적용되지 않습니다.'
+            ) : (
+              <>
+                {depositFrom > 1 && ` ${depositFrom - 1}인 이하는 예약금이 적용되지 않습니다.`} {depositFrom}인 이상(예약금 구간에 해당하는 인원)은
+                예약금 <b>결제 대기</b> 로 만들어지며, 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하지 않으면 예약이 자동
+                취소됩니다. 예약금 대상 예약은 방문 2시간 전까지만 추가할 수 있습니다.
+              </>
+            )}
           </p>
           {depositTooLate && (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="create-deposit-too-late">
-              {DEPOSIT_TOO_LATE_MESSAGE}
+              {depositTooLateMessage(policy)}
             </p>
           )}
 

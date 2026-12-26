@@ -551,6 +551,7 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
                                 depositRetryDeadline: string | null;
@@ -559,6 +560,7 @@ export interface paths {
                                     newDepositAmountUsd: number;
                                     /** Format: date-time */
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
@@ -671,6 +673,7 @@ export interface paths {
                                 /** @enum {string} */
                                 depositStatus: "NA" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "CAPTURE_DECLINED" | "TRANSFERRED" | "CARD_SAVED" | "AUTH_FAILED" | "DEPOSIT_PENDING";
                                 totalAuthorizedAmountUsd: number;
+                                depositAmountUsd: number;
                                 depositExpiresAt: string | null;
                                 depositHoldAt: string | null;
                                 depositRetryDeadline: string | null;
@@ -679,6 +682,7 @@ export interface paths {
                                     newDepositAmountUsd: number;
                                     /** Format: date-time */
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 depositHoldAmountUsd: number | null;
                                 payments: {
@@ -1360,6 +1364,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -1456,6 +1461,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -1607,6 +1613,7 @@ export interface paths {
                                         pax: number;
                                         depositAmountUsd: number;
                                         expiresAt: string;
+                                        cancelsIfUnpaid: boolean;
                                     } | null;
                                     version: number;
                                     notes: string | null;
@@ -1693,6 +1700,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -1869,6 +1877,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -2116,6 +2125,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -2276,6 +2286,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -2425,6 +2436,7 @@ export interface paths {
                                     pax: number;
                                     depositAmountUsd: number;
                                     expiresAt: string;
+                                    cancelsIfUnpaid: boolean;
                                 } | null;
                                 version: number;
                                 notes: string | null;
@@ -3119,7 +3131,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authorize the deposit (PayPal order or Stripe intent) and confirm a 9+ guest reservation */
+        /** Authorize the deposit (PayPal order or Stripe intent) and confirm a guest reservation that needs a deposit */
         post: {
             parameters: {
                 query?: never;
@@ -3871,7 +3883,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Booking rules shared by every branch (cutoffs and booking window) */
+        /** Booking rules shared by every branch (cutoffs, booking window and deposit tiers) */
         get: {
             parameters: {
                 query?: never;
@@ -3893,6 +3905,12 @@ export interface paths {
                                 modifyCutoffMinutes: number;
                                 cancelCutoffMinutes: number;
                                 maxAdvanceDays: number;
+                                /** @description Deposit tiers, sorted by minPax. PATCH replaces the whole table: 0-20 rows of integers, 1 <= minPax <= maxPax <= 79, amountUsd 1-10000, ascending without overlap (gaps = no deposit); otherwise 400 VALIDATION_ERROR with details.reason DEPOSIT_TIERS_INVALID (and details.row, 0-based, when one row is at fault). */
+                                depositTiers: {
+                                    minPax: number;
+                                    maxPax: number;
+                                    amountUsd: number;
+                                }[];
                             };
                         };
                     };
@@ -3935,6 +3953,12 @@ export interface paths {
                         modifyCutoffMinutes?: number;
                         cancelCutoffMinutes?: number;
                         maxAdvanceDays?: number;
+                        /** @description Deposit tiers, sorted by minPax. PATCH replaces the whole table: 0-20 rows of integers, 1 <= minPax <= maxPax <= 79, amountUsd 1-10000, ascending without overlap (gaps = no deposit); otherwise 400 VALIDATION_ERROR with details.reason DEPOSIT_TIERS_INVALID (and details.row, 0-based, when one row is at fault). */
+                        depositTiers?: {
+                            minPax: number;
+                            maxPax: number;
+                            amountUsd: number;
+                        }[];
                     };
                 };
             };
@@ -3951,6 +3975,12 @@ export interface paths {
                                 modifyCutoffMinutes: number;
                                 cancelCutoffMinutes: number;
                                 maxAdvanceDays: number;
+                                /** @description Deposit tiers, sorted by minPax. PATCH replaces the whole table: 0-20 rows of integers, 1 <= minPax <= maxPax <= 79, amountUsd 1-10000, ascending without overlap (gaps = no deposit); otherwise 400 VALIDATION_ERROR with details.reason DEPOSIT_TIERS_INVALID (and details.row, 0-based, when one row is at fault). */
+                                depositTiers: {
+                                    minPax: number;
+                                    maxPax: number;
+                                    amountUsd: number;
+                                }[];
                             };
                         };
                     };
@@ -4537,7 +4567,7 @@ export interface paths {
                         subject: string;
                         bodyHtml: string;
                         /** @enum {string} */
-                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED";
+                        systemCode?: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED" | "DEPOSIT_AMOUNT_CHANGED";
                     };
                 };
             };
@@ -4705,7 +4735,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED";
+                    code: "BOOKING_CONFIRMED" | "BOOKING_MODIFIED" | "BOOKING_CANCELLED" | "BOOKING_TRANSFERRED" | "VISIT_REMINDER" | "MANAGE_LINK_RESEND" | "DEPOSIT_VOIDED" | "DEPOSIT_CAPTURED" | "DEPOSIT_REFUNDED" | "PAYMENT_EXPIRED_VOIDED" | "DEPOSIT_AUTH_FAILED" | "DEPOSIT_HOLD_PLACED" | "DEPOSIT_REQUESTED" | "PAX_INCREASE_REQUESTED" | "DEPOSIT_AMOUNT_CHANGED";
                 };
                 cookie?: never;
             };

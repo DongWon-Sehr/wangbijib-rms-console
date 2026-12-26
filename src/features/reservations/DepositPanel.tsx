@@ -124,7 +124,7 @@ export function DepositPanel({
   if (d.depositStatus === 'NA' && payments.length === 0) {
     return (
       <p data-testid="deposit-na" className="rounded-xl border border-stone-200 px-3.5 py-2.5 text-xs text-stone-500">
-        예약금 대상 아님 (1~8인)
+        예약금 대상 아님
       </p>
     );
   }

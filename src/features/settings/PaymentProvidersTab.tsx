@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, formatApiError } from '../../api/client';
+import { useBookingPolicy } from '../../api/queries';
+import { depositStartPax } from '../reservations/deposit';
 import { toKstDateTime } from '../../utils/kst';
 import { apiJson } from './api';
 
@@ -13,6 +15,7 @@ export function PaymentProvidersTab({ onResult }: { onResult: (msg: string | nul
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => apiJson<Provider[]>('/admin/payment-providers') });
   const [busy, setBusy] = useState<string | null>(null);
+  const depositFrom = depositStartPax(useBookingPolicy().data);
 
   async function switchTo(p: Provider) {
     setBusy(p.code);
@@ -33,7 +36,7 @@ export function PaymentProvidersTab({ onResult }: { onResult: (msg: string | nul
   return (
     <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs" data-testid="payment-providers">
       <p className="text-stone-600">
-        9인 이상 예약의 카드 예약금을 받을 결제사를 한 곳 고릅니다. 한 번에 한 곳만 쓸 수 있고, 다른 곳으로 바꾸면 쓰던 곳은 자동으로
+        예약금 대상{depositFrom != null && `(${depositFrom}인 이상)`} 예약의 카드 예약금을 받을 결제사를 한 곳 고릅니다. 한 번에 한 곳만 쓸 수 있고, 다른 곳으로 바꾸면 쓰던 곳은 자동으로
         꺼집니다. API 키는 서버 환경변수로 관리하며, 바꿀 때 키가 실제로 동작하는지 확인합니다. 이미 받은 예약금은 설정과 관계없이 결제한
         결제사에서 처리됩니다.
       </p>
