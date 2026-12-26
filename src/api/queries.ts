@@ -21,6 +21,8 @@ export type AdminCalendarData =
 export type ListReservationsQuery = NonNullable<
   paths['/api/v1/admin/reservations']['get']['parameters']['query']
 > & { transferRequested?: 'true' | 'false' };
+export type BookingPolicy =
+  paths['/api/v1/public/booking-policy']['get']['responses'][200]['content']['application/json']['data'];
 export type CalendarQuery = NonNullable<
   paths['/api/v1/admin/calendar']['get']['parameters']['query']
 >;
@@ -28,6 +30,7 @@ export type CalendarQuery = NonNullable<
 export const queryKeys = {
   me: ['admin', 'me'] as const,
   branches: ['public', 'branches'] as const,
+  bookingPolicy: ['public', 'booking-policy'] as const,
   reservations: (q: ListReservationsQuery) => ['admin', 'reservations', q] as const,
   reservation: (id: string) => ['admin', 'reservation', id] as const,
   calendar: (q: CalendarQuery) => ['admin', 'calendar', q] as const,
@@ -114,6 +117,14 @@ export function useBranches() {
       const res = await apiClient.GET('/api/v1/public/branches');
       return unwrap(res).data;
     },
+  });
+}
+
+/** Shared booking rules (cutoffs, deposit tiers); the settings form saves and invalidates this key. */
+export function useBookingPolicy() {
+  return useQuery({
+    queryKey: queryKeys.bookingPolicy,
+    queryFn: async () => unwrap(await apiClient.GET('/api/v1/public/booking-policy')).data,
   });
 }
 

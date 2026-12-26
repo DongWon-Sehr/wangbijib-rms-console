@@ -33,6 +33,13 @@ export const ANALYTICS_OVERVIEW = {
   ],
 };
 
+/** Server default deposit tiers (2026.12.26): 5–8 $50, 9–19 $100, then +$100 per 10 guests up to 79. */
+export const DEFAULT_DEPOSIT_TIERS = [
+  { minPax: 5, maxPax: 8, amountUsd: 50 },
+  { minPax: 9, maxPax: 19, amountUsd: 100 },
+  ...[2, 3, 4, 5, 6, 7].map((k) => ({ minPax: k * 10, maxPax: k * 10 + 9, amountUsd: k * 100 })),
+];
+
 export async function mockConsoleApi(
   page: Page,
   { authed: startAuthed = false, role = 'ADMIN' as 'ADMIN' | 'MANAGER' | 'VIEWER', branchIds = [BRANCH_1, BRANCH_2], reservationExtra = {} as Record<string, unknown>, isSuperAdmin = false } = {},
@@ -272,7 +279,7 @@ export async function mockConsoleApi(
 
   // Global booking rules (all branches) and the deposit provider whose limit they follow; tests override as needed.
   await page.route('**/api/v1/public/booking-policy', (route) =>
-    route.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21 } } }),
+    route.fulfill({ json: { data: { bookingCutoffHours: 6, modifyCutoffMinutes: 30, cancelCutoffMinutes: 1, maxAdvanceDays: 21, depositTiers: DEFAULT_DEPOSIT_TIERS } } }),
   );
   await page.route('**/api/v1/admin/booking-policy', (route) => route.fulfill({ json: { data: route.request().postDataJSON() } }));
   await page.route('**/api/v1/admin/payment-providers', (route) =>

@@ -262,6 +262,7 @@ export function SettingsPage({ me, tab }: { me: AdminMe; tab: Tab }) {
                   />
                 )}
                 <BookingPolicyForm
+                  branches={branchesQ.data}
                   canEdit={isAdmin}
                   onDirtyChange={markPolicyDirty}
                   onResult={(m, e) => {

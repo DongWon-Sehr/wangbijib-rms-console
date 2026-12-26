@@ -8,6 +8,7 @@ import { CopyButton } from '../../components/ui/CopyButton';
 import {
   DEPOSIT_MUTATION_KEY,
   useAdminReservationDetail,
+  useBookingPolicy,
   useChangeReservationStatus,
   useCorrectEmailAndResend,
   useMarkReservationRead,
@@ -31,8 +32,8 @@ const COUNTRY_OPTIONS = COUNTRY_DIAL_CODES.map((c) => ({ value: c.iso, label: `$
 const FLAGS = new Map(COUNTRY_DIAL_CODES.map((c) => [c.iso, c.flag]));
 import { useCan } from '../auth/useCan';
 import {
-  DEPOSIT_TOO_LATE_MESSAGE,
   depositRequestTooLate,
+  depositTooLateMessage,
   depositUsdForPax,
   formatUsd,
   isNoShowWindowOpen,
@@ -88,6 +89,7 @@ export function ReservationDrawer({
 }: ReservationDrawerProps) {
   const can = useCan(me);
   const detailQuery = useAdminReservationDetail(reservationId);
+  const policy = useBookingPolicy().data;
   const markRead = useMarkReservationRead();
   const updateMut = useUpdateAdminReservation();
   const statusMut = useChangeReservationStatus();
@@ -250,12 +252,17 @@ export function ReservationDrawer({
   const transferNeedsReauth =
     !!d && depositHeld && transferDate !== d.reservedDate && requiresReauthorization(transferDate, d.depositExpiresAt);
   const noShowOpen = d ? isNoShowWindowOpen(d.reservedDate, d.slotTime) : false;
-  // Raising into a higher deposit tier (8 → 9+, or past a held deposit) asks the guest to pay before the new party applies.
+  // Raising into a higher deposit tier (none → deposit, or past a held deposit; tiers from the booking policy) asks the guest to pay before the new party applies.
   const editStartsDeposit =
     !!d &&
     (d.depositStatus === 'NA' || d.depositStatus === 'AUTHORIZED') &&
-    depositUsdForPax(pax) > (d.depositStatus === 'NA' ? 0 : d.depositAmountUsd);
-  const editDepositTooLate = editStartsDeposit && depositRequestTooLate(reservedDate, slotTime);
+    pax > d.pax &&
+    depositUsdForPax(pax, policy) > (d.depositStatus === 'NA' ? 0 : d.depositAmountUsd);
+  // Unpaid deposit (결제 대기·가승인 실패) raised by more guests: the new party waits for payment by the original deadline;
+  // unpaid, the whole reservation is auto-cancelled (payment-and-deposit-policy.md 3.4.1).
+  const owedDeposit = d?.depositStatus === 'DEPOSIT_PENDING' || d?.depositStatus === 'AUTH_FAILED';
+  const editRaisesOwed = !!d && owedDeposit && pax > d.pax && depositUsdForPax(pax, policy) > d.depositAmountUsd;
+  const editDepositTooLate = (editStartsDeposit || editRaisesOwed) && depositRequestTooLate(reservedDate, slotTime);
   const hasStatusActions =
     !!d &&
     (d.status === 'CONFIRMED' ||
@@ -309,7 +316,9 @@ export function ReservationDrawer({
       setEditing(false);
       // A raise into a higher deposit tier waits for the guest's payment: the old party stays until then.
       if (saved.pendingPaxChange)
-        setNotice(`저장했습니다. 고객이 ${pendingPaxDue(saved.pendingPaxChange)}까지 예약금을 결제하면 ${saved.pendingPaxChange.pax}명으로 바뀝니다.`);
+        setNotice(
+          `저장했습니다. 고객이 ${pendingPaxDue(saved.pendingPaxChange)}까지 예약금을 결제하면 ${saved.pendingPaxChange.pax}명으로 바뀝니다.${saved.pendingPaxChange.cancelsIfUnpaid ? ' 기한까지 결제하지 않으면 예약이 자동 취소됩니다.' : ''}`,
+        );
     } catch (err) {
       fail(err);
     }
@@ -503,7 +512,8 @@ export function ReservationDrawer({
                   className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
                 >
                   <b className="font-semibold">인원 변경 결제 대기</b> · 고객이 {formatUsd(d.pendingPaxChange.depositAmountUsd)} 예약금을 결제하면{' '}
-                  {d.pendingPaxChange.pax}명으로 바뀝니다. {pendingPaxDue(d.pendingPaxChange)}까지 결제하지 않으면 {d.pax}명 그대로 유지됩니다.
+                  {d.pendingPaxChange.pax}명으로 바뀝니다. {pendingPaxDue(d.pendingPaxChange)}까지 결제하지 않으면{' '}
+                  {d.pendingPaxChange.cancelsIfUnpaid ? '예약이 자동 취소됩니다(미납 예약금 규칙).' : `${d.pax}명 그대로 유지됩니다.`}
                 </div>
               )}
 
@@ -741,14 +751,19 @@ export function ReservationDrawer({
                   </div>
                   {editDepositTooLate ? (
                     <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" data-testid="edit-deposit-too-late">
-                      {DEPOSIT_TOO_LATE_MESSAGE}
+                      {depositTooLateMessage(policy)}
                     </p>
                   ) : (
                     editStartsDeposit && (
                       <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="edit-deposit-request-note">
-                        {pax}명은 예약금 {formatUsd(depositUsdForPax(pax))}이 필요해 저장해도 인원은 바로 바뀌지 않습니다. 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하면 {pax}명으로 바뀌며, 결제하지 않으면 지금 인원({d?.pax}명) 그대로 유지됩니다(예약은 취소되지 않습니다). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 예약 관리 링크를 직접 전달해 주세요.
+                        {pax}명은 예약금 {formatUsd(depositUsdForPax(pax, policy))}이 필요해 저장해도 인원은 바로 바뀌지 않습니다. 고객에게 예약금 결제 요청 메일이 바로 발송되고, 1시간 안에 결제하면 {pax}명으로 바뀌며, 결제하지 않으면 지금 인원({d?.pax}명) 그대로 유지됩니다(예약은 취소되지 않습니다). 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '예약금 미결제 — 직원 연락 필요' 알림이 가니 결제 기한(1시간) 안에 예약 관리 링크를 직접 전달해 주세요.
                       </p>
                     )
+                  )}
+                  {!editDepositTooLate && editRaisesOwed && (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="edit-deposit-request-note">
+                      {pax}명은 예약금 {formatUsd(depositUsdForPax(pax, policy))}이 필요해 저장해도 인원은 바로 바뀌지 않습니다. 고객에게 예약금 변경 안내 메일이 바로 발송되고, 원래 결제 기한까지 새 금액을 결제하면 {pax}명으로 바뀝니다. 기한까지 결제하지 않으면 예약이 자동 취소됩니다. 고객 이메일이 없으면 메일 대신 지점·통합 예약알림 텔레그램으로 '직원 연락 필요' 알림이 가니 기한 안에 예약 관리 링크를 직접 전달해 주세요.
+                    </p>
                   )}
                   <label className="block space-y-1">
                     <span className="font-semibold text-stone-700">고객명<RequiredMark /></span>
