@@ -281,6 +281,7 @@ test('manual template mail: system resend or active template, alt branch require
   await expect(openList(select).getByRole('option')).toHaveText(['자동예약 확정', '수동Alt Branch', '수동안내']);
   await page.keyboard.press('Escape');
   await page.getByTestId('send-template-confirm').click();
+  await answerConfirm(page, true, "'예약 확정' 메일을 보내시겠습니까?");
   await expect(page.getByTestId('drawer-notice')).toContainText('메일을 발송했습니다 (jane@example.com)');
 
   await page.getByTestId('open-template-btn').click();
@@ -294,7 +295,19 @@ test('manual template mail: system resend or active template, alt branch require
   await page.screenshot({ path: test.info().outputPath('template-dialog.png') });
   await page.keyboard.press('Escape');
   await chooseOption(alt, BRANCH_2);
+  // Cancel keeps the choices and sends nothing.
   await page.getByTestId('send-template-confirm').click();
+  await answerConfirm(page, false, '왕비집 종로점으로 지점 변경 안내메일을 보내시겠습니까?');
+  await expect(alt).toHaveText('왕비집 종로점');
+  expect(bodies).toHaveLength(1);
+  // Two clicks before the confirm renders ask once and send once.
+  await page.getByTestId('send-template-confirm').evaluate((b: HTMLButtonElement) => {
+    b.click();
+    b.click();
+  });
+  await expect(page.getByTestId('confirm-dialog')).toContainText('지점: 왕비집 명동중앙점 → 왕비집 종로점');
+  await page.screenshot({ path: test.info().outputPath('send-confirm.png') });
+  await answerConfirm(page, true, 'jane@example.com');
   await expect(page.getByTestId('send-template-dialog')).toBeHidden();
   expect(bodies).toEqual([
     { systemTemplate: 'BOOKING_CONFIRMED' },
@@ -492,6 +505,7 @@ test('a background refetch keeps the open edit form and its lock version (no sil
   );
   await page.getByTestId('open-template-btn').click();
   await page.getByTestId('send-template-confirm').click();
+  await answerConfirm(page, true);
   expect((await (await refetched).json()).data.version).toBe(openedVersion + 5);
   await expect(memo).toHaveValue('my unsaved memo');
 

@@ -1360,6 +1360,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;
@@ -1457,6 +1458,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;
@@ -1609,6 +1611,7 @@ export interface paths {
                                     telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                     telegramLastSentAt: string | null;
                                     transferRequestedAt: string | null;
+                                    transferRequestedBranchNameKo: string | null;
                                     pendingPaxChange: {
                                         pax: number;
                                         depositAmountUsd: number;
@@ -1696,6 +1699,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;
@@ -1873,6 +1877,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;
@@ -2121,6 +2126,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;
@@ -2282,6 +2288,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;
@@ -2432,6 +2439,7 @@ export interface paths {
                                 telegramStatus: "PENDING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "SKIPPED";
                                 telegramLastSentAt: string | null;
                                 transferRequestedAt: string | null;
+                                transferRequestedBranchNameKo: string | null;
                                 pendingPaxChange: {
                                     pax: number;
                                     depositAmountUsd: number;

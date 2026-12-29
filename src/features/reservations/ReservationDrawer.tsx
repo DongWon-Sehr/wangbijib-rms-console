@@ -496,7 +496,11 @@ export function ReservationDrawer({
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={d.displayStatus ?? d.status} testId="drawer-status-badge" className="px-2.5 text-xs" />
-                <TransferRequestBadge requestedAt={d.transferRequestedAt} className="px-2.5 text-xs" />
+                <TransferRequestBadge
+                  requestedAt={d.transferRequestedAt}
+                  branchNameKo={d.transferRequestedBranchNameKo}
+                  className="max-w-full px-2.5 text-xs"
+                />
                 <PendingPaxBadge pax={d.pax} pending={d.pendingPaxChange} className="px-2.5 text-xs" />
                 <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                   {d.branchNameKo}
@@ -523,7 +527,10 @@ export function ReservationDrawer({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-700"
                 >
                   <span>
-                    <b className="font-semibold text-stone-900">변경 문의중</b> · 지점 변경 요청 메일 발송{' '}
+                    <b className="font-semibold text-stone-900">
+                      {d.transferRequestedBranchNameKo && `${d.transferRequestedBranchNameKo} `}변경 문의중
+                    </b>{' '}
+                    · 지점 변경 요청 메일 발송{' '}
                     {toKstDateTime(d.transferRequestedAt).slice(0, 16)}. 손님이 옮기기로 하면 아래 지점 이동, 안 옮기면 해제하세요.
                   </span>
                   {canEdit && (
