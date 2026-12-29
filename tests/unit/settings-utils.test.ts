@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeHours, validateHours, type OperatingHour } from '../../src/features/settings/operatingHours';
-import { bookedInSelection, datesBetween, isTenMinuteSlot, pivotSlots, presetSlotTimes } from '../../src/features/settings/slots';
+import { bookedInSelection, datesBetween, isTenMinuteSlot, presetSlotTimes } from '../../src/features/settings/slots';
 import { fieldsChangedFromDefaults, i18nFromForm } from '../../src/features/settings/branches';
 import { changeEntries, formatValue } from '../../src/features/logs/changes';
 import { toKstDateTime } from '../../src/utils/kst';
@@ -85,7 +85,7 @@ describe('activity log changes', () => {
   });
 });
 
-describe('slot close warning and pivot', () => {
+describe('slot close warning', () => {
   const slot = (slotTime: string, bookedTeams: number) => ({ slotTime, bookedTeams, effectiveCapacity: 1, source: 'DEFAULT' as const });
   const rows = [
     { branchId: 'a', date: '2026-12-24', slots: [slot('18:00', 1), slot('18:10', 0), slot('12:00', 2)] },
@@ -99,13 +99,6 @@ describe('slot close warning and pivot', () => {
       { date: '2026-12-25', slotTime: '18:00', bookedTeams: 1 },
     ]);
     expect(bookedInSelection(rows, 'a', ['2026-12-26'], ['18:00'])).toEqual([]);
-  });
-
-  it('pivots the union of slot times across branches', () => {
-    const p = pivotSlots(rows.filter((r) => r.date === '2026-12-24'));
-    expect(p.times).toEqual(['11:30', '12:00', '18:00', '18:10']);
-    expect(p.cellFor('b', '18:00')?.bookedTeams).toBe(3);
-    expect(p.cellFor('b', '12:00')).toBeUndefined();
   });
 });
 

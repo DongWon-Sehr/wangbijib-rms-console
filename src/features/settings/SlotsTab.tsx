@@ -3,20 +3,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AdminMe } from '../../api/queries';
-import { BranchMultiSelect } from '../../components/ui/BranchMultiSelect';
+import { Select } from '../../components/ui/Select';
 import { useDialogLayer } from '../../components/ui/useDialogLayer';
 import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { confirmDiscard } from '../../components/ui/useUnsavedChangesGuard';
 import { addDaysYmd, getTodayKst } from '../../utils/kst';
 import { useCan } from '../auth/useCan';
 import { apiJson } from './api';
-import { fetchEffectiveSlots, useEffectiveSlotsByBranch, type EffectiveBranchDay } from '../../api/queries';
+import { fetchEffectiveSlots } from '../../api/queries';
 import {
   bookedInSelection,
   datesBetween,
   isTenMinuteSlot,
   MAX_OVERRIDE_DATES,
-  pivotSlots,
   presetSlotTimes,
   type SlotDefault,
   type SlotOverride,
@@ -37,25 +36,17 @@ interface Props {
 export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   const can = useCan(me);
   const qc = useQueryClient();
-  // Same branch filter as the list and calendar: one branch = its slot table (editable), two or more = the
-  // time × branch pivot of the checked branches (read-only). Opens on the branches this account can access
-  // (ADMIN: 전체 지점 pivot; a one-branch MANAGER: their own table).
+  // One branch at a time, the first accessible one at the start. Pinned once the list loads, so a refetch that
+  // reorders the branches cannot move an open draft to another branch.
   const accessibleBranches = branches.filter((b) => can.canAccessBranch(b.id));
-  const [picked, setPicked] = useState<string[] | null>(null);
-  const selectedIds = picked ?? accessibleBranches.map((b) => b.id);
-  const pivot = selectedIds.length > 1;
-  const branchId = selectedIds.length === 1 ? selectedIds[0]! : '';
-  const pivotBranches = accessibleBranches.filter((b) => selectedIds.includes(b.id));
+  const [picked, setPicked] = useState('');
+  const branchId = (accessibleBranches.find((b) => b.id === picked) ?? accessibleBranches[0])?.id ?? '';
+  if (branchId !== picked) setPicked(branchId);
   const canEditBranch = (id: string) => can.isManagerOrAbove && can.canAccessBranch(id);
   const [applyTo, setApplyTo] = useState<string[]>([]);
 
   const [date, setDate] = useState(getTodayKst);
-  const canEdit = can.isManagerOrAbove && !!branchId && can.canAccessBranch(branchId);
-  const pivotQ = useEffectiveSlotsByBranch(
-    pivotBranches.map((x) => x.id),
-    date,
-    pivot,
-  );
+  const canEdit = !!branchId && canEditBranch(branchId);
 
   const defaultsQ = useQuery({
     queryKey: ['admin', 'ops', 'slot-defaults', branchId],
@@ -151,10 +142,12 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
     <div className="space-y-3 rounded-2xl border border-(--separator) bg-white p-4 text-xs" data-testid="slots-tab">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="w-48" data-testid="slots-branch-select">
-            <BranchMultiSelect
-              branches={branches}
-              selectedIds={selectedIds}
+          <div className="w-48">
+            <Select
+              aria-label="지점 선택"
+              data-testid="slots-branch-select"
+              value={branchId}
+              options={accessibleBranches.map((b) => ({ value: b.id, label: b.nameI18n.ko }))}
               onChange={async (next) => {
                 if (!(await confirmDiscard(draft !== null))) return;
                 setPicked(next);
@@ -284,17 +277,12 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
         </fieldset>
       )}
 
-      {!selectedIds.length ? (
+      {!branches.length ? (
+        <Spinner className="py-8" />
+      ) : !branchId ? (
         <p className="py-8 text-center text-stone-400" data-testid="slots-no-branch">
-          지점을 선택하세요. 두 곳 이상 고르면 지점별로 나란히 봅니다.
+          접근할 수 있는 지점이 없습니다.
         </p>
-      ) : pivot ? (
-        <SlotsPivotTable
-          branches={pivotBranches}
-          date={date}
-          rows={pivotQ.data ?? []}
-          loading={pivotQ.isLoading}
-        />
       ) : (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-center">
@@ -394,6 +382,7 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
       {overrideOpen && (
         <OverrideDialog
           branchId={branchId}
+          branchName={nameOf(branchId)}
           date={date}
           allTimes={defaults.map((d) => d.slotTime)}
           defaultCaps={Object.fromEntries(defaults.map((d) => [d.slotTime, String(d.capacity)]))}
@@ -412,77 +401,6 @@ export function SlotsTab({ me, branches, onResult, onDirtyChange }: Props) {
   );
 }
 
-/** console-spec 4.4: time slot × branch pivot of effective capacity on one date. */
-function SlotsPivotTable({
-  branches,
-  date,
-  rows,
-  loading,
-}: {
-  branches: Array<{ id: string; nameI18n: { ko: string } }>;
-  date: string;
-  rows: EffectiveBranchDay[];
-  loading: boolean;
-}) {
-  const { times, cellFor } = pivotSlots(rows);
-  if (loading) return <Spinner className="py-8" />;
-  if (!times.length) return <p className="py-8 text-center text-stone-400">등록된 슬롯이 없습니다.</p>;
-  return (
-    <div className="overflow-x-auto" data-testid="slots-pivot">
-      <table className="w-full text-center">
-        <thead className="border-b border-stone-200 text-stone-500">
-          <tr>
-            <th className="sticky left-0 bg-white px-3 py-2 text-center font-semibold">
-              {date} <span className={weekdayClass(date)}>({weekdayOf(date)})</span>
-            </th>
-            {branches.map((b) => (
-              <th key={b.id} className="whitespace-nowrap px-2 py-2 text-center font-semibold">
-                {b.nameI18n.ko.replace(/^왕비집\s*/, '')}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-stone-100">
-          {times.map((t) => (
-            <tr key={t} className={t.endsWith(':00') ? 'border-t-2 border-stone-200' : ''}>
-              <td className="sticky left-0 bg-white px-3 py-1.5 text-center font-mono font-bold text-stone-900">{t}</td>
-              {branches.map((b) => {
-                const c = cellFor(b.id, t);
-                if (!c) return <td key={b.id} className="px-2" />;
-                const closedByHours = c.source === 'OPERATING_HOURS';
-                const label = closedByHours ? (
-                  '영업시간 외'
-                ) : (
-                  <>
-                    <span className="font-mono font-bold">{c.effectiveCapacity}</span>
-                    {c.source === 'OVERRIDE' && c.effectiveCapacity > 0 && (
-                      <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-bold text-amber-800">임시 지정</span>
-                    )}
-                    {c.effectiveCapacity === 0 && (
-                      <span className="ml-1 rounded bg-stone-100 px-1 py-0.5 text-[10px] font-semibold text-stone-500">
-                        {c.source === 'OVERRIDE' ? '임시 마감' : '마감'}
-                      </span>
-                    )}
-                  </>
-                );
-                const testId = `pivot-cell-${b.id}-${t}`;
-                return (
-                  <td key={b.id} className="px-2 py-1 text-center">
-                    <span data-testid={testId} className={closedByHours ? 'text-stone-400' : ''}>
-                      {label}
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-2 text-[11px] text-stone-500">셀 = 그 날짜에 적용되는 정원. 정원 변경은 지점을 하나만 선택한 뒤 커스텀 슬롯 설정에서 합니다.</p>
-    </div>
-  );
-}
-
 /** `2026-12-08` -> `화` (the date string is a KST calendar day, so UTC parsing keeps the weekday). */
 const weekdayOf = (ymd: string) => '일월화수목금토'[new Date(`${ymd}T00:00:00Z`).getUTCDay()] ?? '';
 const weekdayClass = (ymd: string) =>
@@ -490,6 +408,7 @@ const weekdayClass = (ymd: string) =>
 
 export interface OverrideDialogProps {
   branchId: string;
+  branchName: string;
   date: string;
   allTimes: string[];
   /** Capacity now in effect per slot time on `date`, shown in each slot's input. */
@@ -501,7 +420,7 @@ export interface OverrideDialogProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, defaultCaps = {}, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
+export function OverrideDialog({ branchId, branchName, date, allTimes, initialCaps = {}, defaultCaps = {}, onClose, onResult, onDirtyChange }: OverrideDialogProps) {
   const qc = useQueryClient();
   const [dateFrom, setDateFrom] = useState(date);
   const [dateTo, setDateTo] = useState(date);
@@ -642,6 +561,17 @@ export function OverrideDialog({ branchId, date, allTimes, initialCaps = {}, def
           </button>
         </div>
         <div className="space-y-3 p-5">
+          <p className="text-sm font-semibold text-stone-900" data-testid="override-target">
+            {branchName} ·{' '}
+            {dates
+              ? [...new Set([dateFrom, dateTo])].map((d, i) => (
+                  <span key={d} className="whitespace-nowrap">
+                    {i > 0 && ' ~ '}
+                    {d} <span className={weekdayClass(d)}>({weekdayOf(d)})</span>
+                  </span>
+                ))
+              : '날짜 범위를 확인해 주세요'}
+          </p>
           {error && (
             <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">
               {error}

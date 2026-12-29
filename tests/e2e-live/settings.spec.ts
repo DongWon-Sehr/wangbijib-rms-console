@@ -1,4 +1,5 @@
 import { ADMIN, SETTINGS_BR, admin, branchId, expect, idem, json, kstDate, loginContext, test, uniq } from './live';
+import { chooseOption } from '../e2e/select';
 
 // Mutates only myeongdong-2nd / hansik-myeongdong and restores every change.
 test.describe.configure({ mode: 'serial' });
@@ -36,11 +37,9 @@ test('slots: add a default slot, close one date with an override, clear it, rest
   };
   try {
     await page.goto('/settings?tab=slots');
-    // Shared branch dropdown: clear the default branch, then check only this one.
-    await page.getByLabel('지점 선택 초기화').click();
-    await page.getByTestId('branch-multiselect-trigger').click();
-    await page.getByTestId(`branch-opt-${SETTINGS_BR.hm}`).check();
-    await page.keyboard.press('Escape');
+    const branchSelect = page.getByTestId('slots-branch-select');
+    await expect(branchSelect).not.toHaveText(''); // branches loaded
+    if ((await branchSelect.getAttribute('data-value')) !== id) await chooseOption(branchSelect, id);
     await page.getByTestId('edit-defaults-btn').click();
     await page.getByTestId('new-slot-time').fill('21:50');
     await page.getByTestId('add-slot-btn').click();
