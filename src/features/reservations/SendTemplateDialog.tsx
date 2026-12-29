@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { TemplateKindBadge } from '../../components/ui/TemplateKindBadge';
 import { useMailTemplates, useSystemMailTemplates, type AdminReservationDetail, type PublicBranch } from '../../api/queries';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { ModalFrame } from '../../components/ui/ModalFrame';
 import { Select } from '../../components/ui/Select';
 import { DialogButtons } from './DepositPanel';
@@ -35,6 +36,30 @@ export function SendTemplateDialog({
   const altBranches = branches.filter((b) => b.id !== d.branchId);
   const needsAlt = Boolean(tpl?.requiresAltBranch);
   const valid = choice === SYSTEM || (tpl && (!needsAlt || altBranchId));
+
+  // confirmDialog hands one shared answer to the same question asked twice, so a double click would send twice.
+  const asking = useRef(false);
+  async function confirmSend() {
+    if (asking.current) return;
+    asking.current = true;
+    const recipient = `수신자: ${d.guestName} (${d.guestEmail})`;
+    const altName = altBranches.find((b) => b.id === altBranchId)?.nameI18n.ko ?? '';
+    const ok = await confirmDialog({
+      title: '메일 발송',
+      message: needsAlt
+        ? `${altName.endsWith('점') ? altName : `${altName} 지점`}으로\n지점 변경 안내메일을 보내시겠습니까?\n\n` +
+          `지점: ${d.branchNameKo} → ${altName}\n템플릿: ${tpl!.name}\n${recipient}`
+        : `'${tpl?.name ?? systemName}' 메일을 보내시겠습니까?\n\n${recipient}`,
+      confirmLabel: '발송',
+    });
+    asking.current = false;
+    if (!ok) return;
+    onSend(
+      choice === SYSTEM
+        ? { systemTemplate: 'BOOKING_CONFIRMED' }
+        : { templateId: choice, ...(needsAlt ? { altBranchId } : {}) },
+    );
+  }
 
   return (
     <ModalFrame title="메일 발송" onClose={onClose} busy={busy} testId="send-template-dialog">
@@ -82,13 +107,7 @@ export function SendTemplateDialog({
         onClose={onClose}
         confirmLabel="발송"
         testId="send-template-confirm"
-        onConfirm={() =>
-          onSend(
-            choice === SYSTEM
-              ? { systemTemplate: 'BOOKING_CONFIRMED' }
-              : { templateId: choice, ...(needsAlt ? { altBranchId } : {}) },
-          )
-        }
+        onConfirm={() => void confirmSend()}
       />
     </ModalFrame>
   );

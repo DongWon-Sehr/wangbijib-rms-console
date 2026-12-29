@@ -613,7 +613,7 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
                     <span className="inline-flex flex-col items-center gap-1">
                       <StatusBadge status={r.displayStatus ?? r.status} />
-                      <TransferRequestBadge requestedAt={r.transferRequestedAt} />
+                      <TransferRequestBadge requestedAt={r.transferRequestedAt} branchNameKo={r.transferRequestedBranchNameKo} />
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5 text-center">
@@ -661,13 +661,13 @@ export function ReservationsPage({ me }: { me: AdminMe }) {
             className={`block w-full rounded-[22px] bg-white p-4 text-left shadow-sm ${highlightProps(highlights[r.id]).className}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5">
+              <span className="flex shrink-0 items-center gap-1.5">
                 <span className="font-mono text-xs font-bold text-stone-900">{r.reservationCode}</span>
                 {!r.isRead && <NewBadge />}
               </span>
-              <span className="flex items-center gap-1">
-                <TransferRequestBadge requestedAt={r.transferRequestedAt} />
-                <StatusBadge status={r.displayStatus ?? r.status} />
+              <span className="flex min-w-0 items-center gap-1">
+                <TransferRequestBadge requestedAt={r.transferRequestedAt} branchNameKo={r.transferRequestedBranchNameKo} />
+                <StatusBadge status={r.displayStatus ?? r.status} className="shrink-0 px-2 text-[11px]" />
               </span>
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-900">

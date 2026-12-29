@@ -4,15 +4,6 @@ import { BRANCH_1, BRANCH_2, DEFAULT_DEPOSIT_TIERS, mockConsoleApi, RES_1 } from
 import { answerConfirm } from './confirm';
 import { chooseOption, openList } from './select';
 
-/** Slots tab opens on 전체 지점 (pivot) for ADMIN; narrow the shared branch filter to one branch to edit it. */
-async function onlyBranch(page: import('@playwright/test').Page, slug: string) {
-  await page.getByTestId('branch-multiselect-trigger').click();
-  const panel = page.getByTestId('branch-multiselect-panel');
-  await panel.getByRole('button', { name: '전체 선택 해제' }).click();
-  await page.getByTestId(`branch-opt-${slug}`).check();
-  await page.keyboard.press('Escape');
-}
-
 const hours = (open = '11:00') =>
   [0, 1, 2, 3, 4, 5, 6].map((d) => ({
     dayOfWeek: d,
@@ -151,8 +142,13 @@ test('slots tab: edit defaults, single-cell override, multi-date batch override'
   await mockConsoleApi(page, { authed: true });
   const calls = await mockSettingsApi(page);
   await page.goto('/settings?tab=slots');
-  await expect(page.getByTestId('branch-multiselect-trigger')).toHaveText('전체 지점'); // ADMIN opens on the pivot
-  await onlyBranch(page, 'myeongdong-central');
+  // One branch at a time: opens on the first one, no 전체 지점 option.
+  const branchSelect = page.getByTestId('slots-branch-select');
+  await expect(branchSelect).toHaveText('왕비집 명동중앙점');
+  await branchSelect.click();
+  await expect(openList(branchSelect).getByRole('option')).toHaveText(['왕비집 명동중앙점', '왕비집 종로점']);
+  await page.screenshot({ path: test.info().outputPath('slots-branch-select.png') });
+  await page.keyboard.press('Escape');
 
   // Override with capacity 0: only the 임시 마감 badge (no 임시 지정).
   await expect(page.getByTestId('slot-cell-18:00')).toContainText('임시 마감');
@@ -430,7 +426,7 @@ test('holidays tab: admin override badge, sync result counts, sync failure messa
   await expect(page.getByText('다음 정기 실행에서 자동으로 재시도')).toBeVisible();
 });
 
-test('slots tab: branch × time pivot, close warning with booked count, apply defaults to several branches', async ({ page }) => {
+test('slots tab: close warning with booked count, apply defaults to several branches, switch branch', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const calls = await mockSettingsApi(page);
   const eff = (branchId: string, date: string, booked: number) => ({
@@ -449,7 +445,6 @@ test('slots tab: branch × time pivot, close warning with booked count, apply de
     return route.fulfill({ json: { data: ids.map((id) => eff(id, date, id === BRANCH_1 ? 2 : 1)) } });
   });
   await page.goto('/settings?tab=slots');
-  await onlyBranch(page, 'myeongdong-central');
 
   // Close warning: 18:00 holds 2 bookings at 명동중앙점; dismiss keeps the dialog and sends nothing.
   await page.getByTestId('open-batch-override-btn').click();
@@ -479,23 +474,32 @@ test('slots tab: branch × time pivot, close warning with booked count, apply de
   expect(puts.map((c) => new URL(c.url).searchParams.get('branchId'))).toEqual([BRANCH_1, BRANCH_2]);
   expect(puts[0]!.body).toEqual(puts[1]!.body);
 
-  // Pivot: check the other branch too in the shared filter (search works); 전체 지점 = checked branches as columns.
-  await page.getByTestId('branch-multiselect-trigger').click();
-  await page.getByTestId('branch-multiselect-search').fill('jong');
-  await page.getByTestId('branch-opt-jongno').check();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('branch-multiselect-trigger')).toHaveText('전체 지점');
-  const pivot = page.getByTestId('slots-pivot');
-  await expect(pivot).toBeVisible();
-  await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-18:00`)).toHaveText('2');
-  // Override with capacity > 0: 임시 지정, no 마감 badge.
-  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).toContainText('임시 지정');
-  await expect(page.getByTestId(`pivot-cell-${BRANCH_2}-18:00`)).not.toContainText('마감');
-  await expect(page.getByTestId(`pivot-cell-${BRANCH_1}-15:30`)).toHaveText('영업시간 외');
+  // Switching branch with an unsaved draft asks first; cancel keeps the branch, confirm shows the other one.
+  const branchSelect = page.getByTestId('slots-branch-select');
+  await page.getByTestId('edit-defaults-btn').click();
+  await branchSelect.click();
+  await openList(branchSelect).getByRole('option', { name: '왕비집 종로점' }).click();
+  await answerConfirm(page, false);
+  await expect(branchSelect).toHaveText('왕비집 명동중앙점');
+  await expect(page.getByTestId('save-defaults-btn')).toBeVisible();
+  const loaded = page.waitForRequest((r) => r.url().includes(`/slots/defaults?branchId=${BRANCH_2}`));
+  await branchSelect.click();
+  await openList(branchSelect).getByRole('option', { name: '왕비집 종로점' }).click();
+  await answerConfirm(page, true);
+  await loaded;
+  await expect(branchSelect).toHaveText('왕비집 종로점');
+  await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
+  await page.getByTestId('open-batch-override-btn').click();
+  await expect(page.getByTestId('override-target')).toContainText('왕비집 종로점');
+});
+
+test('slots tab: an account with no accessible branch gets a message, no editor', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [] });
+  await mockSettingsApi(page);
+  await page.goto('/settings?tab=slots');
+  await expect(page.getByTestId('slots-no-branch')).toHaveText('접근할 수 있는 지점이 없습니다.');
   await expect(page.getByTestId('edit-defaults-btn')).toHaveCount(0);
-  await page.screenshot({ path: test.info().outputPath('slots-pivot.png') });
-  // The pivot is read-only: no cell opens an editor.
-  await expect(pivot.getByRole('button')).toHaveCount(0);
+  await expect(page.getByTestId('open-batch-override-btn')).toHaveCount(0);
 });
 
 test('MANAGER: only assigned branch is editable', async ({ page }) => {
@@ -517,12 +521,10 @@ test('MANAGER: only assigned branch is editable', async ({ page }) => {
 
   await clickNav(page, 'settings-tab-slots');
   await expect(page.getByTestId('edit-defaults-btn')).toBeVisible();
-  await page.getByTestId('branch-multiselect-trigger').click();
-  await page.getByTestId('branch-opt-myeongdong-central').uncheck();
-  await expect(page.getByTestId('slots-no-branch')).toBeVisible();
-  await page.getByTestId('branch-opt-jongno').check();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('slots-readonly-note')).toBeVisible();
+  // Only assigned branches are offered.
+  const branchSelect = page.getByTestId('slots-branch-select');
+  await branchSelect.click();
+  await expect(openList(branchSelect).getByRole('option')).toHaveText(['왕비집 명동중앙점']);
 });
 
 const LONG_DETAILS = `PayPal capture failed: ${'INSTRUMENT_DECLINED — the instrument presented was declined. '.repeat(12)}END-OF-DETAILS`;
@@ -751,7 +753,6 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   // An in-app history entry to go Back to.
   await page.goto('/settings?tab=holidays');
   await clickNav(page, 'settings-tab-slots');
-  await onlyBranch(page, 'myeongdong-central');
   await page.getByTestId('open-batch-override-btn').click();
   const dialog = page.getByTestId('override-dialog');
   // Untouched dialog closes without asking.
@@ -759,6 +760,15 @@ test('settings: dirty override dialog confirms on ESC; mail draft confirms on ta
   await expect(dialog).toBeHidden();
 
   await page.getByTestId('open-batch-override-btn').click();
+  // The top names the branch and date, and follows the range picked inside.
+  await dialog.getByLabel('시작 날짜').fill('2026-12-29');
+  await dialog.getByLabel('종료 날짜').fill('2026-12-29');
+  await expect(dialog.getByTestId('override-target')).toHaveText('왕비집 명동중앙점 · 2026-12-29 (화)');
+  await dialog.getByLabel('종료 날짜').fill('2026-12-31');
+  await expect(dialog.getByTestId('override-target')).toHaveText('왕비집 명동중앙점 · 2026-12-29 (화) ~ 2026-12-31 (목)');
+  await page.screenshot({ path: test.info().outputPath('override-target.png') });
+  await dialog.getByLabel('종료 날짜').fill('2026-12-01');
+  await expect(dialog.getByTestId('override-target')).toHaveText('왕비집 명동중앙점 · 날짜 범위를 확인해 주세요');
   await page.getByTestId('override-capacity').fill('3');
   await page.keyboard.press('Escape');
   await answerConfirm(page, false);

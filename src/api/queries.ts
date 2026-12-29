@@ -8,7 +8,8 @@ export type AdminMe =
 export type PublicBranch =
   paths['/api/v1/public/branches']['get']['responses']['200']['content']['application/json']['data'][number];
 // transferRequestedAt: "변경 문의중" marker (API 1.7.0); optional until the openapi spec carries it (then `pnpm api:gen`).
-type TransferRequestMarker = { transferRequestedAt?: string | null };
+// transferRequestedBranchNameKo: the branch that mail offered; null or absent = unknown.
+type TransferRequestMarker = { transferRequestedAt?: string | null; transferRequestedBranchNameKo?: string | null };
 export type AdminReservationSummary =
   paths['/api/v1/admin/reservations']['get']['responses']['200']['content']['application/json']['data'][number] &
     TransferRequestMarker;
@@ -592,7 +593,7 @@ export function fetchEffectiveSlots(branchIds: string[], dateFrom: string, dateT
   return apiJson<EffectiveBranchDay[]>(`/admin/slots/effective?${qs}`);
 }
 
-/** Effective slots of several branches on one date, or `date`..`dateTo` (slots pivot, calendar day and week views). */
+/** Effective slots of several branches on one date, or `date`..`dateTo` (calendar day and week views). */
 export function useEffectiveSlotsByBranch(branchIds: string[], date: string, enabled = true, dateTo = date) {
   return useQuery({
     queryKey: ['admin', 'slots', 'effective', branchIds.join(','), date, dateTo],

@@ -57,10 +57,3 @@ export function bookedInSelection(
     )
     .sort((a, b) => (a.date + a.slotTime).localeCompare(b.date + b.slotTime));
 }
-
-/** Rows = union of slot times across branches (sorted); cell lookup by branch + time. */
-export function pivotSlots(rows: EffectiveBranchDay[]) {
-  const times = [...new Set(rows.flatMap((r) => r.slots.map((s) => s.slotTime)))].sort();
-  const cell = new Map(rows.flatMap((r) => r.slots.map((s) => [`${r.branchId}:${s.slotTime}`, s] as const)));
-  return { times, cellFor: (branchId: string, slotTime: string) => cell.get(`${branchId}:${slotTime}`) };
-}

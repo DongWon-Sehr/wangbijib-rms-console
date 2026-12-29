@@ -376,6 +376,8 @@ export async function mockConsoleApi(
                       guestName: 'Jane Doe',
                       pax,
                       status,
+                      transferRequestedAt: reservationExtra.transferRequestedAt,
+                      transferRequestedBranchNameKo: reservationExtra.transferRequestedBranchNameKo,
                     },
                   ],
                 },

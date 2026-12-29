@@ -156,6 +156,7 @@ test('manual mail: system resend + template mail are logged in the timeline', as
   const before = (await detail(r.id)).emailLogs.length;
   await page.getByTestId('open-template-btn').click();
   await page.getByTestId('send-template-confirm').click();
+  await page.getByTestId('confirm-dialog-ok').click();
   await expect(page.getByTestId('drawer-notice')).toContainText(`메일을 발송했습니다 (${r.email})`);
   await expect.poll(async () => (await detail(r.id)).emailLogs.length).toBe(before + 1);
   await expect(page.getByTestId('notification-log-timeline')).toContainText(r.email);

@@ -61,6 +61,7 @@ interface WeekDayRow {
       status: string;
       displayStatus?: string; // absent from an API older than 0.12.0
       transferRequestedAt?: string | null; // "변경 문의중" marker, absent before API 1.7.0
+      transferRequestedBranchNameKo?: string | null; // branch asked about, null or absent = unknown
     }>;
   }>;
 }
@@ -544,7 +545,11 @@ function SlotGrid({
                             } ${hl.className}`}
                           >
                             {r.guestName} ({r.pax}명){col.branchIds.length > 1 && ` · ${shortBranch(r.branchNameKo)}`}
-                            <TransferRequestBadge requestedAt={r.transferRequestedAt} className="ml-1 px-1.5 text-[10px]" />
+                            <TransferRequestBadge
+                              requestedAt={r.transferRequestedAt}
+                              branchNameKo={r.transferRequestedBranchNameKo}
+                              className="ml-1 max-w-[102px] px-1.5 align-bottom text-[10px]"
+                            />
                           </button>
                         );
                       })}
