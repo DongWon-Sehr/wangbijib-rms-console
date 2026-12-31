@@ -21,6 +21,18 @@ export const BLOCKER_LABELS: Record<ConfirmItem['blockers'][number]['reason'], s
 
 export const formatKrw = (v: number): string => `₩${v.toLocaleString('en-US')}`;
 
+/** Korean banks quote these per 100, every other currency per 1. The API always keeps won per 1. */
+const PER_100 = ['JPY', 'VND', 'IDR'];
+export const rateUnit = (currency: string): number => (PER_100.includes(currency) ? 100 : 1);
+/** Won per 1 → as the bank quotes it, without floating point noise. */
+export const quotedRate = (rate: number, currency: string): number => Number((rate * rateUnit(currency)).toFixed(4));
+/** Typed as the bank quotes it → won per 1, or null while it is no rate. The API takes 4 decimals, so a rate per 100 has 2. */
+export function parseRate(typed: string, currency: string): number | null {
+  const unit = rateUnit(currency);
+  if (!(unit === 100 ? /^\d{1,6}(\.\d{1,2})?$/ : /^\d{1,6}(\.\d{1,4})?$/).test(typed)) return null;
+  return Number((Number(typed) / unit).toFixed(4)) || null;
+}
+
 /** `2026-11` → `2026년 11월`. */
 export const monthLabel = (month: string): string => `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
 
@@ -105,12 +117,12 @@ const won = (value: number, style: Style = LINE): Cell => ({ value, format: WON,
 const day = (ymd: string | null): Cell => (ymd ? { value: new Date(`${ymd}T00:00:00Z`), format: 'yyyy-mm-dd', align: 'center', ...LINE } : text(null));
 const kstDay = (iso: string | null): Cell => day(iso && toKstDateTime(iso).slice(0, 10));
 const text = (value: string | null, style: Style = LINE): Cell => ({ value: value ?? '', type: String, ...style });
-const rateText = (rate: number) => `${rate.toLocaleString('en-US', { maximumFractionDigits: 4 })}원`;
+const rateText = (rate: number, currency: string) => `${rateUnit(currency)} ${currency} = ${quotedRate(rate, currency).toLocaleString('en-US', { maximumFractionDigits: 4 })}원`;
 
 /** What a branch cannot read from the amounts of a line. */
 function remark(i: FullStatement['items'][number]): string | null {
   const notes = [
-    i.kind === 'ADJUSTMENT' && `${monthLabel(i.originMonth)} 정산 조정 (환율 ${rateText(i.rate)})`,
+    i.kind === 'ADJUSTMENT' && `${monthLabel(i.originMonth)} 정산 조정 (환율 ${rateText(i.rate, i.currency)})`,
     i.feeBearer === 'HQ' && '수수료 지점 부담 없음',
     i.branchPaid && '예약금 지급 완료',
   ].filter(Boolean);
@@ -124,68 +136,74 @@ export function monthList(months: string[]): string {
 }
 
 /** One branch's 정산서 on one sheet (payment-and-deposit-policy.md 7.2): what is settled and the amounts on top, the payments
- *  below, one table per currency. Several months are listed one after another, each with its rate and 소계, then 총 합계.
+ *  below in one table with a 통화 column. Several months are listed one after another, each with its rate and 소계, then 총 합계.
  *  No guest names, emails or providers. */
 export function statementSheet(statements: FullStatement[]) {
   const sorted = [...statements].sort((a, b) => a.month.localeCompare(b.month));
   const [first, last] = [sorted[0]!, sorted.at(-1)!];
   const many = sorted.length > 1;
-  const columns = [6, 14, 12, 12, 12, 14, 14, 12, 15, 15, 20, 20, 36];
+  const columns = [6, 14, 12, 12, 12, 8, 14, 14, 12, 15, 15, 20, 20, 36];
   const span = (value: string, from: number, style: object): Row => [{ value, type: String, columnSpan: columns.length - from, ...LINE, ...style }, ...Array<null>(columns.length - from - 1).fill(null)];
   const info = (label: string, value: string, style = {}): Row => [{ value: label, columnSpan: 2, ...HEAD, align: 'left' }, null, ...span(value, 2, style)];
-  const rates = (s: FullStatement, only?: string) => {
-    const list = Object.entries(s.rates).filter(([c]) => !only || c === only).map(([c, r]) => `1 ${c} = ${rateText(r)}`);
+  const rates = (s: FullStatement) => {
+    const list = Object.entries(s.rates).map(([c, r]) => rateText(r, c));
     return list.length ? `${list.join(', ')}${s.rateDate ? ` (${s.rateDate} 기준)` : ''}` : null;
   };
   const confirmedOn = (s: FullStatement) => toKstDateTime(s.confirmedAt).slice(0, 10);
-  const currencies = [...new Set(sorted.flatMap((s) => s.amounts.map((a) => a.currency)))];
-
-  const tables = currencies.flatMap((c): Row[] => {
-    // An adjustment is about a payment listed in its own month: only the difference belongs here.
-    const own = (i: FullStatement['items'][number], v: number | null) => (i.kind === 'CHARGE' ? v : null);
-    const totalRow = (label: string, list: FullStatement[], style: typeof TOTAL | typeof GRAND): Row => {
-      const items = list.flatMap((s) => s.items.filter((i) => i.currency === c));
+  // An adjustment is about a payment listed in its own month: only the difference belongs here.
+  const own = (i: FullStatement['items'][number], v: number | null) => (i.kind === 'CHARGE' ? v : null);
+  // In cents, so that 0.1 + 0.2 does not show up in the file.
+  const sum = (values: Array<number | null>) => values.reduce<number>((n, v) => n + Math.round((v ?? 0) * 100), 0) / 100;
+  /** One row per currency; with several of them only won can be added up, in a row of its own below. */
+  const totalRows = (label: string, list: FullStatement[], style: typeof TOTAL | typeof GRAND): Row[] => {
+    const currencies = [...new Set(list.flatMap((s) => s.amounts.map((a) => a.currency)))];
+    const row = (name: string, c: string | null, look: typeof TOTAL | typeof GRAND): Row => {
+      const items = list.flatMap((s) => s.items.filter((i) => c === null || i.currency === c));
       const amounts = list.flatMap((s) => s.amounts.filter((a) => a.currency === c));
-      // In cents, so that 0.1 + 0.2 does not show up in the file.
-      const sum = (values: Array<number | null>) => values.reduce<number>((n, v) => n + Math.round((v ?? 0) * 100), 0) / 100;
+      const foreign = [
+        sum(items.map((i) => own(i, i.captured))),
+        sum(items.map((i) => own(i, i.refunded))),
+        sum(items.map((i) => own(i, i.fee))),
+        sum(amounts.map((a) => a.payToBranch)),
+        sum(amounts.map((a) => a.dueFromBranch)),
+      ];
       return [
-        { value: label, columnSpan: 5, ...style, align: 'center' },
+        { value: name, columnSpan: 5, ...look, align: 'center' },
         ...Array<null>(4).fill(null),
-        money(sum(items.map((i) => own(i, i.captured))), c, style),
-        money(sum(items.map((i) => own(i, i.refunded))), c, style),
-        money(sum(items.map((i) => own(i, i.fee))), c, style),
-        money(sum(amounts.map((a) => a.payToBranch)), c, style),
-        money(sum(amounts.map((a) => a.dueFromBranch)), c, style),
-        won(sum(items.map((i) => i.payToBranchKrw)), style),
-        won(sum(items.map((i) => i.dueFromBranchKrw)), style),
-        text(null, style),
+        { value: c ?? '', type: String, ...look, align: 'center' },
+        ...foreign.map((v) => (c === null ? text(null, look) : money(v, c, look))),
+        won(sum(items.map((i) => i.payToBranchKrw)), look),
+        won(sum(items.map((i) => i.dueFromBranchKrw)), look),
+        text(null, look),
       ];
     };
-    const used = sorted.filter((s) => s.amounts.some((a) => a.currency === c));
-    let n = 0;
-    return [
-      [],
-      ['번호', '예약번호', '방문일', '매입일', '환불일', `결제금액\n(${c})`, `환불금액\n(${c})`, `수수료\n(${c})`, `지점이 받을\n정산액 (${c})`, `지점이 낼\n수수료액 (${c})`, '지점이 받을\n정산액 (원)', '지점이 낼\n수수료액 (원)', '비고'].map((value) => ({ value, height: 32, ...HEAD })),
-      ...used.flatMap((s): Row[] => [
-        ...(many ? [span([monthLabel(s.month), rates(s, c) && `적용 환율 ${rates(s, c)}`, `확정일 ${confirmedOn(s)}`, s.paidOn && `완료일 ${s.paidOn}`].filter(Boolean).join('   |   '), 0, { fontWeight: 'bold' })] : []),
-        ...s.items.filter((i) => i.currency === c).map((i): Row => [
-          { value: ++n, align: 'center', ...LINE },
-          text(i.reservationCode),
-          day(i.visitDate),
-          kstDay(i.chargedAt),
-          kstDay(i.refundedAt),
-          ...[i.captured, i.refunded, i.fee].map((v) => (own(i, v) === null ? text(null) : money(v!, c))),
-          money(i.payToBranch, c),
-          money(i.dueFromBranch, c),
-          won(i.payToBranchKrw),
-          won(i.dueFromBranchKrw),
-          text(remark(i)),
-        ]),
-        ...(many ? [totalRow(`${monthLabel(s.month)} 소계`, [s], TOTAL), []] : []),
+    if (currencies.length < 2) return [row(label, currencies[0] ?? null, style)];
+    return [...currencies.map((c) => row(label.endsWith('소계') ? '통화별 소계' : '통화별 합계', c, TOTAL)), row(label, null, style)];
+  };
+  let n = 0;
+  const table: Row[] = [
+    [],
+    ['번호', '예약번호', '방문일', '매입일', '환불일', '통화', '결제금액', '환불금액', '수수료', '지점이 받을\n정산액', '지점이 낼\n수수료액', '지점이 받을\n정산액 (원)', '지점이 낼\n수수료액 (원)', '비고'].map((value) => ({ value, height: 32, ...HEAD })),
+    ...sorted.flatMap((s): Row[] => [
+      ...(many ? [span([monthLabel(s.month), rates(s) && `적용 환율 ${rates(s)}`, `확정일 ${confirmedOn(s)}`, s.paidOn && `완료일 ${s.paidOn}`].filter(Boolean).join('   |   '), 0, { fontWeight: 'bold' })] : []),
+      ...s.items.map((i): Row => [
+        { value: ++n, align: 'center', ...LINE },
+        text(i.reservationCode),
+        day(i.visitDate),
+        kstDay(i.chargedAt),
+        kstDay(i.refundedAt),
+        { value: i.currency, align: 'center', ...LINE },
+        ...[i.captured, i.refunded, i.fee].map((v) => (own(i, v) === null ? text(null) : money(v!, i.currency))),
+        money(i.payToBranch, i.currency),
+        money(i.dueFromBranch, i.currency),
+        won(i.payToBranchKrw),
+        won(i.dueFromBranchKrw),
+        text(remark(i)),
       ]),
-      totalRow(many ? '총 합계' : '합계', used, GRAND),
-    ];
-  });
+      ...(many ? [...totalRows(`${monthLabel(s.month)} 소계`, [s], TOTAL), []] : []),
+    ]),
+    ...totalRows(many ? '총 합계' : '합계', sorted, GRAND),
+  ];
   const total = (pick: (s: FullStatement) => number) => `${sorted.reduce((n, s) => n + pick(s), 0).toLocaleString('en-US')}원`;
   const rate = rates(first);
   return {
@@ -202,7 +220,7 @@ export function statementSheet(statements: FullStatement[]) {
         : [...(rate ? [info('적용 환율', rate)] : []), info('정산 확정일', confirmedOn(first)), ...(first.paidOn ? [info('정산 완료일', first.paidOn)] : [])]),
       info('지점이 받을 정산액', total((s) => s.payToBranchKrw), AMOUNT),
       info('지점이 낼 수수료액', total((s) => s.dueFromBranchKrw), AMOUNT),
-      ...tables,
+      ...table,
     ] as Row[],
   };
 }

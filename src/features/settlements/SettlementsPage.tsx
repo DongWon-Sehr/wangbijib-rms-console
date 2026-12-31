@@ -17,8 +17,8 @@ import { ConfirmSettlementDialog } from './ConfirmSettlementDialog';
 import { MonthBoard, useSettlementMonths } from './MonthBoard';
 import { SettlementMappingDialog } from './SettlementMappingDialog';
 import { StatementActionDialog, type StatementAction } from './StatementActionDialog';
-import { branchState, downloadStatement, formatKrw, settlementMonths, STATUS_STYLE, statementLabel, type Statement } from './statements';
-import { awaitsRefund, feeBearerText, formatMoney, formatOwed, KIND_LABELS, MAPPING_LABELS, shownFee, totalCells, type SettlementRow, type Settlements } from './settlements';
+import { branchState, downloadStatement, settlementMonths, STATUS_STYLE, statementLabel, type Statement } from './statements';
+import { awaitsRefund, feeBearerText, formatAmount, formatOwed, KIND_LABELS, MAPPING_LABELS, shownFee, totalCells, type SettlementRow, type Settlements, type SettlementTotal } from './settlements';
 import { card, StatsFilterBar, Table, useStatsFilters } from '../analytics/StatsFilters';
 
 const numCell = 'whitespace-nowrap py-2 pr-2 text-right font-mono';
@@ -54,19 +54,6 @@ function MappingBadge({ mapping }: { mapping: NonNullable<SettlementRow['mapping
 }
 
 const smallBtn = 'rounded-lg bg-(--fill-3) px-2.5 py-1.5 font-semibold text-stone-800 hover:bg-(--fill-2) disabled:opacity-50';
-/** 원화: what is fixed by 확정, both directions apart. */
-function KrwAmounts({ statements }: { statements: Statement[] }) {
-  const pay = statements.reduce((sum, s) => sum + s.payToBranchKrw, 0);
-  const due = statements.reduce((sum, s) => sum + s.dueFromBranchKrw, 0);
-  if (!pay && !due) return '—';
-  return (
-    <>
-      {!!pay && <span className="block"><span className="font-sans text-[11px] text-stone-500">지점이 받을 정산액 </span>{formatKrw(pay)}</span>}
-      {!!due && <span className="block"><span className="font-sans text-[11px] text-stone-500">지점이 낼 수수료액 </span>{formatKrw(due)}</span>}
-    </>
-  );
-}
-
 /** PC only (owner's decision). Below `md` a notice replaces the page and nothing is requested; the dialogs stay open there,
  *  so narrowing the window does not lose what was typed. */
 export function SettlementsPage({ me }: { me: AdminMe }) {
@@ -153,11 +140,11 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
     );
   const refunded = (r: SettlementRow) => (
     <>
-      {formatMoney(r.refunded, r.currency)}
+      {formatAmount(r.refunded, r.currency)}
       {awaitsRefund(r) && <span className="block text-[11px] text-amber-700">환불 예정</span>}
     </>
   );
-  const fee = (r: SettlementRow) => formatMoney(shownFee(r), r.currency);
+  const fee = (r: SettlementRow) => formatAmount(shownFee(r), r.currency);
   const pay = (r: SettlementRow) => (
     <>
       {formatOwed(r.payToBranch, r.currency)}
@@ -171,9 +158,38 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
       </button>
     );
 
+  /** One line per branch and currency: 결제금액, 환불금액, 수수료 and the two owed amounts. */
+  const totals = branches.map((b) => {
+    // A confirmed month shows the amounts fixed then; its adjustments may be in a currency without a payment this month.
+    const fixed = isMonth ? statements.find((s) => s.branchId === b.branchId)?.amounts : undefined;
+    const line = (currency: string, t?: SettlementTotal) => {
+      const c = t && totalCells(t);
+      const a = fixed?.find((x) => x.currency === currency);
+      const plain = (text: string) => ({ text, excluded: 0 });
+      const cells = [
+        plain(formatAmount(t?.captured ?? 0, currency)),
+        plain(formatAmount(t?.refunded ?? 0, currency)),
+        c?.fee ?? plain(formatAmount(0, currency)),
+        fixed || !c ? plain(formatOwed(a?.payToBranch ?? 0, currency)) : c.payToBranch,
+        fixed || !c ? plain(formatOwed(a?.dueFromBranch ?? 0, currency)) : c.dueFromBranch,
+      ];
+      return { currency, t, cells };
+    };
+    const extra = (fixed ?? []).filter((x) => !b.totals.some((t) => t.currency === x.currency));
+    return { b, lines: [...b.totals.map((t) => line(t.currency, t)), ...extra.map((x) => line(x.currency))] };
+  });
+
+  /** 원화: what is fixed by 확정, once every month on screen is confirmed. */
+  const krwOf = (branchId: string) => {
+    const own = stateOf(branchId).todo.length ? [] : statements.filter((s) => s.branchId === branchId);
+    const sum = (key: 'payToBranchKrw' | 'dueFromBranchKrw') => own.reduce((n, s) => n + s[key], 0);
+    const text = (v: number) => (v ? formatAmount(v, 'KRW') : '—');
+    return { pay: text(sum('payToBranchKrw')), due: text(sum('dueFromBranchKrw')) };
+  };
+
   /** 원화, 상태 and buttons: one cell each per branch, across its currency lines. */
   const statusCells = (branchId: string | null, rowSpan: number) => {
-    if (branchId === null) return <td colSpan={3} rowSpan={rowSpan} />;
+    if (branchId === null) return <td colSpan={4} rowSpan={rowSpan} />;
     const own = statements.filter((s) => s.branchId === branchId);
     const state = stateOf(branchId);
     const pending = pendingCount(branchId);
@@ -196,9 +212,11 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
     const changed = own.reduce((n, x) => n + x.changedCount, 0);
     return (
       <>
-        <td rowSpan={rowSpan} className={numCell} data-testid={`settlement-krw-${branchId}`}>
-          <KrwAmounts statements={state.todo.length ? [] : own} />
-        </td>
+        {(['pay', 'due'] as const).map((side) => (
+          <td key={side} rowSpan={rowSpan} className={numCell} data-testid={`settlement-krw-${side}-${branchId}`}>
+            {krwOf(branchId)[side]}
+          </td>
+        ))}
         <td rowSpan={rowSpan} className={`${textCell} text-right`} data-testid={`settlement-status-${branchId}`}>
           <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${look.bg} ${look.text}`}>{label}</span>
           {/* How far a bundle of months is, while they differ. */}
@@ -318,50 +336,42 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
             <Table
               testId="settlements-totals"
               stickyHead
-              head={['지점', '건수', '결제금액', '환불금액', '수수료', PAY_LABEL, DUE_LABEL, '원화', '상태', '관리']}
+              head={['지점', '통화', '건수', '결제금액', '환불금액', '수수료', PAY_LABEL, DUE_LABEL, PAY_LABEL, DUE_LABEL, '상태', '관리']}
+              leftCols={2}
+              groups={[['', 3], ['결제 통화', 5], ['원화(KRW)', 2], ['', 2]]}
             >
-              {branches.map((b) => {
-                // A confirmed month shows the amounts fixed then; its adjustments may be in a currency without a payment this month.
-                const fixed = isMonth ? statements.find((s) => s.branchId === b.branchId)?.amounts : undefined;
-                const lines = [
-                  ...b.totals.map((t) => ({ currency: t.currency, t, a: fixed && (fixed.find((x) => x.currency === t.currency) ?? { payToBranch: 0, dueFromBranch: 0 }) })),
-                  ...(fixed ?? []).filter((x) => !b.totals.some((t) => t.currency === x.currency)).map((a) => ({ currency: a.currency, t: undefined, a })),
-                ];
-                return (
-                  <Fragment key={b.branchId}>
-                    {lines.length === 0 && settles(b.branchId) && (
-                      <tr>
-                        <td className={`${textCell} font-medium text-stone-800`}>{branchName(b.branchId)}</td>
-                        <td className={numCell}>0</td>
-                        {[0, 1, 2, 3, 4].map((n) => (
-                          <td key={n} className={numCell}>—</td>
-                        ))}
-                        {statusCells(b.branchId, 1)}
-                      </tr>
-                    )}
-                    {lines.map(({ currency, t, a }, n) => {
-                      const c = t && totalCells(t);
-                      const pay = a ? { text: formatOwed(a.payToBranch, currency), excluded: 0 } : c!.payToBranch;
-                      const due = a ? { text: formatOwed(a.dueFromBranch, currency), excluded: 0 } : c!.dueFromBranch;
-                      return (
-                        <tr key={currency}>
-                          <td className={`${textCell} font-medium text-stone-800`}>{branchName(b.branchId)}</td>
-                          <td className={numCell}>{(t?.count ?? 0).toLocaleString('en-US')}</td>
-                          <td className={numCell}>{formatMoney(t?.captured ?? 0, currency)}</td>
-                          <td className={numCell}>{formatMoney(t?.refunded ?? 0, currency)}</td>
-                          <SumCell
-                            cell={c?.fee ?? { text: formatMoney(0, currency), excluded: 0 }}
-                            note={!!t && t.hqFee > 0 && `지점 부담 아님 ${formatMoney(t.hqFee, currency)} 별도`}
-                          />
-                          <SumCell cell={pay} />
-                          <SumCell cell={due} />
-                          {n === 0 && statusCells(b.branchId, lines.length)}
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
-                );
-              })}
+              {totals.map(({ b, lines }) => (
+                <Fragment key={b.branchId}>
+                  {lines.length === 0 && settles(b.branchId) && (
+                    <tr>
+                      <td className={`${textCell} font-medium text-stone-800`}>{branchName(b.branchId)}</td>
+                      <td className={textCell}>—</td>
+                      <td className={numCell}>0</td>
+                      {[0, 1, 2, 3, 4].map((n) => (
+                        <td key={n} className={numCell}>—</td>
+                      ))}
+                      {statusCells(b.branchId, 1)}
+                    </tr>
+                  )}
+                  {lines.map(({ currency, t, cells }, n) => (
+                    <tr key={currency}>
+                      {n === 0 && (
+                        <td rowSpan={lines.length} className={`${textCell} font-medium text-stone-800`}>{branchName(b.branchId)}</td>
+                      )}
+                      <td className={textCell}>{currency}</td>
+                      <td className={numCell}>{(t?.count ?? 0).toLocaleString('en-US')}</td>
+                      {cells.map((cell, i) => (
+                        <SumCell
+                          key={i}
+                          cell={cell}
+                          note={i === 2 && !!t && t.hqFee > 0 && `지점 부담 아님 ${formatAmount(t.hqFee, currency)} 별도`}
+                        />
+                      ))}
+                      {n === 0 && statusCells(b.branchId, lines.length)}
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
             </Table>
             {download.error && (
               <p role="alert" data-testid="statement-download-error" className="pt-2 text-xs text-rose-700">
@@ -402,7 +412,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
 
             <Table
               testId="settlements-rows"
-              leftCols={5}
+              leftCols={6}
               stickyHead
               head={[
                 '방문일',
@@ -410,6 +420,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                 '지점',
                 '예약번호',
                 '구분\n사유',
+                '통화',
                 '결제금액',
                 '환불금액',
                 '수수료',
@@ -436,7 +447,8 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                     {KIND_LABELS[r.kind]}
                     {r.captureReason && <span className="block text-[11px] text-stone-500">{reason(r)}</span>}
                   </td>
-                  <td className={numCell}>{formatMoney(r.captured, r.currency)}</td>
+                  <td className={textCell}>{r.currency}</td>
+                  <td className={numCell}>{formatAmount(r.captured, r.currency)}</td>
                   <td className={numCell}>{refunded(r)}</td>
                   <td className={numCell}>{fee(r)}</td>
                   <td className={`${textCell} text-right`}>{feeBearerText(r)}</td>

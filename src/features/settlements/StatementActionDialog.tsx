@@ -7,7 +7,7 @@ import { RequiredMark } from '../../components/ui/RequiredMark';
 import { getTodayKst } from '../../utils/kst';
 import { DialogButtons } from '../reservations/DepositPanel';
 import { apiJson } from '../settings/api';
-import { formatOwed, SAVE_KEY } from './settlements';
+import { formatMoney, SAVE_KEY } from './settlements';
 import { monthList, type Statement } from './statements';
 
 export type StatementAction = 'pay' | 'unpay' | 'cancel';
@@ -48,8 +48,8 @@ export function StatementActionDialog({ action, statements, onClose }: { action:
           [
             ['지점', statements[0]!.branchNameKo],
             ['정산월', monthList(statements.map((s) => s.month).sort())],
-            ['지점이 받을 정산액', formatOwed(statements.reduce((n, s) => n + s.payToBranchKrw, 0), 'KRW')],
-            ['지점이 낼 수수료액', formatOwed(statements.reduce((n, s) => n + s.dueFromBranchKrw, 0), 'KRW')],
+            ['지점이 받을 정산액', formatMoney(statements.reduce((n, s) => n + s.payToBranchKrw, 0), 'KRW')],
+            ['지점이 낼 수수료액', formatMoney(statements.reduce((n, s) => n + s.dueFromBranchKrw, 0), 'KRW')],
           ] as const
         ).map(([k, v]) => (
           <div key={k} className="contents">

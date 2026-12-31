@@ -42,13 +42,13 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect.poll(() => gets.at(-1)?.search).toBe('?from=2026-11-01&to=2026-11-30');
 
   const totals = page.getByTestId('settlements-totals').locator('tbody tr');
-  await expect(page.getByTestId('settlements-totals').locator('th')).toHaveText(['지점', '건수', '결제금액', '환불금액', '수수료', '지점이 받을 정산액', '지점이 낼 수수료액', '원화', '상태', '관리']);
+  await expect(page.getByTestId('settlements-totals').locator('tr:last-child th')).toHaveText(['지점', '통화', '건수', '결제금액', '환불금액', '수수료', '지점이 받을 정산액', '지점이 낼 수수료액', '지점이 받을 정산액', '지점이 낼 수수료액', '상태', '관리']);
   await expect(totals).toHaveCount(4);
   // KRW stays on its own line; its fee is unknown, so no amount is claimed.
-  await expect(totals.nth(0).locator('td')).toHaveText(['왕비집 명동중앙점', '1', '₩140,000', '₩0', '미확인', '미확인', '미확인', '—', '미확정', '확정']);
+  await expect(totals.nth(0).locator('td')).toHaveText(['왕비집 명동중앙점', 'KRW', '1', '140,000', '0', '미확인', '미확인', '미확인', '—', '—', '미확정', '확정']);
   // Legacy and new charges of one currency share a line.
-  await expect(totals.nth(1).locator('td')).toHaveText(['왕비집 명동중앙점', '2', '$300.00', '$100.00', '$12.20', '$190.90', '$3.10']);
-  await expect(totals.nth(2).locator('td')).toHaveText(['왕비집 종로점', '3', '$300.00', '$0.00', '$8.60지점 부담 아님 $4.00 별도', '$100.00', '$8.60', '—', '미확정', '확정']);
+  await expect(totals.nth(1).locator('td')).toHaveText(['USD', '2', '300.00', '100.00', '12.20', '190.90', '3.10']);
+  await expect(totals.nth(2).locator('td')).toHaveText(['왕비집 종로점', 'USD', '3', '300.00', '0.00', '8.60지점 부담 아님 4.00 별도', '100.00', '8.60', '—', '—', '미확정', '확정']);
   await expect(totals.nth(3)).toContainText('지점 미연결');
 
   await expect(page.locator('main')).toContainText('방문일 기준으로 집계하며, 방문일이 없는 결제는 매입일을 기준으로 합니다.');
@@ -58,8 +58,8 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect(charges(page)).toContainText('미확인');
   await expect(charges(page)).toContainText('엑심베이');
   const item = (id: string) => charges(page).locator('tr').filter({ has: linkButton(page, id) });
-  await expect(item(CHARGE_LINKED)).toContainText('$3.10'); // fee 4.70 less the 1.60 returned
-  await expect(item(CHARGE_LINKED)).not.toContainText('$4.70');
+  await expect(item(CHARGE_LINKED)).toContainText('3.10'); // fee 4.70 less the 1.60 returned
+  await expect(item(CHARGE_LINKED)).not.toContainText('4.70');
   await expect(item(CHARGE_LINKED)).toContainText('—'); // nothing to pay the branch
   await expect(item(CHARGE_PAID)).toContainText('지점 지급 완료');
   // Visit date, then the capture and refund dates (KST); — when the visit date is not known.
@@ -68,11 +68,11 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect(dates(CHARGE_UNMAPPED)).toHaveText(['—', '2026-11-21환불 2026-11-25'])
   await expect(dates(CHARGE_PAID)).toHaveText(['—', '2026-11-21']);
   // Fee, its bearer and the two owed amounts, in that order.
-  const amounts = (id: string) => item(id).locator('td:nth-child(n+6):nth-child(-n+11)');
-  await expect(amounts(CHARGE_LINKED)).toHaveText(['$100.00', '$100.00', '$3.10', '예', '—', '$3.10']);
-  await expect(amounts(CHARGE_HQ)).toHaveText(['$100.00', '$0.00', '$4.00', '아니오', '$100.00', '—']);
-  await expect(amounts(CHARGE_PENDING)).toHaveText(['$100.00', '$0.00환불 예정', '$4.70', '예', '—', '$4.70']);
-  await expect(amounts(CHARGE_EXCLUDED)).toHaveText(['$100.00', '$0.00', '$4.20', '—', '—', '—']);
+  const amounts = (id: string) => item(id).locator('td:nth-child(n+7):nth-child(-n+12)');
+  await expect(amounts(CHARGE_LINKED)).toHaveText(['100.00', '100.00', '3.10', '예', '—', '3.10']);
+  await expect(amounts(CHARGE_HQ)).toHaveText(['100.00', '0.00', '4.00', '아니오', '100.00', '—']);
+  await expect(amounts(CHARGE_PENDING)).toHaveText(['100.00', '0.00환불 예정', '4.70', '예', '—', '4.70']);
+  await expect(amounts(CHARGE_EXCLUDED)).toHaveText(['100.00', '0.00', '4.20', '—', '—', '—']);
   await expect(page.locator('main')).not.toContainText(/본점|본사/);
   await expectNoHorizontalOverflow(page);
   // The last column ([연결]) is reachable without scrolling the table sideways.
@@ -145,7 +145,7 @@ test('fee breakdown, and an editable fee for 엑심베이 only', async ({ page }
   const { patches } = await track(page);
   await page.goto('/settlements');
   await linkButton(page, CHARGE_LINKED).click();
-  await expect(page.getByTestId('mapping-charge')).toContainText('결제 수수료 $4.70 − 환급 수수료 $1.60 = 최종 수수료 $3.10');
+  await expect(page.getByTestId('mapping-charge')).toContainText('결제 수수료 USD 4.70 − 환급 수수료 USD 1.60 = 최종 수수료 USD 3.10');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settlement-mapping-dialog')).toHaveCount(0);
 
@@ -504,6 +504,27 @@ test('unlinked payments of the period block 확정 and lead to the list; those o
   await expect(block).toHaveCount(0);
 });
 
+test('확정: a yen rate is typed per 100 as the bank quotes it and sent per 1', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  const posts = await mockStatements(page, 'ADMIN', { statements: [] }, ({ body }) => {
+    const data = dryRun(body, ['2026-11']);
+    data.months[0]!.currencies = ['USD', 'JPY'];
+    return { json: { data } };
+  });
+  await page.goto('/settlements');
+  await page.getByTestId(`settlement-confirm-${BRANCH_1}`).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('환율 (1 USD)');
+  await expect(dialog).toContainText('환율 (100 JPY)');
+  await page.getByTestId('confirm-rate-USD').fill('1450.5');
+  await page.getByTestId('confirm-rate-JPY').fill('835.27');
+  await expect(page.getByTestId('confirm-save')).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath('confirm-yen.png') });
+  await page.getByTestId('confirm-save').click();
+  await expect(dialog).toHaveCount(0);
+  expect(posts.find((p) => !p.body.dryRun)!.body.months[0].rates).toEqual({ USD: 1450.5, JPY: 8.3527 });
+});
+
 test('month board: refreshed after linking and after 확정; no badge at 0; current month 진행 중', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   await track(page);
@@ -602,7 +623,8 @@ test('확정 of one branch: server preview with the typed rate, then the month i
     { path: '/confirm', body: { dryRun: false, branchIds: [BRANCH_1], months: [{ month: '2026-11', rateDate: '2026-11-30', rates: { USD: 1450.5 } }], expected: [{ month: '2026-11', branchId: BRANCH_1, payToBranchKrw: 145050, dueFromBranchKrw: 0 }] } },
   ]);
   await expect(page.getByTestId(`settlement-status-${BRANCH_1}`)).toHaveText('확정다음 정산 조정 2건');
-  await expect(page.getByTestId(`settlement-krw-${BRANCH_1}`)).toHaveText('지점이 받을 정산액 ₩276,900지점이 낼 수수료액 ₩4,497');
+  await expect(page.getByTestId(`settlement-krw-pay-${BRANCH_1}`)).toHaveText('276,900');
+  await expect(page.getByTestId(`settlement-krw-due-${BRANCH_1}`)).toHaveText('4,497');
   await expect(page.getByTestId(`settlement-confirm-${BRANCH_1}`)).toHaveCount(0);
   await expect(page.getByTestId(`settlement-confirm-${BRANCH_2}`)).toBeAttached();
   await page.screenshot({ path: test.info().outputPath('confirmed.png'), fullPage: true });
@@ -678,7 +700,7 @@ test('half-year: the state of the month furthest behind; 정산 없음; an adjus
   await mockStatements(page, 'ADMIN', state, () => ({ json: {} }));
   await page.goto('/settlements?unit=half&period=2026-H2');
   await expect(page.getByTestId(`settlement-status-${BRANCH_1}`)).toHaveText('미확정3개월 중 1개월 미확정'); // December has not ended
-  await expect(page.getByTestId(`settlement-krw-${BRANCH_1}`)).toHaveText('—');
+  await expect(page.getByTestId(`settlement-krw-pay-${BRANCH_1}`)).toHaveText('—');
   for (const id of ['download', 'pay', 'cancel', 'unpay']) await expect(page.getByTestId(`statement-${id}-${BRANCH_1}`)).toHaveCount(0);
   await expect(page.getByTestId(`settlement-status-${BRANCH_2}`)).toHaveText('정산 없음'); // payments, but nothing to settle
   await expect(page.getByTestId('settlement-confirm-all')).toHaveText('모두 확정');
@@ -874,7 +896,8 @@ test('current month: 진행 중 without actions; year: the current month does no
   await mockStatements(page, 'ADMIN', { statements: [statement({ status: 'PAID', paidOn: '2026-12-05' }), statement({ month: '2026-10' })] }, () => ({ json: {} }));
   await page.getByTestId('period-unit-year').click();
   await expect(page.getByTestId(`settlement-status-${BRANCH_1}`)).toHaveText('확정2개월 중 1개월 완료'); // 10 and 11; 12 has not ended
-  await expect(page.getByTestId(`settlement-krw-${BRANCH_1}`)).toHaveText('지점이 받을 정산액 ₩553,800지점이 낼 수수료액 ₩8,994');
+  await expect(page.getByTestId(`settlement-krw-pay-${BRANCH_1}`)).toHaveText('553,800');
+  await expect(page.getByTestId(`settlement-krw-due-${BRANCH_1}`)).toHaveText('8,994');
   await expect(page.getByTestId(`statement-download-${BRANCH_1}`)).toBeAttached();
 });
 

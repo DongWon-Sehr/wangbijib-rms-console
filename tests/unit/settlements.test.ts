@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awaitsRefund, canAwaitRefund, feeBearerText, finalFee, formatMoney, formatOwed, mappingBody, mappingForm, shownFee, totalCells, type MappingForm, type SettlementRow, type SettlementTotal } from '../../src/features/settlements/settlements';
+import { awaitsRefund, canAwaitRefund, feeBearerText, finalFee, formatAmount, formatMoney, formatOwed, mappingBody, mappingForm, shownFee, totalCells, type MappingForm, type SettlementRow, type SettlementTotal } from '../../src/features/settlements/settlements';
 
 const row = (p: Partial<SettlementRow>): SettlementRow => ({
   kind: 'LEGACY',
@@ -46,17 +46,18 @@ const total = (p: Partial<SettlementTotal>): SettlementTotal => ({
 
 describe('settlement amounts', () => {
   it('formats by currency; an unknown fee is 미확인, a real zero is $0.00', () => {
-    expect(formatMoney(1234.5, 'USD')).toBe('$1,234.50');
-    expect(formatMoney(-4.7, 'USD')).toBe('-$4.70');
+    expect(formatMoney(1234.5, 'USD')).toBe('USD 1,234.50');
+    expect(formatMoney(-4.7, 'USD')).toBe('USD -4.70');
     expect(formatMoney(140000, 'KRW')).toBe('₩140,000');
-    expect(formatMoney(0, 'USD')).toBe('$0.00');
+    expect(formatMoney(0, 'USD')).toBe('USD 0.00');
     expect(formatMoney(null, 'USD')).toBe('미확인');
+    expect([formatAmount(100, 'CAD'), formatAmount(10000, 'JPY'), formatAmount(140000, 'KRW'), formatAmount(null, 'USD')]).toEqual(['100.00', '10,000', '140,000', '미확인']);
   });
 
   it('final fee is what remains after the returned part; owed zero is —', () => {
     expect(finalFee({ fee: 4.7, feeReturned: 1.6 })).toBe(3.1);
     expect(finalFee({ fee: null, feeReturned: 0 })).toBeNull();
-    expect([formatOwed(0, 'USD'), formatOwed(3.1, 'USD'), formatOwed(null, 'USD')]).toEqual(['—', '$3.10', '미확인']);
+    expect([formatOwed(0, 'USD'), formatOwed(3.1, 'USD'), formatOwed(null, 'USD')]).toEqual(['—', '3.10', '미확인']);
   });
 
   it('names who bears the fee; — for a zero fee or an excluded charge', () => {
@@ -79,10 +80,10 @@ describe('settlement amounts', () => {
     const all = totalCells(total({ feeUnknownCount: 1 }));
     expect([all.fee.text, all.payToBranch.text, all.dueFromBranch.text]).toEqual(['미확인', '미확인', '미확인']);
     const some = totalCells(total({ count: 2, fee: 4.7, dueFromBranch: 4.7, feeUnknownCount: 1 }));
-    expect(some.fee).toEqual({ text: '$4.70', excluded: 1 });
+    expect(some.fee).toEqual({ text: '4.70', excluded: 1 });
     expect(some.payToBranch).toEqual({ text: '—', excluded: 1 });
-    expect(some.dueFromBranch).toEqual({ text: '$4.70', excluded: 1 });
-    expect(totalCells(total({})).fee).toEqual({ text: '$0.00', excluded: 0 }); // known and really zero
+    expect(some.dueFromBranch).toEqual({ text: '4.70', excluded: 1 });
+    expect(totalCells(total({})).fee).toEqual({ text: '0.00', excluded: 0 }); // known and really zero
   });
 });
 
