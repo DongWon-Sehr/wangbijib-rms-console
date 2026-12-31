@@ -365,6 +365,20 @@ test('통계 is one link straight to 예약현황 통계 (MANAGER+, VIEWER has n
   await expect(page.getByTestId('nav-analytics')).not.toHaveAttribute('aria-expanded');
 });
 
+test('정산 is its own menu item between 통계 and 로그; on phones only in the menu drawer', async ({ page, isMobile }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  if (isMobile) {
+    await expect(page.getByTestId('tab-bar').getByRole('link')).toHaveText(['예약 목록', '캘린더', '통계', '로그', '시스템 설정']);
+    await page.getByTestId('gnb-drawer-btn').click();
+  }
+  await expect(page.getByTestId('nav-settlements')).toBeVisible();
+  const ids = await page.getByRole('navigation', { name: '주 메뉴' }).locator('[data-testid^="nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  expect(ids).toEqual(['nav-reservations', 'nav-calendar', 'nav-analytics', 'nav-settlements', 'nav-logs', 'nav-settings']);
+  await page.getByTestId('nav-settlements').click();
+  await expect(page).toHaveURL(/\/settlements$/);
+});
+
 test('collapsed rail: clicking a parent icon widens the rail and shows its submenu, without navigating', async ({ page, isMobile }) => {
   test.skip(isMobile, 'sidebar only');
   await page.addInitScript(() => localStorage.setItem('console-gnb-collapsed', '1'));

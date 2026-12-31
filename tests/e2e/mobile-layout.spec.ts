@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectInViewport, expectNoHorizontalOverflow, expectPageScrollLocked, expectScrollsInternally, showListFilters } from './layout';
+import { clickNav, expectInViewport, expectNoHorizontalOverflow, expectPageScrollLocked, expectScrollsInternally, showListFilters } from './layout';
 import { BRANCH_1, mockConsoleApi, RES_1 } from './mock-api';
 import { openList } from './select';
 
@@ -216,10 +216,31 @@ test('toast and branch picker stay on screen at 360px', async ({ page }) => {
   await expectInViewport(page, panel);
 });
 
+for (const role of ['ADMIN', 'MANAGER'] as const) {
+  test(`정산 is PC only: the drawer entry opens a notice and no settlement request is sent (${role})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await mockConsoleApi(page, { authed: true, role });
+    const sent: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/admin/settlements')) sent.push(r.url());
+    });
+    await page.goto('/reservations');
+    await clickNav(page, 'nav-settlements');
+    const notice = page.getByTestId('settlements-pc-only');
+    await expect(notice).toContainText('정산은 PC에서만 볼 수 있습니다. PC로 접속해 주세요.');
+    for (const id of ['settlement-board', 'period-picker', 'settlements-totals', 'settlements-rows']) await expect(page.getByTestId(id)).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('pc-only.png') });
+    await page.waitForLoadState('networkidle');
+    expect(sent).toEqual([]);
+    await notice.getByRole('link', { name: '예약 목록' }).click();
+    await expect(page).toHaveURL(/\/reservations(\?|$)/); // the list adds its default filter
+  });
+}
+
 test('no page scrolls sideways at 360px (selects, date inputs, filters)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await mockConsoleApi(page, { authed: true });
-  for (const path of ['/reservations', '/calendar', '/stats/reservations', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
+  for (const path of ['/reservations', '/calendar', '/stats/reservations', '/settlements', '/settings', '/settings?tab=slots', '/settings?tab=users', '/activity-logs']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     if (path === '/reservations') await showListFilters(page);

@@ -33,6 +33,111 @@ export const ANALYTICS_OVERVIEW = {
   ],
 };
 
+export const CHARGE_UNMAPPED = '44444444-4444-4444-8444-444444444401';
+export const CHARGE_LINKED = '44444444-4444-4444-8444-444444444402';
+export const CHARGE_KRW = '44444444-4444-4444-8444-444444444403';
+export const CHARGE_PAID = '44444444-4444-4444-8444-444444444404';
+export const CHARGE_HQ = '44444444-4444-4444-8444-444444444405';
+export const CHARGE_PENDING = '44444444-4444-4444-8444-444444444406';
+export const CHARGE_EXCLUDED = '44444444-4444-4444-8444-444444444407';
+
+const settlementRow = {
+  kind: 'LEGACY',
+  source: 'paypal',
+  branchId: null,
+  reservationId: null,
+  reservationCode: null,
+  reservedDate: null,
+  settlementDate: '2026-11-21', // no visit date: the capture date
+  chargedAt: '2026-11-20T16:00:00.000Z', // 2026-11-21 in KST
+  refundedAt: '2026-11-25T03:00:00.000Z',
+  captureReason: null,
+  currency: 'USD',
+  captured: 100,
+  refunded: 100,
+  fee: null,
+  feeReturned: 0,
+  feeBearer: 'BRANCH',
+  payToBranch: null,
+  dueFromBranch: null,
+  branchPaid: false,
+  refundPending: false,
+  chargeId: null,
+  mapping: null,
+  customerName: null,
+  customerEmail: null,
+  pax: null,
+  note: null,
+  manualRefund: null,
+};
+
+/** GET /admin/settlements/months with every state; the clock of settlements.spec.ts is in 2026-12. */
+export function settlementBoard(role: 'ADMIN' | 'MANAGER' | 'VIEWER') {
+  const m = (month: string, unmapped: number, unconfirmed: number, confirmed: number, paid: number) =>
+    ({ month, unmapped: role === 'ADMIN' ? unmapped : null, unconfirmed, confirmed, paid, ended: month < '2026-12' });
+  const none = ['01', '02', '03', '04', '05', '06', '07'].map((mm) => m(`2026-${mm}`, 0, 0, 0, 0));
+  return {
+    unmappedTotal: role === 'ADMIN' ? 12 : null,
+    months: [m('2025-11', 0, 0, 0, 2), m('2025-12', 10, 0, 0, 1), ...none, m('2026-08', 0, 0, 0, 2), m('2026-09', 0, 0, 1, 1), m('2026-10', 1, 2, 0, 0), m('2026-11', 0, 2, 1, 0), m('2026-12', 1, 0, 0, 0)],
+  };
+}
+
+/** The API returns only charges of the requested period: the same sample charges, moved into it. */
+export function inPeriod<T extends { rows: Array<{ settlementDate: string }> }>(url: string, data: T): T {
+  const [from, to] = ['from', 'to'].map((k) => new URL(url).searchParams.get(k)!) as [string, string];
+  return { ...data, rows: data.rows.map((r) => (r.settlementDate < from || r.settlementDate > to ? { ...r, settlementDate: from } : r)) };
+}
+
+/** GET /admin/settlements as the API answers each role; MANAGER is assigned to BRANCH_1 (invented names). */
+export function settlements(role: 'ADMIN' | 'MANAGER' | 'VIEWER') {
+  const linked = { ...settlementRow, branchId: BRANCH_1, reservationId: RES_1, reservationCode: 'WBJ-8K3P2M', reservedDate: '2026-12-24', settlementDate: '2026-12-24', chargeId: CHARGE_LINKED, mapping: 'LINKED', customerName: 'Mina Sample', customerEmail: 'mina@example.com', note: '확인함', source: 'stripe', fee: 4.7, feeReturned: 1.6, payToBranch: 0, dueFromBranch: 3.1 };
+  const manual = { ...settlementRow, branchId: BRANCH_2, mapping: 'MANUAL', customerName: 'Noa Sample', refunded: 0, refundedAt: null };
+  const rows = [
+    { ...settlementRow, chargeId: CHARGE_UNMAPPED, mapping: 'UNMAPPED', refunded: 50, customerName: 'Alex Example', customerEmail: 'alex@example.com' },
+    linked,
+    { ...linked, chargeId: CHARGE_KRW, source: 'eximbay', currency: 'KRW', captured: 140000, refunded: 0, fee: null, feeReturned: 0, payToBranch: null, dueFromBranch: null },
+    { ...settlementRow, kind: 'NEW', source: 'stripe', branchId: BRANCH_1, reservationId: RES_2, reservationCode: 'WBJ-9NEW22', reservedDate: '2026-12-03', settlementDate: '2026-12-03', captureReason: 'NO_SHOW', captured: 200, refunded: 0, refundedAt: null, fee: 9.1, payToBranch: 190.9, dueFromBranch: 0 },
+    { ...manual, chargeId: CHARGE_PAID, fee: 3.9, branchPaid: true, payToBranch: 0, dueFromBranch: 3.9 },
+    { ...manual, chargeId: CHARGE_HQ, fee: 4, feeBearer: 'HQ', payToBranch: 100, dueFromBranch: 0 },
+    // Not refunded yet: fee 7.70 now, 4.70 expected once 3% comes back.
+    { ...manual, chargeId: CHARGE_PENDING, source: 'stripe', fee: 7.7, refundPending: true, payToBranch: 0, dueFromBranch: 4.7 },
+    { ...settlementRow, chargeId: CHARGE_EXCLUDED, mapping: 'EXCLUDED', customerName: 'Maximiliana Longname Example', refunded: 0, refundedAt: null, fee: 4.2, payToBranch: 0, dueFromBranch: 0, note: '테스트 결제' },
+  ];
+  const unknown = { currency: 'USD', count: 1, captured: 100, refunded: 50, fee: 0, hqFee: 0, payToBranch: 0, dueFromBranch: 0, feeUnknownCount: 1 };
+  // As the API: the fee less the part returned or still to be returned (3 here), 0 when excluded.
+  const counted = rows.map((r) => ({
+    ...r,
+    finalFee: r.mapping === 'EXCLUDED' ? 0 : r.fee === null ? null : Math.round((r.fee - r.feeReturned - (r.refundPending ? 3 : 0)) * 100) / 100,
+  }));
+  const branches = [
+    {
+      branchId: BRANCH_1,
+      branchNameKo: '왕비집 명동중앙점',
+      totals: [
+        { ...unknown, currency: 'KRW', captured: 140000, refunded: 0 },
+        { currency: 'USD', count: 2, captured: 300, refunded: 100, fee: 12.2, hqFee: 0, payToBranch: 190.9, dueFromBranch: 3.1, feeUnknownCount: 0 },
+      ],
+    },
+    {
+      branchId: BRANCH_2,
+      branchNameKo: '왕비집 종로점',
+      totals: [{ currency: 'USD', count: 3, captured: 300, refunded: 0, fee: 8.6, hqFee: 4, payToBranch: 100, dueFromBranch: 8.6, feeUnknownCount: 0 }],
+    },
+    { branchId: null, branchNameKo: '지점 미지정', totals: [unknown] },
+  ];
+  const period = { from: '2026-11-06', to: '2026-12-05' };
+  const unmapped = { total: 3, inPeriod: 1, years: [{ year: 2025, count: 2 }, { year: 2026, count: 1 }] };
+  if (role === 'ADMIN') return { period, branches, rows: counted, statements: [], pendingAdjustments: [], unmapped };
+  return {
+    period,
+    branches: branches.filter((b) => b.branchId === BRANCH_1),
+    rows: counted.filter((r) => r.branchId === BRANCH_1).map((r) => ({ ...r, source: null, customerName: null, customerEmail: null, note: null })),
+    statements: [],
+    pendingAdjustments: [],
+    unmapped: null,
+  };
+}
+
 /** Server default deposit tiers (2026.12.26): 5–8 $50, 9–19 $100, then +$100 per 10 guests up to 79. */
 export const DEFAULT_DEPOSIT_TIERS = [
   { minPax: 5, maxPax: 8, amountUsd: 50 },
@@ -299,6 +404,8 @@ export async function mockConsoleApi(
   await page.route('**/api/v1/admin/mail-template-presets', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/emails/bounced**', (route) => route.fulfill({ json: { data: [] } }));
   await page.route('**/api/v1/admin/analytics/overview**', (route) => route.fulfill({ json: { data: ANALYTICS_OVERVIEW } }));
+  await page.route('**/api/v1/admin/settlements?**', (route) => route.fulfill({ json: { data: inPeriod(route.request().url(), settlements(role)) } }));
+  await page.route('**/api/v1/admin/settlements/months', (route) => route.fulfill({ json: { data: settlementBoard(role) } }));
 
   await page.route('**/api/v1/admin/calendar**', (route) => {
     const url = new URL(route.request().url());

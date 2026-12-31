@@ -569,3 +569,19 @@ test('edit form: phone is split into country + number and saved back as E.164', 
   await expect.poll(() => patches.length).toBe(1);
   expect(patches[0]!.guestPhone).toBe('+819012345678');
 });
+
+test('shared select: pressing its field label closes the open list and does not reopen it', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/reservations');
+  await page.getByTestId('open-create-btn').click();
+  const trigger = page.getByTestId('create-branch-select');
+  const label = page.getByTestId('create-reservation-modal').locator('label', { has: trigger }).locator('> span').first();
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  // A person holds the button for a moment: the list used to close on press and reopen on release.
+  await label.click({ delay: 100 });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  // From closed, the label opens it, as before.
+  await label.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+});

@@ -100,7 +100,7 @@ export const DEPOSIT_HELP: Record<string, string> = {
   DEPOSIT_PENDING: '예약금이 아직 결제되지 않았습니다(직원이 만든 예약금 대상 예약 또는 이전 홈페이지에서 가져온 예약). 고객에게 예약금 결제 요청 메일을 보냈고, 결제 기한까지 결제가 없으면 자동 취소됩니다. 직원이 만든 예약의 기한은 생성 후 1시간입니다. 이메일이 없어 메일을 보내지 못했으면 고객에게 결제 링크를 직접 전달해 주세요.',
 };
 
-const PROVIDER_NAMES: Record<string, string> = { paypal: 'PayPal', stripe: 'Stripe', legacy_squarespace: 'Squarespace' };
+const PROVIDER_NAMES: Record<string, string> = { paypal: 'PayPal', stripe: 'Stripe', legacy_squarespace: 'Squarespace', eximbay: '엑심베이' };
 
 /** Payment provider name; the API sends the provider to ADMIN only, so null means "do not name it". */
 export function providerName(provider: unknown): string | null {

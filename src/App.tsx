@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { isLoggedOutError } from './api/client';
 import { APP_ENV } from './config/env';
@@ -18,6 +19,8 @@ import { ReservationsPage } from './features/reservations/ReservationsPage';
 import { AnalyticsTabs, LegacyAnalyticsRedirect } from './features/analytics/AnalyticsTabs';
 import { SettingsRoute } from './features/settings/SettingsPage';
 import { Spinner } from './components/ui/Spinner';
+
+const SettlementsPage = lazy(() => import('./features/settlements/SettlementsPage').then((m) => ({ default: m.SettlementsPage })));
 
 
 function ProtectedConsole() {
@@ -51,6 +54,18 @@ function ProtectedConsole() {
         <Route path="/reservations/:id?" element={<ReservationsPage me={me} />} />
         <Route path="/calendar" element={<CalendarPage me={me} />} />
         <Route path="/stats/*" element={me.role === 'VIEWER' ? <Navigate to="/reservations" replace /> : <AnalyticsTabs me={me} />} />
+        <Route
+          path="/settlements"
+          element={
+            me.role === 'VIEWER' ? (
+              <Navigate to="/reservations" replace />
+            ) : (
+              <Suspense fallback={<Spinner label="정산 화면을 불러오는 중..." className="py-24" />}>
+                <SettlementsPage me={me} />
+              </Suspense>
+            )
+          }
+        />
         <Route path="/analytics/*" element={<LegacyAnalyticsRedirect />} />
         <Route path="/settings/:tab?" element={<SettingsRoute me={me} />} />
         <Route path="/account" element={<AccountPage me={me} />} />

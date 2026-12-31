@@ -140,7 +140,10 @@ export function Select({
     const onDown = (e: MouseEvent) => {
       // Not the root: it is a block that can be wider than the trigger, and its empty part is still "outside".
       const t = e.target as Node;
-      if (!triggerRef.current?.contains(t) && !listRef.current?.contains(t)) setOpen(false);
+      // A press on the field's <label> is followed by a click the browser sends to the trigger, which closes the list;
+      // closing here as well would make that click open it again.
+      const onLabel = [...(triggerRef.current?.labels ?? [])].some((l) => l.contains(t));
+      if (!onLabel && !triggerRef.current?.contains(t) && !listRef.current?.contains(t)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     (searchRef.current ?? listRef.current)?.focus({ preventScroll: true });

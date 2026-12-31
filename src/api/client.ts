@@ -61,10 +61,19 @@ const CONFLICT_REASON_MESSAGES_KO: Record<string, string> = {
   EMAIL_ALREADY_REGISTERED: '이미 등록된 이메일입니다. 목록에서 해당 계정을 확인하세요.',
   INVALID_ACCOUNT_STATE: '현재 계정 상태에서는 처리할 수 없습니다. 목록을 새로고침해 최신 상태를 확인하세요.',
   SLUG_ALREADY_EXISTS: '이미 사용 중인 슬러그입니다. 다른 슬러그를 입력해 주세요.',
+  // Settlement statements (reservation-api.md 8.5.2)
+  SETTLEMENT_ALREADY_CONFIRMED: '이미 확정된 정산입니다. 새로고침 후 다시 확인해 주세요.',
+  SETTLEMENT_UNMAPPED: '지점 미연결 결제가 있어 확정할 수 없습니다. 연결하거나 정산에서 제외한 후 다시 확정해 주세요.',
+  SETTLEMENT_BLOCKED: '수수료 미확인 또는 환불 예정 내역이 있어 확정할 수 없습니다.',
+  SETTLEMENT_CHANGED: '정산 금액이 변경되었습니다. 변경된 금액을 확인한 후 다시 확정해 주세요.',
+  SETTLEMENT_STATUS: '정산 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요.',
+  SETTLEMENT_PAYMENT_DELETED: '이 정산에 포함된 예약이 삭제되어 확정을 취소할 수 없습니다.',
+  SETTLEMENT_ADJUSTED_LATER: '이후 정산에 이 정산의 조정 금액이 포함되어 있어 확정을 취소할 수 없습니다. 이후 정산의 확정을 먼저 취소해 주세요.',
   // DELETE /admin/reservations/:id (reservation-api.md 6.13)
   DEPOSIT_HELD: '예약금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다. 먼저 [예약 취소] 또는 [예약금 환불]로 해제하세요.',
-  DEPOSIT_CAPTURED: '받은 예약금이 남아 있어 삭제할 수 없습니다. 전액 [환불] 후 삭제하세요(일부 환불 건은 매출 기록으로 남습니다).',
+  DEPOSIT_CAPTURED: '받은 예약금이 남아 있어 삭제할 수 없습니다. 전액 [환불]하고 정산에서 해당 월을 확정한 뒤 삭제하세요(일부 환불 건은 매출 기록으로 남습니다).',
   LEGACY_REFUND_REQUIRED: '이전 사이트(Squarespace) 예약금이 환불되지 않아 삭제할 수 없습니다. 환불 후 [환불 완료 처리]를 먼저 하세요.',
+  SETTLEMENT_PENDING: '확정되지 않은 정산 금액이 있어 삭제할 수 없습니다. 정산에서 해당 금액을 확정한 후 삭제해 주세요.',
   CHECKOUT_IN_PROGRESS: '고객이 예약금을 결제하는 중이라 삭제할 수 없습니다. 잠시 후 다시 시도하세요.',
 };
 
