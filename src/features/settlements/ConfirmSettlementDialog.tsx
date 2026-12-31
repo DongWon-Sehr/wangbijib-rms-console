@@ -7,7 +7,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { DialogButtons } from '../reservations/DepositPanel';
 import { apiJson } from '../settings/api';
 import { formatMoney, SAVE_KEY } from './settlements';
-import { BLOCKER_LABELS, formatKrw, lastWeekday, monthLabel, monthList, type ConfirmBody, type ConfirmItem, type ConfirmMonth, type ConfirmResult } from './statements';
+import { BLOCKER_LABELS, formatKrw, lastWeekday, monthLabel, monthList, parseRate, quotedRate, rateUnit, type ConfirmBody, type ConfirmItem, type ConfirmMonth, type ConfirmResult } from './statements';
 
 const field = 'h-9 w-full rounded-lg border border-stone-300 px-2.5';
 const post = (body: ConfirmBody) => apiJson<ConfirmResult>('/admin/settlements/confirm', { method: 'POST', body: JSON.stringify(body) });
@@ -19,8 +19,6 @@ const itemAmounts = (i: ConfirmItem) =>
     .filter((a) => a.payToBranch || a.dueFromBranch)
     .map((a) => owed(a.payToBranch ? formatMoney(a.payToBranch, a.currency) : null, a.dueFromBranch ? formatMoney(a.dueFromBranch, a.currency) : null))
     .join(' / ') || '정산 금액 없음';
-/** The API takes at most 4 decimals. */
-const validRate = (v: string) => /^\d{1,6}(\.\d{1,4})?$/.test(v) && Number(v) > 0;
 const krw = (items: ConfirmItem[], complete: boolean) => {
   if (items.some((i) => i.payToBranchKrw === null || i.dueFromBranchKrw === null)) return complete ? '확정 불가 내역을 처리하면 원화 금액이 표시됩니다' : '환율을 입력하면 원화 금액이 표시됩니다';
   const sum = (pick: (i: ConfirmItem) => number | null) => items.reduce((t, i) => t + (pick(i) ?? 0), 0);
@@ -50,17 +48,17 @@ export function ConfirmSettlementDialog({ months, branchIds, onClose }: { months
   const forms = infos.map((info) => ({
     month: info.month,
     rateDate: typed[info.month]?.rateDate ?? info.rateDate ?? lastWeekday(info.month),
-    rates: info.currencies.map((c) => [c, typed[info.month]?.rates?.[c] ?? String(info.rates[c] ?? '')] as const),
+    rates: info.currencies.map((c) => [c, typed[info.month]?.rates?.[c] ?? (info.rates[c] ? String(quotedRate(info.rates[c], c)) : '')] as const),
   }));
   const next: ConfirmMonth[] = forms.map((f) => ({
     month: f.month,
     rateDate: f.rateDate,
-    rates: Object.fromEntries(f.rates.filter(([, v]) => validRate(v)).map(([c, v]) => [c, Number(v)])),
+    rates: Object.fromEntries(f.rates.flatMap(([c, v]) => (parseRate(v, c) ? [[c, parseRate(v, c)!]] : []))),
   }));
   const type = (month: string, patch: { rateDate?: string; rates?: Record<string, string> }) =>
     setTyped((t) => ({ ...t, [month]: { ...t[month], ...patch, rates: { ...t[month]?.rates, ...patch.rates } } }));
   const nextKey = JSON.stringify(next);
-  const complete = forms.every((f) => !!f.rateDate && f.rates.every(([, v]) => validRate(v)));
+  const complete = forms.every((f) => !!f.rateDate && f.rates.every(([c, v]) => parseRate(v, c)));
   const synced = !preview.isFetching && !preview.isPlaceholderData && nextKey === JSON.stringify(sent);
   const loaded = forms.length > 0;
   useEffect(() => {
@@ -121,7 +119,7 @@ export function ConfirmSettlementDialog({ months, branchIds, onClose }: { months
                 <div className="grid grid-cols-2 gap-2">
                   {f.rates.map(([c, v]) => (
                     <label key={c} className="block space-y-1">
-                      <span className="font-semibold text-stone-700">환율 (1 {c})</span>
+                      <span className="font-semibold text-stone-700">환율 ({rateUnit(c)} {c})</span>
                       <span className="relative block">
                         <input
                           type="number"
