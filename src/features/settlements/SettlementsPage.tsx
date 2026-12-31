@@ -456,7 +456,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                   <td className={numCell}>{formatOwed(r.dueFromBranch, r.currency)}</td>
                   {isAdmin && (
                     <>
-                      <td className="max-w-24 truncate py-2 pr-2 text-right" title={r.customerName ?? undefined}>
+                      <td className="max-w-20 truncate py-2 pr-2 text-right" title={r.customerName ?? undefined}>
                         {r.customerName ?? '—'}
                         <span className="block text-[11px] text-stone-500">{providerName(r.source) ?? '—'}</span>
                       </td>
