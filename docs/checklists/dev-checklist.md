@@ -3,7 +3,7 @@
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 개발 진행 체크리스트  
 **문서버전:** Draft 0.109
-**최근작성일:** 2026.12.31 21:12:14
+**최근작성일:** 2026.12.31 21:32:18
 **상위 문서:** [전체 개발 체크리스트 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/docs/checklists/dev-checklist.md)
 
 > 단계 번호는 전체 체크리스트와 같다. 각 단계는 api의 해당 API가 준비된 뒤(`openapi.json` 갱신 후) 시작한다. 이 레포가 쓰지 않는 단계(1)는 생략한다.
@@ -214,10 +214,10 @@
 ### 지점별 정산 (v1.18.0)
 
 - [x] `정산` 메뉴(`/settlements`, console-spec 4.6.1절) — 유닛 `settlements`·`settlement-period`, e2e `settlements`(모킹). 확인: 월·6개월·연·월 지정 기간(방문일 기준, 모르면 매입일), 지점·통화별 합계(레거시·신규 합산), 지점이 받을 정산액·지점이 낼 수수료액, 수수료 `미확인` 표시, 지점 부담(Y·N) 열, 합계의 지점 부담 아닌 수수료, 화면·정산서에 `본사` 표기 없음, `환불 예정` 예상 수수료, 표 머리글 고정, 건별 지점 필터, `지점 미연결` 은 `ADMIN` 만, `MANAGER` 는 결제사 숨김
-- [x] 레거시 결제 연결 창(console-spec 4.6.1절) — 예약 검색 연결, 직접 입력(지점 필수), 정산 제외, 별도 환불 금액, 지점에 이미 지급함, 환불 예정, 엑심베이 수수료 입력, 연결 해제, `ADMIN` 만
+- [x] 레거시 결제 연결 창(console-spec 4.6.1절) — 예약 검색 연결, 직접 입력(지점 필수), 정산 제외, 별도 환불 금액, 지점에 이미 지급함, 환불 예정, EXIMBAY 수수료 입력, 연결 해제, `ADMIN` 만
 - [x] 월 정산 확정·정산서·완료(console-spec 4.6.1절) — 달별 현황판(상태·미연결 달은 항상 미확정·이동·접기 기억·로딩·오류, 미연결 배지), 한 드롭다운 기간 선택(누를 때 위치 고정), 미연결 행 강조, 상태·원화·버튼, 확정 창(미리보기·환율·막힌 건), 그 달 모두 확정(일부 지점이 이미 확정된 경우 포함), 확정 직전 금액 변경 확인, `정산 없음`·이전 달 조정만 있는 지점, PC 전용 안내(e2e `mobile-layout`), 두 번 누름 방지, 정산 전 예약 삭제 거부(`SETTLEMENT_PENDING`)·삭제된 예약이 든 정산 취소 거부 문구, 완료 처리·완료 취소·확정 취소, 정산서 엑셀(`write-excel-file`), 유닛 `settlement-statements`, e2e `settlements`·`account-gnb`(모킹)
 - [x] 미연결이 있는 달 확정 차단(v1.18.0) — 버튼 비활성·안내를 누르면 `미연결만 보기`, 서버 `409 SETTLEMENT_UNMAPPED`(e2e `settlements`)
-- [x] `통화` 칸·원화 두 칸·통화가 여럿인 정산서 한 표·100단위 환율(`JPY`·`VND`·`IDR`)(v1.18.1) — 유닛 `settlements`·`settlement-statements`, e2e `settlements`
+- [x] `통화` 칸·원화 두 칸·통화가 여럿인 정산서 한 표·100단위 환율(`JPY`·`VND`·`IDR`)·사유 한 칸·연결 상태 버튼·결제사와 고객명 분리·정렬 통일(v1.18.1) — 유닛 `settlements`·`settlement-statements`, e2e `settlements`
 - [ ] 정산 화면 실제 로컬 API 연결 확인(지금까지는 e2e 모킹만, API 타입은 `pnpm api:gen` 으로 생성)
 
 ## 6. 전환
