@@ -142,6 +142,9 @@ export function StatsFilterBar({
 }
 
 /** `leftCols`: how many leading columns are text (left-aligned); the rest are numbers.
+ *  `centered`: headers centered with even, tighter padding, as in 예약 목록, except the `numeric` columns (by index), whose header
+ *  sits at the right like their amounts; the cells bring their own.
+ *  `groups`: a row above the header naming neighbouring columns together, `[label, how many]` from the left ('' = none).
  *  `stickyHead`: the header row stays under the top bar (`md` and wider) while the table is on screen. The sideways scroll wrapper would catch
  *  `sticky`, so a copy of the header sits outside it, over the real one, with the same column widths and sideways position. */
 export function Table({
@@ -149,12 +152,18 @@ export function Table({
   children,
   testId,
   leftCols = 1,
+  centered = false,
+  numeric = [],
+  groups,
   stickyHead = false,
 }: {
   head: string[];
   children: ReactNode;
   testId: string;
   leftCols?: number;
+  centered?: boolean;
+  numeric?: number[];
+  groups?: [label: string, cols: number][];
   stickyHead?: boolean;
 }) {
   const headRef = useRef<HTMLTableSectionElement>(null);
@@ -164,7 +173,7 @@ export function Table({
   useLayoutEffect(() => {
     const thead = headRef.current;
     if (!stickyHead || !thead) return;
-    const ths = [...thead.querySelectorAll('th')];
+    const ths = [...thead.querySelectorAll('tr:last-child th')];
     // Computed sizes keep the fractions and ignore the page's opening motion; 'auto' while hidden → 0.
     const px = (el: Element, side: 'width' | 'height') => parseFloat(getComputedStyle(el)[side]) || 0;
     const update = () => setSize({ height: px(thead, 'height'), widths: ths.map((th) => px(th, 'width')) });
@@ -175,13 +184,24 @@ export function Table({
   }, [stickyHead, headKey]);
 
   const headRow = (widths?: number[]) => (
-    <tr>
-      {head.map((h, i) => (
-        <th key={h} style={widths && { width: widths[i] }} className={`whitespace-pre py-2 pr-2 align-bottom ${i >= leftCols ? 'text-right' : ''}`}>
-          {h}
-        </th>
-      ))}
-    </tr>
+    <>
+      {groups && (
+        <tr>
+          {groups.map(([label, cols], i) => (
+            <th key={i} colSpan={cols} className="px-[3px] pt-1 text-center">
+              {label && <span className="block border-b border-stone-200 pb-1">{label}</span>}
+            </th>
+          ))}
+        </tr>
+      )}
+      <tr>
+        {head.map((h, i) => (
+          <th key={i} style={widths && { width: widths[i] }} className={`whitespace-pre py-2 ${centered ? `px-[3px] align-middle ${numeric.includes(i) ? 'text-right' : 'text-center'}` : `pr-2 align-bottom last:pr-0 ${i >= leftCols ? 'text-right' : ''}`}`}>
+            {h}
+          </th>
+        ))}
+      </tr>
+    </>
   );
   const headClass = 'border-b border-stone-200 text-stone-500';
   const table = (
@@ -212,6 +232,12 @@ export function Table({
           className="sticky top-[60px] z-10 overflow-hidden bg-white"
         >
           <table className="table-fixed text-left text-xs" style={{ width: size.widths.reduce((a, b) => a + b, 0), height: size.height }}>
+            {/* The first row would set the widths of a fixed table, and with `groups` it spans columns. */}
+            <colgroup>
+              {size.widths.map((w, i) => (
+                <col key={i} style={{ width: w }} />
+              ))}
+            </colgroup>
             <thead className={headClass}>{headRow(size.widths)}</thead>
           </table>
         </div>

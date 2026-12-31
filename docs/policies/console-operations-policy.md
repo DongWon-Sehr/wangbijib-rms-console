@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**문서버전:** Draft 0.58
-**최근작성일:** 2026.12.31 19:28:17
+**문서버전:** Draft 0.59
+**최근작성일:** 2026.12.31 21:11:30
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [직원 역할별 권한 안내 (staff-role-guide.md)](staff-role-guide.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -249,7 +249,7 @@
 - **콘솔 정산 내역 확인:**
   - 개별 예약의 `DepositPanel` 승인 완료·환불 건에는 **실승인액(`capturedAmountUsd`)**, **환불액(`refundedAmountUsd`)**, **결제 수수료(`providerFeeUsd`)**, **지점 정산액(`netAmountUsd`)** 이 함께 표시된다.
   - 기간·지점별 정산 집계는 `/stats/reservations` 통계 대시보드(통계 › 예약현황 통계)의 **순승인액(`depositCapturedUsd`)** 과 **수수료 차감 순정산액(`depositNetSettlementUsd`)** 을 병기하여 확인한다(전액 환불 `REFUNDED` 및 부분 환불 `PARTIALLY_REFUNDED` 금액 모두 차감 반영).
-  - **지점별 정산 (v1.18.0):** 레거시 수수료까지 포함한 지점별 정산은 `정산` 메뉴(PC 전용)에서 확인하고, 끝난 달을 달마다 확정해 정산서를 만들고 완료 처리한다([console-spec.md](../console-spec.md) 4.6.1절).
+  - **지점별 정산 (v1.18.0):** 레거시 수수료까지 포함한 지점별 정산은 `정산` 메뉴(PC 전용)에서 확인하고, 끝난 달을 달마다 확정해 정산서를 만들고 완료 처리한다. 지점 미연결 결제가 있는 달은 확정할 수 없다. 환율은 은행 고시 그대로 입력한다(`JPY`·`VND`·`IDR` 은 100단위, 나머지는 1단위)([console-spec.md](../console-spec.md) 4.6.1절).
 - **레거시 예약금 수수료:** 레거시는 결제한 뒤 환불하는 방식이라 정상 방문해도 수수료가 남는다. 확인된 금액과 부담 주체(지점 부담 기본, 건별 본사 변경)는 [payment-and-deposit-policy.md](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/dev/docs/policies/payment-and-deposit-policy.md) 7.1절.
 - **정상 방문·면제 `Void` 수수료:** 정상 방문(현장 수동 `Void` 및 `D+2` 자동 `Void`)과 D-3 이전 취소·예외 면제 `Void`는 실제 승인이 발생하지 않으므로 결제 수수료가 `$0`이며 지점 부담 비용이 없다.
 

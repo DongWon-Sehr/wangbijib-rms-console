@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import writeXlsx from 'write-excel-file/universal-single-thread';
-import { branchState, formatKrw, lastWeekday, monthStatus, settlementMonths, statementLabel, statementSheet, type SettlementMonth, type FullStatement, type Statement } from '../../src/features/settlements/statements';
+import { branchState, formatKrw, lastWeekday, monthStatus, parseRate, quotedRate, rateUnit, settlementMonths, statementSheet, type SettlementMonth, type FullStatement, type Statement } from '../../src/features/settlements/statements';
 import type { SettlementRow } from '../../src/features/settlements/settlements';
 
 const item = (p: Partial<FullStatement['items'][number]>): FullStatement['items'][number] => ({
@@ -17,11 +17,16 @@ const values = (row: readonly unknown[]) => row.map((c) => (c && typeof c === 'o
 const utc = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 
 describe('statements', () => {
-  it('KRW, status label, last weekday', () => {
+  it('KRW, last weekday', () => {
     expect([formatKrw(27268), formatKrw(-500), formatKrw(0)]).toEqual(['₩27,268', '₩-500', '₩0']);
-    expect(statementLabel({ status: 'PAID', paidOn: '2026-12-05' } as Statement)).toBe('완료 12/5');
-    expect(statementLabel({ status: 'CONFIRMED', paidOn: null } as Statement)).toBe('확정');
     expect(['2026-11', '2026-10', '2026-05', '2028-02'].map(lastWeekday)).toEqual(['2026-11-30', '2026-10-30', '2026-05-29', '2028-02-29']);
+  });
+
+  it('rates as the bank quotes them: yen, dong and rupiah per 100; kept per 1', () => {
+    expect(['USD', 'CAD', 'JPY', 'VND', 'IDR'].map(rateUnit)).toEqual([1, 1, 100, 100, 100]);
+    expect([parseRate('1450.5', 'USD'), parseRate('835.27', 'JPY'), parseRate('5.65', 'VND')]).toEqual([1450.5, 8.3527, 0.0565]);
+    expect([quotedRate(1450.5, 'USD'), quotedRate(8.3527, 'JPY'), quotedRate(0.0565, 'VND')]).toEqual([1450.5, 835.27, 5.65]);
+    expect([parseRate('', 'USD'), parseRate('0', 'USD'), parseRate('1.23456', 'USD'), parseRate('835.271', 'JPY'), parseRate('-1', 'JPY')]).toEqual([null, null, null, null, null]);
   });
 
   const row = (branchId: string | null, settlementDate: string, p: Partial<SettlementRow> = {}) =>
@@ -84,9 +89,9 @@ describe('정산서 workbook', () => {
   });
 
   it('payments: real numbers and KST dates, an adjustment shows only its difference, then the total', () => {
-    expect(rows[11]).toEqual([1, 'WBJ-8K3P2M', utc('2026-11-28'), utc('2026-11-30'), '', 200, 0, 9.1, 190.9, 0, 276900, 0, '']);
-    expect(rows[12]).toEqual([2, 'WBJ-8K3P2M', '', utc('2026-11-30'), utc('2026-11-02'), '', '', '', 0, 4.7, 0, 6580, '2026년 10월 정산 조정 (환율 1,400원)']);
-    expect(rows[13]).toEqual(['합계', null, null, null, null, 200, 0, 9.1, 190.9, 4.7, 276900, 6580, '']);
+    expect(rows[11]).toEqual([1, 'WBJ-8K3P2M', utc('2026-11-28'), utc('2026-11-30'), '—', 'USD', 200, 0, 9.1, 190.9, 0, 276900, 0, '']);
+    expect(rows[12]).toEqual([2, 'WBJ-8K3P2M', '—', utc('2026-11-30'), utc('2026-11-02'), 'USD', '', '', '', 0, 4.7, 0, 6580, '2026년 10월 정산 조정 (환율 1 USD = 1,400원)']);
+    expect(rows[13]).toEqual(['합계', null, null, null, null, 'USD', 200, 0, 9.1, 190.9, 4.7, 276900, 6580, '']);
     expect(rows).toHaveLength(14);
     expect(rows.slice(11).every((r) => r.length === rows[10]!.length)).toBe(true);
   });
@@ -106,14 +111,18 @@ describe('정산서 workbook', () => {
       '2027년 1월   |   적용 환율 1 USD = 1,300원 (2027-01-29 기준)   |   확정일 2026-12-02', 3, '2027년 1월 소계', undefined,
       '총 합계',
     ]);
-    expect(all.at(-1)!.slice(5, 12)).toEqual([400, 0, 18.2, 381.8, 4.7, 277000, 6580]);
-    expect(all.slice(8).every((r) => r.length === 13 || r.length === 0)).toBe(true);
+    expect(all.at(-1)!.slice(5, 13)).toEqual(['USD', 400, 0, 18.2, 381.8, 4.7, 277000, 6580]);
+    expect(all.slice(8).every((r) => r.length === 14 || r.length === 0)).toBe(true);
   });
 
-  it('one table per currency, never added together', () => {
+  it('several currencies: one table, a total per currency, and only won added together', () => {
     const yen = item({ currency: 'JPY', captured: 30000, fee: 1000, payToBranch: 29000, rate: 9.5, payToBranchKrw: 275500 });
-    const both = statementSheet([{ ...full, amounts: [...full.amounts, { currency: 'JPY', payToBranch: 29000, dueFromBranch: 0 }], items: [...full.items, yen] }]).data.map((r) => values(r!));
-    expect(both.filter((r) => r[0] === '합계').map((r) => [r[5], r[10]])).toEqual([[200, 276900], [30000, 275500]]);
+    const both = statementSheet([{ ...full, rates: { USD: 1450.5, JPY: 8.3527 }, amounts: [...full.amounts, { currency: 'JPY', payToBranch: 29000, dueFromBranch: 0 }], items: [...full.items, yen] }]).data.map((r) => values(r!));
+    expect(both[4]![2]).toBe('1 USD = 1,450.5원, 100 JPY = 835.27원 (2026-11-30 기준)');
+    expect(both.slice(11).map((r) => [r[0], r[5], r[6], r[11], r[12]])).toEqual([
+      [1, 'USD', 200, 276900, 0], [2, 'USD', '', 0, 6580], [3, 'JPY', 30000, 275500, 0],
+      ['통화별 합계', 'USD', 200, 276900, 6580], ['통화별 합계', 'JPY', 30000, 275500, 0], ['합계', '', '', 552400, 6580],
+    ]);
   });
 
   it('remarks; never guest data or 본사 (owner decision)', () => {

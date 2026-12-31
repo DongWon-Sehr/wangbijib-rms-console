@@ -15,7 +15,15 @@ export type MappingBody = NonNullable<
 export const SAVE_KEY = { mutationKey: ['settlement-save'] };
 
 export const UNKNOWN_FEE = '미확인';
-export const KIND_LABELS: Record<SettlementRow['kind'], string> = { LEGACY: '레거시', NEW: '신규' };
+const REASON_LABELS: Record<string, string> = {
+  NO_SHOW: '노쇼',
+  LATE_CANCEL_50: '취소(50%)',
+  LATE_CANCEL_100: '취소(100%)',
+  ADMIN_MANUAL: '취소\n(관리자 지정)',
+};
+/** Why the money was taken: before this system the deposit was paid up front, now a hold is charged on a no-show or cancellation. */
+export const reasonText = (r: Pick<SettlementRow, 'kind' | 'captureReason'>): string =>
+  r.kind === 'LEGACY' ? '선결제' : r.captureReason ? (REASON_LABELS[r.captureReason] ?? r.captureReason) : '—';
 export const MAPPING_LABELS: Record<SettlementMapping, string> = {
   LINKED: '예약 연결',
   MANUAL: '직접 입력',
@@ -23,9 +31,18 @@ export const MAPPING_LABELS: Record<SettlementMapping, string> = {
   EXCLUDED: '정산 제외',
 };
 
-/** `$1,234.50`, `-$4.70`, `₩10,000`; null (fee not known) is 미확인, never $0. */
+/** `1,234.50`, `10,000` (JPY, KRW): digits only, for tables with a 통화 column. null (fee not known) is 미확인, never 0. */
+export function formatAmount(v: number | null, currency: string): string {
+  if (v === null) return UNKNOWN_FEE;
+  const digits = new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+  return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** On its own: `USD 4.70`, since `$` does not say whose dollar it is; won keeps `₩`. */
 export function formatMoney(v: number | null, currency: string): string {
-  return v === null ? UNKNOWN_FEE : v.toLocaleString('en-US', { style: 'currency', currency });
+  const amount = formatAmount(v, currency);
+  if (v === null) return amount;
+  return currency === 'KRW' ? `₩${amount}` : `${currency} ${amount}`;
 }
 
 /** Fee after the part returned on refund, in hundredths so 4.7 - 1.6 stays 3.1. */
@@ -43,14 +60,14 @@ export const awaitsRefund = (r: SettlementRow): boolean => r.refundPending && un
 export const shownFee = (r: SettlementRow): number | null => (r.mapping === 'EXCLUDED' ? finalFee(r) : r.finalFee);
 
 /** Does the branch bear the fee? */
-export const FEE_BEARER_LABELS: Record<SettlementRow['feeBearer'], string> = { BRANCH: '예', HQ: '아니오' };
+export const FEE_BEARER_LABELS: Record<SettlementRow['feeBearer'], string> = { BRANCH: 'Y', HQ: 'N' };
 
 /** 지점 부담 cell: nobody bears a zero fee or an excluded charge. An unknown fee still has a bearer. */
 export const feeBearerText = (r: SettlementRow): string =>
   r.mapping === 'EXCLUDED' || shownFee(r) === 0 ? '—' : FEE_BEARER_LABELS[r.feeBearer];
 
 /** Owed amount between HQ and branch: nothing owed reads as —, an unknown fee as 미확인. */
-export const formatOwed = (v: number | null, currency: string): string => (v === 0 ? '—' : formatMoney(v, currency));
+export const formatOwed = (v: number | null, currency: string): string => (v === 0 ? '—' : formatAmount(v, currency));
 
 /** Fee, HQ → branch and branch → HQ cells of one totals line. The sums leave out the charges whose fee is unknown:
  *  none known → 미확인 instead of a false zero, some unknown → the known sum with the `excluded` count. */
@@ -58,7 +75,7 @@ export function totalCells(t: SettlementTotal) {
   const noneKnown = t.feeUnknownCount > 0 && t.feeUnknownCount >= t.count;
   const cell = (text: string) => (noneKnown ? { text: UNKNOWN_FEE, excluded: 0 } : { text, excluded: t.feeUnknownCount });
   return {
-    fee: cell(formatMoney(t.fee, t.currency)),
+    fee: cell(formatAmount(t.fee, t.currency)),
     payToBranch: cell(formatOwed(t.payToBranch, t.currency)),
     dueFromBranch: cell(formatOwed(t.dueFromBranch, t.currency)),
   };
@@ -75,7 +92,7 @@ export interface MappingForm {
   feeBearer: SettlementRow['feeBearer'];
   branchPaid: boolean;
   refundPending: boolean;
-  /** 엑심베이 only: its fee is typed in. */
+  /** EXIMBAY only: its fee is typed in. */
   fee: string;
   refundAmount: string;
   refundedAt: string;

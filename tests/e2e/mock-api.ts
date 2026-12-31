@@ -96,7 +96,7 @@ export function settlements(role: 'ADMIN' | 'MANAGER' | 'VIEWER') {
     { ...settlementRow, chargeId: CHARGE_UNMAPPED, mapping: 'UNMAPPED', refunded: 50, customerName: 'Alex Example', customerEmail: 'alex@example.com' },
     linked,
     { ...linked, chargeId: CHARGE_KRW, source: 'eximbay', currency: 'KRW', captured: 140000, refunded: 0, fee: null, feeReturned: 0, payToBranch: null, dueFromBranch: null },
-    { ...settlementRow, kind: 'NEW', source: 'stripe', branchId: BRANCH_1, reservationId: RES_2, reservationCode: 'WBJ-9NEW22', reservedDate: '2026-12-03', settlementDate: '2026-12-03', captureReason: 'NO_SHOW', captured: 200, refunded: 0, refundedAt: null, fee: 9.1, payToBranch: 190.9, dueFromBranch: 0 },
+    { ...settlementRow, kind: 'NEW', source: 'stripe', branchId: BRANCH_1, reservationId: RES_2, reservationCode: 'WBJ-9NEW22', reservedDate: '2026-12-03', settlementDate: '2026-12-03', captureReason: 'LATE_CANCEL_100', captured: 200, refunded: 0, refundedAt: null, fee: 9.1, payToBranch: 190.9, dueFromBranch: 0 },
     { ...manual, chargeId: CHARGE_PAID, fee: 3.9, branchPaid: true, payToBranch: 0, dueFromBranch: 3.9 },
     { ...manual, chargeId: CHARGE_HQ, fee: 4, feeBearer: 'HQ', payToBranch: 100, dueFromBranch: 0 },
     // Not refunded yet: fee 7.70 now, 4.70 expected once 3% comes back.

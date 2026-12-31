@@ -75,21 +75,21 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
   );
 
   return (
-    <ModalFrame title="레거시 결제 연결" onClose={onClose} busy={save.isPending} testId="settlement-mapping-dialog">
+    <ModalFrame title="선결제 연결" onClose={onClose} busy={save.isPending} testId="settlement-mapping-dialog">
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-stone-50 p-3" data-testid="mapping-charge">
         {(
           [
             ['매입일', toKstDateTime(row.chargedAt).slice(0, 10)],
-            ['금액', formatMoney(row.captured, row.currency)],
+            ['환불일', row.refundedAt ? toKstDateTime(row.refundedAt).slice(0, 10) : '—'],
+            ['결제금액', formatMoney(row.captured, row.currency)],
             [
               '수수료',
               row.fee === null
                 ? UNKNOWN_FEE
                 : `결제 수수료 ${formatMoney(row.fee, row.currency)} − 환급 수수료 ${formatMoney(row.feeReturned, row.currency)} = 최종 수수료 ${formatMoney(finalFee(row), row.currency)}`,
             ],
-            ['환불일', row.refundedAt ? toKstDateTime(row.refundedAt).slice(0, 10) : '—'],
             ['결제사', providerName(row.source) ?? '—'],
-            ['고객 이름', row.customerName ?? '—'],
+            ['고객명', row.customerName ?? '—'],
             ['이메일', row.customerEmail ?? '—'],
           ] as const
         ).map(([k, v]) => (
@@ -126,7 +126,7 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
               value={search}
               maxLength={120}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="예약번호 · 이름 · 이메일"
+              placeholder="예약번호 · 고객명 · 이메일"
               aria-label="예약 검색"
               data-testid="mapping-search"
               className="h-9 min-w-0 flex-1 basis-40 rounded-lg border border-stone-300 px-2.5"
@@ -149,7 +149,7 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
               검색
             </button>
           </form>
-          <p className="text-[11px] text-stone-500">방문일이 1년 이상 지난 예약은 이름으로 검색되지 않습니다. 예약번호 또는 방문일로 검색해 주세요.</p>
+          <p className="text-[11px] text-stone-500">방문일이 1년 이상 지난 예약은 고객명으로 검색되지 않습니다. 예약번호 또는 방문일로 검색해 주세요.</p>
           {found.error && query && (
             <p role="alert" className="text-rose-700">
               {formatApiError(found.error)}
@@ -255,7 +255,7 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
               data-testid="mapping-fee"
               className={field}
             />
-            <span className="block text-[11px] text-stone-500">엑심베이 정산서의 수수료를 입력해 주세요. 입력하지 않으면 미확인으로 표시됩니다.</span>
+            <span className="block text-[11px] text-stone-500">EXIMBAY 정산서의 수수료를 입력해 주세요. 입력하지 않으면 미확인으로 표시됩니다.</span>
           </label>
         )}
         <label className="flex cursor-pointer items-start gap-2 max-md:min-h-11">
