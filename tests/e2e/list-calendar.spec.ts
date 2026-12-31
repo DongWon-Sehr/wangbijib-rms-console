@@ -177,7 +177,7 @@ test('calendar: day view branch columns with capacity, quick override dialog, mo
       },
     });
   });
-  await page.goto('/calendar?view=month');
+  await page.goto('/calendar?view=month&date=2026-12-24');
   await expect(page.getByTestId('cal-badges-2026-12-24')).toContainText('예약금 1');
   await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('점유');
   await expect(page.getByTestId('cal-badges-2026-12-24')).not.toContainText('임시 지정');
