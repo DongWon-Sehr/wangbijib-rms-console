@@ -1,5 +1,5 @@
 import { ChevronDown, Search, Store, X } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { menuMotion } from './motion';
 import { useDialogLayer } from './useDialogLayer';
 
@@ -67,6 +67,16 @@ export function MultiSelect({
   const [panelStyle, setPanelStyle] = useState<CSSProperties>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  // Stable: an inline ref would re-attach on every tick and replay the opening motion.
+  const attachPanel = useCallback((el: HTMLDivElement | null) => {
+    panelRef.current = el;
+    const done = menuMotion(el);
+    return () => {
+      panelRef.current = null;
+      done?.();
+    };
+  }, []);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -168,10 +178,7 @@ export function MultiSelect({
       {open && (
         <div
           data-testid={`${testId}-panel`}
-          ref={(el) => {
-            panelRef.current = el;
-            menuMotion(el);
-          }}
+          ref={attachPanel}
           style={panelStyle}
           className="motion-menu fixed z-40 rounded-xl glass-popover p-2"
         >
@@ -233,9 +240,11 @@ interface BranchMultiSelectProps {
   onChange: (nextIds: string[]) => void;
   /** Picker mode: label when nothing is selected. Omit for a list filter. */
   emptyLabel?: string;
+  /** Set when a page has more than one branch select. */
+  testId?: string;
 }
 
-export function BranchMultiSelect({ branches, selectedIds, onChange, emptyLabel }: BranchMultiSelectProps) {
+export function BranchMultiSelect({ branches, selectedIds, onChange, emptyLabel, testId = 'branch-multiselect' }: BranchMultiSelectProps) {
   const options = useMemo(
     () =>
       branches.map((b) => ({
@@ -256,7 +265,7 @@ export function BranchMultiSelect({ branches, selectedIds, onChange, emptyLabel 
       icon={<Store className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />}
       searchable
       searchPlaceholder="지점명 검색..."
-      testId="branch-multiselect"
+      testId={testId}
     />
   );
 }

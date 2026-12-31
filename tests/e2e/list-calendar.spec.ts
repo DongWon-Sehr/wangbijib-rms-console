@@ -460,3 +460,26 @@ test('desktop list is wide on a wide screen: the 예약요청일 column fits wit
   expect(client).toBeGreaterThan(1300);
   expect(scroll).toBeLessThanOrEqual(client);
 });
+
+test('branch multi-select: ticking options does not replay the opening motion', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('console-motion'));
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/calendar?view=week&date=2026-12-24');
+  await page.getByTestId('branch-multiselect-trigger').click();
+  const panel = page.getByTestId('branch-multiselect-panel');
+  // Opened and settled. menuMotion sets the origin in the frame it starts in: before that, 0 animations means not started yet.
+  await expect.poll(() => panel.evaluate((el) => el.style.transformOrigin !== '' && el.getAnimations().length === 0)).toBe(true);
+  await panel.evaluate((el) => {
+    const animate = el.animate.bind(el);
+    el.animate = (...args) => {
+      el.dataset.replayed = '1';
+      return animate(...args);
+    };
+  });
+  await panel.getByRole('button', { name: '전체 선택 해제' }).click();
+  await expect(page.getByTestId('branch-multiselect-trigger')).toContainText('지점 (0/');
+  await panel.getByRole('checkbox').first().click();
+  await expect(page.getByTestId('branch-multiselect-trigger')).toContainText('지점 (1/');
+  await page.waitForTimeout(100); // the motion would start in the next frame
+  await expect(panel).not.toHaveAttribute('data-replayed');
+});

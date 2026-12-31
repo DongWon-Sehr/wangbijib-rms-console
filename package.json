@@ -1,7 +1,7 @@
 {
   "name": "wangbijib-rms-console",
   "private": true,
-  "version": "1.17.0",
+  "version": "1.18.0",
   "type": "module",
   "packageManager": "pnpm@10.12.1",
   "engines": {
@@ -26,7 +26,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",
-    "recharts": "^3.11.3"
+    "recharts": "^3.11.3",
+    "write-excel-file": "4.1.17"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0",

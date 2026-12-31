@@ -1,7 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BarChart3 } from 'lucide-react';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useMemo, useState, type ReactElement } from 'react';
 import {
   Bar,
   BarChart,
@@ -16,16 +14,8 @@ import {
   YAxis,
 } from 'recharts';
 import { formatApiError } from '../../api/client';
-import { useBranches, type AdminMe } from '../../api/queries';
-import {
-  BranchMultiSelect,
-  NONE_SELECTED,
-  selectionFromParam,
-  selectionToParam,
-} from '../../components/ui/BranchMultiSelect';
+import type { AdminMe } from '../../api/queries';
 import { Select } from '../../components/ui/Select';
-import { getTodayKst } from '../../utils/kst';
-import { useCan } from '../auth/useCan';
 import { formatUsd } from '../reservations/deposit';
 import { apiJson } from '../settings/api';
 import {
@@ -33,30 +23,19 @@ import {
   countryLabel,
   countrySlices,
   formatRate,
-  presetRange,
-  rangeError,
   rankCountries,
   type AnalyticsOverview,
   type CountryBasis,
   type GroupBy,
-  type Preset,
 } from './analytics';
 import { Spinner } from '../../components/ui/Spinner';
-import { DateInput } from '../../components/ui/DateInput';
+import { card, StatsFilterBar, Table, useStatsFilters } from './StatsFilters';
 
-const PRESETS: Array<{ id: Preset; label: string }> = [
-  { id: '7d', label: '최근 7일' },
-  { id: '30d', label: '최근 30일' },
-  { id: 'month', label: '이번 달' },
-  { id: 'custom', label: '직접 지정' },
-];
 const GROUPS: Array<{ id: GroupBy; label: string }> = [
   { id: 'day', label: '일별' },
   { id: 'week', label: '주별' },
   { id: 'month', label: '월별' },
 ];
-
-const card = 'rounded-2xl border border-(--separator) bg-white p-4';
 
 const BRAND = '#8B2635';
 // Donut slots in fixed order (palette validator: CVD/normal-vision pass; low contrast relieved by legend + table); gray = 기타.
@@ -81,61 +60,13 @@ function ChartBox({ testId, label, height = 220, children }: { testId: string; l
   );
 }
 
-function Table({ head, children, testId }: { head: string[]; children: ReactNode; testId: string }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs" data-testid={testId}>
-        <thead className="border-b border-stone-200 text-stone-500">
-          <tr>
-            {head.map((h, i) => (
-              <th key={h} className={`whitespace-nowrap py-2 pr-2 ${i > 0 ? 'text-right' : ''}`}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-stone-100">{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
 export function AnalyticsPage({ me }: { me: AdminMe }) {
-  const can = useCan(me);
-  const branchesQuery = useBranches();
-  const today = getTodayKst();
-
-  // `?preset=7d|30d|month|custom&dateFrom=&dateTo=&groupBy=&branchIds=&countryBasis=visited` (URL is the single source of truth).
-  const [params, setSearchParams] = useSearchParams();
-  const rawPreset = params.get('preset');
-  const preset: Preset = rawPreset === '7d' || rawPreset === 'month' || rawPreset === 'custom' ? rawPreset : '30d';
+  // Plus `&groupBy=&countryBasis=visited` on top of the shared period/branch params.
+  const filters = useStatsFilters(me);
+  const { params, setParams, dateFrom, dateTo, branchParam, noneSelected, invalid } = filters;
   const rawGroup = params.get('groupBy');
   const groupBy: GroupBy = rawGroup === 'week' || rawGroup === 'month' ? rawGroup : 'day';
-  const { dateFrom, dateTo } =
-    preset === 'custom' ? { dateFrom: params.get('dateFrom') ?? '', dateTo: params.get('dateTo') ?? '' } : presetRange(preset, today);
-  const branchParam = params.get('branchIds') ?? '';
-  const noneSelected = branchParam === NONE_SELECTED;
   const countryBasis: CountryBasis = params.get('countryBasis') === 'visited' ? 'visited' : 'reservations';
-  function setParams(patch: Record<string, string | null>) {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v) next.set(k, v);
-          else next.delete(k);
-        }
-        return next;
-      },
-      { replace: true },
-    );
-  }
-
-  const permittedBranches = useMemo(
-    () => (branchesQuery.data ?? []).filter((b) => can.canAccessBranch(b.id)),
-    [branchesQuery.data, can],
-  );
-
-  const invalid = rangeError(dateFrom, dateTo);
   const q = useQuery({
     queryKey: ['admin', 'analytics', 'overview', dateFrom, dateTo, groupBy, branchParam],
     enabled: !invalid && !noneSelected,
@@ -158,66 +89,16 @@ export function AnalyticsPage({ me }: { me: AdminMe }) {
 
   return (
     <section className="space-y-4">
-      <div className={`${card} space-y-3`}>
-        <div className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-stone-500" />
-          <h1 className="text-base font-bold text-stone-900">
-            <span className="font-semibold text-stone-500">통계 · </span>예약현황 통계
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 font-semibold">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                data-testid={`analytics-preset-${p.id}`}
-                aria-pressed={preset === p.id}
-                onClick={() =>
-                  setParams(
-                    p.id === 'custom'
-                      ? { preset: 'custom', dateFrom, dateTo }
-                      : { preset: p.id === '30d' ? null : p.id, dateFrom: null, dateTo: null },
-                  )
-                }
-                className={`rounded-lg px-3 py-1.5 ${preset === p.id ? 'bg-(--select-bg) text-(--select-fg)' : 'text-stone-600'}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <DateInput
-            aria-label="시작 날짜"
-            data-testid="analytics-date-from"
-            value={dateFrom}
-            onChange={(e) => setParams({ preset: 'custom', dateFrom: e.target.value, dateTo })}
-            className="h-9 rounded-lg border border-stone-200 px-2.5"
-          />
-          <span className="text-stone-400">~</span>
-          <DateInput
-            aria-label="종료 날짜"
-            data-testid="analytics-date-to"
-            value={dateTo}
-            onChange={(e) => setParams({ preset: 'custom', dateFrom, dateTo: e.target.value })}
-            className="h-9 rounded-lg border border-stone-200 px-2.5"
-          />
-          <Select
-            aria-label="집계 단위"
-            data-testid="analytics-group-by"
-            value={groupBy}
-            onChange={(v) => setParams({ groupBy: v === 'day' ? null : v })}
-            options={GROUPS.map((g) => ({ value: g.id, label: g.label }))}
-            className="h-9 w-24 rounded-lg border-stone-200 bg-white px-2.5"
-          />
-          <div className="w-48">
-            <BranchMultiSelect
-              branches={permittedBranches}
-              selectedIds={selectionFromParam(branchParam, permittedBranches.map((b) => ({ value: b.id, label: '' })))}
-              onChange={(next) => setParams({ branchIds: selectionToParam(next, permittedBranches.length) })}
-            />
-          </div>
-        </div>
-      </div>
+      <StatsFilterBar title={<><span className="font-semibold text-stone-500">통계 · </span>예약현황 통계</>} filters={filters}>
+        <Select
+          aria-label="집계 단위"
+          data-testid="analytics-group-by"
+          value={groupBy}
+          onChange={(v) => setParams({ groupBy: v === 'day' ? null : v })}
+          options={GROUPS.map((g) => ({ value: g.id, label: g.label }))}
+          className="h-9 w-24 rounded-lg border-stone-200 bg-white px-2.5"
+        />
+      </StatsFilterBar>
 
       {(invalid || q.error) && (
         <div role="alert" data-testid="analytics-error" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">

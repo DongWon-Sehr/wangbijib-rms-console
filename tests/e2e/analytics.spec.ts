@@ -63,8 +63,7 @@ test('filters live in the URL: preset, groupBy, branches; deep link restores the
   await expect(page.getByTestId('branch-opt-jongno')).toBeChecked();
   await page.getByTestId('branch-opt-jongno').click(); // URL-controlled: uncheck() races the transition
   await expect(page.getByTestId('branch-opt-jongno')).not.toBeChecked();
-  await expect.poll(() => urls.at(-1)?.searchParams.get('branchIds') ?? '').not.toContain(BRANCH_2);
-  expect(urls.at(-1)!.searchParams.get('branchIds')).toBeTruthy();
+  await expect.poll(() => urls.at(-1)?.searchParams.get('branchIds')).toBe(BRANCH_1);
   expect(urls.at(-1)!.searchParams.get('dateFrom')).toBe('2026-11-29');
   expect(urls.at(-1)!.searchParams.get('groupBy')).toBe('week');
 

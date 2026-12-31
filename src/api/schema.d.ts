@@ -5341,6 +5341,849 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deposit settlement by branch: legacy and new charges by visit date (KST, max 3660 days) */
+        get: {
+            parameters: {
+                query: {
+                    branchIds?: string;
+                    branchId?: string;
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                period: {
+                                    from: string;
+                                    to: string;
+                                };
+                                branches: {
+                                    branchId: string | null;
+                                    branchNameKo: string;
+                                    totals: {
+                                        currency: string;
+                                        count: number;
+                                        captured: number;
+                                        refunded: number;
+                                        /** @description Final fee borne by the branch (fee - feeReturned; the expected one while refundPending) */
+                                        fee: number;
+                                        /** @description Final fee borne by HQ, known fees only */
+                                        hqFee: number;
+                                        payToBranch: number;
+                                        /** @description Never offset against payToBranch */
+                                        dueFromBranch: number;
+                                        feeUnknownCount: number;
+                                    }[];
+                                }[];
+                                rows: {
+                                    /** @enum {string} */
+                                    kind: "LEGACY" | "NEW";
+                                    /** @description ADMIN only, otherwise null */
+                                    source: ("stripe" | "paypal" | "eximbay") | null;
+                                    branchId: string | null;
+                                    reservationId: string | null;
+                                    reservationCode: string | null;
+                                    reservedDate: string | null;
+                                    /** @description What from/to filter on: visit date, or the KST payment date while no visit date is known */
+                                    settlementDate: string;
+                                    chargedAt: string;
+                                    refundedAt: string | null;
+                                    captureReason: string | null;
+                                    currency: string;
+                                    captured: number;
+                                    refunded: number;
+                                    fee: number | null;
+                                    feeReturned: number;
+                                    /** @enum {string} */
+                                    feeBearer: "BRANCH" | "HQ";
+                                    /** @description HQ already paid the branch the full charge: only the fee is still owed. Always false for NEW */
+                                    branchPaid: boolean;
+                                    /** @description Refund to the guest still to come: settled as if already refunded. False once fully refunded, always false for NEW */
+                                    refundPending: boolean;
+                                    /** @description The fee counted in the totals, whoever bears it: `fee` less the part returned or, for a pending refund, still to be returned. null = unknown, 0 when excluded */
+                                    finalFee: number | null;
+                                    /** @description What HQ still pays the branch; null while a fee the branch bears is unknown */
+                                    payToBranch: number | null;
+                                    /** @description What the branch pays HQ; null while a fee the branch bears is unknown */
+                                    dueFromBranch: number | null;
+                                    /** @description LEGACY only */
+                                    chargeId: string | null;
+                                    /** @description LEGACY only */
+                                    mapping: ("LINKED" | "MANUAL" | "UNMAPPED" | "EXCLUDED") | null;
+                                    /** @description LEGACY, ADMIN only */
+                                    customerName: string | null;
+                                    /** @description LEGACY, ADMIN only */
+                                    customerEmail: string | null;
+                                    /** @description LEGACY typed-in party size, ADMIN only */
+                                    pax: number | null;
+                                    /** @description LEGACY, ADMIN only */
+                                    note: string | null;
+                                    /** @description LEGACY refund made outside the provider (already in `refunded`), ADMIN only */
+                                    manualRefund: {
+                                        amount: number;
+                                        refundedAt: string;
+                                    } | null;
+                                }[];
+                                statements: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                    month: string;
+                                    /** @enum {string} */
+                                    status: "CONFIRMED" | "PAID" | "CANCELLED";
+                                    /** @description KRW for one unit of each currency */
+                                    rates: {
+                                        [key: string]: number;
+                                    };
+                                    rateDate: string;
+                                    amounts: {
+                                        currency: string;
+                                        payToBranch: number;
+                                        dueFromBranch: number;
+                                    }[];
+                                    payToBranchKrw: number;
+                                    dueFromBranchKrw: number;
+                                    confirmedAt: string;
+                                    confirmedByName: string | null;
+                                    paidOn: string | null;
+                                    /** @description ADMIN only, otherwise null */
+                                    paidNote: string | null;
+                                    /** @description Charges whose amount changed since; adjusted in the next statement */
+                                    changedCount: number;
+                                }[];
+                                /** @description Earlier-month adjustments a confirmation of `month` would include, blocked ones too. `month` is the last ended month when from/to contains all of it, else the one whole ended month from/to is; otherwise empty */
+                                pendingAdjustments: {
+                                    month: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    count: number;
+                                }[];
+                                /** @description Every charge without a branch, whatever the period; ADMIN only */
+                                unmapped: {
+                                    total: number;
+                                    /** @description Those with a settlement date inside from/to, whatever the branch filter */
+                                    inPeriod: number;
+                                    years: {
+                                        year: number;
+                                        count: number;
+                                    }[];
+                                } | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/charges/{chargeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Map a legacy charge to a reservation or branch, or exclude it (ADMIN) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    chargeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        mapping: "LINKED";
+                        /** Format: uuid */
+                        reservationId: string;
+                        note?: string | null;
+                        manualRefund?: {
+                            amount: number;
+                            refundedAt: string;
+                        } | null;
+                        /** @enum {string} */
+                        feeBearer?: "BRANCH" | "HQ";
+                        branchPaid?: boolean;
+                        /** @description true needs money left to refund and branchPaid false */
+                        refundPending?: boolean;
+                        /** @description Eximbay charges only, at most the charged amount; null = unknown */
+                        fee?: number | null;
+                    } | {
+                        /** @enum {string} */
+                        mapping: "MANUAL";
+                        /** Format: uuid */
+                        branchId: string;
+                        customerName?: string | null;
+                        visitDate?: string | null;
+                        pax?: number | null;
+                        note?: string | null;
+                        manualRefund?: {
+                            amount: number;
+                            refundedAt: string;
+                        } | null;
+                        /** @enum {string} */
+                        feeBearer?: "BRANCH" | "HQ";
+                        branchPaid?: boolean;
+                        /** @description true needs money left to refund and branchPaid false */
+                        refundPending?: boolean;
+                        /** @description Eximbay charges only, at most the charged amount; null = unknown */
+                        fee?: number | null;
+                    } | {
+                        /** @enum {string} */
+                        mapping: "EXCLUDED";
+                        note: string;
+                        manualRefund?: {
+                            amount: number;
+                            refundedAt: string;
+                        } | null;
+                        /** @enum {string} */
+                        feeBearer?: "BRANCH" | "HQ";
+                        branchPaid?: boolean;
+                        /** @description true needs money left to refund and branchPaid false */
+                        refundPending?: boolean;
+                        /** @description Eximbay charges only, at most the charged amount; null = unknown */
+                        fee?: number | null;
+                    } | {
+                        /** @enum {string} */
+                        mapping: "UNMAPPED";
+                        manualRefund?: {
+                            amount: number;
+                            refundedAt: string;
+                        } | null;
+                        /** @enum {string} */
+                        feeBearer?: "BRANCH" | "HQ";
+                        branchPaid?: boolean;
+                        /** @description true needs money left to refund and branchPaid false */
+                        refundPending?: boolean;
+                        /** @description Eximbay charges only, at most the charged amount; null = unknown */
+                        fee?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @enum {string} */
+                                kind: "LEGACY" | "NEW";
+                                /** @description ADMIN only, otherwise null */
+                                source: ("stripe" | "paypal" | "eximbay") | null;
+                                branchId: string | null;
+                                reservationId: string | null;
+                                reservationCode: string | null;
+                                reservedDate: string | null;
+                                /** @description What from/to filter on: visit date, or the KST payment date while no visit date is known */
+                                settlementDate: string;
+                                chargedAt: string;
+                                refundedAt: string | null;
+                                captureReason: string | null;
+                                currency: string;
+                                captured: number;
+                                refunded: number;
+                                fee: number | null;
+                                feeReturned: number;
+                                /** @enum {string} */
+                                feeBearer: "BRANCH" | "HQ";
+                                /** @description HQ already paid the branch the full charge: only the fee is still owed. Always false for NEW */
+                                branchPaid: boolean;
+                                /** @description Refund to the guest still to come: settled as if already refunded. False once fully refunded, always false for NEW */
+                                refundPending: boolean;
+                                /** @description The fee counted in the totals, whoever bears it: `fee` less the part returned or, for a pending refund, still to be returned. null = unknown, 0 when excluded */
+                                finalFee: number | null;
+                                /** @description What HQ still pays the branch; null while a fee the branch bears is unknown */
+                                payToBranch: number | null;
+                                /** @description What the branch pays HQ; null while a fee the branch bears is unknown */
+                                dueFromBranch: number | null;
+                                /** @description LEGACY only */
+                                chargeId: string | null;
+                                /** @description LEGACY only */
+                                mapping: ("LINKED" | "MANUAL" | "UNMAPPED" | "EXCLUDED") | null;
+                                /** @description LEGACY, ADMIN only */
+                                customerName: string | null;
+                                /** @description LEGACY, ADMIN only */
+                                customerEmail: string | null;
+                                /** @description LEGACY typed-in party size, ADMIN only */
+                                pax: number | null;
+                                /** @description LEGACY, ADMIN only */
+                                note: string | null;
+                                /** @description LEGACY refund made outside the provider (already in `refunded`), ADMIN only */
+                                manualRefund: {
+                                    amount: number;
+                                    refundedAt: string;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settlement state of every month, for the month board */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** @description ADMIN only, otherwise null */
+                                unmappedTotal: number | null;
+                                /** @description First month with a payment or statement to the current KST month, no gaps; later months only while they have charges without a branch */
+                                months: {
+                                    month: string;
+                                    /** @description Charges without a branch, by settlement date; ADMIN only, otherwise null */
+                                    unmapped: number | null;
+                                    /** @description Branches a confirm preview of this month lists, blocked ones too; 0 until the month has ended */
+                                    unconfirmed: number;
+                                    /** @description Branches with a CONFIRMED statement */
+                                    confirmed: number;
+                                    /** @description Branches with a PAID statement */
+                                    paid: number;
+                                    ended: boolean;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm ended months per branch, all or nothing; dryRun previews (ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @default false */
+                        dryRun?: boolean;
+                        /** @description Omitted = every branch. Months already confirmed for a branch are skipped */
+                        branchIds?: string[];
+                        /** @description Required unless dryRun; omitted = every ended month still open that has an amount */
+                        months?: {
+                            month: string;
+                            /** @description Required unless dryRun */
+                            rateDate?: string | null;
+                            /** @description KRW for one unit (also for JPY), at most 4 decimals */
+                            rates?: {
+                                [key: string]: number;
+                            };
+                        }[];
+                        /** @description The previewed items. Anything missing, extra or different now is a 409 SETTLEMENT_CHANGED. Ignored with dryRun */
+                        expected?: {
+                            month: string;
+                            /** Format: uuid */
+                            branchId: string;
+                            payToBranchKrw: number;
+                            dueFromBranchKrw: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                months: {
+                                    month: string;
+                                    /** @description Currencies that need a rate */
+                                    currencies: string[];
+                                    rateDate: string | null;
+                                    rates: {
+                                        [key: string]: number;
+                                    };
+                                    unmappedCount: number;
+                                }[];
+                                items: {
+                                    month: string;
+                                    /** Format: uuid */
+                                    branchId: string;
+                                    branchNameKo: string;
+                                    /** @enum {string} */
+                                    status: "READY" | "BLOCKED" | "CONFIRMED";
+                                    amounts: {
+                                        currency: string;
+                                        payToBranch: number;
+                                        dueFromBranch: number;
+                                    }[];
+                                    payToBranchKrw: number | null;
+                                    dueFromBranchKrw: number | null;
+                                    count: number;
+                                    adjustmentCount: number;
+                                    blockers: {
+                                        /** @enum {string} */
+                                        reason: "FEE_UNKNOWN" | "REFUND_PENDING";
+                                        reservationCode: string | null;
+                                        chargeId: string | null;
+                                    }[];
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Confirmed and paid statements with their frozen lines */
+        get: {
+            parameters: {
+                query: {
+                    branchIds?: string;
+                    branchId?: string;
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                month: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED" | "PAID" | "CANCELLED";
+                                /** @description KRW for one unit of each currency */
+                                rates: {
+                                    [key: string]: number;
+                                };
+                                rateDate: string;
+                                amounts: {
+                                    currency: string;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                }[];
+                                payToBranchKrw: number;
+                                dueFromBranchKrw: number;
+                                confirmedAt: string;
+                                confirmedByName: string | null;
+                                paidOn: string | null;
+                                /** @description ADMIN only, otherwise null */
+                                paidNote: string | null;
+                                items: {
+                                    /** @enum {string} */
+                                    kind: "CHARGE" | "ADJUSTMENT";
+                                    originMonth: string;
+                                    reservationCode: string | null;
+                                    visitDate: string | null;
+                                    chargedAt: string;
+                                    refundedAt: string | null;
+                                    currency: string;
+                                    captured: number;
+                                    refunded: number;
+                                    /** @description Final fee (after the returned part); null = unknown, only when HQ bears it */
+                                    fee: number | null;
+                                    /** @enum {string} */
+                                    feeBearer: "BRANCH" | "HQ";
+                                    branchPaid: boolean;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                    rate: number;
+                                    payToBranchKrw: number;
+                                    dueFromBranchKrw: number;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/statements/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark confirmed statements as paid, all or none (ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: string[];
+                        paidOn: string;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                month: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED" | "PAID" | "CANCELLED";
+                                /** @description KRW for one unit of each currency */
+                                rates: {
+                                    [key: string]: number;
+                                };
+                                rateDate: string;
+                                amounts: {
+                                    currency: string;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                }[];
+                                payToBranchKrw: number;
+                                dueFromBranchKrw: number;
+                                confirmedAt: string;
+                                confirmedByName: string | null;
+                                paidOn: string | null;
+                                /** @description ADMIN only, otherwise null */
+                                paidNote: string | null;
+                                items: {
+                                    /** @enum {string} */
+                                    kind: "CHARGE" | "ADJUSTMENT";
+                                    originMonth: string;
+                                    reservationCode: string | null;
+                                    visitDate: string | null;
+                                    chargedAt: string;
+                                    refundedAt: string | null;
+                                    currency: string;
+                                    captured: number;
+                                    refunded: number;
+                                    /** @description Final fee (after the returned part); null = unknown, only when HQ bears it */
+                                    fee: number | null;
+                                    /** @enum {string} */
+                                    feeBearer: "BRANCH" | "HQ";
+                                    branchPaid: boolean;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                    rate: number;
+                                    payToBranchKrw: number;
+                                    dueFromBranchKrw: number;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/statements/unpay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the paid mark, all or none (ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: string[];
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                month: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED" | "PAID" | "CANCELLED";
+                                /** @description KRW for one unit of each currency */
+                                rates: {
+                                    [key: string]: number;
+                                };
+                                rateDate: string;
+                                amounts: {
+                                    currency: string;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                }[];
+                                payToBranchKrw: number;
+                                dueFromBranchKrw: number;
+                                confirmedAt: string;
+                                confirmedByName: string | null;
+                                paidOn: string | null;
+                                /** @description ADMIN only, otherwise null */
+                                paidNote: string | null;
+                                items: {
+                                    /** @enum {string} */
+                                    kind: "CHARGE" | "ADJUSTMENT";
+                                    originMonth: string;
+                                    reservationCode: string | null;
+                                    visitDate: string | null;
+                                    chargedAt: string;
+                                    refundedAt: string | null;
+                                    currency: string;
+                                    captured: number;
+                                    refunded: number;
+                                    /** @description Final fee (after the returned part); null = unknown, only when HQ bears it */
+                                    fee: number | null;
+                                    /** @enum {string} */
+                                    feeBearer: "BRANCH" | "HQ";
+                                    branchPaid: boolean;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                    rate: number;
+                                    payToBranchKrw: number;
+                                    dueFromBranchKrw: number;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settlements/statements/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel confirmed statements, all or none (ADMIN) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: string[];
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                branchId: string;
+                                branchNameKo: string;
+                                month: string;
+                                /** @enum {string} */
+                                status: "CONFIRMED" | "PAID" | "CANCELLED";
+                                /** @description KRW for one unit of each currency */
+                                rates: {
+                                    [key: string]: number;
+                                };
+                                rateDate: string;
+                                amounts: {
+                                    currency: string;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                }[];
+                                payToBranchKrw: number;
+                                dueFromBranchKrw: number;
+                                confirmedAt: string;
+                                confirmedByName: string | null;
+                                paidOn: string | null;
+                                /** @description ADMIN only, otherwise null */
+                                paidNote: string | null;
+                                items: {
+                                    /** @enum {string} */
+                                    kind: "CHARGE" | "ADJUSTMENT";
+                                    originMonth: string;
+                                    reservationCode: string | null;
+                                    visitDate: string | null;
+                                    chargedAt: string;
+                                    refundedAt: string | null;
+                                    currency: string;
+                                    captured: number;
+                                    refunded: number;
+                                    /** @description Final fee (after the returned part); null = unknown, only when HQ bears it */
+                                    fee: number | null;
+                                    /** @enum {string} */
+                                    feeBearer: "BRANCH" | "HQ";
+                                    branchPaid: boolean;
+                                    payToBranch: number;
+                                    dueFromBranch: number;
+                                    rate: number;
+                                    payToBranchKrw: number;
+                                    dueFromBranchKrw: number;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
