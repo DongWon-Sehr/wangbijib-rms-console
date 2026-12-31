@@ -11,7 +11,7 @@ const VISUAL: Record<StatusKind, { code?: string; icon: ReactNode; ring: string 
 
 const DEFAULT_TEXT: Record<StatusKind, { title: string; body: string }> = {
   notFound: { title: '페이지를 찾을 수 없습니다', body: '주소가 바뀌었거나 삭제된 페이지입니다. 메뉴에서 다시 찾아 주세요.' },
-  error: { title: '일시적인 오류가 발생했습니다', body: '잠시 후 새로고침해 주세요. 계속되면 본사 관리자에게 문의해 주세요.' },
+  error: { title: '일시적인 오류가 발생했습니다', body: '잠시 후 새로고침해 주세요. 계속되면 관리자에게 문의해 주세요.' },
   update: { title: '새 버전이 배포되었습니다', body: '새로고침하면 최신 화면으로 이어서 사용할 수 있습니다.' },
 };
 

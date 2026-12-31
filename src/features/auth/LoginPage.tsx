@@ -41,7 +41,7 @@ export function LoginPage() {
           <img src="/brand/wangbijib-logo.png" alt="왕비집" data-testid="login-logo" className="mx-auto h-14 w-auto" />
           <h1 className="text-xl font-bold text-stone-900">왕비집 예약 관리 콘솔</h1>
           <p className="text-sm text-stone-500">
-            매장 · 본사 직원 전용 시스템입니다.<br />승인된 계정으로 로그인해 주세요.
+            직원 전용 시스템입니다.<br />승인된 계정으로 로그인해 주세요.
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export function LoginPage() {
         </div>
 
         <p className="text-center text-xs text-stone-600">
-          최초 로그인 시 가입 신청이 접수되며, 본사 관리자 승인 후 이용할 수 있습니다.
+          최초 로그인 시 가입 신청이 접수되며, 관리자 승인 후 이용할 수 있습니다.
         </p>
       </div>
     </div>
