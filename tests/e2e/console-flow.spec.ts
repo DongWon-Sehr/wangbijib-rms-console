@@ -327,7 +327,7 @@ test('bell and activity feed items open the specific reservation', async ({ page
 
 test('calendar chip opens /reservations/:id over the calendar and closing returns to it', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
-  await page.goto('/calendar?view=month');
+  await page.goto('/calendar?view=month&date=2026-12-24');
   await page.getByTestId('cal-day-2026-12-24').click();
   await page.getByTestId('cal-chip-WBJ-8K3P2M').click();
   await expect(page).toHaveURL(new RegExp(`/reservations/${RES_1}(\\?[^/]*)?$`));

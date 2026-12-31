@@ -149,7 +149,7 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
               검색
             </button>
           </form>
-          <p className="text-[11px] text-stone-500">방문일이 1년 이상 지난 예약은 고객명으로 검색되지 않습니다. 예약번호 또는 방문일로 검색해 주세요.</p>
+          <p className="text-[11px] text-stone-500">방문일이 3년 이상 지난 예약은 고객명으로 검색되지 않습니다. 예약번호 또는 방문일로 검색해 주세요.</p>
           {found.error && query && (
             <p role="alert" className="text-rose-700">
               {formatApiError(found.error)}
