@@ -40,22 +40,27 @@ test('ADMIN deletes after typing the reservation code: drawer closes with a toas
   await expect(page).toHaveURL(/\/reservations(\?|$)/);
 });
 
-test('409 reason shows inside the dialog and nothing closes', async ({ page }) => {
-  await mockConsoleApi(page, { authed: true });
-  await routeDelete(page, {
-    status: 409,
-    json: { error: { code: 'CONFLICT', message: 'held', details: { reason: 'DEPOSIT_HELD', paymentStatus: 'AUTHORIZED' } } },
-  });
-  await openDrawer(page);
+for (const [reason, message] of [
+  ['DEPOSIT_HELD', '예약금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다'],
+  ['SETTLEMENT_PENDING', '확정되지 않은 정산 금액이 있어 삭제할 수 없습니다. 정산에서 해당 금액을 확정한 후 삭제해 주세요.'],
+] as const) {
+  test(`409 ${reason} shows inside the dialog and nothing closes`, async ({ page }) => {
+    await mockConsoleApi(page, { authed: true });
+    await routeDelete(page, {
+      status: 409,
+      json: { error: { code: 'CONFLICT', message: 'held', details: { reason } } },
+    });
+    await openDrawer(page);
 
-  await page.getByTestId('delete-reservation-btn').click();
-  await page.getByTestId('delete-reservation-code-input').fill('WBJ-8K3P2M');
-  await page.getByTestId('delete-reservation-confirm').click();
-  const dialog = page.getByTestId('delete-reservation-dialog');
-  await expect(dialog.getByRole('alert')).toContainText('예약금 가승인(또는 저장 카드)이 남아 있어 삭제할 수 없습니다');
-  await expect(dialog).toBeVisible();
-  await expect(page.getByTestId('reservation-drawer')).toBeVisible();
-});
+    await page.getByTestId('delete-reservation-btn').click();
+    await page.getByTestId('delete-reservation-code-input').fill('WBJ-8K3P2M');
+    await page.getByTestId('delete-reservation-confirm').click();
+    const dialog = page.getByTestId('delete-reservation-dialog');
+    await expect(dialog.getByRole('alert')).toContainText(message);
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('reservation-drawer')).toBeVisible();
+  });
+}
 
 for (const role of ['MANAGER', 'VIEWER'] as const) {
   test(`${role} does not see 「예약 삭제」`, async ({ page }) => {

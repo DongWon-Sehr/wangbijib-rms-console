@@ -12,10 +12,10 @@ import {
   ClipboardList,
   Download,
   FlaskConical,
+  History,
   Info,
   Menu,
   Power,
-  ScrollText,
   Settings,
   TriangleAlert,
   UserRound,
@@ -39,6 +39,7 @@ import { API_BASE_URL } from '../../config/env';
 import { broadcastLogout, onLogoutBroadcast } from '../../features/auth/logoutSync';
 import { useAdminEvents, type SseStatus } from '../../features/notifications/useAdminEvents';
 import { setAppBadge, usePush } from '../../features/notifications/usePush';
+import { BanknotesIcon } from '../ui/BanknotesIcon';
 import { exitMotion, leaveMs, menuMotion, motionOff, spring } from '../ui/motion';
 import { apiJson } from '../../features/settings/api';
 import { roleLabel } from '../../features/auth/roles';
@@ -120,8 +121,8 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
   useLayoutEffect(() => {
     if (!motionOff()) mainRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], spring('smooth'));
   }, [section]);
-  // Reservation list: wide table (requested-at column fits without a horizontal scroll on wide screens).
-  const wide = pathname === '/settings/mail' || /^\/reservations(\/|$)/.test(pathname);
+  // Reservation list, settlements: wide tables (all columns fit without a horizontal scroll on wide screens).
+  const wide = pathname === '/settings/mail' || pathname === '/settlements' || /^\/reservations(\/|$)/.test(pathname);
   // Bell items keep the list filters when opened over the list, so the list behind the drawer stays the same.
   const reservationLink = (id: string | null) => ({
     pathname: id ? `/reservations/${id}` : '/reservations',
@@ -205,7 +206,7 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
 
   // Left-nav group with a submenu (시스템 설정): opens on entering its pages; the row toggles it.
   // 통계 is a plain link: its only page is 예약현황 통계 (해외 카드 결제 removed 2026.12.26).
-  // VIEWER sees only 예약 목록·캘린더: no 통계 (API 403 too).
+  // VIEWER sees only 예약 목록·캘린더: no 통계, no 정산 (API 403 too).
   const showStats = me.role !== 'VIEWER';
   const groups = [
     {
@@ -218,13 +219,13 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
     },
   ] as const;
   const inGroup = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
-  // Phone tab bar: the same sections as the left menu; a group tab opens its first visible sub-page.
+  // Phone tab bar: the same sections as the left menu but 정산 (PC only); a group tab opens its first visible sub-page.
   const tabs = [
     { base: '/reservations', to: '/reservations', label: '예약 목록', icon: ClipboardList, testId: 'tab-reservations' },
     { base: '/calendar', to: '/calendar', label: '캘린더', icon: CalendarDays, testId: 'tab-calendar' },
     ...(showStats ? [{ base: '/stats', to: '/stats/reservations', label: '통계', icon: BarChart3, testId: 'tab-stats' }] : []),
     ...(me.role === 'ADMIN'
-      ? [{ base: '/activity-logs', to: '/activity-logs', label: '로그', icon: ScrollText, testId: 'tab-logs' }]
+      ? [{ base: '/activity-logs', to: '/activity-logs', label: '로그', icon: History, testId: 'tab-logs' }]
       : []),
     ...groups
       .filter((g) => g.id === 'settings' && g.items.length > 0)
@@ -927,9 +928,15 @@ export function AppShell({ me, children }: { me: AdminMe; children: ReactNode })
               {label('통계')}
             </NavLink>
           )}
+          {showStats && (
+            <NavLink to="/settlements" className={navClass} data-testid="nav-settlements" title="정산">
+              <BanknotesIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {label('정산')}
+            </NavLink>
+          )}
           {me.role === 'ADMIN' && (
             <NavLink to="/activity-logs" className={navClass} data-testid="nav-logs" title="로그">
-              <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <History className="h-4 w-4 shrink-0" aria-hidden="true" />
               {label('로그')}
             </NavLink>
           )}
