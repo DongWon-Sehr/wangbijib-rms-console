@@ -557,18 +557,28 @@ test('month board: refreshed after linking and after 확정; no badge at 0; curr
   await expect(month(page, '2026-11')).toHaveAccessibleName('2026년 11월 확정');
 });
 
-test('month board: older years behind one button; future months are no links unless they have unlinked payments', async ({ page }) => {
+test('month board: an older year folds only when all its months are 완료; future months are no links unless they have unlinked payments', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-02-05T03:00:00Z'));
   await mockConsoleApi(page, { authed: true });
   const data = settlementBoard('ADMIN');
+  const setOld = (m: object) => (data.months = [...data.months.filter((x) => !x.month.startsWith('2025')), { month: '2025-12', unmapped: 0, unconfirmed: 0, confirmed: 0, paid: 0, ended: true, ...m }].sort((a, b) => (a.month < b.month ? -1 : 1)));
   data.months.push({ month: '2027-04', unmapped: 1, unconfirmed: 0, confirmed: 0, paid: 0, ended: false });
   await mockBoard(page, () => ({ json: { data: { ...data, unmappedTotal: 13 } } }));
-  await page.goto('/settlements');
   const older = page.getByTestId('settlement-board-older');
-  await expect(older).toHaveText('이전 연도 보기 · 미연결 10건 · 미확정 1개월');
-  await expect(page.locator('[data-testid^="settlement-year-"]')).toHaveText([/^2027년/, /^2026년/]);
+  const rows = page.locator('[data-testid^="settlement-year-"]');
+  for (const left of [{ unmapped: 10 }, { unconfirmed: 1 }, { confirmed: 1 }]) {
+    setOld(left);
+    await page.goto('/settlements');
+    await expect(month(page, '2025-12')).toContainText(/미연결 10건|미확정|확정/);
+    await expect(rows).toHaveText([/^2027년/, /^2026년/, /^2025년/]);
+    await expect(older).toHaveCount(0);
+  }
+  setOld({ paid: 1 });
+  await page.goto('/settlements');
+  await expect(older).toHaveText('이전 연도 보기');
+  await expect(rows).toHaveText([/^2027년/, /^2026년/]);
   await older.click();
-  await expect(month(page, '2025-12')).toContainText('미연결 10건');
+  await expect(month(page, '2025-12')).toContainText('완료');
   await expect(older).toHaveAttribute('aria-expanded', 'true');
   await expect(month(page, '2027-03')).toHaveText('2027년 3월');
   await expect(month(page, '2027-03')).not.toHaveAttribute('href');
