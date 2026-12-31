@@ -2,8 +2,8 @@
 
 **프로젝트명:** wangbijib-rms-console  
 **문서 유형:** 매장·본사 운영 정책 및 표준 운영 절차(SOP)  
-**문서버전:** Draft 0.59
-**최근작성일:** 2026.12.31 21:11:30
+**문서버전:** Draft 0.60
+**최근작성일:** 2026.12.31 23:55:49
 **관련 문서:** [관리자 대시보드 설계서 (console-spec.md)](../console-spec.md) · [직원 역할별 권한 안내 (staff-role-guide.md)](staff-role-guide.md) · [전체 프로젝트 개요 (wangbijib-rms-api)](https://github.com/DongWon-Sehr/wangbijib-rms-api/blob/main/README.md)
 
 ---
@@ -400,7 +400,7 @@
 ### 5.4 감사 로그 보안 및 개인정보 보관·파기 준수
 
 - **감사 로그 `changesJson` 경량 Diff 및 민감 키 제외:** `activity_logs`는 변경된 필드만 추린 **`changesJson`** (`{ field: { before, after } }`) 구조로 기록·렌더링하며, 인증·보안 민감 키(`manageToken`, `token_hash`, `raw_payload`, `turnstileToken`, `authorization`, `cookie`, `access_token`, `refresh_token`, `state` — API 보안 정책 목록과 동일)는 서버가 기록 시점에 자동 제외(`[REDACTED]`)하며 콘솔도 렌더링에서 제외한다.
-- **방문 예정일 기준 1년 PII 자동 마스킹:** 방문 예정일(`reservedDate`)로부터 **1년이 경과** 한 예약의 고객 개인정보(고객명, 이메일, 전화번호, 메모)는 배치 작업에 의해 자동 비식별 마스킹 처리된다(통계 집계용 비식별 메타데이터인 날짜·지점·인원·상태·국가코드만 유지).
+- **방문 예정일 기준 3년 PII 자동 마스킹:** 방문 예정일(`reservedDate`)로부터 **3년이 경과** 한 예약의 고객 개인정보(고객명, 이메일, 전화번호, 메모)는 배치 작업에 의해 자동 비식별 마스킹 처리된다(통계 집계용 비식별 메타데이터인 날짜·지점·인원·상태·국가코드만 유지).
 - **결제 증빙 5년 보관:** 전자상거래 등에서의 소비자보호에 관한 법률 등 관계 법령에 따라 예약금 결제·승인·환불 증빙 레코드(`payments`, `orderId`, `authorizationId`, `captureId`, `refundId`, 금액·일시)는 마스킹 대상에서 분리하여 **5년간 보관** 한다.
 
 ---
