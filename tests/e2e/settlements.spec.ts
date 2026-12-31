@@ -54,19 +54,19 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect(page.locator('main')).toContainText('방문일 기준으로 집계하며, 방문일이 없는 결제는 매입일을 기준으로 합니다.');
   await expect(charges(page)).toContainText('Alex Example');
   await expect(charges(page)).toContainText('PayPal');
-  await expect(charges(page)).toContainText('노쇼');
+  await expect(charges(page)).toContainText('취소(100%)');
   await expect(charges(page)).toContainText('미확인');
-  await expect(charges(page)).toContainText('엑심베이');
+  await expect(charges(page)).toContainText('EXIMBAY');
   const item = (id: string) => charges(page).locator('tr').filter({ has: linkButton(page, id) });
   await expect(item(CHARGE_LINKED)).toContainText('3.10'); // fee 4.70 less the 1.60 returned
   await expect(item(CHARGE_LINKED)).not.toContainText('4.70');
   await expect(item(CHARGE_LINKED)).toContainText('—'); // nothing to pay the branch
-  await expect(item(CHARGE_PAID)).toContainText('지점 지급 완료');
+  await expect(item(CHARGE_PAID)).toContainText('지급 완료');
   // Visit date, then the capture and refund dates (KST); — when the visit date is not known.
   const dates = (id: string) => item(id).locator('td:nth-child(-n+2)');
-  await expect(dates(CHARGE_LINKED)).toHaveText(['2026-11-01', '2026-11-21환불 2026-11-25']);
-  await expect(dates(CHARGE_UNMAPPED)).toHaveText(['—', '2026-11-21환불 2026-11-25'])
-  await expect(dates(CHARGE_PAID)).toHaveText(['—', '2026-11-21']);
+  await expect(dates(CHARGE_LINKED)).toHaveText(['2026-11-01', '2026-11-212026-11-25']);
+  await expect(dates(CHARGE_UNMAPPED)).toHaveText(['—', '2026-11-212026-11-25'])
+  await expect(dates(CHARGE_PAID)).toHaveText(['—', '2026-11-21—']); // not refunded
   // Fee, its bearer and the two owed amounts, in that order.
   const amounts = (id: string) => item(id).locator('td:nth-child(n+7):nth-child(-n+12)');
   await expect(amounts(CHARGE_LINKED)).toHaveText(['100.00', '100.00', '3.10', 'Y', '—', '3.10']);
@@ -92,7 +92,7 @@ test('MANAGER: own branches only, no 지점 미연결, provider, customer or map
   await page.goto('/settlements?unmapped=1');
   await expect(page.getByTestId('settlements-totals').locator('tbody tr')).toHaveCount(2);
   await expect(charges(page)).toContainText('WBJ-9NEW22'); // ?unmapped=1 is ignored
-  for (const text of ['지점 미연결', '결제사', '고객명', '연결 상태', 'Mina Sample', 'Stripe', '엑심베이']) {
+  for (const text of ['지점 미연결', '결제사', '고객명', '연결 상태', 'Mina Sample', 'Stripe', 'EXIMBAY']) {
     await expect(page.locator('main')).not.toContainText(text);
   }
   await expect(page.getByTestId('settlements-unmapped-only')).toHaveCount(0);
@@ -140,7 +140,7 @@ test('MANAGER list filter has no 지점 미연결', async ({ page }) => {
   await expect(page.getByTestId('branch-opt-unassigned')).toHaveCount(0);
 });
 
-test('fee breakdown, and an editable fee for 엑심베이 only', async ({ page }) => {
+test('fee breakdown, and an editable fee for EXIMBAY only', async ({ page }) => {
   await mockConsoleApi(page, { authed: true });
   const { patches } = await track(page);
   await page.goto('/settlements');
@@ -829,7 +829,7 @@ test('완료 처리, 완료 취소 and 확정 취소', async ({ page }) => {
   await page.getByTestId(`statement-pay-${BRANCH_1}`).click();
   await expect(page.getByTestId('statement-paid-on')).toHaveValue('2026-12-05');
   await doubleClick(save);
-  await expect(status).toHaveText('완료 12/5');
+  await expect(status).toHaveText('완료2026-12-05');
   await expect(page.getByTestId(`statement-cancel-${BRANCH_1}`)).toHaveCount(0);
 
   await page.getByTestId(`statement-unpay-${BRANCH_1}`).click();

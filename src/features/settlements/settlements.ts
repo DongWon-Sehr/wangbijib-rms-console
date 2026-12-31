@@ -15,7 +15,15 @@ export type MappingBody = NonNullable<
 export const SAVE_KEY = { mutationKey: ['settlement-save'] };
 
 export const UNKNOWN_FEE = '미확인';
-export const KIND_LABELS: Record<SettlementRow['kind'], string> = { LEGACY: '레거시', NEW: '신규' };
+const REASON_LABELS: Record<string, string> = {
+  NO_SHOW: '노쇼',
+  LATE_CANCEL_50: '취소(50%)',
+  LATE_CANCEL_100: '취소(100%)',
+  ADMIN_MANUAL: '취소\n(관리자 지정)',
+};
+/** Why the money was taken: before this system the deposit was paid up front, now a hold is charged on a no-show or cancellation. */
+export const reasonText = (r: Pick<SettlementRow, 'kind' | 'captureReason'>): string =>
+  r.kind === 'LEGACY' ? '선결제' : r.captureReason ? (REASON_LABELS[r.captureReason] ?? r.captureReason) : '—';
 export const MAPPING_LABELS: Record<SettlementMapping, string> = {
   LINKED: '예약 연결',
   MANUAL: '직접 입력',
@@ -84,7 +92,7 @@ export interface MappingForm {
   feeBearer: SettlementRow['feeBearer'];
   branchPaid: boolean;
   refundPending: boolean;
-  /** 엑심베이 only: its fee is typed in. */
+  /** EXIMBAY only: its fee is typed in. */
   fee: string;
   refundAmount: string;
   refundedAt: string;

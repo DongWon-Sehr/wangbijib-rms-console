@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awaitsRefund, canAwaitRefund, feeBearerText, finalFee, formatAmount, formatMoney, formatOwed, mappingBody, mappingForm, shownFee, totalCells, type MappingForm, type SettlementRow, type SettlementTotal } from '../../src/features/settlements/settlements';
+import { awaitsRefund, canAwaitRefund, feeBearerText, finalFee, formatAmount, formatMoney, formatOwed, mappingBody, mappingForm, reasonText, shownFee, totalCells, type MappingForm, type SettlementRow, type SettlementTotal } from '../../src/features/settlements/settlements';
 
 const row = (p: Partial<SettlementRow>): SettlementRow => ({
   kind: 'LEGACY',
@@ -45,6 +45,11 @@ const total = (p: Partial<SettlementTotal>): SettlementTotal => ({
 });
 
 describe('settlement amounts', () => {
+  it('reason: paid up front before this system, else why the hold was charged', () => {
+    const of = (captureReason: string | null, kind = 'NEW') => reasonText({ kind, captureReason } as SettlementRow);
+    expect([of(null, 'LEGACY'), of('NO_SHOW'), of('LATE_CANCEL_50'), of('LATE_CANCEL_100'), of('ADMIN_MANUAL'), of(null)]).toEqual(['선결제', '노쇼', '취소(50%)', '취소(100%)', '취소\n(관리자 지정)', '—']);
+  });
+
   it('formats by currency; an unknown fee is 미확인, a real zero is $0.00', () => {
     expect(formatMoney(1234.5, 'USD')).toBe('USD 1,234.50');
     expect(formatMoney(-4.7, 'USD')).toBe('USD -4.70');
@@ -133,7 +138,7 @@ describe('mappingBody', () => {
     expect(mappingBody({ ...form, pax: '101' }, charge)).toHaveProperty('error');
   });
 
-  it('sends a fee for 엑심베이 only: a number up to the charge, or null when emptied', () => {
+  it('sends a fee for EXIMBAY only: a number up to the charge, or null when emptied', () => {
     const eximbay = row({ source: 'eximbay', refunded: 0 });
     expect(mappingBody({ ...form, fee: '3.5' }, eximbay)).toMatchObject({ body: { fee: 3.5 } });
     expect(mappingBody({ ...form, fee: '0' }, eximbay)).toMatchObject({ body: { fee: 0 } });

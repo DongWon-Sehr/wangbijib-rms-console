@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import writeXlsx from 'write-excel-file/universal-single-thread';
-import { branchState, formatKrw, lastWeekday, monthStatus, parseRate, quotedRate, rateUnit, settlementMonths, statementLabel, statementSheet, type SettlementMonth, type FullStatement, type Statement } from '../../src/features/settlements/statements';
+import { branchState, formatKrw, lastWeekday, monthStatus, parseRate, quotedRate, rateUnit, settlementMonths, statementSheet, type SettlementMonth, type FullStatement, type Statement } from '../../src/features/settlements/statements';
 import type { SettlementRow } from '../../src/features/settlements/settlements';
 
 const item = (p: Partial<FullStatement['items'][number]>): FullStatement['items'][number] => ({
@@ -17,10 +17,8 @@ const values = (row: readonly unknown[]) => row.map((c) => (c && typeof c === 'o
 const utc = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 
 describe('statements', () => {
-  it('KRW, status label, last weekday', () => {
+  it('KRW, last weekday', () => {
     expect([formatKrw(27268), formatKrw(-500), formatKrw(0)]).toEqual(['₩27,268', '₩-500', '₩0']);
-    expect(statementLabel({ status: 'PAID', paidOn: '2026-12-05' } as Statement)).toBe('완료 12/5');
-    expect(statementLabel({ status: 'CONFIRMED', paidOn: null } as Statement)).toBe('확정');
     expect(['2026-11', '2026-10', '2026-05', '2028-02'].map(lastWeekday)).toEqual(['2026-11-30', '2026-10-30', '2026-05-29', '2028-02-29']);
   });
 
@@ -91,8 +89,8 @@ describe('정산서 workbook', () => {
   });
 
   it('payments: real numbers and KST dates, an adjustment shows only its difference, then the total', () => {
-    expect(rows[11]).toEqual([1, 'WBJ-8K3P2M', utc('2026-11-28'), utc('2026-11-30'), '', 'USD', 200, 0, 9.1, 190.9, 0, 276900, 0, '']);
-    expect(rows[12]).toEqual([2, 'WBJ-8K3P2M', '', utc('2026-11-30'), utc('2026-11-02'), 'USD', '', '', '', 0, 4.7, 0, 6580, '2026년 10월 정산 조정 (환율 1 USD = 1,400원)']);
+    expect(rows[11]).toEqual([1, 'WBJ-8K3P2M', utc('2026-11-28'), utc('2026-11-30'), '—', 'USD', 200, 0, 9.1, 190.9, 0, 276900, 0, '']);
+    expect(rows[12]).toEqual([2, 'WBJ-8K3P2M', '—', utc('2026-11-30'), utc('2026-11-02'), 'USD', '', '', '', 0, 4.7, 0, 6580, '2026년 10월 정산 조정 (환율 1 USD = 1,400원)']);
     expect(rows[13]).toEqual(['합계', null, null, null, null, 'USD', 200, 0, 9.1, 190.9, 4.7, 276900, 6580, '']);
     expect(rows).toHaveLength(14);
     expect(rows.slice(11).every((r) => r.length === rows[10]!.length)).toBe(true);

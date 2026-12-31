@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { formatApiError } from '../../api/client';
@@ -9,7 +10,7 @@ import { shortBranchName } from '../../utils/branchName';
 import { getTodayKst, toKstDateTime } from '../../utils/kst';
 import { useIsPc } from '../../utils/useIsPc';
 import { useCan } from '../auth/useCan';
-import { CAPTURE_REASON_LABELS, providerName } from '../reservations/deposit';
+import { providerName } from '../reservations/deposit';
 import { apiJson } from '../settings/api';
 import { parsePeriod, defaultPeriod, periodRange } from './settlementPeriod';
 import { SettlementPeriodPicker } from './SettlementPeriodPicker';
@@ -17,13 +18,13 @@ import { ConfirmSettlementDialog } from './ConfirmSettlementDialog';
 import { MonthBoard, useSettlementMonths } from './MonthBoard';
 import { SettlementMappingDialog } from './SettlementMappingDialog';
 import { StatementActionDialog, type StatementAction } from './StatementActionDialog';
-import { branchState, downloadStatement, settlementMonths, STATUS_STYLE, statementLabel, type Statement } from './statements';
-import { awaitsRefund, feeBearerText, formatAmount, formatOwed, KIND_LABELS, MAPPING_LABELS, shownFee, totalCells, type SettlementRow, type Settlements, type SettlementTotal } from './settlements';
+import { branchState, downloadStatement, settlementMonths, STATUS_STYLE, type Statement } from './statements';
+import { awaitsRefund, feeBearerText, formatAmount, formatOwed, MAPPING_LABELS, reasonText, shownFee, totalCells, type SettlementRow, type Settlements, type SettlementTotal } from './settlements';
 import { card, StatsFilterBar, Table, useStatsFilters } from '../analytics/StatsFilters';
 
-const numCell = 'whitespace-nowrap py-2 pr-2 text-right font-mono';
-const textCell = 'whitespace-nowrap py-2 pr-2';
-const linkBtn = 'rounded-lg bg-(--fill-3) px-3 py-1.5 font-semibold text-stone-800 hover:bg-(--fill-2)';
+// Numbers and their headers to the right, everything else centered.
+const numCell = 'whitespace-nowrap px-[3px] py-2 text-right font-mono';
+const textCell = 'whitespace-nowrap px-[3px] py-2 text-center';
 
 // The [지점] filter of the per-charge list: charges without a branch are one more choice (ADMIN only).
 const UNASSIGNED = { id: 'unassigned', slug: 'unassigned', nameI18n: { ko: '지점 미연결', en: 'Unassigned' } };
@@ -36,20 +37,8 @@ function SumCell({ cell, note }: { cell: { text: string; excluded: number }; not
     <td className={numCell}>
       {cell.text}
       {cell.excluded > 0 && <span className="block text-[11px] text-amber-700">미확인 {cell.excluded}건 제외</span>}
-      {note && <span className="block text-[11px] text-stone-500">{note}</span>}
+      {note && <span className="block text-[11px] whitespace-pre text-stone-500">{note}</span>}
     </td>
-  );
-}
-
-function MappingBadge({ mapping }: { mapping: NonNullable<SettlementRow['mapping']> }) {
-  return (
-    <span
-      className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
-        mapping === 'UNMAPPED' ? 'border-rose-300 bg-rose-100 text-rose-800' : 'border-stone-200 bg-stone-50 text-stone-600'
-      }`}
-    >
-      {MAPPING_LABELS[mapping]}
-    </span>
   );
 }
 
@@ -124,7 +113,6 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
   const refundedDay = (r: SettlementRow) => (r.refundedAt ? toKstDateTime(r.refundedAt).slice(0, 10) : null);
   // Without a known visit date (`reservedDate`), settlementDate is the capture date.
   const visitDay = (r: SettlementRow) => (r.reservedDate ? r.settlementDate : '—');
-  const reason = (r: SettlementRow) => (r.captureReason ? (CAPTURE_REASON_LABELS[r.captureReason] ?? r.captureReason) : '');
   // Opens the reservation drawer over this page, as the calendar does.
   const reservation = (r: SettlementRow) =>
     r.reservationId ? (
@@ -148,14 +136,26 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
   const pay = (r: SettlementRow) => (
     <>
       {formatOwed(r.payToBranch, r.currency)}
-      {r.branchPaid && r.mapping !== 'EXCLUDED' && <span className="block text-[11px] text-stone-500">지점 지급 완료</span>}
+      {r.branchPaid && r.mapping !== 'EXCLUDED' && <span className="block text-[11px] text-stone-500">지급 완료</span>}
     </>
   );
+  /** The state is the button: pressing it opens the dialog that changes it. */
   const linkButton = (r: SettlementRow) =>
-    r.chargeId && (
-      <button type="button" onClick={() => setEditing(r)} data-testid={`settlement-link-${r.chargeId}`} className={linkBtn}>
-        연결
+    r.chargeId && r.mapping ? (
+      <button
+        type="button"
+        onClick={() => setEditing(r)}
+        title="연결 변경"
+        data-testid={`settlement-link-${r.chargeId}`}
+        className={`inline-flex items-center gap-0.5 rounded-lg py-1.5 pr-1.5 pl-2.5 font-semibold ${
+          r.mapping === 'UNMAPPED' ? 'bg-rose-100 text-rose-800 hover:bg-rose-200' : 'bg-(--fill-3) text-stone-800 hover:bg-(--fill-2)'
+        }`}
+      >
+        {MAPPING_LABELS[r.mapping]}
+        <ChevronRight aria-hidden className="h-3.5 w-3.5 opacity-60" />
       </button>
+    ) : (
+      '—'
     );
 
   /** One line per branch and currency: 결제금액, 환불금액, 수수료 and the two owed amounts. */
@@ -189,7 +189,10 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
 
   /** 원화, 상태 and buttons: one cell each per branch, across its currency lines. */
   const statusCells = (branchId: string | null, rowSpan: number) => {
-    if (branchId === null) return <td colSpan={4} rowSpan={rowSpan} />;
+    if (branchId === null)
+      return [numCell, numCell, textCell, textCell].map((c, i) => (
+        <td key={i} rowSpan={rowSpan} className={c}>—</td>
+      ));
     const own = statements.filter((s) => s.branchId === branchId);
     const state = stateOf(branchId);
     const pending = pendingCount(branchId);
@@ -197,7 +200,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
     const label = {
       unconfirmed: '미확정',
       confirmed: '확정',
-      paid: isMonth && own[0] ? statementLabel(own[0]) : '완료',
+      paid: '완료',
       none: state.running || (isMonth && open) ? '진행 중' : '정산 없음',
       unmapped: '',
     }[state.status];
@@ -217,7 +220,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
             {krwOf(branchId)[side]}
           </td>
         ))}
-        <td rowSpan={rowSpan} className={`${textCell} text-right`} data-testid={`settlement-status-${branchId}`}>
+        <td rowSpan={rowSpan} className={textCell} data-testid={`settlement-status-${branchId}`}>
           <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${look.bg} ${look.text}`}>{label}</span>
           {/* How far a bundle of months is, while they differ. */}
           {state.todo.length > 0 && state.todo.length < state.ended && (
@@ -226,11 +229,12 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
           {state.status === 'confirmed' && state.paid > 0 && (
             <span className="block text-[11px] text-stone-500">{state.ended}개월 중 {state.paid}개월 완료</span>
           )}
+          {state.status === 'paid' && isMonth && own[0]?.paidOn && <span className="block text-[11px] text-stone-500">{own[0].paidOn}</span>}
           {pending > 0 && <span className="block text-[11px] text-amber-700">이전 달 조정 {pending}건</span>}
           {changed > 0 && <span className="block text-[11px] text-amber-700">다음 정산 조정 {changed}건</span>}
         </td>
-        <td rowSpan={rowSpan} className="py-1 text-right">
-          <span className="inline-flex flex-wrap justify-end gap-1">
+        <td rowSpan={rowSpan} className="px-[3px] py-1 text-center">
+          <span className="inline-flex flex-wrap justify-center gap-1">
             {isAdmin && state.status === 'unconfirmed' && (
               <button
                 type="button"
@@ -337,7 +341,8 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
               testId="settlements-totals"
               stickyHead
               head={['지점', '통화', '건수', '결제금액', '환불금액', '수수료', PAY_LABEL, DUE_LABEL, PAY_LABEL, DUE_LABEL, '상태', '관리']}
-              leftCols={2}
+              centered
+              numeric={[2, 3, 4, 5, 6, 7, 8, 9]}
               groups={[['', 3], ['결제 통화', 5], ['원화(KRW)', 2], ['', 2]]}
             >
               {totals.map(({ b, lines }) => (
@@ -364,7 +369,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                         <SumCell
                           key={i}
                           cell={cell}
-                          note={i === 2 && !!t && t.hqFee > 0 && `지점 부담 아님 ${formatAmount(t.hqFee, currency)} 별도`}
+                          note={i === 2 && !!t && t.hqFee > 0 && `지점 부담 아님\n${formatAmount(t.hqFee, currency)} 별도`}
                         />
                       ))}
                       {n === 0 && statusCells(b.branchId, lines.length)}
@@ -412,14 +417,15 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
 
             <Table
               testId="settlements-rows"
-              leftCols={6}
+              centered
+              numeric={[6, 7, 8, 10, 11]}
               stickyHead
               head={[
                 '방문일',
-                '매입일 /\n환불일',
+                '매입일\n환불일',
                 '지점',
                 '예약번호',
-                '구분\n사유',
+                '사유',
                 '통화',
                 '결제금액',
                 '환불금액',
@@ -427,7 +433,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                 '지점\n부담',
                 PAY_LABEL,
                 DUE_LABEL,
-                ...(isAdmin ? ['고객명\n결제사', '연결 상태', '연결'] : []),
+                ...(isAdmin ? ['결제사', '고객명', '연결 상태'] : []),
               ]}
             >
               {rows.map((r, i) => (
@@ -437,31 +443,27 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                   </td>
                   <td className={`${textCell} font-mono`}>
                     {capturedDay(r)}
-                    {r.refundedAt && <span className="block text-[11px] text-stone-500">환불 {refundedDay(r)}</span>}
+                    <span className="block text-stone-500">{refundedDay(r) ?? '—'}</span>
                   </td>
                   <td className={`${textCell} font-medium text-stone-800`} title={branchName(r.branchId)}>
-                    {shortBranchName(branchName(r.branchId))}
+                    {r.branchId ? shortBranchName(branchName(r.branchId)) : '—'}
                   </td>
                   <td className={textCell}>{reservation(r)}</td>
-                  <td className={textCell}>
-                    {KIND_LABELS[r.kind]}
-                    {r.captureReason && <span className="block text-[11px] text-stone-500">{reason(r)}</span>}
-                  </td>
+                  <td className="whitespace-pre px-[3px] py-2 text-center">{reasonText(r)}</td>
                   <td className={textCell}>{r.currency}</td>
                   <td className={numCell}>{formatAmount(r.captured, r.currency)}</td>
                   <td className={numCell}>{refunded(r)}</td>
                   <td className={numCell}>{fee(r)}</td>
-                  <td className={`${textCell} text-right`}>{feeBearerText(r)}</td>
+                  <td className={textCell}>{feeBearerText(r)}</td>
                   <td className={numCell}>{pay(r)}</td>
                   <td className={numCell}>{formatOwed(r.dueFromBranch, r.currency)}</td>
                   {isAdmin && (
                     <>
-                      <td className="max-w-20 truncate py-2 pr-2 text-right" title={r.customerName ?? undefined}>
+                      <td className={textCell}>{providerName(r.source) ?? '—'}</td>
+                      <td className="max-w-20 truncate px-[3px] py-2 text-center" title={r.customerName ?? undefined}>
                         {r.customerName ?? '—'}
-                        <span className="block text-[11px] text-stone-500">{providerName(r.source) ?? '—'}</span>
                       </td>
-                      <td className={`${textCell} text-right`}>{r.mapping ? <MappingBadge mapping={r.mapping} /> : '—'}</td>
-                      <td className="whitespace-nowrap py-1 text-right">{linkButton(r)}</td>
+                      <td className="whitespace-nowrap px-[3px] py-1 text-center">{linkButton(r)}</td>
                     </>
                   )}
                 </tr>

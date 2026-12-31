@@ -142,6 +142,8 @@ export function StatsFilterBar({
 }
 
 /** `leftCols`: how many leading columns are text (left-aligned); the rest are numbers.
+ *  `centered`: headers centered with even, tighter padding, as in 예약 목록, except the `numeric` columns (by index), whose header
+ *  sits at the right like their amounts; the cells bring their own.
  *  `groups`: a row above the header naming neighbouring columns together, `[label, how many]` from the left ('' = none).
  *  `stickyHead`: the header row stays under the top bar (`md` and wider) while the table is on screen. The sideways scroll wrapper would catch
  *  `sticky`, so a copy of the header sits outside it, over the real one, with the same column widths and sideways position. */
@@ -150,6 +152,8 @@ export function Table({
   children,
   testId,
   leftCols = 1,
+  centered = false,
+  numeric = [],
   groups,
   stickyHead = false,
 }: {
@@ -157,6 +161,8 @@ export function Table({
   children: ReactNode;
   testId: string;
   leftCols?: number;
+  centered?: boolean;
+  numeric?: number[];
   groups?: [label: string, cols: number][];
   stickyHead?: boolean;
 }) {
@@ -182,7 +188,7 @@ export function Table({
       {groups && (
         <tr>
           {groups.map(([label, cols], i) => (
-            <th key={i} colSpan={cols} className="pt-1 pr-2 text-center">
+            <th key={i} colSpan={cols} className="px-[3px] pt-1 text-center">
               {label && <span className="block border-b border-stone-200 pb-1">{label}</span>}
             </th>
           ))}
@@ -190,7 +196,7 @@ export function Table({
       )}
       <tr>
         {head.map((h, i) => (
-          <th key={i} style={widths && { width: widths[i] }} className={`whitespace-pre py-2 pr-2 align-bottom ${i >= leftCols ? 'text-right' : ''}`}>
+          <th key={i} style={widths && { width: widths[i] }} className={`whitespace-pre py-2 ${centered ? `px-[3px] align-middle ${numeric.includes(i) ? 'text-right' : 'text-center'}` : `pr-2 align-bottom last:pr-0 ${i >= leftCols ? 'text-right' : ''}`}`}>
             {h}
           </th>
         ))}

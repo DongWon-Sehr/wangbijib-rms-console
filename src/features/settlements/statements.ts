@@ -43,10 +43,6 @@ export function lastWeekday(month: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** `완료 12/5`, `확정`. */
-export const statementLabel = (s: Statement): string =>
-  s.status === 'PAID' ? `완료${s.paidOn ? ` ${Number(s.paidOn.slice(5, 7))}/${Number(s.paidOn.slice(8))}` : ''}` : '확정';
-
 /** A charge a confirmation has to deal with: an amount owed, a fee nobody knows yet, or a refund still to be made. */
 const toSettle = (r: SettlementRow) => r.mapping !== 'EXCLUDED' && (r.payToBranch !== 0 || r.dueFromBranch !== 0 || awaitsRefund(r));
 
@@ -109,12 +105,13 @@ const TOTAL = { fontWeight: 'bold', backgroundColor: '#F5F5F4', ...LINE } as con
 /** What the reader looks for first: the total row, and the two amounts on top. */
 const GRAND = { fontWeight: 'bold', fontSize: 12, height: 30, alignVertical: 'center', backgroundColor: '#ECDFCC', ...LINE } as const;
 const AMOUNT = { fontWeight: 'bold', fontSize: 16, height: 32, alignVertical: 'center', backgroundColor: '#FAF6EF' } as const;
-type Style = Partial<typeof TOTAL> | typeof LINE | typeof GRAND;
+type Style = Partial<typeof TOTAL> | typeof CENTER | typeof LINE | typeof GRAND;
+const CENTER = { align: 'center', ...LINE } as const;
 const WON = '#,##0"원"';
 const money = (value: number, currency: string, style: Style = LINE): Cell => ({ value, format: currency === 'KRW' || currency === 'JPY' ? '#,##0' : '#,##0.00', ...style });
 const won = (value: number, style: Style = LINE): Cell => ({ value, format: WON, ...style });
 /** A calendar day as a real date cell (Excel dates have no time zone; the writer reads UTC). */
-const day = (ymd: string | null): Cell => (ymd ? { value: new Date(`${ymd}T00:00:00Z`), format: 'yyyy-mm-dd', align: 'center', ...LINE } : text(null));
+const day = (ymd: string | null): Cell => (ymd ? { value: new Date(`${ymd}T00:00:00Z`), format: 'yyyy-mm-dd', align: 'center', ...LINE } : text('—', CENTER));
 const kstDay = (iso: string | null): Cell => day(iso && toKstDateTime(iso).slice(0, 10));
 const text = (value: string | null, style: Style = LINE): Cell => ({ value: value ?? '', type: String, ...style });
 const rateText = (rate: number, currency: string) => `${rateUnit(currency)} ${currency} = ${quotedRate(rate, currency).toLocaleString('en-US', { maximumFractionDigits: 4 })}원`;
@@ -188,7 +185,7 @@ export function statementSheet(statements: FullStatement[]) {
       ...(many ? [span([monthLabel(s.month), rates(s) && `적용 환율 ${rates(s)}`, `확정일 ${confirmedOn(s)}`, s.paidOn && `완료일 ${s.paidOn}`].filter(Boolean).join('   |   '), 0, { fontWeight: 'bold' })] : []),
       ...s.items.map((i): Row => [
         { value: ++n, align: 'center', ...LINE },
-        text(i.reservationCode),
+        text(i.reservationCode ?? '—', CENTER),
         day(i.visitDate),
         kstDay(i.chargedAt),
         kstDay(i.refundedAt),
@@ -198,7 +195,7 @@ export function statementSheet(statements: FullStatement[]) {
         money(i.dueFromBranch, i.currency),
         won(i.payToBranchKrw),
         won(i.dueFromBranchKrw),
-        text(remark(i)),
+        text(remark(i), CENTER),
       ]),
       ...(many ? [...totalRows(`${monthLabel(s.month)} 소계`, [s], TOTAL), []] : []),
     ]),
