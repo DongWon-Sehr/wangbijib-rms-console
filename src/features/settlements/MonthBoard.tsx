@@ -18,7 +18,7 @@ export const useSettlementMonths = (enabled = true) =>
 
 /** Title card of 정산: the state of every month over all branches (the branch filter does not apply), each cell a link to its month;
  *  dragging over several cells opens them as 월 지정 (by keyboard: the two month selects below).
- *  The rows come from the years alone, so loading and errors take the same room as the answer. */
+ *  Every year shows until the answer is in, then the finished ones before last year fold. */
 export function MonthBoard({ period, today, params, isAdmin }: { period: Period; today: string; params: URLSearchParams; isAdmin: boolean }) {
   const [folded, setFolded] = useState(() => localStorage.getItem(FOLD_KEY) === '1');
   const [showOlder, setShowOlder] = useState(false);
@@ -66,9 +66,9 @@ export function MonthBoard({ period, today, params, isAdmin }: { period: Period;
 
   const lastYear = Math.max(Number(today.slice(0, 4)), Number(months?.at(-1)?.month.slice(0, 4) ?? 0));
   const years = Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, i) => lastYear - i);
-  const older = (months ?? []).filter((m) => Number(m.month.slice(0, 4)) < lastYear - 1);
-  const olderUnmapped = isAdmin ? older.reduce((n, m) => n + (m.unmapped ?? 0), 0) : 0;
-  const olderUnconfirmed = older.filter((m) => m.unconfirmed > 0 || (isAdmin && m.unmapped)).length;
+  /** A year with a month still short of 완료 never folds. */
+  const open = new Set(months?.filter((m) => m.unconfirmed > 0 || m.confirmed > 0 || (isAdmin && m.unmapped)).map((m) => Number(m.month.slice(0, 4))));
+  const recent = years.filter((y) => !months || y >= lastYear - 1 || open.has(y));
   const unmappedTotal = isAdmin ? (q.data?.unmappedTotal ?? 0) : 0;
 
   function toggleFold() {
@@ -140,13 +140,13 @@ export function MonthBoard({ period, today, params, isAdmin }: { period: Period;
       </div>
       {!folded && (
         <div className="mt-3 space-y-2" aria-busy={q.isLoading}>
-          {(showOlder ? years : years.slice(0, 2)).map((year) => (
+          {(showOlder ? years : recent).map((year) => (
             <div key={year} className="flex items-center gap-2" data-testid={`settlement-year-${year}`}>
               <span className="w-12 shrink-0 text-xs font-semibold text-stone-700">{year}년</span>
               <ul className={grid} aria-label={`${year}년 월별 정산 상태`}>{MONTHS.map((mm) => cell(year, mm))}</ul>
             </div>
           ))}
-          {years.length > 2 && (
+          {recent.length < years.length && (
             <button
               type="button"
               aria-expanded={showOlder}
@@ -155,8 +155,6 @@ export function MonthBoard({ period, today, params, isAdmin }: { period: Period;
               className="text-xs font-semibold text-stone-600 underline-offset-2 hover:underline"
             >
               이전 연도{showOlder ? ' 접기' : ' 보기'}
-              {olderUnmapped > 0 && ` · 미연결 ${olderUnmapped.toLocaleString('en-US')}건`}
-              {olderUnconfirmed > 0 && ` · 미확정 ${olderUnconfirmed}개월`}
             </button>
           )}
         </div>
