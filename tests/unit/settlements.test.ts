@@ -61,9 +61,9 @@ describe('settlement amounts', () => {
   });
 
   it('names who bears the fee; — for a zero fee or an excluded charge', () => {
-    expect(feeBearerText(row({}))).toBe('예');
-    expect(feeBearerText(row({ feeBearer: 'HQ', dueFromBranch: 0 }))).toBe('아니오');
-    expect(feeBearerText(row({ fee: null, finalFee: null, dueFromBranch: null }))).toBe('예');
+    expect(feeBearerText(row({}))).toBe('Y');
+    expect(feeBearerText(row({ feeBearer: 'HQ', dueFromBranch: 0 }))).toBe('N');
+    expect(feeBearerText(row({ fee: null, finalFee: null, dueFromBranch: null }))).toBe('Y');
     expect(feeBearerText(row({ feeReturned: 4.7, finalFee: 0, dueFromBranch: 0 }))).toBe('—');
     expect(feeBearerText(row({ mapping: 'EXCLUDED' }))).toBe('—');
   });

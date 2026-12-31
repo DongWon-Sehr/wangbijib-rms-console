@@ -52,7 +52,7 @@ export const awaitsRefund = (r: SettlementRow): boolean => r.refundPending && un
 export const shownFee = (r: SettlementRow): number | null => (r.mapping === 'EXCLUDED' ? finalFee(r) : r.finalFee);
 
 /** Does the branch bear the fee? */
-export const FEE_BEARER_LABELS: Record<SettlementRow['feeBearer'], string> = { BRANCH: '예', HQ: '아니오' };
+export const FEE_BEARER_LABELS: Record<SettlementRow['feeBearer'], string> = { BRANCH: 'Y', HQ: 'N' };
 
 /** 지점 부담 cell: nobody bears a zero fee or an excluded charge. An unknown fee still has a bearer. */
 export const feeBearerText = (r: SettlementRow): string =>

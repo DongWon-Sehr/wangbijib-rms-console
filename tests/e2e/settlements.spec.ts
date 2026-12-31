@@ -69,9 +69,9 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect(dates(CHARGE_PAID)).toHaveText(['—', '2026-11-21']);
   // Fee, its bearer and the two owed amounts, in that order.
   const amounts = (id: string) => item(id).locator('td:nth-child(n+7):nth-child(-n+12)');
-  await expect(amounts(CHARGE_LINKED)).toHaveText(['100.00', '100.00', '3.10', '예', '—', '3.10']);
-  await expect(amounts(CHARGE_HQ)).toHaveText(['100.00', '0.00', '4.00', '아니오', '100.00', '—']);
-  await expect(amounts(CHARGE_PENDING)).toHaveText(['100.00', '0.00환불 예정', '4.70', '예', '—', '4.70']);
+  await expect(amounts(CHARGE_LINKED)).toHaveText(['100.00', '100.00', '3.10', 'Y', '—', '3.10']);
+  await expect(amounts(CHARGE_HQ)).toHaveText(['100.00', '0.00', '4.00', 'N', '100.00', '—']);
+  await expect(amounts(CHARGE_PENDING)).toHaveText(['100.00', '0.00환불 예정', '4.70', 'Y', '—', '4.70']);
   await expect(amounts(CHARGE_EXCLUDED)).toHaveText(['100.00', '0.00', '4.20', '—', '—', '—']);
   await expect(page.locator('main')).not.toContainText(/본점|본사/);
   await expectNoHorizontalOverflow(page);
@@ -1090,7 +1090,7 @@ test('직접 입력: branch required, payer name prefilled; HQ fee and separate 
   await page.getByTestId('mapping-visit-date').fill('2026-11-24');
   await page.getByTestId('mapping-pax').fill('9');
   await page.getByTestId('mapping-note').fill('DM 문의');
-  await expect(page.getByTestId('mapping-fee-bearer')).toHaveText('예');
+  await expect(page.getByTestId('mapping-fee-bearer')).toHaveText('Y');
   await expect(page.getByTestId('settlement-mapping-dialog')).not.toContainText('본사');
   await chooseOption(page.getByTestId('mapping-fee-bearer'), 'HQ');
   await page.getByTestId('mapping-branch-paid').check();
