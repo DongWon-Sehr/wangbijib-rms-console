@@ -69,13 +69,13 @@ export const feeBearerText = (r: SettlementRow): string =>
 /** Owed amount between HQ and branch: nothing owed reads as —, an unknown fee as 미확인. */
 export const formatOwed = (v: number | null, currency: string): string => (v === 0 ? '—' : formatAmount(v, currency));
 
-/** Fee, HQ → branch and branch → HQ cells of one totals line. The sums leave out the charges whose fee is unknown:
+/** Fee (whoever bears it), HQ → branch and branch → HQ cells of one totals line. The sums leave out the charges whose fee is unknown:
  *  none known → 미확인 instead of a false zero, some unknown → the known sum with the `excluded` count. */
 export function totalCells(t: SettlementTotal) {
   const noneKnown = t.feeUnknownCount > 0 && t.feeUnknownCount >= t.count;
   const cell = (text: string) => (noneKnown ? { text: UNKNOWN_FEE, excluded: 0 } : { text, excluded: t.feeUnknownCount });
   return {
-    fee: cell(formatAmount(t.fee, t.currency)),
+    fee: cell(formatAmount((Math.round(t.fee * 100) + Math.round(t.hqFee * 100)) / 100, t.currency)),
     payToBranch: cell(formatOwed(t.payToBranch, t.currency)),
     dueFromBranch: cell(formatOwed(t.dueFromBranch, t.currency)),
   };

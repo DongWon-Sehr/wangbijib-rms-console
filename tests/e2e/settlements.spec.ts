@@ -48,7 +48,7 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect(totals.nth(0).locator('td')).toHaveText(['왕비집 명동중앙점', 'KRW', '1', '140,000', '0', '미확인', '미확인', '미확인', '—', '—', '미확정', '확정']);
   // Legacy and new charges of one currency share a line.
   await expect(totals.nth(1).locator('td')).toHaveText(['USD', '2', '300.00', '100.00', '12.20', '190.90', '3.10']);
-  await expect(totals.nth(2).locator('td')).toHaveText(['왕비집 종로점', 'USD', '3', '300.00', '0.00', '8.60지점 부담 아님 4.00 별도', '100.00', '8.60', '—', '—', '미확정', '확정']);
+  await expect(totals.nth(2).locator('td')).toHaveText(['왕비집 종로점', 'USD', '3', '300.00', '0.00', '12.60', '100.00', '8.60', '—', '—', '미확정', '확정']);
   await expect(totals.nth(3)).toContainText('지점 미연결');
 
   await expect(page.locator('main')).toContainText('방문일 기준으로 집계하며, 방문일이 없는 결제는 매입일을 기준으로 합니다.');
