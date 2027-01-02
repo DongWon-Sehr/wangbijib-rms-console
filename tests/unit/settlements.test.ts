@@ -69,7 +69,7 @@ describe('settlement amounts', () => {
     expect(feeBearerText(row({}))).toBe('Y');
     expect(feeBearerText(row({ feeBearer: 'HQ', dueFromBranch: 0 }))).toBe('N');
     expect(feeBearerText(row({ fee: null, finalFee: null, dueFromBranch: null }))).toBe('Y');
-    expect(feeBearerText(row({ feeReturned: 4.7, finalFee: 0, dueFromBranch: 0 }))).toBe('—');
+    expect(feeBearerText(row({ feeBearer: 'HQ', feeReturned: 4.7, finalFee: 0, dueFromBranch: 0 }))).toBe('N');
     expect(feeBearerText(row({ mapping: 'EXCLUDED' }))).toBe('—');
   });
 

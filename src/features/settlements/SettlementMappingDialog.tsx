@@ -258,35 +258,38 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
             <span className="block text-[11px] text-stone-500">EXIMBAY 정산서의 수수료를 입력해 주세요. 입력하지 않으면 미확인으로 표시됩니다.</span>
           </label>
         )}
-        <label className="flex cursor-pointer items-start gap-2 max-md:min-h-11">
+        {/* Not a <label>: only the box itself toggles, a click on the text must not change money. */}
+        <div className="flex items-start gap-2 max-md:min-h-11">
           <input
             type="checkbox"
             checked={f.branchPaid}
             disabled={refundPending}
             onChange={(e) => set({ branchPaid: e.target.checked })}
+            aria-labelledby="mapping-branch-paid-label"
             data-testid="mapping-branch-paid"
             className="mt-0.5 h-4 w-4 shrink-0 accent-(--select-fg)"
           />
           <span>
-            <span className={labelText}>지점에 이미 지급함</span>
+            <span id="mapping-branch-paid-label" className={labelText}>지점에 이미 지급함</span>
             <span className="block text-[11px] text-stone-500">수수료 공제 전 금액을 지점에 선지급한 건입니다. 지점이 낼 수수료액만 산정하며, 지급 후 고객에게 환불한 금액도 포함됩니다.</span>
           </span>
-        </label>
+        </div>
         {refundable && (
-          <label className="flex cursor-pointer items-start gap-2 max-md:min-h-11">
+          <div className="flex items-start gap-2 max-md:min-h-11">
             <input
               type="checkbox"
               checked={refundPending}
               disabled={f.branchPaid}
               onChange={(e) => set({ refundPending: e.target.checked })}
+              aria-labelledby="mapping-refund-pending-label"
               data-testid="mapping-refund-pending"
               className="mt-0.5 h-4 w-4 shrink-0 accent-(--select-fg)"
             />
             <span>
-              <span className={labelText}>환불 예정</span>
+              <span id="mapping-refund-pending-label" className={labelText}>환불 예정</span>
               <span className="block text-[11px] text-stone-500">고객에게 환불할 예정인 예약금입니다. 환불 후 최종 수수료만 산정합니다.</span>
             </span>
-          </label>
+          </div>
         )}
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1">
