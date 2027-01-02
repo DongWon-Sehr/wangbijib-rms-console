@@ -181,7 +181,12 @@ test('환불 예정: only with money left to refund, never together with 이미 
   await expect(page.getByText('고객에게 환불할 예정인 예약금입니다. 환불 후 최종 수수료만 산정합니다.')).toBeVisible();
   await expect(paid).toBeDisabled();
   await pending.uncheck();
-  await paid.check();
+  // Only the box toggles, not its text.
+  await page.getByText('지점에 이미 지급함', { exact: true }).click();
+  await page.getByText('환불 예정', { exact: true }).last().click();
+  await expect(paid).not.toBeChecked();
+  await expect(pending).not.toBeChecked();
+  await page.getByRole('checkbox', { name: '지점에 이미 지급함' }).check();
   await expect(pending).toBeDisabled();
   await paid.uncheck();
   await pending.check();
