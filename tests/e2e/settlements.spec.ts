@@ -48,7 +48,7 @@ test('ADMIN: menu, totals per currency, 미확인 fees, provider, customer and m
   await expect(totals.nth(0).locator('td')).toHaveText(['왕비집 명동중앙점', 'KRW', '1', '140,000', '0', '미확인', '미확인', '미확인', '—', '—', '미확정', '확정']);
   // Legacy and new charges of one currency share a line.
   await expect(totals.nth(1).locator('td')).toHaveText(['USD', '2', '300.00', '100.00', '12.20', '190.90', '3.10']);
-  await expect(totals.nth(2).locator('td')).toHaveText(['왕비집 종로점', 'USD', '3', '300.00', '0.00', '8.60지점 부담 아님 4.00 별도', '100.00', '8.60', '—', '—', '미확정', '확정']);
+  await expect(totals.nth(2).locator('td')).toHaveText(['왕비집 종로점', 'USD', '3', '300.00', '0.00', '12.60', '100.00', '8.60', '—', '—', '미확정', '확정']);
   await expect(totals.nth(3)).toContainText('지점 미연결');
 
   await expect(page.locator('main')).toContainText('방문일 기준으로 집계하며, 방문일이 없는 결제는 매입일을 기준으로 합니다.');
@@ -340,12 +340,12 @@ test('month board: every state by text and colour, names, links; 미연결 badge
   await expect(page.getByTestId('unmapped-total')).toHaveText('미연결 12건');
   for (const [value, name, colour] of [
     ['2025-10', '2025년 10월 없음', /bg-stone-50/],
-    ['2025-11', '2025년 11월 완료', /bg-emerald-100/],
-    ['2025-12', '2025년 12월 미연결 10건 미확정', /bg-rose-100/], // every branch is paid
-    ['2026-09', '2026년 9월 확정', /bg-blue-100/],
-    ['2026-10', '2026년 10월 미연결 1건 미확정', /bg-rose-100/],
-    ['2026-11', '2026년 11월 미확정', /bg-amber-100/],
-    ['2026-12', '2026년 12월 미연결 1건 진행 중', /bg-rose-100/],
+    ['2025-11', '2025년 11월 완료 결제 2건', /bg-emerald-100/],
+    ['2025-12', '2025년 12월 미연결 10건 미확정 결제 11건', /bg-rose-100/], // every branch is paid
+    ['2026-09', '2026년 9월 확정 결제 2건', /bg-blue-100/],
+    ['2026-10', '2026년 10월 미연결 1건 미확정 결제 3건', /bg-rose-100/],
+    ['2026-11', '2026년 11월 미확정 결제 3건', /bg-amber-100/],
+    ['2026-12', '2026년 12월 미연결 1건 진행 중 결제 1건', /bg-rose-100/],
   ] as const) {
     await expect(month(page, value)).toHaveAccessibleName(name);
     await expect(month(page, value)).toHaveRole('link');
@@ -429,7 +429,7 @@ test('month board: dragging over cells selects those months, in either direction
   await expect.poll(picked).toBe('조회 기간 2025년 11월 ~ 2026년 2월');
   // Released outside the board: the last cell counts. Back on the first cell: a click.
   await drag('2026-03', '2026-05');
-  await page.getByTestId('settlements-totals').hover();
+  await page.getByTestId('period-picker').hover(); // on screen: scrolling would put another month under the mouse
   await page.mouse.up();
   await expect.poll(picked).toBe('조회 기간 2026년 3월 ~ 2026년 5월');
   await drag('2026-09', '2026-10');
@@ -549,9 +549,9 @@ test('month board: refreshed after linking and after 확정; no badge at 0; curr
   for (const m of ['2025-12', '2026-10', '2026-12']) set(m, { unmapped: 0 });
   data.unmappedTotal = 0;
   await page.getByTestId('mapping-save').click();
-  await expect(month(page, '2026-10')).toHaveAccessibleName('2026년 10월 미확정');
+  await expect(month(page, '2026-10')).toHaveAccessibleName(/^2026년 10월 미확정 결제/);
   await expect(page.getByTestId('unmapped-total')).toHaveCount(0);
-  await expect(month(page, '2026-12')).toHaveAccessibleName('2026년 12월 진행 중');
+  await expect(month(page, '2026-12')).toHaveAccessibleName(/^2026년 12월 진행 중 결제/);
   await expect(month(page, '2026-12')).toHaveAttribute('title', '당월 정산은 월 마감 후 확정할 수 있습니다');
   expect(sent).toHaveLength(2);
 
@@ -559,15 +559,15 @@ test('month board: refreshed after linking and after 확정; no badge at 0; curr
   await page.getByTestId('confirm-rate-USD').fill('1450');
   await expect(page.getByTestId('confirm-krw')).toHaveText('지점이 받을 정산액 ₩145,000');
   await page.getByTestId('confirm-save').click();
-  await expect(month(page, '2026-11')).toHaveAccessibleName('2026년 11월 확정');
+  await expect(month(page, '2026-11')).toHaveAccessibleName(/^2026년 11월 확정 결제/);
 });
 
 test('month board: an older year folds only when all its months are 완료; future months are no links unless they have unlinked payments', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-02-05T03:00:00Z'));
   await mockConsoleApi(page, { authed: true });
   const data = settlementBoard('ADMIN');
-  const setOld = (m: object) => (data.months = [...data.months.filter((x) => !x.month.startsWith('2025')), { month: '2025-12', unmapped: 0, unconfirmed: 0, confirmed: 0, paid: 0, ended: true, ...m }].sort((a, b) => (a.month < b.month ? -1 : 1)));
-  data.months.push({ month: '2027-04', unmapped: 1, unconfirmed: 0, confirmed: 0, paid: 0, ended: false });
+  const setOld = (m: object) => (data.months = [...data.months.filter((x) => !x.month.startsWith('2025')), { month: '2025-12', payments: 0, unmapped: 0, unconfirmed: 0, confirmed: 0, paid: 0, ended: true, ...m }].sort((a, b) => (a.month < b.month ? -1 : 1)));
+  data.months.push({ month: '2027-04', payments: 0, unmapped: 1, unconfirmed: 0, confirmed: 0, paid: 0, ended: false });
   await mockBoard(page, () => ({ json: { data: { ...data, unmappedTotal: 13 } } }));
   const older = page.getByTestId('settlement-board-older');
   const rows = page.locator('[data-testid^="settlement-year-"]');
@@ -599,8 +599,8 @@ test('month board: MANAGER sees no 미연결, even if the API sent it', async ({
   await mockConsoleApi(page, { authed: true, role: 'MANAGER', branchIds: [BRANCH_1] });
   await mockBoard(page, () => ({ json: { data: settlementBoard('ADMIN') } }));
   await page.goto('/settlements');
-  await expect(month(page, '2026-10')).toHaveAccessibleName('2026년 10월 미확정');
-  await expect(month(page, '2026-12')).toHaveAccessibleName('2026년 12월 진행 중');
+  await expect(month(page, '2026-10')).toHaveAccessibleName(/^2026년 10월 미확정 결제/);
+  await expect(month(page, '2026-12')).toHaveAccessibleName(/^2026년 12월 진행 중 결제/);
   await expect(page.getByTestId('settlement-board')).not.toContainText('미연결');
   await expect(page.getByTestId('settlement-board')).toContainText('담당 지점 기준');
   // The API counts the manager's own branches only: none of them waiting = 확정 or 완료, whatever other branches do.
@@ -608,8 +608,8 @@ test('month board: MANAGER sees no 미연결, even if the API sent it', async ({
   data.months = data.months.map((m) => ({ ...m, unconfirmed: 0, ...(m.month === '2026-10' ? { paid: 1 } : m.month === '2026-11' ? { confirmed: 1 } : {}) }));
   await mockBoard(page, () => ({ json: { data } }));
   await page.reload();
-  await expect(month(page, '2026-10')).toHaveAccessibleName('2026년 10월 완료');
-  await expect(month(page, '2026-11')).toHaveAccessibleName('2026년 11월 확정');
+  await expect(month(page, '2026-10')).toHaveAccessibleName(/^2026년 10월 완료 결제/);
+  await expect(month(page, '2026-11')).toHaveAccessibleName(/^2026년 11월 확정 결제/);
 });
 
 test('확정 of one branch: server preview with the typed rate, then the month is fixed', async ({ page }) => {
@@ -1082,13 +1082,38 @@ test('예약 연결: searches reservations, saves LINKED and refetches', async (
   await expect(page.getByTestId('mapping-result-WBJ-8K3P2M')).toContainText('왕비집 명동중앙점 · 2026-12-24 · 4명');
   await page.getByTestId('mapping-result-WBJ-8K3P2M').click();
   await expect(page.getByTestId('mapping-picked')).toContainText('WBJ-8K3P2M');
-  await page.screenshot({ path: test.info().outputPath('mapping-linked.png') });
 
-  const before = gets.length;
+  // The reservation already has a payment: shown in the result, and asked about before saving.
+  await expect(page.getByTestId('mapping-linked-WBJ-8K3P2M')).toContainText('USD 100.00 · 2026-');
+  await page.screenshot({ path: test.info().outputPath('mapping-linked.png') });
   await page.getByTestId('mapping-save').click();
+  const ask = page.getByTestId('confirm-dialog');
+  await expect(ask).toContainText('이미 연결된 정산이 있습니다');
+  await expect(ask).toContainText('WBJ-8K3P2M');
+  await page.screenshot({ path: test.info().outputPath('mapping-linked-ask.png') });
+  await ask.getByRole('button', { name: '취소' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  expect(patches).toHaveLength(0);
+
+  await page.getByTestId('mapping-save').click();
+  const before = gets.length;
+  await ask.getByRole('button', { name: '추가 연결' }).click();
   await expect(dialog).toHaveCount(0);
   expect(patches).toEqual([{ id: CHARGE_UNMAPPED, body: { mapping: 'LINKED', feeBearer: 'BRANCH', branchPaid: false, refundPending: false, reservationId: RES_1, note: null, manualRefund: null } }]);
   await expect.poll(() => gets.length).toBeGreaterThan(before);
+});
+
+test('a reservation with several payments says so in the list and in the dialog of each', async ({ page }) => {
+  await mockConsoleApi(page, { authed: true });
+  await page.goto('/settlements');
+  await expect(charges(page).locator('tr', { has: linkButton(page, CHARGE_LINKED) })).toContainText('정산 2건');
+  await expect(charges(page).locator('tr', { has: linkButton(page, CHARGE_HQ) })).not.toContainText('건');
+  await page.screenshot({ path: test.info().outputPath('several-list.png') });
+  await linkButton(page, CHARGE_LINKED).click();
+  await expect(page.getByTestId('mapping-linked-others')).toContainText('이 예약에 연결된 다른 정산 1건');
+  await page.getByTestId('mapping-picked').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('several-dialog.png') });
 });
 
 test('직접 입력: branch required, payer name prefilled; HQ fee and separate refund are sent', async ({ page }) => {

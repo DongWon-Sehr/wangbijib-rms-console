@@ -74,7 +74,7 @@ const settlementRow = {
 /** GET /admin/settlements/months with every state; the clock of settlements.spec.ts is in 2026-12. */
 export function settlementBoard(role: 'ADMIN' | 'MANAGER' | 'VIEWER') {
   const m = (month: string, unmapped: number, unconfirmed: number, confirmed: number, paid: number) =>
-    ({ month, unmapped: role === 'ADMIN' ? unmapped : null, unconfirmed, confirmed, paid, ended: month < '2026-12' });
+    ({ month, payments: unmapped + unconfirmed + confirmed + paid, unmapped: role === 'ADMIN' ? unmapped : null, unconfirmed, confirmed, paid, ended: month < '2026-12' });
   const none = ['01', '02', '03', '04', '05', '06', '07'].map((mm) => m(`2026-${mm}`, 0, 0, 0, 0));
   return {
     unmappedTotal: role === 'ADMIN' ? 12 : null,

@@ -52,7 +52,7 @@ describe('statements', () => {
 
   it('board cell: unlinked payments always with 미확정 or 진행 중, else one state; nothing for a future month', () => {
     const cell = (over: Partial<SettlementMonth>, isAdmin = true, month = '2026-10') =>
-      monthStatus({ month, unmapped: 0, unconfirmed: 0, confirmed: 0, paid: 0, ended: true, ...over }, month, '2026-12', isAdmin).flatMap((l) => [l.status, l.text]);
+      monthStatus({ month, payments: 0, unmapped: 0, unconfirmed: 0, confirmed: 0, paid: 0, ended: true, ...over }, month, '2026-12', isAdmin).flatMap((l) => [l.status, l.text]);
     const all = { unmapped: 2, unconfirmed: 5, confirmed: 1, paid: 3 };
     expect(cell(all)).toEqual(['unmapped', '미연결 2건', 'unconfirmed', '미확정']);
     expect(cell({ unmapped: 1200 })).toEqual(['unmapped', '미연결 1,200건', 'unconfirmed', '미확정']);

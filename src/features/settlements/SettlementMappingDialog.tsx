@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type FormEvent } from 'react';
 import { formatApiError } from '../../api/client';
 import { useAdminReservations, useBranches } from '../../api/queries';
 import { confirmDialog } from '../../components/ui/ConfirmDialog';
@@ -12,11 +12,34 @@ import { toKstDateTime } from '../../utils/kst';
 import { depositLabel, providerName } from '../reservations/deposit';
 import { DialogButtons } from '../reservations/DepositPanel';
 import { apiJson } from '../settings/api';
-import { canAwaitRefund, FEE_BEARER_LABELS, finalFee, formatMoney, MAPPING_LABELS, likelyVisitDate, mappingBody, mappingForm, SAVE_KEY, type MappingBody, type MappingForm, type SettlementRow, UNKNOWN_FEE } from './settlements';
+import { canAwaitRefund, FEE_BEARER_LABELS, finalFee, formatMoney, MAPPING_LABELS, likelyVisitDate, mappingBody, mappingForm, SAVE_KEY, type MappingBody, type MappingForm, type SettlementRow, type Settlements, UNKNOWN_FEE } from './settlements';
 
 const field = 'w-full rounded-lg border border-stone-300 px-2.5 py-2';
 const labelText = 'font-semibold text-stone-700';
 const MODES = ['LINKED', 'MANUAL', 'EXCLUDED'] as const;
+
+/** Payments of the reservations visited in these days: a linked payment is settled on the visit date of its reservation. */
+const paymentsQuery = (from: string, to: string) =>
+  queryOptions({
+    queryKey: ['admin', 'settlements', 'linked', from, to],
+    queryFn: () => apiJson<Settlements>(`/admin/settlements?${new URLSearchParams({ from, to })}`),
+  });
+const paymentText = (r: SettlementRow) =>
+  `${providerName(r.source) ?? '—'} ${formatMoney(r.captured, r.currency)} · ${toKstDateTime(r.chargedAt).slice(0, 10)} 매입`;
+
+function LinkedPayments({ rows, label = '연결된 정산', testId }: { rows: SettlementRow[]; label?: string; testId: string }) {
+  if (rows.length === 0) return null;
+  return (
+    <span className="mt-1 block text-amber-800" data-testid={testId}>
+      <span className="block font-semibold">{label} {rows.length}건</span>
+      {rows.map((r) => (
+        <span key={r.chargeId ?? r.chargedAt} className="block">
+          {paymentText(r)}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /** ADMIN only (caller gates): link one legacy charge to a reservation or a branch, or leave it out of the settlement. */
 export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; onClose: () => void }) {
@@ -33,7 +56,14 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
   const [visitDate, setVisitDate] = useState('');
   const [query, setQuery] = useState<{ search?: string; dateFrom?: string; dateTo?: string } | null>(null);
   const found = useAdminReservations({ ...query, pageSize: 20 }, query !== null);
-  const [pickedCode, setPickedCode] = useState(row.reservationCode);
+  const [picked, setPicked] = useState({ code: row.reservationCode, visitDate: row.reservedDate });
+  // Until a search is made, those of the reservation linked now.
+  const visits = query ? (found.data?.data.map((r) => r.reservedDate).sort() ?? []) : picked.visitDate && row.reservationId ? [picked.visitDate] : [];
+  const payments = useQuery({ ...paymentsQuery(visits[0] ?? '', visits.at(-1) ?? ''), enabled: visits.length > 0 });
+  /** The other payments already linked to a reservation. */
+  const othersOf = (data: Settlements | undefined, reservationId: string) =>
+    data?.rows.filter((r) => r.reservationId === reservationId && r.chargeId !== row.chargeId) ?? [];
+  const checking = useRef(false);
 
   const save = useMutation({
     ...SAVE_KEY,
@@ -54,10 +84,31 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
     setQuery({ ...(text ? { search: text } : {}), ...(visitDate ? { dateFrom: visitDate, dateTo: visitDate } : {}) });
   }
 
-  function onSave() {
+  async function onSave() {
     const result = mappingBody(f, row);
     if ('error' in result) return setError(result.error);
     setError(null);
+    // Several payments for one reservation are allowed, but only on purpose. Asked afresh: someone else may have linked one since.
+    if (result.body.mapping === 'LINKED' && f.reservationId !== row.reservationId && picked.visitDate) {
+      if (checking.current) return;
+      checking.current = true;
+      try {
+        const others = othersOf(await qc.fetchQuery({ ...paymentsQuery(picked.visitDate, picked.visitDate), staleTime: 0 }), f.reservationId);
+        if (
+          others.length > 0 &&
+          !(await confirmDialog({
+            title: '이미 연결된 정산이 있습니다',
+            message: `${picked.code} 예약에 연결된 정산 ${others.length}건\n${others.map(paymentText).join('\n')}\n\n이 결제도 추가로 연결하시겠습니까?`,
+            confirmLabel: '추가 연결',
+          }))
+        )
+          return;
+      } catch (err) {
+        return setError(formatApiError(err));
+      } finally {
+        checking.current = false;
+      }
+    }
     if (!qc.isMutating(SAVE_KEY)) save.mutate(result.body);
   }
 
@@ -158,29 +209,33 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
           {query && found.isLoading && <Spinner label="예약을 찾는 중..." className="py-4" />}
           {query && found.data && (
             <ul className="max-h-56 space-y-1 overflow-y-auto" data-testid="mapping-results">
-              {found.data.data.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    aria-pressed={f.reservationId === r.id}
-                    onClick={() => {
-                      set({ reservationId: r.id });
-                      setPickedCode(r.reservationCode);
-                    }}
-                    data-testid={`mapping-result-${r.reservationCode}`}
-                    className={`w-full rounded-lg border px-2.5 py-2 text-left ${
-                      f.reservationId === r.id ? 'border-(--select-fg)/40 bg-(--select-bg) text-(--select-fg)' : 'border-stone-200 text-stone-700'
-                    }`}
-                  >
-                    <span className="block font-semibold">
-                      <span className="font-mono">{r.reservationCode}</span> · {r.guestName}
-                    </span>
-                    <span className="block">
-                      {r.branchNameKo} · {r.reservedDate} · {r.pax}명 · 예약금 {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {found.data.data.map((r) => {
+                const others = othersOf(payments.data, r.id);
+                return (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      aria-pressed={f.reservationId === r.id}
+                      onClick={() => {
+                        set({ reservationId: r.id });
+                        setPicked({ code: r.reservationCode, visitDate: r.reservedDate });
+                      }}
+                      data-testid={`mapping-result-${r.reservationCode}`}
+                      className={`w-full rounded-lg border px-2.5 py-2 text-left ${
+                        f.reservationId === r.id ? 'border-(--select-fg)/40 bg-(--select-bg) text-(--select-fg)' : 'border-stone-200 text-stone-700'
+                      }`}
+                    >
+                      <span className="block font-semibold">
+                        <span className="font-mono">{r.reservationCode}</span> · {r.guestName}
+                      </span>
+                      <span className="block">
+                        {r.branchNameKo} · {r.reservedDate} · {r.pax}명 · 예약금 {depositLabel(r.depositStatus, r.depositAmountUsd, r.depositCapturedAmountUsd)}
+                      </span>
+                      <LinkedPayments rows={others} testId={`mapping-linked-${r.reservationCode}`} />
+                    </button>
+                  </li>
+                );
+              })}
               {found.data.data.length === 0 && <li className="py-2 text-center text-stone-500">검색 결과가 없습니다.</li>}
             </ul>
           )}
@@ -191,7 +246,8 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
           )}
           {f.reservationId && (
             <p data-testid="mapping-picked">
-              선택한 예약: <span className="font-mono font-semibold">{pickedCode ?? '—'}</span>
+              선택한 예약: <span className="font-mono font-semibold">{picked.code ?? '—'}</span>
+              {!query && <LinkedPayments rows={othersOf(payments.data, f.reservationId)} label="이 예약에 연결된 다른 정산" testId="mapping-linked-others" />}
             </p>
           )}
           {note}
@@ -223,7 +279,8 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
             </label>
             <label className="block space-y-1">
               <span className={labelText}>인원</span>
-              <input type="number" min={1} max={100} value={f.pax} onChange={(e) => set({ pax: e.target.value })} data-testid="mapping-pax" className={field} />
+              {/* Text, not number: reported to drop the last digit on a Mac. mappingBody checks the range. */}
+              <input inputMode="numeric" maxLength={3} value={f.pax} onChange={(e) => set({ pax: e.target.value })} data-testid="mapping-pax" className={field} />
             </label>
           </div>
           {note}
@@ -328,7 +385,7 @@ export function SettlementMappingDialog({ row, onClose }: { row: SettlementRow; 
           연결 해제
         </button>
       )}
-      <DialogButtons busy={save.isPending} onClose={onClose} confirmLabel="저장" testId="mapping-save" onConfirm={onSave} />
+      <DialogButtons busy={save.isPending} onClose={onClose} confirmLabel="저장" testId="mapping-save" onConfirm={() => void onSave()} />
     </ModalFrame>
   );
 }

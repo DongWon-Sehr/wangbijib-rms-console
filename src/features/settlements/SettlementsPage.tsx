@@ -32,12 +32,11 @@ const UNASSIGNED = { id: 'unassigned', slug: 'unassigned', nameI18n: { ko: '지�
 const PAY_LABEL = '지점이 받을\n정산액';
 const DUE_LABEL = '지점이 낼\n수수료액';
 
-function SumCell({ cell, note }: { cell: { text: string; excluded: number }; note?: string | false }) {
+function SumCell({ cell }: { cell: { text: string; excluded: number } }) {
   return (
     <td className={numCell}>
       {cell.text}
       {cell.excluded > 0 && <span className="block text-[11px] text-amber-700">미확인 {cell.excluded}건 제외</span>}
-      {note && <span className="block text-[11px] whitespace-pre text-stone-500">{note}</span>}
     </td>
   );
 }
@@ -113,16 +112,21 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
   const refundedDay = (r: SettlementRow) => (r.refundedAt ? toKstDateTime(r.refundedAt).slice(0, 10) : null);
   // Without a known visit date (`reservedDate`), settlementDate is the capture date.
   const visitDay = (r: SettlementRow) => (r.reservedDate ? r.settlementDate : '—');
+  // Every payment of a reservation is settled on its visit date, so the period shown holds all of them.
+  const paymentCount = (id: string) => allRows.filter((r) => r.reservationId === id).length;
   // Opens the reservation drawer over this page, as the calendar does.
   const reservation = (r: SettlementRow) =>
     r.reservationId ? (
-      <Link
-        to={`/reservations/${r.reservationId}`}
-        state={{ background: location }}
-        className="font-mono font-semibold text-(--select-fg) underline-offset-2 hover:underline"
-      >
-        {r.reservationCode ?? '예약 보기'}
-      </Link>
+      <>
+        <Link
+          to={`/reservations/${r.reservationId}`}
+          state={{ background: location }}
+          className="font-mono font-semibold text-(--select-fg) underline-offset-2 hover:underline"
+        >
+          {r.reservationCode ?? '예약 보기'}
+        </Link>
+        {paymentCount(r.reservationId) > 1 && <span className="block text-[11px] text-amber-700">정산 {paymentCount(r.reservationId)}건</span>}
+      </>
     ) : (
       '—'
     );
@@ -366,11 +370,7 @@ export function SettlementsPage({ me }: { me: AdminMe }) {
                       <td className={textCell}>{currency}</td>
                       <td className={numCell}>{(t?.count ?? 0).toLocaleString('en-US')}</td>
                       {cells.map((cell, i) => (
-                        <SumCell
-                          key={i}
-                          cell={cell}
-                          note={i === 2 && !!t && t.hqFee > 0 && `지점 부담 아님\n${formatAmount(t.hqFee, currency)} 별도`}
-                        />
+                        <SumCell key={i} cell={cell} />
                       ))}
                       {n === 0 && statusCells(b.branchId, lines.length)}
                     </tr>
