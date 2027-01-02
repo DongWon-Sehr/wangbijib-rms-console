@@ -91,7 +91,7 @@ export function MonthBoard({ period, today, params, isAdmin }: { period: Period;
       onPointerDown: (e: PointerEvent) => startDrag(e, month),
       'aria-current': month >= shown.from.slice(0, 7) && month <= shown.to.slice(0, 7) ? ('true' as const) : undefined,
       title: months && month === current ? '당월 정산은 월 마감 후 확정할 수 있습니다' : undefined,
-      className: `block h-16 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11px] leading-4 aria-[current]:ring-2 aria-[current]:ring-(--select-fg) ${STATUS_STYLE[status].bg}`,
+      className: `block h-20 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11px] leading-4 aria-[current]:ring-2 aria-[current]:ring-(--select-fg) ${STATUS_STYLE[status].bg}`,
     };
     const body = (
       <>
@@ -102,6 +102,7 @@ export function MonthBoard({ period, today, params, isAdmin }: { period: Period;
         {lines.map((l) => (
           <span key={l.status} className={`block font-semibold ${STATUS_STYLE[l.status].text}`}> {l.text}</span>
         ))}
+        {m && <span className="block text-stone-600"> 결제 {m.payments.toLocaleString('en-US')}건</span>}
       </>
     );
     return <li key={mm}>{month > current && !m ? <span {...props}>{body}</span> : <Link to={`/settlements?${to}`} {...props}>{body}</Link>}</li>;
@@ -146,6 +147,7 @@ export function MonthBoard({ period, today, params, isAdmin }: { period: Period;
               <ul className={grid} aria-label={`${year}년 월별 정산 상태`}>{MONTHS.map((mm) => cell(year, mm))}</ul>
             </div>
           ))}
+          <p className="text-[11px] text-stone-500">결제는 실제 결제된 예약금 건수입니다. 결제가 있어도 정산할 금액이 없으면 없음으로 표시합니다.</p>
           {recent.length < years.length && (
             <button
               type="button"

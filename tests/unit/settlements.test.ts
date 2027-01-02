@@ -89,6 +89,11 @@ describe('settlement amounts', () => {
     expect(some.payToBranch).toEqual({ text: '—', excluded: 1 });
     expect(some.dueFromBranch).toEqual({ text: '4.70', excluded: 1 });
     expect(totalCells(total({})).fee).toEqual({ text: '0.00', excluded: 0 }); // known and really zero
+    // The fee is the whole one, whoever bears it; what the branch owes stays its own part.
+    const hq = totalCells(total({ hqFee: 4.7 }));
+    expect([hq.fee.text, hq.dueFromBranch.text]).toEqual(['4.70', '—']);
+    const mixed = totalCells(total({ count: 2, fee: 8.6, hqFee: 4, dueFromBranch: 8.6 }));
+    expect([mixed.fee.text, mixed.dueFromBranch.text]).toEqual(['12.60', '8.60']);
   });
 });
 
