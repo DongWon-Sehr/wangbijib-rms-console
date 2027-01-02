@@ -62,9 +62,9 @@ export const shownFee = (r: SettlementRow): number | null => (r.mapping === 'EXC
 /** Does the branch bear the fee? */
 export const FEE_BEARER_LABELS: Record<SettlementRow['feeBearer'], string> = { BRANCH: 'Y', HQ: 'N' };
 
-/** 지점 부담 cell: nobody bears a zero fee or an excluded charge. An unknown fee still has a bearer. */
+/** 지점 부담 cell: the saved choice, also for a zero or unknown fee. Nobody bears the fee of an excluded charge. */
 export const feeBearerText = (r: SettlementRow): string =>
-  r.mapping === 'EXCLUDED' || shownFee(r) === 0 ? '—' : FEE_BEARER_LABELS[r.feeBearer];
+  r.mapping === 'EXCLUDED' ? '—' : FEE_BEARER_LABELS[r.feeBearer];
 
 /** Owed amount between HQ and branch: nothing owed reads as —, an unknown fee as 미확인. */
 export const formatOwed = (v: number | null, currency: string): string => (v === 0 ? '—' : formatAmount(v, currency));
