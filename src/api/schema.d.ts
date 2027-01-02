@@ -5690,6 +5690,8 @@ export interface paths {
                                 /** @description First month with a payment or statement to the current KST month, no gaps; later months only while they have charges without a branch */
                                 months: {
                                     month: string;
+                                    /** @description Deposit charges by settlement date, without excluded ones; ADMIN also counts those without a branch */
+                                    payments: number;
                                     /** @description Charges without a branch, by settlement date; ADMIN only, otherwise null */
                                     unmapped: number | null;
                                     /** @description Branches a confirm preview of this month lists, blocked ones too; 0 until the month has ended */
